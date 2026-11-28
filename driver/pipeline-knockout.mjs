@@ -64,6 +64,7 @@ import { knockoutRegisterChunkFile, knockoutRegisterChunksFile, settledKnockoutR
 import { stripNextStepSections } from "./knockout-next-step.mjs";
 import { publishKnockout, composeKnockoutCoverNote, knockoutName } from "./publish/knockout.mjs";
 import { markLogos, logosStep, writeRecordImages } from "./mark-logos.mjs";
+import { startPictureStep, freezePictures, knockoutPages, KNOCKOUT_PICTURE_SECONDS } from "./web-pictures.mjs";
 import { writeRunStatus, readRunStatus, rollupStatus, identitySeed, resumeRecord } from "./progress.mjs";   // — the identity seed is shared; the stepper is not
 import { batchMarkName } from "./mark-name.mjs";
 import { runLog, note } from "./log.mjs";
@@ -1595,6 +1596,13 @@ export async function knockoutInner(ctx, job, opts = {}) {
         // Reassigned by the reviewing pass, which returns a REWRITTEN record rather than editing this one:
         // the original has to survive intact as the thing that ships if the pass cannot finish cleanly.
         merged = composeRecord();
+        // THE WEB PICTURES, beside the reviewing pass (web-pictures.mjs): from the finding cards as the rating wrote them.
+        // Publication takes what is ready and waits for nothing; a resume in a new process has no step and records that it
+        // ran none. A Knockout fetches no front page to compare with: a site's repeated preview is its general card.
+        try {
+          ctx.pictureStep = startPictureStep({ cards: knockoutPages(merged), seconds: KNOCKOUT_PICTURE_SECONDS, compareFrontPages: false, repeatedOnSite: true,
+            ...(opts.pictureFetcher ? { fetcher: opts.pictureFetcher } : {}) });
+        } catch { ctx.pictureStep = null; }
     } },
     { name: "review", run: async () => {
         // ── THE REVIEWING PASS, AFTER THE RECORD IS ON DISK AND BEFORE ANYTHING READS IT ─────────────────
@@ -1647,6 +1655,12 @@ export async function knockoutInner(ctx, job, opts = {}) {
           // THE LOGOS of the listed filings, as the clearance's are fetched (mark-logos.mjs), before the page is built.
           logosStep(run.runDir, await markLogos(run.runDir, { registerRecordsPath: K.registerRecords, knockoutFindingsPath: K.findings, provider: (() => { try { return adapterForRegister(ctx.register ?? null); } catch { return null; } })(),
             injectedFetcher: Boolean(opts.recordFetcher), agentId: ctx.agent ?? null }));
+          // THE WEB PICTURES the step beside the reviewing pass has finished, for the cards as published (web-pictures.mjs).
+          // It waits for nothing: what is not ready now is not in the report, and nothing republishes it later.
+          try {
+            const { counts } = freezePictures(run.runDir, ctx.pictureStep ?? null, knockoutPages(merged));
+            runLog(run.runDir, { event: "web-pictures", ...(counts ?? {}) });
+          } catch (e) { runLog(run.runDir, { event: "web-pictures-failed", cause: String(e?.message ?? e).slice(0, 200) }); }
           published = await publishKnockout({
             runId, codename: run.codename, runDir: run.runDir,
             findings: merged, plan, framework: ctx.framework, overall,
