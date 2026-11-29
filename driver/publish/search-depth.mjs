@@ -89,12 +89,19 @@ export function webAddresses(value) {
   return out;
 }
 
+// "n/a" IS NO REFERENCE (design, 2026-11-28). The model writes it where it has none: measured on a saved replay draw, a
+// section summary sat in the finding field with "n/a" for its url, and the list counted it and printed "n/a" beside it.
+// Only a value that is "n/a" and nothing else is read as missing; a real address or record written beside it still counts.
+const NO_REFERENCE = /^n\/a$/i;
+
 /**
  * What a web name's `url` gives the page: its http(s) addresses (`links`), the run's own search record (`runRecord`), or
- * one other reference without spaces (`ref`), printed as it stands. A sentence gives nothing: the block is a note. PURE.
+ * one other reference without spaces (`ref`), printed as it stands. A sentence, or "n/a" alone, gives nothing: the block
+ * is a note. PURE.
  */
 export function webNameRow(url) {
   const value = String(url ?? "").trim();
+  if (NO_REFERENCE.test(value)) return null;
   if (RUN_COMMON_LAW_RECORD.test(value)) return { links: [], runRecord: true, ref: null };
   const links = webAddresses(value);
   if (links.length) return { links, runRecord: false, ref: null };
