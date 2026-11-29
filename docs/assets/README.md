@@ -8,9 +8,9 @@ written down here rather than left in a commit message.
 |---|---|---|
 | `clearotron-banner-light.svg` | The README masthead, light scheme | Hand-made brand source |
 | `clearotron-banner-dark.svg` | The same masthead for `prefers-color-scheme: dark` | Hand-made brand source |
-| `portal-clearance-report.jpg` | A finished clearance report — verdict, risk band, the four answers | Clearotron 0.8.0, taken on its line before the first beta: `node scripts/readme-pictures.mjs` |
-| `portal-conflict-landscape.jpg` | Findings placed by mark similarity against goods proximity, with rights-holders by jurisdiction | Clearotron 0.8.0, taken on its line before the first beta: `node scripts/readme-pictures.mjs` |
-| `portal-new-clearance.png` | The intake screen — classes, marketplaces, search depth | Clearotron 0.8.0, taken on its line before the first beta: `node scripts/readme-pictures.mjs` |
+| `portal-clearance-report.jpg` | A finished clearance report — verdict, risk band, the four answers | Clearotron 0.8.0, taken on its line after 0.8.0-beta.0, at `4bdbf281`: `node scripts/readme-pictures.mjs` |
+| `portal-conflict-landscape.jpg` | Findings placed by mark similarity against goods proximity, with rights-holders by jurisdiction | Clearotron 0.8.0, taken on its line after 0.8.0-beta.0, at `4bdbf281`: `node scripts/readme-pictures.mjs` |
+| `portal-new-clearance.png` | The intake screen — classes, marketplaces, search depth | Clearotron 0.8.0, taken on its line after 0.8.0-beta.0, at `4bdbf281`: `node scripts/readme-pictures.mjs` |
 
 ## Two things worth knowing before changing anything here
 
