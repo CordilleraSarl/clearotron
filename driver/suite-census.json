@@ -10949,6 +10949,12 @@
           "skips": 0,
           "todos": 0
         },
+        "providers/_shared/test/an-archived-record-log-reads-as-the-plain-one.test.mjs": {
+          "tests": 7,
+          "asserts": 34,
+          "skips": 0,
+          "todos": 0
+        },
         "providers/_shared/test/count-kernel.test.mjs": {
           "tests": 10,
           "asserts": 47,
