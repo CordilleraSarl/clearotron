@@ -2464,8 +2464,8 @@
           "todos": 0
         },
         "a-repeat-setup-keeps-the-saved-web-research-choice.test.mjs": {
-          "tests": 5,
-          "asserts": 28,
+          "tests": 7,
+          "asserts": 48,
           "skips": 0,
           "todos": 0
         },
