@@ -130,7 +130,9 @@ test("the portal and the runner read one set of order tables, and the running po
   const src = driverSource("portal-service.mjs");
   assert.match(src, /orderRefusal: async \(\) => portalOrderRefusal\(\{ tables: await runTables\(\) \}\)/,
     "the bootstrap no longer hands the running portal its own refusal path");
-  assert.match(src, /env = process\.env, tables = \{\}[\s\S]{0,300}return orderTimeRefusal\(env, tables, \{\s*howFor: \(missing\) => howItRuns\(/,
+  // The environment it runs with, with the web-research setting also read from its settings files (the worker writes it
+  // there at boot), and how it runs.
+  assert.match(src, /env = process\.env, tables = \{\}[\s\S]{0,800}const seen = withWebResearchFromFiles\(env, [\s\S]{0,200}return orderTimeRefusal\(seen, tables, \{\s*howFor: \(missing\) => howItRuns\(/,
     "the portal's refusal path no longer asks the runner's order-time question of the environment it runs with, and how it runs");
 });
 
