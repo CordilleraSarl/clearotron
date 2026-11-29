@@ -30,7 +30,7 @@ import { demoRunAgreement } from "../../driver/demo-run-agreement.mjs";   // the
 import { gateCause, UNAVAILABLE_NOTE, coverageDisclosure, policyFor, loadRecipes, countJobMarks } from "../../driver/search-policy.mjs";
 import { productRow, baseTurnaroundFor } from "../../driver/product-rows.mjs";
 import { resolveRequest } from "../../driver/resolve-request.mjs";
-import { readFlagSnapshot, builtFor, registerCanCountFor, registerTerritoriesFor } from "../../driver/flag-snapshot.mjs";
+import { readFlagSnapshot, builtFor, registerCanCountFor, registerTerritoriesFor, webResearchFor } from "../../driver/flag-snapshot.mjs";
 import { gateResolvedRequest } from "../../driver/door-gates.mjs";   // the resolved-product checks every door runs
 import { oneLeftRefusal } from "../../driver/urgent-count.mjs";   // one search left and an Urgent order: the wall's own words
 import { quoteForJob } from "../../driver/run-quote.mjs";
@@ -262,6 +262,8 @@ export function planRun(args = {}, { scope, now = Date.now() } = {}) {
     unavailable = resolved?.clarify ? null : unavailableNoteFor(gateCause(resolved, {
       built: builtFor(snapshot), registerCanCount: registerCanCountFor(snapshot),
       registerTerritories: registerTerritoriesFor(snapshot),
+      // — the install's web research rides the same read, so the preview refuses what describe_options greys out.
+      webResearch: webResearchFor(snapshot), demo: demoServing(),
     }));
   } catch (e) {
     // THE THROWN ERROR NEVER TRAVELS. loadRecipes walks EVERY customer directory under the recipe store

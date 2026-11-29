@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
-// -6 — the RESEARCH credential refuses BEFORE the spend, and only for the products whose answer is
-// not severable without it.
+// -6 — the RESEARCH credential refuses BEFORE the spend, for every product that searches the web, a Knockout included
+// (design, 2026-11-29: no search runs without its web research).
 //
 // The defect this closes is not a wrong answer, it is a paid one: a clearance with no PERPLEXITY_API_KEY
 // used to run every register stage, reach the common-law grid, and get an ERROR string back per call
@@ -11,12 +11,13 @@
 // WHAT IS EASY TO GET WRONG HERE, and what most of this file is about: the refusal must NOT be gated on
 // `pipeline === "clearance"`. `clearance-register-only` is a clearance that carries `commonLawGrid: false`
 // and reads no research credential at all — refusing it would break a working lane in the expensive
-// direction, and it would look right. The component is the predicate. Both directions are asserted
-// below, and a knockout is asserted NOT refused because acceptance 6 ruled that lane the other way.
+// direction, and it would look right. Whether the product searches the web is the predicate (search-policy.mjs
+// `hasWebResearch`, which the door restates); both directions are asserted below. A Knockout used to run its register
+// half without the key and disclose the half it skipped; it is refused now, before anything is spent.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { preflightResearchCredential, RESEARCH_PROVIDERS } from "../driver.config.mjs";
-import { policyFor, ORDERABLE_PRODUCTS } from "../search-policy.mjs";
+import { policyFor, ORDERABLE_PRODUCTS, PRODUCT_POLICIES, hasWebResearch } from "../search-policy.mjs";
 
 // A value no other token in this file, or in the adapter's own label, can collide with. A short
 // sentinel ("x") once passed a no-leak assertion because the letter appears in "Perplexity" — the
@@ -38,11 +39,20 @@ test("every orderable product carrying commonLawGrid refuses without the credent
   }
 });
 
-test("a knockout is NOT refused — #1223 acceptance 6 ruled that lane skips and discloses", () => {
-  for (const product of ORDERABLE_PRODUCTS.filter((p) => policyFor(p)?.pipeline === "knockout")) {
-    const r = preflightResearchCredential(policyFor(product), noKey);
-    assert.equal(r.checked, false, `${product} must not be refused for a credential its lane never reads`);
-  }
+test("a Knockout is refused without the credential too: its web sweep is half its answer", () => {
+  const knockouts = ORDERABLE_PRODUCTS.filter((p) => policyFor(p)?.pipeline === "knockout");
+  assert.ok(knockouts.length >= 1, "fixture check: an orderable Knockout exists");
+  for (const product of knockouts)
+    assert.throws(() => preflightResearchCredential(policyFor(product), noKey), /PERPLEXITY_API_KEY/,
+      `${product} would run its register half and skip its web sweep`);
+});
+
+test("every orderable product searches the web, and the door keys on exactly the products search-policy names", () => {
+  for (const product of ORDERABLE_PRODUCTS) assert.equal(hasWebResearch(policyFor(product)), true, product);
+  // The door restates the predicate because it imports no product registry; for every row, live or retired, the two
+  // must agree, so the door can never check a product the policy says searches nothing, or skip one it says searches.
+  for (const [product, policy] of Object.entries(PRODUCT_POLICIES))
+    assert.equal(preflightResearchCredential(policy, withKey).checked, hasWebResearch(policy), product);
 });
 
 // THE EXPENSIVE-DIRECTION CASE. A register-only clearance is a clearance, so the obvious predicate
@@ -81,10 +91,10 @@ test("an unresolvable or absent policy does not fire the door", () => {
 });
 
 // A `false` here would read as "checked and passed". The door states that it did not apply.
-test("not-applicable is STATED, and names the component it keyed on", () => {
-  const r = preflightResearchCredential(policyFor("knockout-search"), noKey);
+test("not-applicable is STATED, and names what it keyed on", () => {
+  const r = preflightResearchCredential(policyFor("clearance-register-only"), noKey);
   assert.equal(r.checked, false);
-  assert.equal(r.component, "commonLawGrid");
+  assert.equal(r.component, "webResearch");
   assert.equal(r.credEnv, null, "no credential was consulted, so none is claimed");
 });
 
@@ -103,7 +113,8 @@ test("the refusal names the variable and never prints its value", () => {
   assert.match(msg, /PERPLEXITY_API_KEY/);
   assert.match(msg, /global-preliminary-search/, "the refusal names the product it refused");
   assert.ok(!msg.includes(SECRET), "a refusal must never carry a credential value");
-  assert.match(msg, /Knockout/, "and it points at the lane that does NOT need the key");
+  assert.match(msg, /Nothing has been searched or spent/, "and it says nothing was spent");
+  assert.doesNotMatch(msg, /discloses the half it skipped/, "no lane is said to run without the key any more");
 });
 
 // The env it was HANDED, never the ambient one — preflightCredentials' own lesson, applied here

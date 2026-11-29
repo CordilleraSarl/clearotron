@@ -44,6 +44,7 @@ import { PRODUCT_IDS, productSpec, productFor, maxNamesFor, productName, checkPr
 import { registerCoverageCause, offerableTerritories } from "./register-coverage.mjs";
 import { PROMPT_TERRITORIES } from "./compose-read.mjs";   // — the names a reader can choose from, which is the universe the disclosure counts against
 import { readJson } from "./run-record.mjs";
+import { WEB_RESEARCH_SUBMITTER_SENTENCE } from "./web-research-names.mjs";   // — the owner's words for an installation with no web-research service
 
 // ── The closed product registry ──────────────────────────────────────────────────────────────────────
 //
@@ -475,6 +476,15 @@ export function productKeyOf(policy) {
   return String(policy?.level ?? policy?.product ?? "").trim();
 }
 
+/**
+ * Whether a product searches the open web: a clearance's common-law grid, or a Knockout's web sweep. Every orderable
+ * product does, and no search runs without its web research (owner, 2026-11-27; design, 2026-11-29), so the run door,
+ * the order-time check and doctor ask this one question of a product before they ask who runs its research. PURE.
+ */
+export function hasWebResearch(policy) {
+  return policy?.pipeline === "knockout" || policy?.components?.commonLawGrid === true;
+}
+
 export function isRegisterOnly(policy) {
   return policy?.pipeline === "clearance" && policy?.components?.commonLawGrid === false;
 }
@@ -611,8 +621,16 @@ export function gateResolvedPolicy(resolved, { built = BUILT, registerTerritorie
  * whether or not the process asking has an engine environment. There is no `flags` parameter, and
  * `'disabled'` is no longer a reachable cause.
  */
-export function productAvailability(policy, { built = BUILT, registerCanCount = null, registerTerritories = undefined, geography = null, demo = false } = {}) {
+export function productAvailability(policy, { built = BUILT, registerCanCount = null, registerTerritories = undefined, geography = null, demo = false, webResearch = null } = {}) {
   if (!policy) return "unbuilt";
+  // ── NO WEB-RESEARCH SERVICE, NO SEARCH (design, 2026-11-29) ──
+  //
+  // `webResearch` is the snapshot's reading (flag-snapshot.mjs `webResearchFor`): null when the snapshot does not say,
+  // and then nothing is refused here, by this file's degradation rule; the runner's order check and the run door still
+  // refuse before anything is spent. A demo searches nothing and is never refused for it. A chosen service whose route
+  // cannot run (a missing key, an engine with no web search) is the order check's to refuse, in its own words.
+  if (!demo && webResearch && hasWebResearch(policy) && !webResearch.service)
+    return webResearch.invalid ? "web-research-invalid" : "web-research-not-chosen";
   // ── — A DEMO NO LONGER REFUSES A PRODUCT (ruling, 2026-08-31) ──────
   //
   // `demo` used to return FIRST, before every other cause, and greyed all four products with a sentence
@@ -707,6 +725,10 @@ export function productAvailability(policy, { built = BUILT, registerCanCount = 
  */
 export const UNAVAILABLE_NOTE = {
   unbuilt: "Not part of the current release.",
+  // His item 1375 (2026-11-29), the submitter's sentence. The administrator's is WEB_RESEARCH_ADMIN_SENTENCE in
+  // web-research-names.mjs; a surface that knows its reader administers the installation shows that one instead.
+  "web-research-not-chosen": WEB_RESEARCH_SUBMITTER_SENTENCE,
+  "web-research-invalid": WEB_RESEARCH_SUBMITTER_SENTENCE,
   // `demo` IS DELETED FROM THIS MAP (ruling 2026-08-31 14:47), and
   // deleting it is what makes the reversal structural rather than a filter somebody can undo by
   // accident. Every client-facing surface renders a product's refusal as `UNAVAILABLE_NOTE[cause]`;
@@ -864,7 +886,7 @@ export const CAPABILITY_SKIPPED_CAUSE = {
  * gateResolvedPolicy structural rather than a coincidence two edits can break (search-policy.test.mjs
  * pins it over the whole matrix).
  */
-export function gateCause(resolved, { built = BUILT, registerCanCount = null, registerTerritories = undefined } = {}) {
+export function gateCause(resolved, { built = BUILT, registerCanCount = null, registerTerritories = undefined, webResearch = null, demo = false } = {}) {
   const at = { product: resolved?.product ?? null, stageLabel: resolved?.stageLabel ?? null };
   if (!resolved || resolved.clarify) return { cause: "unresolved", ...at };
   // `registerCanCount` threads through to productAvailability (audit item 3): without it, a deployment
@@ -875,8 +897,10 @@ export function gateCause(resolved, { built = BUILT, registerCanCount = null, re
   // — `registerTerritories` threads the same way and for the same reason. The geography comes from
   // the PRODUCT SPEC rather than the caller, so no door can answer this question about a different
   // product than the one it resolved.
+  // — `webResearch` and `demo` thread the same way, so a door's preview answers the install's web research as
+  // describe_options and the portal's product rows do.
   const cause = productAvailability(resolved, {
-    built, registerCanCount, registerTerritories,
+    built, registerCanCount, registerTerritories, webResearch, demo,
     geography: productSpec(resolved.product)?.geography ?? null,
   });
   return cause ? { cause, ...at } : null;

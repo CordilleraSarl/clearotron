@@ -23,7 +23,7 @@
       "perFile": {
         "a-backgrounded-install-can-actually-run-a-clearance.test.mjs": {
           "tests": 10,
-          "asserts": 46,
+          "asserts": 50,
           "skips": 0,
           "todos": 0
         },
@@ -821,7 +821,7 @@
         },
         "a-dictated-search-has-one-outcome-of-its-own.test.mjs": {
           "tests": 13,
-          "asserts": 81,
+          "asserts": 84,
           "skips": 0,
           "todos": 0
         },
@@ -1545,6 +1545,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-knockout-sweeps-through-the-runs-own-search.test.mjs": {
+          "tests": 13,
+          "asserts": 66,
+          "skips": 0,
+          "todos": 0
+        },
         "a-knockout-web-sweep-runs-beside-its-register-reading.test.mjs": {
           "tests": 4,
           "asserts": 20,
@@ -1695,6 +1701,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-meaning-re-ask-goes-through-the-runs-own-search.test.mjs": {
+          "tests": 4,
+          "asserts": 20,
+          "skips": 0,
+          "todos": 0
+        },
         "a-memo-has-a-door-onto-it.test.mjs": {
           "tests": 26,
           "asserts": 88,
@@ -1807,6 +1819,12 @@
           "tests": 10,
           "asserts": 58,
           "skips": 1,
+          "todos": 0
+        },
+        "a-new-order-needs-a-web-research-service-that-can-run.test.mjs": {
+          "tests": 5,
+          "asserts": 27,
+          "skips": 0,
           "todos": 0
         },
         "a-new-run-folder-is-closed-to-other-accounts.test.mjs": {
@@ -2507,7 +2525,7 @@
         },
         "a-research-answer-is-kept-in-the-run-for-a-later-attempt-of-its-stage.test.mjs": {
           "tests": 3,
-          "asserts": 6,
+          "asserts": 7,
           "skips": 0,
           "todos": 0
         },
@@ -2625,6 +2643,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-run-keeps-the-web-research-it-started-on.pipeline.test.mjs": {
+          "tests": 5,
+          "asserts": 22,
+          "skips": 0,
+          "todos": 0
+        },
         "a-run-proves-its-engine-footing-before-it-spends.test.mjs": {
           "tests": 13,
           "asserts": 45,
@@ -2698,8 +2722,8 @@
           "todos": 0
         },
         "a-run-whose-searches-are-its-own-keeps-one-search-service.test.mjs": {
-          "tests": 6,
-          "asserts": 13,
+          "tests": 9,
+          "asserts": 30,
           "skips": 0,
           "todos": 0
         },
@@ -2958,6 +2982,12 @@
         "a-stage-program-starts-with-a-listed-environment.test.mjs": {
           "tests": 12,
           "asserts": 62,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-stage-question-on-own-search-is-answered-by-the-driver-or-not-at-all.test.mjs": {
+          "tests": 7,
+          "asserts": 27,
           "skips": 0,
           "todos": 0
         },
@@ -3714,6 +3744,18 @@
         "an-unreadable-sidecar-is-not-an-absent-one.test.mjs": {
           "tests": 7,
           "asserts": 13,
+          "skips": 0,
+          "todos": 0
+        },
+        "an-upgraded-install-keeps-perplexity-only-where-its-runs-show-it.test.mjs": {
+          "tests": 4,
+          "asserts": 15,
+          "skips": 0,
+          "todos": 0
+        },
+        "an-upgraded-install-started-by-its-units-is-given-its-web-research-once.test.mjs": {
+          "tests": 6,
+          "asserts": 41,
           "skips": 0,
           "todos": 0
         },
@@ -6346,8 +6388,8 @@
           "todos": 0
         },
         "preflight-research-credential.test.mjs": {
-          "tests": 11,
-          "asserts": 22,
+          "tests": 12,
+          "asserts": 26,
           "skips": 0,
           "todos": 0
         },
@@ -7289,7 +7331,7 @@
         },
         "search-policy.test.mjs": {
           "tests": 35,
-          "asserts": 180,
+          "asserts": 181,
           "skips": 1,
           "todos": 0
         },
@@ -8457,6 +8499,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-knockout-trail-names-the-service-that-searched.test.mjs": {
+          "tests": 3,
+          "asserts": 11,
+          "skips": 0,
+          "todos": 0
+        },
         "the-knockout-workbook-s-long-text-columns-are-at-least-40-wide.test.mjs": {
           "tests": 2,
           "asserts": 7,
@@ -8620,8 +8668,8 @@
           "todos": 0
         },
         "the-pages-say-which-searches-need-the-research-key.test.mjs": {
-          "tests": 3,
-          "asserts": 10,
+          "tests": 2,
+          "asserts": 7,
           "skips": 0,
           "todos": 0
         },
@@ -9255,6 +9303,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-snapshot-says-who-runs-web-research.test.mjs": {
+          "tests": 3,
+          "asserts": 12,
+          "skips": 0,
+          "todos": 0
+        },
         "the-source-offer-names-a-commit-on-a-packaged-install.test.mjs": {
           "tests": 4,
           "asserts": 10,
@@ -9756,6 +9810,12 @@
         "wave-boundaries.test.mjs": {
           "tests": 3,
           "asserts": 12,
+          "skips": 0,
+          "todos": 0
+        },
+        "web-research-is-one-setting-read-in-one-place.test.mjs": {
+          "tests": 9,
+          "asserts": 53,
           "skips": 0,
           "todos": 0
         },
@@ -10307,6 +10367,12 @@
         "the-connector-calls-an-unsearched-area-what-the-report-does.test.mjs": {
           "tests": 2,
           "asserts": 3,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-connector-refuses-a-search-with-no-web-research.test.mjs": {
+          "tests": 4,
+          "asserts": 11,
           "skips": 0,
           "todos": 0
         },

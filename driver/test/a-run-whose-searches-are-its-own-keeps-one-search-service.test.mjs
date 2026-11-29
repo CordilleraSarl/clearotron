@@ -6,7 +6,8 @@
 // Where a run's dictated searches are run by its own AI program (engine/mcp/own-search.mjs), the driver prepares each
 // grid's ledger before the stage, and the research server, run here as its own process, serves that ledger as recorded,
 // with no research credential at all. A grid the driver did not prepare is refused, and nothing is sent to the
-// research service: one run never mixes two search services in one grid. A run without the setting is unchanged.
+// research service: one run never mixes two search services in one grid. A stage's question is handed to the driver,
+// which answers it with the run's own program on the product's tier. A run without the setting is unchanged.
 // Every name and host is invented.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -16,6 +17,9 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { driverDir } from "../../shared/driver-dir.mjs";
+import { serveOwnQuestions } from "../own-search-questions.mjs";
+import { QUESTION_TIERS } from "../engine/mcp/own-search.mjs";
+import { researchCall } from "../research-records.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SERVER = join(HERE, "..", "engine", "mcp", "perplexity-server.mjs");
@@ -51,7 +55,7 @@ function aRun({ own = true, prepared = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), "own-search-server-"));
   const runDir = join(root, "studio", "clearance-search", "run-under-test");
   mkdirSync(driverDir(runDir), { recursive: true });
-  if (own) writeFileSync(driverDir(runDir, "research-search.json"), JSON.stringify({ service: "own" }));
+  if (own) writeFileSync(driverDir(runDir, "run-choices.json"), JSON.stringify({ schema: 1, engine: "anthropic-agent", register: null, research: "own" }));
   const ledgerPath = join(runDir, "common-law-grid.json");
   const specPath = driverDir(runDir, "grid-spec.json");
   writeFileSync(specPath, JSON.stringify({ terms: ["QZORVAK"], platforms: ["web", "shop.example.com"], output_path: ledgerPath }, null, 2) + "\n");
@@ -89,19 +93,60 @@ test("on a run without the setting, a recorded grid is still stamped as the rese
   assert.equal(stamp.ran, false);
 });
 
-test("a grid it did not prepare is refused, and nothing is sent elsewhere, even with a key", async () => {
+test("a grid it did not prepare is handed to the driver, searched by the run's own program, and served as recorded", async () => {
   const { runDir, specPath, ledgerPath } = aRun({ prepared: false });
-  const text = await callTool({ task: "", grid_spec_path: specPath }, { CLEAROTRON_BAND_RUN_DIR: runDir, PERPLEXITY_API_KEY: "placeholder-not-a-key" });
-  assert.match(text, /searches are run by its own AI program, and the driver has not prepared the grid/);
+  const codex = (q, url) => ({ type: "item.completed", item: { type: "web_search", action: { query: q }, results: [{ title: "QZORVAK", url }] } });
+  const makeSessions = async () => ({ search: "codex", engine: "openai-agent", session: async (batch) => ({ answered: true, model: "gpt-6-luna",
+    events: batch.map((d) => d.site ? codex(`${d.query} site:${d.site}`, `https://${d.site}/qzorvak`) : codex(d.query, "https://pages.example.com/qzorvak")) }) });
+  const stop = serveOwnQuestions(runDir, { makeSessions, pollMs: 50 });
+  try {
+    const text = await callTool({ task: "", grid_spec_path: specPath }, { CLEAROTRON_BAND_RUN_DIR: runDir, PERPLEXITY_API_KEY: "placeholder-not-a-key" });
+    assert.match(text, /^Grid ALREADY RECORDED for this spec \(2\/2 cells present\)/, text.slice(0, 300));
+    assert.ok(JSON.parse(readFileSync(ledgerPath, "utf8")).cells.length === 2, "the driver wrote the ledger its own program searched");
+  } finally { stop(); }
+});
+
+test("a grid the driver could not prepare is refused, with why, and nothing is sent elsewhere, even with a key", async () => {
+  const { runDir, specPath, ledgerPath } = aRun({ prepared: false });
+  const stop = serveOwnQuestions(runDir, { makeSessions: async () => ({ error: "the engine is signed out" }), pollMs: 50 });
+  let text;
+  try { text = await callTool({ task: "", grid_spec_path: specPath }, { CLEAROTRON_BAND_RUN_DIR: runDir, PERPLEXITY_API_KEY: "placeholder-not-a-key" }); }
+  finally { stop(); }
+  assert.match(text, /searches are run by its own AI program, and the driver has not prepared the grid .* \(own search: the engine is signed out\)/);
   assert.ok(!log(runDir).some((r) => r.ok === true), "nothing was searched");
   let written = true; try { readFileSync(ledgerPath); } catch { written = false; }
   assert.equal(written, false, "no ledger was bought");
 });
 
-test("a question still needs the research service's key on such a run: only the grid is the program's own", async () => {
+test("a stage's question on such a run is answered by the run's own program through the driver, and never sent elsewhere", async () => {
   const { runDir } = aRun();
-  const text = await callTool({ task: "Does QZORVAK sell candles?" }, { CLEAROTRON_BAND_RUN_DIR: runDir });
-  assert.match(text, /PERPLEXITY_API_KEY not set/);
+  const asked = [];
+  const makeSessions = async (o) => ({ search: "codex", engine: "openai-agent", made: o,
+    question: async (task) => { asked.push({ task, model: o.model, thinking: o.thinking });
+      return { text: "QZORVAK candles are sold by Northwind Play GmbH.\nhttps://pages.example.com/qzorvak", model: "gpt-6.1-sol", speed: "standard", seconds: 1,
+        events: [{ type: "item.completed", item: { type: "web_search", action: { query: "QZORVAK candles" }, results: [{ title: "QZORVAK", url: "https://pages.example.com/qzorvak" }] } }] }; } });
+  const stop = serveOwnQuestions(runDir, { makeSessions, pollMs: 50, tierOf: () => QUESTION_TIERS["multi-country-focus-search"] });
+  try {
+    // A key is set, and is not used: nobody chose that service for this run.
+    const text = await callTool({ task: "Does QZORVAK sell candles?" }, { CLEAROTRON_BAND_RUN_DIR: runDir, PERPLEXITY_API_KEY: "placeholder-not-a-key" });
+    assert.match(text, /^QZORVAK candles are sold by Northwind Play GmbH\./, text.slice(0, 300));
+    assert.deepEqual(asked, [{ task: "Does QZORVAK sell candles?", model: "opus", thinking: "high" }], "asked once, on the product's ruled tier");
+    const row = log(runDir).find((r) => r.tool === "perplexity_research");
+    assert.deepEqual({ ok: row.ok, service: row.service, model: row.model, sources: row.sources }, { ok: true, service: "own:codex", model: "gpt-6.1-sol", sources: 1 });
+    assert.deepEqual(researchCall(row), { known: true, service: "own:codex", kind: "question", question: "Does QZORVAK sell candles?", ok: true, error: null, session: null, replay: false },
+      "the run's record says which service answered");
+  } finally { stop(); }
+});
+
+test("a question the driver cannot answer on its product's tier is a failed lookup with why, never an answer", async () => {
+  const { runDir } = aRun();
+  const stop = serveOwnQuestions(runDir, { makeSessions: async () => ({ error: "unused" }), pollMs: 50, tierOf: () => null });
+  try {
+    const text = await callTool({ task: "Does QZORVAK sell candles?" }, { CLEAROTRON_BAND_RUN_DIR: runDir });
+    assert.equal(text, "ERROR: Research failed — own search: no question tier is ruled for this run's product");
+    const row = log(runDir).find((r) => r.tool === "perplexity_research");
+    assert.deepEqual({ ok: row.ok, service: row.service }, { ok: false, service: "own" });
+  } finally { stop(); }
 });
 
 test("a run without the setting is unchanged: no key, no grid", async () => {
@@ -109,3 +154,35 @@ test("a run without the setting is unchanged: no key, no grid", async () => {
   const text = await callTool({ task: "", grid_spec_path: specPath }, { CLEAROTRON_BAND_RUN_DIR: runDir });
   assert.match(text, /PERPLEXITY_API_KEY not set/);
 });
+
+test("at the stage's tool, only a fully supported answer or a completed negative is an answer; a mixed one is withheld whole", async () => {
+  const A = "https://pages.example.com/qzorvak", B = "https://elsewhere.example.org/claim";
+  const searchOf = (urls) => ({ type: "item.completed", item: { type: "web_search", action: { type: "search", queries: ["QZORVAK"] }, results: urls.map((url) => ({ url })) } });
+  for (const [text, expect] of [[`Northwind sells QZORVAK candles.\n${B}`, "unsupported"], [`Northwind sells QZORVAK candles (${A}). Lakeside sells them too (${B}).`, "mixed"],
+    [`Northwind sells QZORVAK candles.\n${A}`, "supported"], ["Nothing found", "negative"]]) {
+    const { runDir } = aRun();
+    const stop = serveOwnQuestions(runDir, { pollMs: 50, tierOf: () => QUESTION_TIERS["global-preliminary-search"],
+      makeSessions: async () => ({ search: "codex", question: async () => ({ text, events: [searchOf([A])] }) }) });
+    try {
+      const out = await callTool({ task: "Does QZORVAK sell candles?" }, { CLEAROTRON_BAND_RUN_DIR: runDir });
+      const row = log(runDir).find((r) => r.tool === "perplexity_research");
+      let kept = ""; try { kept = readFileSync(join(runDir, "_driver", "research-answers.jsonl"), "utf8"); } catch { /* none */ }
+      if (expect === "unsupported") {
+        assert.equal(out, "ERROR: Research failed — own search: the answer cites no page its searches returned");
+        assert.deepEqual({ ok: row.ok, outcome: row.outcome }, { ok: false, outcome: "unsupported-cited" });
+        assert.equal(kept, "", "nothing is kept for reuse");
+      } else if (expect === "mixed") {
+        assert.equal(out, "ERROR: Research failed — own search: the answer cites a page its searches did not return, so none of it is used");
+        assert.deepEqual({ ok: row.ok, outcome: row.outcome }, { ok: false, outcome: "mixed" });
+        assert.equal(kept, "", "nothing of a mixed answer is kept for reuse");
+      } else if (expect === "supported") {
+        assert.equal(out, text, "a fully supported answer reaches the stage as written");
+        assert.deepEqual({ ok: row.ok, outcome: row.outcome, sources: row.sources }, { ok: true, outcome: "supported", sources: 1 });
+      } else {
+        assert.equal(out, "Nothing found");
+        assert.deepEqual({ ok: row.ok, outcome: row.outcome }, { ok: true, outcome: "negative" });
+      }
+    } finally { stop(); }
+  }
+});
+

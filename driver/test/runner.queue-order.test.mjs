@@ -21,6 +21,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const CLAUDE = join(HERE, "mock-claude.mjs");
 chmodSync(CLAUDE, 0o755);
 process.env.CORSEARCH_SESSION_KEY ||= "test-offline";
+process.env.PERPLEXITY_API_KEY ||= "placeholder-not-a-key";   // a configured box names its research key: no order is taken without it
 process.env.CLEAROTRON_SATPROBE_CODESIDE ||= "0";
 process.env.CLEAROTRON_BAND_TRUTH_GATE ||= "0";
 

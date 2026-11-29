@@ -810,6 +810,7 @@ export async function offerUsptoSync(dbPath, io, deps = {}) {
 // them rather than their owner. That module's header carries the reasoning.
 export { PROVIDERS } from "../shared/register-selection.mjs";
 import { PROVIDERS } from "../shared/register-selection.mjs";
+import { WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_SETTING } from "../driver/web-research-names.mjs";   // — who runs a search's web research, and the owner's words for none
 
 // Every credential this wizard may find lying around, so ambient detection knows what it is looking at.
 // EXPORTED since: it is also the answer to "which credential names does this product
@@ -2003,7 +2004,7 @@ async function readCheckContext() {
     const px = serviceKnown ? serviceValue("PERPLEXITY_API_KEY") : null;
     if (!serviceKnown) info("the units' environment could not be read, so whether the services hold PERPLEXITY_API_KEY is not judged here — a failure to look, not a finding");
     else if (px) ok(`PERPLEXITY_API_KEY present (${px.from}) — presence only; add --probe-providers to prove it answers`);
-    else info("PERPLEXITY_API_KEY is not set — the three clearance searches carry the common-law grid and cannot switch it off, so a clearance stops before it starts, and names the missing key; a Knockout search still runs and discloses the half it skipped");
+    else info("PERPLEXITY_API_KEY is not set — a search stops before it starts, and names the missing key");
   };
   return { fileEnv, settingsPath, settingsUnread, unjudged, unitDir, startPaths, hosted, unitEnv, effective, serviceEnvLabel, serviceEnvFile, serviceKnown,
     serviceFileEnv, effectiveForService, servicesRead, engineEnvOf, engSel, engineId, engSpec, serviceValue,
@@ -5183,16 +5184,16 @@ try {
   // and asserts which command LEADS; a command named here would lead instead, and the guard that has
   // twice caught this screen regressing would start reporting the wrong thing.
   const stateLine = (label, value, absent) => `${value ? "set" : "not set"} — ${label}: ${value || absent}`;
-  // The AI by the name the engine question gives it; none unless one passed its proof turn.
-  const aiChosen = ENGINE_BINARIES[candidate.CLEAROTRON_AI]?.product ?? "";
-  // "NOTHING HERE NEEDS RUNNING AGAIN" ONLY WITH AN AI AND A REGISTER CHOSEN. Without either, setup
-  // has already told the reader to run it again (NO_AI_CHOSEN, and the warning under a missing register).
   // WHERE FAILURE NOTICES GO, as the worker will read it: the environment over the file setup has just written, in the
   // words doctor uses. Setup asks nothing about a route; it only says which one the install has (design, 2026-11-29).
   const { noticeRoute, noticeRouteSummary } = await import(pathToFileURL(join(REPO, "driver", "notice-route.mjs")).href);
   const written = readEnvFile(ENV_PATH);
   const notices = noticeRouteSummary(noticeRoute(Object.fromEntries(["CLEAROTRON_NOTICE_URL", "CLEAROTRON_NOTICE_AUDIENCES", "CLEAROTRON_NOTICE_DEDUPE"]
     .map((k) => [k, present(process.env[k]) ? process.env[k] : written[k]]).filter(([, v]) => present(v)))));
+  // The AI by the name the engine question gives it; none unless one passed its proof turn.
+  const aiChosen = ENGINE_BINARIES[candidate.CLEAROTRON_AI]?.product ?? "";
+  // "NOTHING HERE NEEDS RUNNING AGAIN" ONLY WITH AN AI AND A REGISTER CHOSEN. Without either, setup
+  // has already told the reader to run it again (NO_AI_CHOSEN, and the warning under a missing register).
   say(`\n  ${style.bold("Setup finished.")}${aiChosen && registerSelected ? " Nothing here needs running again." : ""}\n`);
   say("  What this install has now:");
   for (const line of [
@@ -5200,7 +5201,8 @@ try {
     stateLine("signs in as", candidate.PORTAL_LOCAL_USER, "the local account"),
     stateLine("AI", aiChosen, "none chosen; the demo works without one, and a real search needs one"),
     stateLine("register", candidate.CLEAROTRON_DATABASE, "no register, so every search refuses until one is chosen"),
-    stateLine("web research", present(candidate.PERPLEXITY_API_KEY) ? "a key" : "", "a clearance stops before it starts, and names the missing key; a knockout search runs and discloses the half it skipped"),
+    // Who runs it, and for Perplexity whether its key is here: a skipped key is an answer the reader cannot reconstruct.
+    stateLine("web research", ((svc) => svc === "perplexity" && present(candidate.PERPLEXITY_API_KEY) ? "perplexity, a key" : svc)(String(candidate[WEB_RESEARCH_SETTING] ?? "").trim()), WEB_RESEARCH_ADMIN_SENTENCE),
     stateLine("data directory", candidate.CLEAROTRON_REPORTS_DIR, "unset"),
     stateLine("configuration store", candidate.CLEAROTRON_CUSTOMERS_DIR, "the bundled demo roster"),
     stateLine("notification links", candidate.CLEAROTRON_REPORTS_URL, "notifications carry no link into the report"),
