@@ -11,7 +11,7 @@
     "machine-trailer",
     "in-a-string"
   ],
-  "total": 803,
+  "total": 802,
   "files": {
     "driver/contract-dictation-registry.mjs": [
       0,
@@ -2052,18 +2052,6 @@
       0,
       0,
       2
-    ],
-    "driver/test/preflight-research-credential.test.mjs": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      1
     ],
     "driver/test/product-rows.test.mjs": [
       0,

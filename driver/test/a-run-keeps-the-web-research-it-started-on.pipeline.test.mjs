@@ -112,7 +112,8 @@ test("a run recorded before the service was is checked on Perplexity, where it r
 test("a setting that names no service refuses a new run before anything is spent", async () => {
   const root = mkdtempSync(join(tmpdir(), "clearotron-web-research-"));
   TEMP_DIRS.push(root);
-  await assert.rejects(segment(root, { research: "google" }), /CLEAROTRON_WEB_RESEARCH=google names no web-research service/);
+  // Refused by name, never quoting the value: a mistyped line may hold anything, a pasted key included.
+  await assert.rejects(segment(root, { research: "google" }), (e) => /CLEAROTRON_WEB_RESEARCH names no web-research service/.test(e.message) && !e.message.includes("google"));
   assert.equal(existsSync(join(root, "pool")), false, "nothing was delivered");
 });
 
@@ -121,7 +122,7 @@ test("an installation that names no service is refused every new search before a
     const root = mkdtempSync(join(tmpdir(), "clearotron-web-research-"));
     TEMP_DIRS.push(root);
     await assert.rejects(segment(root, { research: undefined, job, env: { PERPLEXITY_API_KEY: "test-offline" } }),
-      /CLEAROTRON_WEB_RESEARCH is not set, so this installation has chosen no web-research service, and no search runs without one/,
+      /Choose a web research service in Clearotron setup before starting a clearance\. \(CLEAROTRON_WEB_RESEARCH is not set/,
       `${job.product ?? "an order whose product its profile settles"}: a key present chose nothing`);
     assert.equal(existsSync(join(root, "pool")), false, "nothing was delivered");
   }

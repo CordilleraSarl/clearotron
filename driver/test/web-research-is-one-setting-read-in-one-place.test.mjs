@@ -83,13 +83,22 @@ test("the door checks the run's service, and the service handed in wins over the
   assert.throws(() => researchDoor(p, { [WEB_RESEARCH_SETTING]: "own", CLEAROTRON_AI_BILLING: "cloud", CLAUDE_CODE_USE_BEDROCK: "1" }),
     /own web search cannot run here .*Amazon Bedrock/);
   assert.throws(() => researchDoor(p, { [WEB_RESEARCH_SETTING]: "google" }), /names no web-research service/);
-  assert.equal(researchDoor(policyFor("knockout-search"), { [WEB_RESEARCH_SETTING]: "own", CLEAROTRON_AI_BILLING: "cloud", CLAUDE_CODE_USE_BEDROCK: "1" }).checked, false,
-    "a Knockout is never refused at this door");
+  // A NEW Knockout is refused like every search when its route cannot run (design, 2026-11-29); a RESUMED one keeps
+  // its register half and discloses the web half it could not run, so a run already paid for still delivers.
+  const bedrock = { [WEB_RESEARCH_SETTING]: "own", CLEAROTRON_AI_BILLING: "cloud", CLAUDE_CODE_USE_BEDROCK: "1" };
+  assert.throws(() => researchDoor(policyFor("knockout-search"), bedrock), /own web search cannot run here .*Amazon Bedrock/,
+    "a new Knockout on a route with no web search ran without its web half");
+  assert.throws(() => researchDoor(policyFor("knockout-search"), { [WEB_RESEARCH_SETTING]: "perplexity" }), /missing PERPLEXITY_API_KEY/,
+    "a new Knockout with Perplexity chosen and no key ran without its web half");
+  const resumed = researchDoor(policyFor("knockout-search"), bedrock, { resuming: true });
+  assert.equal(resumed.resumedWithoutWeb, true, "a resumed Knockout was refused, so a run already paid for would deliver nothing");
+  assert.throws(() => researchDoor(p, bedrock, { resuming: true }), /own web search cannot run here/, "a resumed clearance is still refused: its grid is its answer");
 });
 
 test("an installation that names no service is refused every search by name, a Knockout's included, whatever key is set", () => {
   const KEY = { PERPLEXITY_API_KEY: "k" };
-  const refusal = "[preflight] CLEAROTRON_WEB_RESEARCH is not set, so this installation has chosen no web-research service, and no search runs without one";
+  // The owner's sentence for whoever administers the installation (his item 1375), then the setting by name for the log.
+  const refusal = "[preflight] Choose a web research service in Clearotron setup before starting a clearance. (CLEAROTRON_WEB_RESEARCH is not set; nothing has been searched or spent)";
   assert.equal(notChosenRefusal(), refusal);
   for (const product of ["knockout-search", "global-preliminary-search", "multi-country-focus-search", "full-country-search"]) {
     assert.throws(() => researchDoor(policyFor(product), KEY), { message: refusal }, `${product}: a key present chose nothing`);

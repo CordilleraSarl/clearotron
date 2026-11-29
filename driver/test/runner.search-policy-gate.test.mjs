@@ -39,6 +39,8 @@ for (const [k, v] of Object.entries({
   CLEAROTRON_WORK_DIR: root, CLEAROTRON_REPORTS_DIR: join(root, "pool"), CLEAROTRON_RECIPES_DIR: RECIPES,
   CLEAROTRON_MAX_RETRIES: "0", CLEAROTRON_RECOVERY_MAX: "0", MOCK_VERDICT: "CLEAR", MOCK_SKEPTIC: "no flags surfaced",
   CORSEARCH_SESSION_KEY: "test-offline",
+  // A configured box names its research key: no order is taken without it. The run's register lane is the offline one.
+  PERPLEXITY_API_KEY: "placeholder-not-a-key",
 })) pinEnv(process.env, k, v);
 delete process.env.CLEAROTRON_KNOCKOUT_MODE;   // deployment posture under test: everything OFF (the default)
 delete process.env.CLEAROTRON_RECIPES_MODE;
