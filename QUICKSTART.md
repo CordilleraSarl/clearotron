@@ -29,6 +29,11 @@ it from, and closing the window stops it.
 
 [INSTALL.md](INSTALL.md) §1 has the exact version floor and why it is one.
 
+## Trying the demo
+
+The demo needs Node.js 22.13 or newer and npm. You can check your Node version with `node --version`. If
+you need Node, [download it here](https://nodejs.org/en/download). Then run `npx clearotron demo`.
+
 ## Install
 
 ```bash

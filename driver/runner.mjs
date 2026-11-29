@@ -2599,7 +2599,8 @@ if (isEntrypoint(import.meta.url)) {
     const upgrade = applyWebResearchUpgrade({ env: process.env, workspaceRoot: config.workspaceRoot, how: howItRuns({ missing: [] }) });
     const line = upgradeLogLine(upgrade);
     if (line) console.error(line);
-    if (upgrade.state === "written" || upgrade.state === "partial") {
+    // Written, or carried in from a settings file the environment did not hold: either way the snapshot must say so.
+    if (upgrade.state === "written" || upgrade.state === "partial" || (upgrade.state === "chosen" && upgrade.from !== "environment")) {
       try { const { writeFlagSnapshot } = await import("./flag-snapshot.mjs"); await writeFlagSnapshot({ quiet: true, env: process.env }); }
       catch (e) { console.error(`[web-research] the flag snapshot was not refreshed: ${String(e?.message ?? e).slice(0, 160)}`); }
     }

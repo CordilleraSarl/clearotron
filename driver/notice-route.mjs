@@ -82,6 +82,21 @@ export function noticeRouteLine(route) {
   return { level: "ok", text: `Submitter notices use ${origin}. Operator notices use the courier, if configured.` };
 }
 
+/** Where setup sends a reader who has no route and may want one: the page that says how to name one. */
+export const NOTICE_ROUTE_HOW = "To name a receiver on this machine: docs/DELIVERY.md, \"A route of the install's own\".";
+
+/**
+ * Setup's closing line for the route, `{ set, text }`, in doctor's words. PURE. A route named but refused is not set,
+ * because nothing is sent through it; with no route at all, the line also says where naming one is described. Setup
+ * asks nothing about a route, so an install that keeps only its local receipts finishes setup as before (design,
+ * 2026-11-29).
+ */
+export function noticeRouteSummary(route) {
+  const { level, text } = noticeRouteLine(route);
+  if (!route?.configured) return { set: false, text: `${text} ${NOTICE_ROUTE_HOW}` };
+  return { set: level === "ok", text };
+}
+
 /**
  * Send one notice to the receiver. Never throws. Resolves one of:
  *   { outcome: "confirmed", status, sent }    the receiver answered 2xx: it holds the notice. `sent` is its downstream

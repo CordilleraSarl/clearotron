@@ -37,7 +37,7 @@ const callLog = join(root, "calls.jsonl");
 for (const [k, v] of Object.entries({
   CLEAROTRON_AI: "anthropic-agent", CLEAROTRON_CLAUDE_PATH: CLAUDE, CLEAROTRON_WORK_DIR: root, CLEAROTRON_REPORTS_DIR: join(root, "pool"),
   CLEAROTRON_MAX_RETRIES: "0", CLEAROTRON_RECOVERY_MAX: "0", MOCK_VERDICT: "CLEAR", MOCK_SKEPTIC: "no flags surfaced",
-  MOCK_CALL_LOG: callLog, CORSEARCH_SESSION_KEY: "test-offline",
+  MOCK_CALL_LOG: callLog, CORSEARCH_SESSION_KEY: "test-offline", PERPLEXITY_API_KEY: "placeholder-not-a-key",
 })) pinEnv(process.env, k, v);
 
 // ── THE CORPUS'S OWN REAL-CLIENT STAND-IN ──────────────────────────────────────

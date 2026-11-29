@@ -3280,8 +3280,8 @@
           "todos": 0
         },
         "a-web-page-gives-its-preview-picture-and-nothing-else.test.mjs": {
-          "tests": 9,
-          "asserts": 36,
+          "tests": 10,
+          "asserts": 40,
           "skips": 0,
           "todos": 0
         },
@@ -5272,8 +5272,8 @@
           "todos": 0
         },
         "every-web-name-the-list-counts-is-printed-with-its-address.test.mjs": {
-          "tests": 5,
-          "asserts": 29,
+          "tests": 6,
+          "asserts": 38,
           "skips": 0,
           "todos": 0
         },
@@ -5808,6 +5808,12 @@
         "methodology-witness.test.mjs": {
           "tests": 10,
           "asserts": 35,
+          "skips": 0,
+          "todos": 0
+        },
+        "missing-four-answers-ride-a-writer-repair-already-owed.test.mjs": {
+          "tests": 4,
+          "asserts": 27,
           "skips": 0,
           "todos": 0
         },
@@ -7407,6 +7413,12 @@
           "skips": 0,
           "todos": 0
         },
+        "setup-says-where-failure-notices-go.test.mjs": {
+          "tests": 4,
+          "asserts": 10,
+          "skips": 0,
+          "todos": 0
+        },
         "setup-speaks-the-readers-words.test.mjs": {
           "tests": 11,
           "asserts": 19,
@@ -8472,6 +8484,12 @@
         "the-knockout-tools-take-what-their-validator-takes.test.mjs": {
           "tests": 3,
           "asserts": 9,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-knockout-trail-names-the-service-that-searched.test.mjs": {
+          "tests": 3,
+          "asserts": 11,
           "skips": 0,
           "todos": 0
         },

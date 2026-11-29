@@ -4852,11 +4852,6 @@ try {
       }
     }
   }
-  // SETUP ESTABLISHES WHO RUNS THE WEB RESEARCH (design, 2026-11-29): no search runs without it. This step asks for the
-  // Perplexity key, so with the key in hand and no choice made, Perplexity is the choice. A choice already made stands,
-  // a value that names no service included: setup does not overwrite what an operator wrote.
-  if (!String(candidate[WEB_RESEARCH_SETTING] ?? "").trim() && present(candidate.PERPLEXITY_API_KEY))
-    candidate[WEB_RESEARCH_SETTING] = "perplexity";
 
   // 7 ── data-plane paths, explicit, never the code default
   say("\n  Where this install keeps its data");
@@ -5205,6 +5200,12 @@ try {
   const aiChosen = ENGINE_BINARIES[candidate.CLEAROTRON_AI]?.product ?? "";
   // "NOTHING HERE NEEDS RUNNING AGAIN" ONLY WITH AN AI AND A REGISTER CHOSEN. Without either, setup
   // has already told the reader to run it again (NO_AI_CHOSEN, and the warning under a missing register).
+  // WHERE FAILURE NOTICES GO, as the worker will read it: the environment over the file setup has just written, in the
+  // words doctor uses. Setup asks nothing about a route; it only says which one the install has (design, 2026-11-29).
+  const { noticeRoute, noticeRouteSummary } = await import(pathToFileURL(join(REPO, "driver", "notice-route.mjs")).href);
+  const written = readEnvFile(ENV_PATH);
+  const notices = noticeRouteSummary(noticeRoute(Object.fromEntries(["CLEAROTRON_NOTICE_URL", "CLEAROTRON_NOTICE_AUDIENCES", "CLEAROTRON_NOTICE_DEDUPE"]
+    .map((k) => [k, present(process.env[k]) ? process.env[k] : written[k]]).filter(([, v]) => present(v)))));
   say(`\n  ${style.bold("Setup finished.")}${aiChosen && registerSelected ? " Nothing here needs running again." : ""}\n`);
   say("  What this install has now:");
   for (const line of [
@@ -5217,6 +5218,7 @@ try {
     stateLine("data directory", candidate.CLEAROTRON_REPORTS_DIR, "unset"),
     stateLine("configuration store", candidate.CLEAROTRON_CUSTOMERS_DIR, "the bundled demo roster"),
     stateLine("notification links", candidate.CLEAROTRON_REPORTS_URL, "notifications carry no link into the report"),
+    `${notices.set ? "set" : "not set"} — failure notices: ${notices.text}`,
     stateLine("client connector", candidate.CLEAROTRON_CLIENT_MCP_URL, "local install; the Connect your AI page shows its empty state"),
   ]) say(`    ${line}`);
 
