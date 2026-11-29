@@ -206,6 +206,9 @@ export const WORKBOOK = Object.freeze({
 /** The Knockout's audit workbook: its sheets' own words. A value a cell carries arrives formatted. */
 export const KNOCKOUT_WORKBOOK = Object.freeze({
   noResults: 'No results found',
+  // The web-research service that searched a trail row, as its Source / context cell names it (design, 2026-11-29, 1521;
+  // awaiting the owner's word). A service id with no entry, such as a test's, prints as the run wrote it.
+  searchService: Object.freeze({ perplexity: 'Perplexity', 'own:claude': "Claude's own web search", 'own:codex': "Codex's own web search" }),
   inUseAs: (use) => ` — in use as ${use}`,
   callOk: (bytes) => `ok — ${bytes} bytes`,
   failed: (reason) => `FAILED — ${reason}`,

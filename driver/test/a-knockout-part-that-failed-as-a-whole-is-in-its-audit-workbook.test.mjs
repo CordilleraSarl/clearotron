@@ -126,7 +126,7 @@ test("a web search whose trail entry was never written says its record was not k
   const row = trail.find((r) => r["Result summary"] === RULED_WORDS.recordNotKept);
   assert.ok(row, `no row for the search whose record was not kept: ${JSON.stringify(trail)}`);
   assert.deepEqual([row["Mark"], row["Search term"]], ["LANTERNWICK", "—"]);
-  assert.match(row["Source / context"], /^perplexity \(.+\)$/);
+  assert.match(row["Source / context"], /^Perplexity \(.+\)$/);
 });
 
 test("THE CONTROL: a knockout whose steps all ran builds the workbook it built before", async () => {
