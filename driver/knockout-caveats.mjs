@@ -3,7 +3,9 @@
 // knockout-caveats.mjs — the sentences a knockout's engine appends itself, and how to tell them from the rater's.
 import { CAPABILITY_SKIPPED_NOTE } from "./search-policy.mjs";
 
-export const SURVIVOR_BOUNDARY_RE = /not knocked out at this screen's depth/i;
+// Both wordings the engine has written: today's scope note, for whichever product it names (design, 1384), and the
+// sentence before it, which records already written still carry. A record holding either is not given a second one.
+export const SURVIVOR_BOUNDARY_RE = /screens for obvious conflicts\. A name that passes this screen proceeds to fuller clearance\.|not knocked out at this screen's depth/i;
 
 /**
  * Is this caveat the ENGINE'S OWN WORDS rather than the rater's?

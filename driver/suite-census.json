@@ -1095,6 +1095,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-frame-that-says-a-stated-fact-was-not-given-is-recorded-with-its-source.test.mjs": {
+          "tests": 4,
+          "asserts": 26,
+          "skips": 0,
+          "todos": 0
+        },
         "a-framework-method-rates-through-its-table.test.mjs": {
           "tests": 5,
           "asserts": 28,
@@ -8475,6 +8481,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-knockout-scope-note-is-design-s-three-sentences.test.mjs": {
+          "tests": 3,
+          "asserts": 10,
+          "skips": 0,
+          "todos": 0
+        },
         "the-knockout-searches-every-spelling-on-every-place.test.mjs": {
           "tests": 13,
           "asserts": 91,
@@ -8604,6 +8616,12 @@
         "the-overview-is-read-for-a-citation-of-a-finding-no-longer-in-the-report.test.mjs": {
           "tests": 7,
           "asserts": 28,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-overview-tool-invites-no-methodology-note.test.mjs": {
+          "tests": 1,
+          "asserts": 5,
           "skips": 0,
           "todos": 0
         },
@@ -9317,7 +9335,7 @@
         },
         "the-summary-carries-structure.test.mjs": {
           "tests": 14,
-          "asserts": 41,
+          "asserts": 42,
           "skips": 0,
           "todos": 0
         },
