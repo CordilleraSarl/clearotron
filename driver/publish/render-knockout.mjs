@@ -70,7 +70,7 @@ import OFFERED from '../../shared/offered-territories.json' with { type: 'json' 
 import { normalizeTerritory } from '../../providers/_shared/territory-codes.mjs';   // a territory as written → its code
 import { KNOCKOUT_PAGE as K } from './strings.mjs';
 import { knockoutLeftOpenOf } from './knockout-left-open.mjs';   // a name's Left open rows, one projection for every reader
-import { recordEntryHtml, logoFigureHtml } from './register-record-html.mjs';   // a record entry and a logo, drawn once for both report pages
+import { recordEntryHtml, logoFigureHtml, webFigureHtml } from './register-record-html.mjs';   // a record entry and a logo, drawn once for both report pages
 import { RECORD_LABELS } from './register-record.mjs';
 import { REC, ownerDisplayName, normalizeRecordUri } from '../registry-fidelity.mjs';
 
@@ -709,10 +709,9 @@ function evidenceCell(u, { filings = null, provider = null } = {}) {
 function findingWebFrame(v, markIndex, webPictures = new Map()) {
   const p = (webPictures.get(koCardId(markIndex, v.ordinal)) ?? [])[0];
   if (!p) return '';
-  const href = isHttpUrl(p.page) ? escAttr(p.page) : null;
-  const img = `<img src="${escAttr(p.src)}" alt="${escAttr(K.pictures.webAlt(v.name ?? '', p.site ?? '', p.fetchedOn ?? ''))}">`;
-  return `<div class="pic-line"><div class="pic-set"><div class="pic-head"><span class="pic-lab">${esc(K.pictures.onTheWeb)}</span></div><div class="rr-logos rr-band"><figure class="rr-lg">${
-    href ? `<a href="${href}" target="_blank" rel="noopener noreferrer">${img}</a>` : img}<figcaption>${esc(p.site ?? '')}</figcaption></figure></div></div></div>`;
+  const figure = webFigureHtml({ src: p.src, href: isHttpUrl(p.page) ? escAttr(p.page) : null, site: p.site ?? '',
+    alt: K.pictures.webAlt(v.name ?? '', p.site ?? '', p.fetchedOn ?? '') });
+  return `<div class="pic-line"><div class="pic-set"><div class="pic-head"><span class="pic-lab">${esc(K.pictures.onTheWeb)}</span></div><div class="rr-logos rr-band">${figure}</div></div></div>`;
 }
 
 function findingBlock(v, framework, markIndex, method = null, cite = {}, webPictures = new Map()) {
