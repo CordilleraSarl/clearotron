@@ -4840,11 +4840,6 @@ try {
       }
     }
   }
-  // SETUP ESTABLISHES WHO RUNS THE WEB RESEARCH (design, 2026-11-29): no search runs without it. This step asks for the
-  // Perplexity key, so with the key in hand and no choice made, Perplexity is the choice. A choice already made stands,
-  // a value that names no service included: setup does not overwrite what an operator wrote.
-  if (!String(candidate[WEB_RESEARCH_SETTING] ?? "").trim() && present(candidate.PERPLEXITY_API_KEY))
-    candidate[WEB_RESEARCH_SETTING] = "perplexity";
 
   // 7 ── data-plane paths, explicit, never the code default
   say("\n  Where this install keeps its data");
