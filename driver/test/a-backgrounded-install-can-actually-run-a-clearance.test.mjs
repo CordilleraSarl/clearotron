@@ -75,7 +75,7 @@ const SUPERVISOR = {
   ...AS_FOUND,
   CLEAROTRON_DATABASE: "signa", SIGNA_API_KEY: "k",
   CLEAROTRON_AI: "anthropic-agent", CLEAROTRON_CLAUDE_PATH: "/usr/local/bin/claude",
-  CLEAROTRON_AI_BILLING: "subscription", PERPLEXITY_API_KEY: "p",
+  CLEAROTRON_AI_BILLING: "subscription", PERPLEXITY_API_KEY: "p", CLEAROTRON_WEB_RESEARCH: "perplexity",
 };
 
 /** What `bin/start.mjs` does to build the unit environment, in the same order. */
@@ -154,7 +154,7 @@ test("composing from the supervisor's own configuration is what makes that box w
   // because AS_FOUND would have had to be complete already — which is the defect, inverted.
   const carried = Object.keys(composed).filter((k) => !(k in AS_FOUND));
   nonEmpty(carried, "the composer added nothing — this arm would pass over a no-op");
-  for (const n of [REGISTER_ENV, "SIGNA_API_KEY", "CLEAROTRON_AI", "CLEAROTRON_CLAUDE_PATH", RESEARCH_ENV])
+  for (const n of [REGISTER_ENV, "SIGNA_API_KEY", "CLEAROTRON_AI", "CLEAROTRON_CLAUDE_PATH", RESEARCH_ENV, "CLEAROTRON_WEB_RESEARCH"])
     assert.ok(carried.includes(n), `${n} did not travel into the unit environment`);
 });
 
@@ -169,18 +169,28 @@ test("the credential set is DERIVED from the chosen register, never a list in th
   for (const k of spec.credentials) assert.ok(free.includes(k), `${k} is required by free-tier and does not travel`);
 });
 
-test("a value that NARROWS the product never refuses a start — a Knockout box still starts", () => {
-  const knockoutOnly = compose(AS_FOUND, SUPERVISOR);
-  delete knockoutOnly[RESEARCH_ENV];
-  const miss = missingRequirements(knockoutOnly, T);
-  // THE PRODUCT DECISION, PINNED. Without the research key the three clearance searches refuse at
-  // preflight — honestly, before anything is spent — and a Knockout search runs and discloses the half
-  // it skipped. Refusing to start would take a box that can serve a real product and make it serve none.
-  assert.deepEqual(miss.blocking.map((r) => r.name), [], "a narrowing value blocked the start");
-  assert.ok(miss.narrowing.some((r) => r.name === RESEARCH_ENV), "the operator is not told the research key is missing");
-  const row = runRequirements(knockoutOnly, T).find((r) => r.name === RESEARCH_ENV);
-  assert.equal(row.blocking, false);
-  assert.match(row.why, /Knockout/, "the reason must say which product still works, or it reads as a dead install");
+test("the research key and the web-research choice refuse orders, never a start — a box without them still starts", () => {
+  const noKey = compose(AS_FOUND, SUPERVISOR);
+  delete noKey[RESEARCH_ENV];
+  const miss = missingRequirements(noKey, T);
+  // THE PRODUCT DECISION, PINNED (design, 2026-11-29). No search runs without its web research, a Knockout's included:
+  // with Perplexity chosen and no key, every order is refused before anything is spent. A start is never refused for
+  // it, because starting is how an installation gets to setup and sets the key.
+  assert.deepEqual(miss.atStart.map((r) => r.name), [], "a missing research key refused the start");
+  assert.ok(miss.atOrder.some((r) => r.name === RESEARCH_ENV), "an install with Perplexity chosen and no key is not refused its orders");
+  const row = runRequirements(noKey, T).find((r) => r.name === RESEARCH_ENV);
+  assert.equal(row.blocking, true);
+  assert.match(row.why, /a Knockout's included/, "the reason must say the Knockout is refused too, or it reads as the old rule");
+  // Under own search the key is not read, and it refuses nothing.
+  const own = runRequirements({ ...noKey, CLEAROTRON_WEB_RESEARCH: "own" }, T).find((r) => r.name === RESEARCH_ENV);
+  assert.equal(own.blocking, false);
+  // WHO RUNS THE WEB RESEARCH: no search runs without it, so every order is refused until it is set. It is still never
+  // a reason to refuse a start, which is how an installation gets it set.
+  delete noKey.CLEAROTRON_WEB_RESEARCH;
+  const unchosen = missingRequirements(noKey, T);
+  assert.deepEqual(unchosen.atStart.map((r) => r.name), [], "no web-research choice refused the start");
+  assert.ok(unchosen.atOrder.some((r) => r.name === "CLEAROTRON_WEB_RESEARCH"), "an install with no web-research choice is not refused its orders");
+  assert.match(unchosen.atOrder.find((r) => r.name === "CLEAROTRON_WEB_RESEARCH").why, /every search is refused/);
 });
 
 test("the billing row names only the ways the configured engine can be paid for, and never refuses a start", () => {

@@ -303,6 +303,7 @@ export function knockoutReportDocument(d, { runId, codename = null, customerKey 
     },
     reviewer: {
       sweepReceipts: d.sweepReceipts ?? [],
+      researchService: orNull(d.researchService),
       qcFlags: d.qcFlags ?? [],
       machineChecksFailed: orNull(d.machineChecksFailed),
       lookupsNotRun: d.lookupsNotRun ?? [],
@@ -350,5 +351,6 @@ export function knockoutWorkbookOf(doc) {
       machineChecks: reviewer.machineChecksFailed, aboutThisRequest: scope.scopeUnreadable ? { reason: NOT_COMPLETED } : null,
       droppedLinks: reviewer.recordLinksDropped, recordsNotKept: reviewer.recordsNotKept, openPoints: reviewer.openPoints,
     },
+    researchService: reviewer.researchService ?? null,
   };
 }

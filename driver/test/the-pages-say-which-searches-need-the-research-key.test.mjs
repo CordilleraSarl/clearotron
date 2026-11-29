@@ -30,36 +30,22 @@ function refusedWithoutTheKey(product) {
 }
 
 const needs = ORDERABLE_PRODUCTS.filter(refusedWithoutTheKey);
-const runsWithout = ORDERABLE_PRODUCTS.filter((p) => !refusedWithoutTheKey(p));
 
-test("the run door refuses some searches without the research key and lets at least one through", () => {
-  // A FLOOR ON BOTH SIDES. A preflight that refused everything, or nothing, would make the page arms
-  // below assert a sentence about an exception that no longer exists.
-  assert.ok(needs.length >= 1, "no search needs the research key, so the pages have nothing to say");
-  assert.ok(runsWithout.length >= 1, "every search needs the research key, so no page may name an exception");
+// NO SEARCH RUNS WITHOUT ITS WEB RESEARCH, a Knockout search included (design, 2026-11-29). Where Perplexity runs it,
+// every search needs its key; the AI program's own web search needs none. The pages used to say a Knockout ran without
+// the key and disclosed the half it skipped; none may say so now.
+test("the run door refuses every search without the research key where Perplexity runs the research", () => {
+  assert.deepEqual(needs, [...ORDERABLE_PRODUCTS], "a search is let through without the research key");
   assert.equal(RESEARCH_PROVIDERS.perplexity.credEnv, "PERPLEXITY_API_KEY", "the research key is not the one the pages name");
 });
 
-test("every page that names the research key says how many searches need it and which one runs without it", () => {
-  const count = `the ${spell(needs.length)} clearance searches`;
+test("every page that names the research key says every search needs web research, and none names an exception", () => {
   for (const page of PAGES) {
     const text = flat(page);
     assert.ok(text.includes("PERPLEXITY_API_KEY") || /Perplexity/.test(text), `${page} no longer names the research key`);
-    assert.ok(text.toLowerCase().includes(count), `${page} does not say "${count}" need the research key`);
-    for (const p of runsWithout) {
-      if (page === "providers/README.md") continue;   // its table says it in the "Without it" column, below
-      assert.match(text, new RegExp(`${productName(p)} runs without it`, "i"), `${page} does not say a ${productName(p)} runs without the research key`);
-    }
+    assert.match(text, /every search/i, `${page} does not say every search needs web research`);
+    assert.match(text, /own web search/i, `${page} does not name the AI program's own web search as the other service`);
+    assert.doesNotMatch(text, /runs without it|three clearance searches/i, `${page} still says a search runs without the research key`);
+    assert.doesNotMatch(text, /open-web half did not run|discloses the half it skipped/i, `${page} still says a Knockout skips its web half`);
   }
-});
-
-test("no page says the research key is needed by every search", () => {
-  for (const page of PAGES) {
-    const text = flat(page);
-    assert.doesNotMatch(text, /REQUIRED for all (?:four|\d+) products/i, `${page} says every search needs the research key`);
-    assert.doesNotMatch(text, /on \*\*every\*\* product/, `${page} says every search needs the research key`);
-  }
-  const row = readFileSync(join(ROOT, "providers", "README.md"), "utf8").split("\n").find((l) => l.startsWith("| `perplexity` |"));
-  assert.ok(row, "providers/README.md has no row for the research key");
-  for (const p of runsWithout) assert.match(row, new RegExp(productName(p), "i"), `the research key's row does not say what a ${productName(p)} does without it`);
 });

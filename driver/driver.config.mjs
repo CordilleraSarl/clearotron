@@ -19,6 +19,7 @@ import { envFileRead } from "../shared/env-local.mjs";   // — WHICH file to se
 import { numericSetting, resolveNumericSetting } from "./numeric-setting.mjs"; import { STUDIO_SEGMENTS, STUDIO_SEGMENT_RE, studioSegmentFor } from "../shared/pre-rename-spellings.mjs"; export { STUDIO_SEGMENTS, STUDIO_SEGMENT_RE, studioSegmentFor };   // the studio segment an install keeps its runs under   // — a number, or a refusal that names the variable; never NaN
 import { byRegister, registerLadder } from "../providers/registers.mjs";   // every register provider, named once
 import { readJson } from "./run-record.mjs";
+import { WEB_RESEARCH_SERVICES, WEB_RESEARCH_SETTING } from "./web-research-names.mjs";   // the services' names only: no tool server is handed the setting itself
 import { program as anthropicAgentProgram } from "./engine/anthropic-agent-program.mjs";   // each engine's program row, kept beside its adapter
 import { program as openaiAgentProgram } from "./engine/openai-agent-program.mjs";
 
@@ -1219,23 +1220,44 @@ export function preflightCredentials(env = process.env) {
  * knockout exemption from the same lookup), and passing the row keeps this file from importing the
  * product registry.
  *
- * @returns `{ checked: false }` when the product carries no common-law grid — a statement that the door
- *          did not apply, never a pass. An absence is a finding, so it is said rather than implied.
+ * THE SERVICE IT CHECKS is the one handed in (`service`, Perplexity when none is): the run door resolves it from the
+ * run's record or the installation's setting (web-research.mjs, researchDoor), which this file does not read, since
+ * every tool server imports it. Under the AI program's own search no key is owed, and `own` is what
+ * webResearchCapability found: that this installation's engine and route carry a web search. No search is placed.
+ *
+ * EVERY PRODUCT THAT SEARCHES THE WEB IS CHECKED, A KNOCKOUT INCLUDED: no search runs without its web research (owner,
+ * 2026-11-27; design, 2026-11-29). A Knockout used to run its register half without a key, or on a route with no web
+ * search of its own, and disclose the half it skipped; a new order is now refused here instead, before anything is spent.
+ * `webSearched` is search-policy.mjs's `hasWebResearch`, restated because this file imports no product registry; a
+ * test holds the two equal for every product.
+ *
+ * @returns `{ checked: false }` when the product searches no web at all — a statement that the door did not apply,
+ *          never a pass. An absence is a finding, so it is said rather than implied.
  */
-export function preflightResearchCredential(policy, env = process.env) {
-  if (policy?.components?.commonLawGrid !== true)
-    return { checked: false, component: "commonLawGrid", credEnv: null, missing: [] };
+const webSearched = (policy) => policy?.pipeline === "knockout" || policy?.components?.commonLawGrid === true;
+export function preflightResearchCredential(policy, env = process.env, { service = "perplexity", own = null } = {}) {
+  if (!webSearched(policy))
+    return { checked: false, component: "webResearch", credEnv: null, missing: [] };
+  if (!WEB_RESEARCH_SERVICES.includes(service))
+    throw new Error(`[preflight] "${service}" is not a web-research service (${WEB_RESEARCH_SERVICES.join(", ")})`);
+  if (service === "own") {
+    const can = own ?? { ok: false, why: "nothing checked whether this installation can run it" };
+    if (!can.ok)
+      throw new Error(`[preflight] the AI program's own web search cannot run here for the web research `
+        + `on product "${policy.product}": ${can.why}. Set ${WEB_RESEARCH_SETTING}=perplexity with a Perplexity key, `
+        + "or run on an engine and billing route that carries its own web search. Nothing has been searched or spent");
+    return { checked: true, component: "webResearch", service: "own", credEnv: null, missing: [] };
+  }
   const research = RESEARCH_PROVIDERS.perplexity;
   const missing = missingCredentials(research, env);
   if (missing.length) {
-    throw new Error(`[preflight] missing ${missing.join(" + ")} for the common-law / marketplace sweep `
-      + `on product "${policy.product}" — every clearance searches the unregistered-use half and it `
-      + `cannot be switched off, so this run would spend on its register stages and then fail at the `
-      + `grid with no answer for that half; set ${missing.length > 1 ? "them" : "it"} in ~/.env / the `
-      + "systemd EnvironmentFile and reload before running (a Knockout search needs no research "
-      + "credential — it discloses the half it skipped instead)");
+    throw new Error(`[preflight] missing ${missing.join(" + ")} for the web research `
+      + `on product "${policy.product}" — every search, a Knockout's included, searches the open web and it `
+      + `cannot be switched off, so this run would spend on its register stages and then have no answer for `
+      + `that half; set ${missing.length > 1 ? "them" : "it"} in ~/.env / the `
+      + "systemd EnvironmentFile and reload before running. Nothing has been searched or spent");
   }
-  return { checked: true, component: "commonLawGrid", credEnv: research.credEnv, missing: [] };
+  return { checked: true, component: "webResearch", service: "perplexity", credEnv: research.credEnv, missing: [] };
 }
 
 // ── The engine binary exists and can be executed — checked the same way, at the same door ────────────

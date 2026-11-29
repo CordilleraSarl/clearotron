@@ -254,8 +254,13 @@ test("the client-facing notes carry no switch name, and no longer promise a swit
   // counts calls to the trigger seam.
   // D6 — `register-coverage` is deleted too. Neither coverage cause refuses;
   // what is left refusing is a capability gap (`register-cannot-count`) and an unbuilt component.
+  // And no search runs without its web research (design, 2026-11-29): an installation that names no service, or names
+  // one that does not exist, is refused every product in the owner's sentence for whoever placed the order (his item
+  // 1375). A chosen service whose route cannot run has no cause here: the order check refuses it, in its own words.
   assert.deepEqual(Object.keys(UNAVAILABLE_NOTE).sort(),
-    ["register-cannot-count", "unbuilt"]);
+    ["register-cannot-count", "unbuilt", "web-research-invalid", "web-research-not-chosen"]);
+  for (const cause of ["web-research-invalid", "web-research-not-chosen"])
+    assert.equal(UNAVAILABLE_NOTE[cause], "This installation needs a web research service before the clearance can start. Contact your administrator.", cause);
   // The second cause exists because "unbuilt" was answering two different questions. A deployment whose
   // register cannot COUNT was told "Not part of the current release" — so the reader waits for a version
   // that will never fix it, when the fix is a different register. Its sentence must name no vendor
