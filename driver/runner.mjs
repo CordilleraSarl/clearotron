@@ -31,7 +31,8 @@ import { crossBuildResumeRefusal } from "./one-build-per-run.mjs";   // a run is
 import { isLiveQueueMarker, PROSE_PARTS, CLAIM_SIDECAR_SUFFIXES, TERMINAL_QUEUE_SUFFIXES, withFoldedGoods } from "./queue-markers.mjs";
 import { matterLedgerPath, DEFAULT_CLIENT_DAILY_RUNS, ledgerSearches } from "./usage-ledger.mjs";
 import { admittedSearches, oneLeftRefusal } from "./urgent-count.mjs";   // what an order counts against its allowance, decided at claim   // ONE ledger-path calculation, shared with the portal pre-check
-import { orderTimeRefusal, START_ENV_FILE_FLAG } from "./run-requirements.mjs";   // one authority for what a run needs, and when it is asked for
+import { orderTimeRefusal, START_ENV_FILE_FLAG } from "./run-requirements.mjs";
+import { applyWebResearchUpgrade, upgradeLogLine } from "./web-research-upgrade.mjs";   // the web-research setting an upgraded installation is given once, before the first order   // one authority for what a run needs, and when it is asked for
 import { runTables } from "./order-tables.mjs";   // the tables the portal's order door reads too, so the two cannot disagree
 import { howItRuns } from "./how-it-runs.mjs";   // how this runner runs, for the remedy its refusal names
 import { fileURLToPath } from "node:url";
@@ -2589,6 +2590,20 @@ if (isEntrypoint(import.meta.url)) {
   // 2026-11-27): the file leaves the engine, and an upgrade must not hand on the words it would no longer write.
   plainOlderOutboxPackets();
   markRouteSeen();   // before the drain, so a failure in it is owed its notice
+  // AN INSTALLATION UPGRADED FROM BEFORE THE WEB-RESEARCH SETTING is given it here, once, before this worker claims an
+  // order (design, 2026-11-29): a packaged deploy restarts the units and never runs `clearotron start`, which is the
+  // other place it is given. A choice in the environment or in either settings file stands. Written, the flag snapshot
+  // is refreshed at once, so a screen reading it agrees before the first order rather than after the first drain.
+  // Never fatal: a write that fails is logged, and the run door then refuses as for an installation that chose none.
+  try {
+    const upgrade = applyWebResearchUpgrade({ env: process.env, workspaceRoot: config.workspaceRoot, how: howItRuns({ missing: [] }) });
+    const line = upgradeLogLine(upgrade);
+    if (line) console.error(line);
+    if (upgrade.state === "written" || upgrade.state === "partial") {
+      try { const { writeFlagSnapshot } = await import("./flag-snapshot.mjs"); await writeFlagSnapshot({ quiet: true, env: process.env }); }
+      catch (e) { console.error(`[web-research] the flag snapshot was not refreshed: ${String(e?.message ?? e).slice(0, 160)}`); }
+    }
+  } catch (e) { console.error(`[web-research] the one-time upgrade could not run: ${String(e?.message ?? e).slice(0, 200)}`); }
   await main({ once: !watching });
   // A single drain ends with one notice pass, idle or not: the systemd timer is this deployment's only clock, and a
   // notice must not wait for an order to arrive. Nothing at all on an install with no route.

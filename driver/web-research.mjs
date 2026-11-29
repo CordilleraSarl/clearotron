@@ -24,76 +24,45 @@
 //
 // IT IS NEVER A TOOL SERVER'S IMPORT: it reads the setting and the billing rules (engine/auth.mjs), which no tool server is
 // handed. The names alone live in web-research-names.mjs, for the modules tool servers do import.
-import { resolveAuthMode } from "./engine/auth.mjs";
-
-import { installWebResearch } from "./web-research-install.mjs";
-import { OWN_SEARCH_STILL_PERPLEXITY, PERPLEXITY_KEY, WEB_RESEARCH_BEFORE_THE_SETTING, WEB_RESEARCH_SERVICES, WEB_RESEARCH_SETTING } from "./web-research-names.mjs";
+import { installWebResearch, webResearchCapability, OWN_SEARCH_CODEX_MEASURED } from "./web-research-install.mjs";
+import { OWN_SEARCH_STILL_PERPLEXITY, PERPLEXITY_KEY, WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_BEFORE_THE_SETTING, WEB_RESEARCH_SERVICES, WEB_RESEARCH_SETTING } from "./web-research-names.mjs";
 import { preflightResearchCredential } from "./driver.config.mjs";
-export { installWebResearch, OWN_SEARCH_STILL_PERPLEXITY, PERPLEXITY_KEY, WEB_RESEARCH_BEFORE_THE_SETTING, WEB_RESEARCH_SERVICES, WEB_RESEARCH_SETTING };
-
-const ENGINE_SEARCH = Object.freeze({ "anthropic-agent": "Claude", "openai-agent": "Codex" });
-
-const DEFAULT_ENGINE = "anthropic-agent";
-
-
-/**
- * Whether this installation can run `service`'s web research: `{ ok, service, missing, why }`. `missing` names the
- * settings a reader can add, never a value; `why` says in a phrase what stands in the way. It places no search and
- * calls no service: a credential that is set but refused is the service's own door's to find. `stillPerplexity` is the
- * parts own search still sends to Perplexity for the product asking, which then need its key; a Knockout asks with none,
- * since its owner lookups are asked of the program itself. PURE.
- *
- * Own search follows the engine's route, from the vendors' documentation read on 2026-11-25:
- *   · Claude on a subscription or an API key carries its web search;
- *   · Claude through Amazon Bedrock has none;
- *   · on Google Vertex it is off unless the organisation switched it on, and on Microsoft Foundry and a gateway it is
- *     not documented here, so on those three it is not proved and not offered;
- *   · Codex on a subscription or an API key carries its web search, and the product has no cloud route for Codex.
- */
-export function webResearchCapability({ service, engine = null, env = process.env, stillPerplexity = OWN_SEARCH_STILL_PERPLEXITY } = {}) {
-  if (!WEB_RESEARCH_SERVICES.includes(service))
-    return { ok: false, service: service ?? null, missing: [WEB_RESEARCH_SETTING], why: `${WEB_RESEARCH_SETTING} names no service (one of: ${WEB_RESEARCH_SERVICES.join(", ")})` };
-  if (service === "perplexity") {
-    const set = String(env?.[PERPLEXITY_KEY] ?? "").trim() !== "";
-    return set ? { ok: true, service, missing: [], why: null } : { ok: false, service, missing: [PERPLEXITY_KEY], why: `${PERPLEXITY_KEY} is not set` };
-  }
-  const name = String(engine ?? env?.CLEAROTRON_AI ?? DEFAULT_ENGINE).trim().toLowerCase() || DEFAULT_ENGINE;
-  if (!Object.hasOwn(ENGINE_SEARCH, name))
-    return { ok: false, service, missing: [], why: `the ${name} engine has no web search of its own that this product reads` };
-  let auth;
-  try { auth = resolveAuthMode({ engineName: name, env }); }
-  catch (e) { return { ok: false, service, missing: [], why: `the engine's billing setting is refused: ${String(e?.message ?? e).slice(0, 200)}` }; }
-  if (auth.mode === "cloud") {
-    const why = auth.cloud === "bedrock" ? "Claude through Amazon Bedrock has no web search of its own"
-      : `Claude's own web search is not proved through ${auth.cloud === "gateway" ? "a gateway" : auth.cloud === "vertex" ? "Google Vertex" : "Microsoft Foundry"}`;
-    return { ok: false, service, missing: [], why, cloud: auth.cloud };
-  }
-  if (stillPerplexity.length && String(env?.[PERPLEXITY_KEY] ?? "").trim() === "")
-    return { ok: false, service, missing: [PERPLEXITY_KEY], search: ENGINE_SEARCH[name], billing: auth.mode,
-      why: `${PERPLEXITY_KEY} is not set, and own search still sends its ${stillPerplexity.join(" and ")} to Perplexity` };
-  return { ok: true, service, missing: [], why: null, search: ENGINE_SEARCH[name], billing: auth.mode, stillPerplexity: [...stillPerplexity] };
-}
+import { withWebResearchFromFiles } from "./web-research-files.mjs";   // the setting as this process's settings files hold it, for a process started before the worker wrote it
+export { withWebResearchFromFiles };
+export { installWebResearch, webResearchCapability, OWN_SEARCH_CODEX_MEASURED, OWN_SEARCH_STILL_PERPLEXITY, PERPLEXITY_KEY, WEB_RESEARCH_BEFORE_THE_SETTING, WEB_RESEARCH_SERVICES, WEB_RESEARCH_SETTING };
 
 /**
  * THE RUN DOOR FOR WEB RESEARCH: the run's service (`service`, a resumed run's recorded one) or, where `service` is not
  * given, the installation's, checked on the engine the run uses. Throws, as the configuration's door does, before
  * anything is spent. A setting that names no service is refused by name, never read as either service, and an
- * installation that names none is refused for every product. IMPURE only through `env`.
+ * installation that names none is refused for every product.
+ *
+ * A NEW ORDER WHOSE CHOSEN ROUTE CANNOT RUN IS REFUSED, a Knockout's included (design, 2026-11-29). A RESUMED Knockout
+ * is not a new order: it keeps what it always did, its register half and the web half it discloses as skipped
+ * (pipeline-knockout.mjs), so a run already paid for still delivers. `engineVersion` is the engine program's version as
+ * the program door read it, for own search's Codex check. IMPURE only through `env`.
  */
-export function researchDoor(policy, env = process.env, { service, engine = null } = {}) {
+export function researchDoor(policy, env = process.env, { service, engine = null, resuming = false, engineVersion = null } = {}) {
   const install = service === undefined ? installWebResearch(env) : { service };
+  // The value is never quoted: a mistyped line may hold anything, a pasted key included, and this goes to the log.
   if (install.invalid)
-    throw new Error(`[preflight] ${WEB_RESEARCH_SETTING}=${install.invalid} names no web-research service on product "${policy?.product}" `
+    throw new Error(`[preflight] ${WEB_RESEARCH_SETTING} names no web-research service on product "${policy?.product}" `
       + `— one of: own (the AI program's own web search) or perplexity; refusing rather than guess which one searches`);
   if (!install.service) throw new Error(notChosenRefusal());
-  return preflightResearchCredential(policy, env, { service: install.service,
-    own: install.service === "own" ? webResearchCapability({ service: "own", engine, env }) : null });
+  try {
+    return preflightResearchCredential(policy, env, { service: install.service,
+      own: install.service === "own" ? webResearchCapability({ service: "own", engine, env, engineVersion }) : null });
+  } catch (e) {
+    if (resuming && policy?.pipeline === "knockout")
+      return { checked: true, component: "webResearch", service: install.service, resumedWithoutWeb: true, why: String(e?.message ?? e) };
+    throw e;
+  }
 }
 
 /**
- * The door's words for an installation that has chosen no web-research service. Operator text, naming the setting:
- * the reader-facing words await design's and the owner's approval, and land in place of these. PURE.
+ * The door's words for an installation that has chosen no web-research service: the owner's sentence for whoever
+ * administers it (his item 1375), then, for the operator's log, the setting by name. PURE.
  */
 export function notChosenRefusal() {
-  return `[preflight] ${WEB_RESEARCH_SETTING} is not set, so this installation has chosen no web-research service, and no search runs without one`;
+  return `[preflight] ${WEB_RESEARCH_ADMIN_SENTENCE} (${WEB_RESEARCH_SETTING} is not set; nothing has been searched or spent)`;
 }

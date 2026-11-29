@@ -74,7 +74,7 @@ export async function openRun({ job, opts }) {
   const runResearch = recorded.state === "recorded" ? (Object.hasOwn(recorded, "research") ? recorded.research : WEB_RESEARCH_BEFORE_THE_SETTING)
     : resuming ? WEB_RESEARCH_BEFORE_THE_SETTING : machineResearch.service;
   if (!runResearch && recorded.state !== "recorded" && !resuming && machineResearch.invalid)
-    throw new Error(`${WEB_RESEARCH_SETTING}=${machineResearch.invalid} names no web-research service — one of: own (the AI program's own web search) or perplexity; refusing rather than guess which one searches`);
+    throw new Error(`${WEB_RESEARCH_SETTING} names no web-research service — one of: own (the AI program's own web search) or perplexity; refusing rather than guess which one searches`);
   // A recorded engine whose program or sign-in this machine lacks parks the run too; a run with no record meets the
   // doors as before. Only a refusal is caught: a door that passes, or fails open on weather, runs on unchanged.
   const parksIfRecorded = (kind) => (e) => { throw recorded.state === "recorded" ? park({ kind, recorded: recorded.engine, detail: e?.message ?? e }, e?.engineSaid ?? null) : e; };
@@ -82,7 +82,8 @@ export async function openRun({ job, opts }) {
   // Every lane spawns the engine: a knockout does, and so does a run with an injected recordFetcher. So
   // unlike the credential check below this one has no exemption, because there is no shape of run that
   // can proceed without it. It reads the filesystem and never spawns (driver.config.preflightEngineBinary).
-  try { preflightEngineBinary(engineEnv); } catch (e) { parksIfRecorded("engine-program")(e); }
+  let engineProgram = null;
+  try { engineProgram = preflightEngineBinary(engineEnv); } catch (e) { parksIfRecorded("engine-program")(e); }
   // — there is somewhere to write, checked the same way, at the same door and for the same reason.
   // UNCONDITIONAL like the binary check above and unlike the credential check below: every lane writes a
   // run directory, so there is no shape of run that is exempt. A full disk fails as "artifact absent" at
@@ -140,11 +141,9 @@ export async function openRun({ job, opts }) {
       throw park({ kind: "register", recorded: recorded.register, machine: REGISTER_PROVIDER ?? null, detail: e?.message ?? e });
     }
   }
-  // -6 — and the RESEARCH credential, for the products that cannot deliver their answer without it.
-  //
-  // NOT gated on `koSelector`, and that is not an oversight: the predicate inside is
-  // `components.commonLawGrid === true`, which no knockout row carries, so a second knockout test here
-  // would say the discriminator is insufficient when it is exactly sufficient. Gated on `recordFetcher`
+  // -6 — and the RESEARCH credential, for every product that searches the web, a Knockout's included (design,
+  // 2026-11-29: no search runs without its web research). A resumed Knockout keeps its register half and discloses
+  // the web half it could not run, as it always did (web-research.mjs, researchDoor). Gated on `recordFetcher`
   // like its two siblings, because that lane is the injected-fetcher lane and its exemption is the
   // established one — a fixture clearance holds no live credential of any kind.
   //
@@ -155,8 +154,13 @@ export async function openRun({ job, opts }) {
   // direction. ADR-0003 carries the ruling for both lanes.
   // A RESUMED RUN WHOSE SERVICE THIS RUNNER CANNOT SERVE PARKS, by name, with its work kept: it never finishes on another
   // service. Any other run meets the door as before.
-  if (!opts.recordFetcher) {
-    try { researchDoor(jobPolicy, engineEnv, { service: runResearch, engine: recorded.state === "recorded" ? recorded.engine : selectEngine().name }); }
+  // A KNOCKOUT WHOSE WEB SWEEP IS SERVED OFFLINE, by an injected executor or the sweep fixtures (pipeline-knockout.mjs,
+  // resolveSweepExecutor), asks no live research and owes no credential: the same exemption as the injected fetcher.
+  const sweepServedOffline = jobPolicy?.pipeline === "knockout" && (typeof opts.gridExecutor === "function"
+    || typeof opts.sweepExecutor === "function" || Boolean(process.env.CLEAROTRON_KNOCKOUT_SWEEP_FIXTURES));
+  if (!opts.recordFetcher && !sweepServedOffline) {
+    try { researchDoor(jobPolicy, engineEnv, { service: runResearch, engine: recorded.state === "recorded" ? recorded.engine : selectEngine().name,
+      resuming, engineVersion: engineProgram?.version ?? null }); }
     catch (e) {
       if (recorded.state !== "recorded") throw e;
       throw park({ kind: "research", recorded: runResearch, machine: machineResearch.service ?? null, detail: e?.message ?? e });
