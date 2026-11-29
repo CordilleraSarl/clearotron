@@ -68,6 +68,9 @@ for (const [k, v] of Object.entries({
   CLEAROTRON_AI: "anthropic-agent", CLEAROTRON_CLAUDE_PATH: CLAUDE,
   CLEAROTRON_WORK_DIR: root, CLEAROTRON_REPORTS_DIR: join(root, "pool"),
   CLEAROTRON_KNOCKOUT_MODE: "1", CLEAROTRON_KNOCKOUT_SWEEP_FIXTURES: FIXTURES,
+  // A configured box names its research key: no order is taken without it, a Knockout's included. The sweep itself is
+  // served by the fixtures above, so nothing is asked of the service.
+  PERPLEXITY_API_KEY: "placeholder-not-a-key",
   CLEAROTRON_MAX_RETRIES: "0", CLEAROTRON_RECOVERY_MAX: "0", MOCK_VERDICT: "CLEAR", MOCK_SKEPTIC: "no flags surfaced",
   CORSEARCH_SESSION_KEY: "test-offline",
 })) pinEnv(process.env, k, v);
