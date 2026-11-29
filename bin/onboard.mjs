@@ -193,6 +193,36 @@ export function workerSettings({ home = homedir(), cliFile = READ_ENV_PATH(), un
 }
 
 /**
+ * Setup's web-research choice, carried into the settings files a units-run worker reads that already hold a line for
+ * it (design, 2026-11-29: one effective choice across worker, setup, doctor and portal, and one that can be changed
+ * later). Setup writes the command line's file (`written`), and a worker started by its units reads its units' file
+ * first, so a line there would outlive every later choice. Only that line is changed, in place, and only where it names
+ * something else, a blank line included; a file with no line is left alone, because the worker reads setup's file after
+ * it. Returns each file changed or refused, `{ file, ok, from, to, code? }`. `home` is named so a test drives a
+ * temporary install. IMPURE (reads, writes).
+ */
+export function carryResearchChoice(service, { home = homedir(), written = ENV_PATH, unit = "clearotron-worker.service",
+  read = (f) => readFileSync(f, "utf8"), write = writeSecretFile } = {}) {
+  const to = String(service ?? "").trim();
+  const unitText = readIfPresent(join(home, ".config", "systemd", "user", unit));
+  if (!to || unitText == null) return [];
+  const out = [];
+  for (const file of new Set(environmentFilesOf(unitText, home) ?? [])) {
+    if (file === written) continue;
+    let from = null;
+    try {
+      from = settingIn(file, { read });
+      if (from === null || from === to) continue;
+      // `refresh` replaces the line where it stands. Its rule keeps it to values the code mints, so that a reader's
+      // own value is never overwritten; this one is the reader's own answer, given in this run, replacing their last.
+      write(file, mergeEnvFile(read(file), { [WEB_RESEARCH_SETTING]: to }, { by: "setup", refresh: [WEB_RESEARCH_SETTING] }).text);
+      out.push({ file, ok: true, from, to });
+    } catch (e) { out.push({ file, ok: false, from, to, code: e?.code ?? String(e?.message ?? e).slice(0, 80) }); }
+  }
+  return out;
+}
+
+/**
  * Setup's web-research menu. Each setting is read from this run's answers first, then from what is saved
  * (workerSettings), then from this command's environment. The saved choice is the default, so a repeat setup that
  * takes it keeps it; with none, a subscription whose route carries the AI's own search puts that first, and otherwise
@@ -317,6 +347,7 @@ import { isEntrypoint } from "../shared/is-entrypoint.mjs";   // — one entry-p
 import { usageBlock } from "../shared/usage-block.mjs";
 import { invoke } from "../shared/invocation.mjs";   // — name a command the reader can actually type
 import { parseEnvFile } from "../shared/env-file-merge.mjs";   // — ONE KEY=value reader, taken from a leaf: the unit renderer re-exports this same function, and it is a COMMAND, so importing it from here would put a command in this binary's graph
+import { mergeEnvFile } from "../shared/env-file-merge.mjs";   // — the one in-place line writer, for the web-research line setup carries into the units' file
 import { unitEnvironment, unitValue, couldNotDetermine, environmentFilesOf } from "../driver/unit-environment.mjs";   // — F34: claim about the UNITS only from the units' own environment
 import { DEPLOYMENT_BOXES } from "../shared/deployment-box.mjs";   // the allowlist, imported — never a second copy that drifts
 
@@ -856,8 +887,8 @@ export async function offerUsptoSync(dbPath, io, deps = {}) {
 // them rather than their owner. That module's header carries the reasoning.
 export { PROVIDERS } from "../shared/register-selection.mjs";
 import { PROVIDERS } from "../shared/register-selection.mjs";
-import { SETUP_ESTIMATE, SETUP_ESTIMATE_HEAD, SETUP_NO_NATIVE_SEARCH, SETUP_RESEARCH_OPTIONS, SETUP_RESEARCH_QUESTION, WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_SETTING } from "../driver/web-research-names.mjs";
-import { withWebResearchFromFiles } from "../driver/web-research-files.mjs";   // — the worker's own reader of a saved web-research choice
+import { SETUP_ESTIMATE, SETUP_ESTIMATE_HEAD, SETUP_NO_NATIVE_SEARCH, SETUP_RESEARCH_OPTIONS, SETUP_RESEARCH_QUESTION, SETUP_SERVICES_FILE_CHANGED, SETUP_SERVICES_FILE_NOT_CHANGED, WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_SERVICES, WEB_RESEARCH_SETTING } from "../driver/web-research-names.mjs";
+import { settingIn, withWebResearchFromFiles } from "../driver/web-research-files.mjs";   // — the worker's own reader of a saved web-research choice
 import { webResearchCapability } from "../driver/web-research-install.mjs";   // — whether the chosen AI's route carries a web search of its own   // — who runs a search's web research, and the owner's words for none
 
 // Every credential this wizard may find lying around, so ambient detection knows what it is looking at.
@@ -1906,6 +1937,16 @@ async function readCheckContext() {
   // effectiveForService is the true answer there.
   const servicesRead = (k) => (!hosted ? effectiveForService(k)
     : serviceFileEnv && present(serviceFileEnv[k]) ? { v: serviceFileEnv[k], from: serviceEnvLabel, name: k } : null);
+  // THE WEB-RESEARCH CHOICE AS THE WORKER READS IT. On a machine with units the worker takes it from the units' file,
+  // and from the command line's when the units' has none (web-research-files.mjs), so it is read here by the worker's
+  // own reader: read from the units' file alone, doctor reported a search refused for a choice the worker ran on.
+  const researchChoice = (() => {
+    const read = servicesRead(WEB_RESEARCH_SETTING);
+    if (read) return { v: String(read.v).trim(), from: read.from };
+    if (!hosted || !serviceFileEnv) return null;
+    const v = String(withWebResearchFromFiles({}, { how: { kind: "units", file: serviceEnvFile }, cliFile: settingsPath })[WEB_RESEARCH_SETTING] ?? "").trim();
+    return v ? { v, from: shownPath(settingsPath) } : null;
+  })();
 
   // ON A MACHINE WITH UNITS THIS SECTION DESCRIBES THE SERVICES: which AI, which program, how they pay. They read their
   // own file and search their own PATH (servicesRead, above), so a shell that chose another AI says nothing about them,
@@ -2023,6 +2064,7 @@ async function readCheckContext() {
     // Read as the services read it (servicesRead): a value in this shell never reaches a unit.
     const fill = (names) => { for (const n of names) { const e = servicesRead(n); if (e) view[n] = e.v; } };
     fill([REGISTER_ENV, ENGINE_ENV]);
+    if (researchChoice) view[WEB_RESEARCH_SETTING] = researchChoice.v;
     let before;
     do { before = Object.keys(view).length; fill(runRequiredNames(view, tables)); } while (Object.keys(view).length > before);
     // AND THE PATH THE SERVICES SEARCH, so the engine's program is looked for where a run looks for it.
@@ -2050,7 +2092,10 @@ async function readCheckContext() {
     say("\n  Research provider");
     // The same reader as the register, for the same reason: this is a key the services use.
     const px = serviceKnown ? serviceValue("PERPLEXITY_API_KEY") : null;
+    if (serviceKnown && researchChoice)
+      (WEB_RESEARCH_SERVICES.includes(researchChoice.v.toLowerCase()) ? ok : info)(`${WEB_RESEARCH_SETTING}=${researchChoice.v} (${researchChoice.from})`);
     if (!serviceKnown) info("the units' environment could not be read, so whether the services hold PERPLEXITY_API_KEY is not judged here — a failure to look, not a finding");
+    else if (!px && researchChoice?.v.toLowerCase() === "own") info("PERPLEXITY_API_KEY is not set — not needed while web research is the AI's own search");
     else if (px) ok(`PERPLEXITY_API_KEY present (${px.from}) — presence only; add --probe-providers to prove it answers`);
     else info("PERPLEXITY_API_KEY is not set — a search stops before it starts, and names the missing key");
   };
@@ -5165,6 +5210,11 @@ try {
   // name, then rename over.
   writeSecretFile(ENV_PATH, body);
   ok(`${ENV_PATH} (mode 600)`);
+  // A units-run worker reads its units' file first: a choice changed here reaches it there too (carryResearchChoice).
+  for (const c of carryResearchChoice(candidate[WEB_RESEARCH_SETTING])) {
+    if (c.ok) ok(SETUP_SERVICES_FILE_CHANGED(c.file));
+    else warn(SETUP_SERVICES_FILE_NOT_CHANGED(c.file, c.code));
+  }
 
   for (const k of ["CLEAROTRON_REPORTS_DIR", "CLEAROTRON_WORK_DIR", "CLEAROTRON_QUEUE_DIR", "CLEAROTRON_OUTBOX_DIR", "CLEAROTRON_RUN_LOCK_DIR"]) mkdirSync(candidate[k], { recursive: true });
   ok(`data directories created under ${base}`);
