@@ -115,6 +115,51 @@ test("every name the header counts is printed, and every link is an address that
   }
 });
 
+// "n/a" IS NO REFERENCE (design, 2026-11-28). The case design measured on a saved replay draw: a section summary in the
+// finding field and "n/a" for its url, counted as a name and printed with "n/a" beside it. Drawn here beside a real name
+// with a real reference, and beside "n/a" written next to a real address, which still counts.
+test("a url that is only n/a is no reference: the row is neither printed nor counted, and a real one beside it is", () => {
+  const audit = `# Negative Results
+
+## Common-law and marketplace screening found no blocking trade use in the searched channels.
+- source_layer: Common-law
+- url: n/a
+- description: A section summary, not a name.
+
+## Another summary with the placeholder in capitals
+- source_layer: Common-law
+- url:  N/A
+- description: The same placeholder, trimmed and in another case.
+
+## A trading name on a marketplace
+- source_layer: Common-law
+- url: https://shop.example/brisandor
+- description: A seller trades under a near name.
+
+## A name a record file backs
+- source_layer: Common-law
+- url: records/jp-1.json
+- description: Backed by a saved record.
+
+## A name with n/a written beside its address
+- source_layer: Common-law
+- url: n/a; https://shop.example/quellmont
+- description: The address is still a reference.
+`;
+  const { web } = clearedNames(audit);
+  assert.deepEqual(web.map((w) => w.title), ["A trading name on a marketplace", "A name a record file backs", "A name with n/a written beside its address"],
+    "a row whose url is only n/a was listed, or a row with a real reference was lost");
+  assert.deepEqual(web[2].links, ["https://shop.example/quellmont"]);
+  const { count, rows, anchors } = webList(renderWith(web));
+  assert.equal(count, 3, "the header counts the n/a rows");
+  assert.equal(rows.length, 3, "the header and the rows disagree");
+  assert.ok(!rows.some((r) => /screening found no blocking|placeholder in capitals/.test(r)), "a summary with n/a for its reference is printed as a name");
+  assert.ok(!rows.some((r) => />n\/a</i.test(r)), "n/a is printed as a reference");
+  assert.ok(rows.some((r) => r.includes("A trading name on a marketplace") && r.includes("shop.example/brisandor")), "the real name beside it lost its address");
+  assert.ok(rows.some((r) => r.includes("A name a record file backs") && r.includes("records/jp-1.json")), "the saved record reference was lost");
+  assert.equal(anchors.length, 2, "the two real addresses are not the page's two links");
+});
+
 // THE PUBLIC DEMOS ARE THE CASE THE DEFECT WAS MEASURED ON. Their own audits, read and drawn as the publisher draws them.
 for (const demo of ["global-preliminary-search", "multi-country-focus-search"]) {
   test(`the ${demo} demo's list counts what it prints, and links only addresses`, () => {
