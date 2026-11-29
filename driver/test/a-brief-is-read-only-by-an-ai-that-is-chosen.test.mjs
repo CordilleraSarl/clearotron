@@ -141,6 +141,8 @@ const runnerEnv = (root, program, extra = {}) => {
     CLEAROTRON_MAX_RETRIES: "0", CLEAROTRON_RECOVERY_MAX: "0", MOCK_VERDICT: "CLEAR", MOCK_SKEPTIC: "no flags surfaced",
     CLEAROTRON_QUEUE_SCAN_MS: "100", CORSEARCH_SESSION_KEY: "test-offline", CLEAROTRON_SATPROBE_CODESIDE: "0",
     CLEAROTRON_BAND_TRUTH_GATE: "0", MOCK_FAIL_STAGE: "record_matter_frame", CLEAROTRON_DELIVERY: "handoff",
+    // A configured box names its research key, as it names its register's: no search is taken without it.
+    PERPLEXITY_API_KEY: "placeholder-not-a-key",
     ...extra,
   };
   for (const [k, v] of Object.entries(env)) if (v === undefined) delete env[k];
