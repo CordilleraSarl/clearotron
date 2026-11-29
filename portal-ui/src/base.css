@@ -3242,6 +3242,8 @@ details[open] > .fold-summary .fold-chev {
 .home2-done-band { margin-top: 26px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .home2-done {
   display: flex; align-items: center; gap: 13px; padding: 14px 2px; flex-wrap: wrap; cursor: pointer;
+  /* A button that keeps the row's look: no box of its own, the full width, text from the left. */
+  width: 100%; background: none; border: 0; text-align: left; font: inherit; color: inherit;
 }
 .home2-done:hover { opacity: 0.72; }
 .home2-done-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--text-faint); }
