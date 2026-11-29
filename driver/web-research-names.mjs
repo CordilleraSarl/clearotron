@@ -24,7 +24,7 @@ export const WEB_RESEARCH_SUBMITTER_SENTENCE = "This installation needs a web re
 /** Setup's question: who runs the web research. Design's words. */
 export const SETUP_RESEARCH_QUESTION = "Every clearance checks the open web for unregistered use. Which web research service do you want to use?";
 export const SETUP_RESEARCH_OPTIONS = Object.freeze([
-  Object.freeze({ service: "own", label: "Your AI program’s own web search (no extra key)" }),
+  Object.freeze({ service: "own", label: "Your AI program's own web search (no extra key)" }),
   Object.freeze({ service: "perplexity", label: "Perplexity (requires a Perplexity API key)" }),
 ]);
 /** Said when own search is picked on a route with no web search of its own; the menu is then offered again. Design's words. */
