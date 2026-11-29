@@ -264,7 +264,7 @@ wearing a posture's clothes. It changes what a report emphasises and what it rec
 not change the answer.
 
 **There are no dead knobs.** The set of allowed keys is closed — `KNOWN_PROFILE_KEYS` in
-`driver/profiles.mjs`, sixteen of them — and an unknown key hard-fails at load rather than being
+`driver/profiles.mjs`, eighteen of them — and an unknown key hard-fails at load rather than being
 silently ignored. Every one is listed against the code symbol that consumes it, and a test greps for
 each symbol, so a field whose machinery is deleted fails the build instead of quietly becoming
 decoration.
@@ -272,7 +272,8 @@ decoration.
 The table above covers the twelve a practice sets by hand. The other four choose which search runs
 and how much of it: `defaultProduct`, `allowedRecipes` and `jxPolicy` select among the four products
 declared in [`../driver/products.mjs`](../driver/products.mjs), and the admission caps in `runCaps` are
-in [`PORTAL.md`](PORTAL.md).
+in [`PORTAL.md`](PORTAL.md). The last two are the product's own: `testFixture` keeps a test company out
+of every roster, and `demoData` marks a demo company, under which a real clearance refuses to start.
 
 ---
 

@@ -40,8 +40,10 @@ the default agent's workspace queue.
 
 - **`reject`** — can't run or can't even reply. Missing any of:
   - `id` — the queue filename + per-message dedup key (re-delivery overwrites the same file)
-  - `msgId` — reply threading (`In-Reply-To` on delivery)
   - `forwarder` — the requester/reply-routing key; rides every delivery/event packet
+
+  `msgId` (reply threading, `In-Reply-To` on delivery) is optional: a job without one is warned, not
+  refused, and delivery composes a fresh email to `forwarderEmail` instead of replying in the thread.
 - **`clarify`** — runnable identity but an unresolvable **search subject**. The only content
   reasons a search may not start:
   - no mark name (`markName` / `name` / `marks[].name`)
