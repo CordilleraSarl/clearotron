@@ -1,5 +1,17 @@
 # Connect this to your AI app
 
+## Connecting Claude or Codex
+
+Run `clearotron connect` and choose your assistant. If Claude Code or Codex runs on the same machine as
+Clearotron, choose the local connection. If Clearotron runs on a server, choose the remote connection.
+You’ll need its public HTTPS address. Clearotron gives you the steps for your assistant.
+
+For Claude Code on the same machine, you can also install the Clearotron plugin. In Claude Code, run
+`/plugin marketplace add CordilleraSarl/clearotron`, then `/plugin install clearotron@clearotron`. The
+plugin includes the connector and the instructions Claude uses to explore your searches.
+
+## Two ways in
+
 Ask questions about finished clearance runs from Claude Code, Claude Desktop, Codex, or any other
 MCP-capable app. Two ways in, and they are not variants of each other:
 
