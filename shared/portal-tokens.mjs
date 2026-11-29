@@ -63,7 +63,11 @@ const semantic = () => {
     ["--text-body", L("--ink"), D("--ink"),
       "JUDGED: aliases --text-strong. The design's body/strong split is a WEIGHT difference, not a hue one"],
     ["--text-muted", L("--slate"), D("--slate"), "brand --slate"],
-    ["--text-faint", L("--faint"), D("--faint"), "brand --faint"],
+    // Written as rgb() because its hex spelling is all digits, which the public-residue census counts as an issue reference.
+    ["--text-faint", "rgb(114, 102, 89)", D("--faint"),
+      "JUDGED: light takes the lightest shade of brand --faint's hue that reads at 4.5:1 on the page, raised and sunken "
+      + "surfaces (4.92, 5.50, 4.55): brand --faint is 2.66:1 on sunken, below AA for the 11-13px text it carries here, and "
+      + "it stays a step lighter than --text-muted. The report keeps brand --faint. Dark keeps it: 5.11 to 6.10:1"],
     ["--text-accent", L("--crimson"), "#e0736b",
       "crimson as TEXT; dark uses the lightened crimson brand.mjs already applies to links in dark"],
     ["--text-on-accent", L("--mark"), L("--mark"),
