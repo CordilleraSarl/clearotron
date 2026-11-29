@@ -933,6 +933,15 @@ them. It also notices when the machine has been asleep, so a cap that lifted ove
 you open the laptop rather than at the next scheduled poll. Leave it running alongside your work; `Ctrl-C`
 stops it, and anything still parked waits for the next time you start it.
 
+To stop a run yourself, give `cancel` its codename, the part of the run's name after the date, as
+`clearotron status` prints it:
+
+```
+clearotron cancel <codename>
+```
+
+It stops that one run. The rest of the product keeps running, and nothing resumes it.
+
 ## 7. Run the MCP interrogation server
 
 The MCP server lets an external AI app read and question completed runs. Two entrypoints share one tool

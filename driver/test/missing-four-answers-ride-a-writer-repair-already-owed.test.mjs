@@ -69,9 +69,11 @@ async function runPipeline(engine, knobs) {
 }
 /** Every writer session the run started, by its trigger: the fresh turn and each repair. */
 const writerTurns = (events) => events.filter((e) => e.event === "stage" && e.stage === "synthesis").map((e) => e.trigger ?? "fresh");
+/** A fragment's text: every tag removed, pass after pass until none is left, so no tag survives a removal. */
+const textOf = (html) => { let t = String(html), was; do { was = t; t = t.replace(/<[^>]*>/g, ""); } while (t !== was); return t; };
 /** The four-answer rows the page draws, label and text, in the order the page shows them. */
 const answerRows = (page) => [...page.matchAll(/<div class="fa-row"><span class="fa-k">([^<]*)<\/span><span class="fa-v">([\s\S]*?)<\/span><\/div>/g)]
-  .map((m) => ({ label: m[1], text: m[2].replace(/<[^>]+>/g, "") }));
+  .map((m) => ({ label: m[1], text: textOf(m[2]) }));
 const writerRepairs = (events) => events.filter((e) => e.event === "stage" && e.stage === "synthesis" && e.trigger === "lint-repair");
 const answersOf = (runDir) => JSON.parse(readFileSync(join(runDir, "findings.json"), "utf8")).four_answers ?? null;
 

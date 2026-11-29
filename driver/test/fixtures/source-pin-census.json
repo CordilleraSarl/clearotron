@@ -1,5 +1,5 @@
 {
-  "total": 303,
+  "total": 304,
   "files": {
     "driver/test/a-backgrounded-install-can-actually-run-a-clearance.test.mjs": [
       0,
@@ -886,6 +886,10 @@
       1
     ],
     "driver/test/setup-says-where-and-when-to-sign-in.test.mjs": [
+      0,
+      1
+    ],
+    "driver/test/setup-says-where-failure-notices-go.test.mjs": [
       0,
       1
     ],
