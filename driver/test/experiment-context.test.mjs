@@ -872,3 +872,27 @@ test("the digest's manifest carries the hit list its own prompt names", () => {
     `the digest's manifest lists only ${manifest.length} entries — the derivation broke, not the declaration`);
 });
 
+
+test("a run whose record log is kept only as its archived .gz hands the sandbox the .gz, and the arm does not refuse", async () => {
+  const { archiveRecordLog } = await import("../../providers/_shared/record-log-file.mjs");
+  const { sandboxManifest } = await import("../stage-context.mjs");
+  const { job, runDir, codename } = await canonicalRun();
+  const P = ST.paths(runDir);
+  const log = P.registerRecordBodies;
+  assert.ok(sandboxManifest("register-digest", P, { axes: [] }).some((e) => e.path === log),
+    "premise: the register-digest arm's sandbox needs the record log");
+  // The mock register writes no record log, so the canonical run is given one invented line, then compressed.
+  assert.ok(!existsSync(log) && !existsSync(`${log}.gz`), "premise: the shared canonical run had no record log of its own");
+  writeFileSync(log, JSON.stringify({ ts: "2026-11-29T10:00:00.000Z", provider: "fixture", sessionKey: "x", target: "/mark/em/qm-001",
+    body: { id: "qm-001", mark: "QUILLMERE" } }) + "\n");
+  assert.equal(archiveRecordLog(log).outcome, "compressed");
+  try {
+    const ex = await PL.runExperiment(job, { codename, experiment: "register-digest", label: "archived log" });
+    const rel = log.slice(runDir.length + 1);
+    assert.ok(existsSync(join(ex.shadowDir, `${rel}.gz`)), "the sandbox did not receive the archived record log");
+    assert.ok(!existsSync(join(runDir, rel)), "the arm wrote a plain log beside the canonical run's .gz");
+  } finally {
+    rmSync(`${log}.gz`, { force: true });   // the canonical run is shared: it goes back to holding no record log
+    rmSync(log, { force: true });
+  }
+});
