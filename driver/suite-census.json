@@ -8439,6 +8439,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-knockout-scope-note-is-design-s-three-sentences.test.mjs": {
+          "tests": 3,
+          "asserts": 10,
+          "skips": 0,
+          "todos": 0
+        },
         "the-knockout-searches-every-spelling-on-every-place.test.mjs": {
           "tests": 13,
           "asserts": 91,
@@ -9269,7 +9275,7 @@
         },
         "the-summary-carries-structure.test.mjs": {
           "tests": 14,
-          "asserts": 41,
+          "asserts": 42,
           "skips": 0,
           "todos": 0
         },
