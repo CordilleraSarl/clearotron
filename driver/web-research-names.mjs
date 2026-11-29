@@ -29,9 +29,6 @@ export const SETUP_RESEARCH_OPTIONS = Object.freeze([
 ]);
 /** Said before the menu on a route with no web search of its own, where Perplexity is the only answer offered. Design's words. */
 export const SETUP_NO_NATIVE_SEARCH = "Your AI program cannot search the web with this connection. To use web research here, choose Perplexity and enter its API key.";
-/** Said when setup changes the choice in a settings file the services read, or could not. Placeholders, pending his words. */
-export const SETUP_SERVICES_FILE_CHANGED = (file) => `${file} is read by the services, and it held another choice, so it was changed there too. Restart the services to use it.`;
-export const SETUP_SERVICES_FILE_NOT_CHANGED = (file, why) => `${file} is read by the services and holds another choice, which could not be changed (${why}). Change CLEAROTRON_WEB_RESEARCH there, then restart the services.`;
 /** The estimates beside the choices: dated, for one workload, labelled as estimates. Drafts (1521, c.7255633602). */
 export const SETUP_ESTIMATE_HEAD = "Estimates, for one Global preliminary search:";
 export const SETUP_ESTIMATE = Object.freeze({

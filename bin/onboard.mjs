@@ -887,7 +887,7 @@ export async function offerUsptoSync(dbPath, io, deps = {}) {
 // them rather than their owner. That module's header carries the reasoning.
 export { PROVIDERS } from "../shared/register-selection.mjs";
 import { PROVIDERS } from "../shared/register-selection.mjs";
-import { SETUP_ESTIMATE, SETUP_ESTIMATE_HEAD, SETUP_NO_NATIVE_SEARCH, SETUP_RESEARCH_OPTIONS, SETUP_RESEARCH_QUESTION, SETUP_SERVICES_FILE_CHANGED, SETUP_SERVICES_FILE_NOT_CHANGED, WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_SERVICES, WEB_RESEARCH_SETTING } from "../driver/web-research-names.mjs";
+import { SETUP_ESTIMATE, SETUP_ESTIMATE_HEAD, SETUP_NO_NATIVE_SEARCH, SETUP_RESEARCH_OPTIONS, SETUP_RESEARCH_QUESTION, WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_SERVICES, WEB_RESEARCH_SETTING } from "../driver/web-research-names.mjs";
 import { settingIn, withWebResearchFromFiles } from "../driver/web-research-files.mjs";   // — the worker's own reader of a saved web-research choice
 import { webResearchCapability } from "../driver/web-research-install.mjs";   // — whether the chosen AI's route carries a web search of its own   // — who runs a search's web research, and the owner's words for none
 
@@ -1148,6 +1148,10 @@ export function windowsShimNote(skipped, bin) {
 }
 const isExec = (p) => { try { accessSync(p, constants.X_OK); return statSync(p).isFile(); } catch { return false; } };
 
+/** That running services read what setup writes only when they start. One sentence, printed by doctor's demo advice and by setup when it changes the units' file. */
+const RESTART_AFTER_SETUP = "If Clearotron's services are already running, restart them afterwards: they read the settings setup writes "
+  + "when they start, and the portal reports what the engine saw when it last started.";
+
 /**
  * How to leave demo mode. The first line is the same everywhere; the second differs by whether the
  * machine has a background form. Windows has none, so there it names closing the window and starting
@@ -1181,8 +1185,7 @@ export function leaveDemoAdvice(engSpec, { platform = process.platform, command 
   // and `start --background` only adds lines to it (see programDisagreement below, which says the same).
   return [
     first,
-    "If Clearotron's services are already running, restart them afterwards: they read the settings setup writes "
-      + "when they start, and the portal reports what the engine saw when it last started. Background services "
+    `${RESTART_AFTER_SETUP} Background services `
       + `read \`~/.env\` instead, which setup does not write, and \`${startCommand} --background\` adds to it only the `
       + "lines it lacks, so change there any setting it already has.",
   ];
@@ -5211,10 +5214,14 @@ try {
   writeSecretFile(ENV_PATH, body);
   ok(`${ENV_PATH} (mode 600)`);
   // A units-run worker reads its units' file first: a choice changed here reaches it there too (carryResearchChoice).
-  for (const c of carryResearchChoice(candidate[WEB_RESEARCH_SETTING])) {
-    if (c.ok) ok(SETUP_SERVICES_FILE_CHANGED(c.file));
-    else warn(SETUP_SERVICES_FILE_NOT_CHANGED(c.file, c.code));
+  // Every line here is one setup or the worker already prints: the file as setup names each it writes, a refusal as
+  // the worker's upgrade names one, and the restart sentence doctor gives.
+  const carried = carryResearchChoice(candidate[WEB_RESEARCH_SETTING]);
+  for (const c of carried) {
+    if (c.ok) ok(`${c.file} (mode 600)`);
+    else warn(`${c.file} (not written: ${c.code})`);
   }
+  if (carried.some((c) => c.ok)) info(RESTART_AFTER_SETUP);
 
   for (const k of ["CLEAROTRON_REPORTS_DIR", "CLEAROTRON_WORK_DIR", "CLEAROTRON_QUEUE_DIR", "CLEAROTRON_OUTBOX_DIR", "CLEAROTRON_RUN_LOCK_DIR"]) mkdirSync(candidate[k], { recursive: true });
   ok(`data directories created under ${base}`);
