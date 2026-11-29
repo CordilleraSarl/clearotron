@@ -316,10 +316,15 @@ export function runRequirements(env = {}, { registers = [], engines = {}, defaul
   // three it is (`cause`): the owner's two sentences answer the first two (orderTimeRefusal); a chosen service that
   // cannot run keeps its choice and its own words, which name the problem.
   const research = installWebResearch(env);
-  const own = research.service === "own" ? webResearchCapability({ service: "own", engine: engineId || null, env }) : null;
+  // The engine program's version as the run door reads it, from the copy's own files with nothing spawned, for own
+  // search's Codex check: unread, it is not refused here, as at the door.
+  // Asked only where it decides something: own search on Codex.
+  const engineVersion = research.service === "own" && engineId === "openai-agent" && typeof resolveEngine === "function"
+    ? (() => { try { return resolveEngine(engineId, { env })?.version ?? null; } catch { return null; } })() : null;
+  const own = research.service === "own" ? webResearchCapability({ service: "own", engine: engineId || null, env, engineVersion }) : null;
   out.push({ name: WEB_RESEARCH_SETTING, blocking: true, at: ORDER, about,
     present: Boolean(research.service) && (!own || own.ok),
-    cause: !research.service ? (research.invalid ? "invalid" : "not-chosen") : own && !own.ok ? "own-unavailable" : null,
+    cause: !research.service ? (research.invalid ? "invalid" : "not-chosen") : own && !own.ok ? (own.engineVersion ? "codex-model" : "own-unavailable") : null,
     why: research.invalid ? "names no web-research service (own or perplexity), so every search is refused before anything is spent"
       : own && !own.ok ? `names own search, which cannot run here: ${own.why}; every search is refused before anything is spent`
         : "names who runs a search's web research (own or perplexity); without it every search is refused before anything is spent" });

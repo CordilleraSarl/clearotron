@@ -78,6 +78,11 @@ test("native Codex research checks its version before paid work; Perplexity on C
   // Perplexity on an old Codex: the engine's own floor is the only check, and this door does not add one.
   assert.equal(researchDoor(policyFor("full-country-search"), { ...codexOwn, CLEAROTRON_WEB_RESEARCH: "perplexity", PERPLEXITY_API_KEY: "k" },
     { engine: "openai-agent", engineVersion: "0.162.0" }).service, "perplexity");
+  // The order check reads the version the same way, through the engine resolver, and names the cause apart.
+  const oldCodex = { ...T, resolveEngine: () => ({ resolved: "/opt/codex", version: "0.162.0" }) };
+  const r = runRequirements({ ...BASE, ...codexOwn, CODEX_API_KEY: "k" }, oldCodex).find((x) => x.name === "CLEAROTRON_WEB_RESEARCH");
+  assert.deepEqual([r.present, r.cause], [false, "codex-model"]);
+  assert.match(r.why, /0\.162\.0/);
   // Claude's version is not Codex's.
   assert.equal(webResearchCapability({ service: "own", engine: "anthropic-agent", env: { CLEAROTRON_AI_BILLING: "api-key", ANTHROPIC_API_KEY: "k" }, engineVersion: "0.1.0" }).ok, true);
 });

@@ -1817,7 +1817,7 @@
         },
         "a-new-order-needs-a-web-research-service-that-can-run.test.mjs": {
           "tests": 5,
-          "asserts": 25,
+          "asserts": 27,
           "skips": 0,
           "todos": 0
         },
