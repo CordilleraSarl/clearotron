@@ -171,6 +171,52 @@ export function menuScreen(question, options, def = 0, after = []) {
     ...options.map((o, i) => `    ${i + 1}) ${o.label}${i === def ? "   (default)" : ""}`),
     ...(after.length ? ["", ...after] : [])];
 }
+/**
+ * What a worker started now would run with, as far as the saved settings say: its unit's environment when its unit is
+ * installed (what the unit's `EnvironmentFile=` and `Environment=` lines give it), then the command line's settings
+ * file. Each name takes the first non-blank value in that order. The web-research choice is read by the worker's own
+ * reader (web-research-files.mjs), so this and the worker cannot disagree about what is saved. `home` and `cliFile` are
+ * named so a test drives a temporary install and never this machine's. IMPURE (reads).
+ */
+export function workerSettings({ home = homedir(), cliFile = READ_ENV_PATH(), unit = "clearotron-worker.service" } = {}) {
+  const unitText = readIfPresent(join(home, ".config", "systemd", "user", unit));
+  const fromUnit = unitText == null ? {}
+    : unitEnvironment({ units: [{ name: unit, text: unitText }], readEnvFile: readIfPresent, home }).env;
+  const files = unitText == null ? null : environmentFilesOf(unitText, home);
+  const how = files?.length === 1 ? { kind: "units", file: files[0] } : { kind: "hand", file: cliFile };
+  const saved = { ...readEnvFile(cliFile, { home }) };
+  for (const [k, v] of Object.entries(fromUnit)) if (String(v ?? "").trim()) saved[k] = v;
+  const research = String(withWebResearchFromFiles(fromUnit, { how, cliFile })[WEB_RESEARCH_SETTING] ?? "").trim();
+  if (research) saved[WEB_RESEARCH_SETTING] = research;
+  else delete saved[WEB_RESEARCH_SETTING];
+  return saved;
+}
+
+/**
+ * Setup's web-research menu. Each setting is read from this run's answers first, then from what is saved
+ * (workerSettings), then from this command's environment. The saved choice is the default, so a repeat setup that
+ * takes it keeps it; with none, a subscription whose route carries the AI's own search puts that first, and otherwise
+ * Perplexity. A route with no search of its own (or no AI) is offered Perplexity alone with only its estimate, and
+ * `notice` says why when an AI is chosen. PURE.
+ */
+export function webResearchMenu({ answers = {}, saved = {}, env = {} } = {}) {
+  const value = (name) => [answers[name], saved[name], env[name]].map((v) => String(v ?? "").trim()).find(Boolean) ?? "";
+  const ai = value("CLEAROTRON_AI");
+  const eng = ENGINE_BINARIES[ai];
+  const billing = eng ? value(eng.authEnv) : "";
+  const own = eng ? webResearchCapability({ service: "own", engine: ai, env: { ...env, ...saved, ...answers } }) : { ok: false };
+  const program = own.search ?? (ai === "openai-agent" ? "Codex" : "Claude");
+  const offered = SETUP_RESEARCH_OPTIONS.filter((o) => own.ok || o.service !== "own");
+  const current = value(WEB_RESEARCH_SETTING).toLowerCase();
+  const first = offered.some((o) => o.service === current) ? current : billing === "subscription" && own.ok ? "own" : "perplexity";
+  const options = [...offered.filter((o) => o.service === first), ...offered.filter((o) => o.service !== first)]
+    .map((o) => ({ label: o.label, service: o.service }));
+  const estimate = (x) => x === "perplexity" ? SETUP_ESTIMATE.perplexity
+    : billing === "subscription" ? SETUP_ESTIMATE.ownPlan(program) : SETUP_ESTIMATE.ownBilled(program);
+  return { options, after: [`  ${SETUP_ESTIMATE_HEAD}`, ...options.map((o, i) => `    ${i + 1}) ${estimate(o.service)}`)],
+    notice: own.ok || !eng ? null : SETUP_NO_NATIVE_SEARCH };
+}
+
 /** The pay question setup asks for an engine, and its answers; each answer's id is a billing word. */
 export function payQuestion({ engineId, eng, bin }) {
   if (engineId === "anthropic-agent") return { question: CLAUDE_PAY_QUESTION, answers: CLAUDE_PAY_ANSWERS };
@@ -271,7 +317,7 @@ import { isEntrypoint } from "../shared/is-entrypoint.mjs";   // — one entry-p
 import { usageBlock } from "../shared/usage-block.mjs";
 import { invoke } from "../shared/invocation.mjs";   // — name a command the reader can actually type
 import { parseEnvFile } from "../shared/env-file-merge.mjs";   // — ONE KEY=value reader, taken from a leaf: the unit renderer re-exports this same function, and it is a COMMAND, so importing it from here would put a command in this binary's graph
-import { unitEnvironment, unitValue, couldNotDetermine } from "../driver/unit-environment.mjs";   // — F34: claim about the UNITS only from the units' own environment
+import { unitEnvironment, unitValue, couldNotDetermine, environmentFilesOf } from "../driver/unit-environment.mjs";   // — F34: claim about the UNITS only from the units' own environment
 import { DEPLOYMENT_BOXES } from "../shared/deployment-box.mjs";   // the allowlist, imported — never a second copy that drifts
 
 /**
@@ -810,7 +856,8 @@ export async function offerUsptoSync(dbPath, io, deps = {}) {
 // them rather than their owner. That module's header carries the reasoning.
 export { PROVIDERS } from "../shared/register-selection.mjs";
 import { PROVIDERS } from "../shared/register-selection.mjs";
-import { SETUP_ESTIMATE, SETUP_ESTIMATE_HEAD, SETUP_NO_NATIVE_SEARCH, SETUP_RESEARCH_OPTIONS, SETUP_RESEARCH_QUESTION, WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_SERVICES, WEB_RESEARCH_SETTING } from "../driver/web-research-names.mjs";
+import { SETUP_ESTIMATE, SETUP_ESTIMATE_HEAD, SETUP_NO_NATIVE_SEARCH, SETUP_RESEARCH_OPTIONS, SETUP_RESEARCH_QUESTION, WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_SETTING } from "../driver/web-research-names.mjs";
+import { withWebResearchFromFiles } from "../driver/web-research-files.mjs";   // — the worker's own reader of a saved web-research choice
 import { webResearchCapability } from "../driver/web-research-install.mjs";   // — whether the chosen AI's route carries a web search of its own   // — who runs a search's web research, and the owner's words for none
 
 // Every credential this wizard may find lying around, so ambient detection knows what it is looking at.
@@ -4797,29 +4844,14 @@ try {
   }
 
   // 5b ── WHO RUNS THE WEB RESEARCH (design, 2026-11-29: setup establishes it; no search runs without it, and a key alone
-  // chooses nothing). The order of the choices: an explicit choice already made first; on a subscription whose route
-  // carries the AI's own web search, the AI's search first; otherwise Perplexity first. Each choice shows a dated
-  // estimate for the same workload. Own search picked on a route with none is said, and the menu offered again: never a
-  // silent switch, never a paid probe. Own search needs no key, so the Perplexity key below is asked for only for it.
+  // chooses nothing). The menu is webResearchMenu's, read from this run's answers, then what the worker would run with
+  // (workerSettings), then this command's environment: a repeat setup that takes the default keeps the saved choice.
+  // A route with no search of its own is offered Perplexity alone, and told why. Own search needs no key, so the
+  // Perplexity key below is asked for only for Perplexity.
   {
-    const ai = String(candidate.CLEAROTRON_AI ?? process.env.CLEAROTRON_AI ?? "").trim();
-    const eng = ENGINE_BINARIES[ai];
-    const billing = String((eng && (candidate[eng.authEnv] ?? process.env[eng.authEnv])) ?? "").trim();
-    const own = ai ? webResearchCapability({ service: "own", engine: ai, env: { ...process.env, ...candidate } }) : { ok: false };
-    const program = own.search ?? (ai === "openai-agent" ? "Codex" : "Claude");
-    const current = String(candidate[WEB_RESEARCH_SETTING] ?? process.env[WEB_RESEARCH_SETTING] ?? "").trim().toLowerCase();
-    const first = WEB_RESEARCH_SERVICES.includes(current) ? current : billing === "subscription" && own.ok ? "own" : "perplexity";
-    const order = [first, ...SETUP_RESEARCH_OPTIONS.map((o) => o.service).filter((x) => x !== first)];
-    const label = Object.fromEntries(SETUP_RESEARCH_OPTIONS.map((o) => [o.service, o.label]));
-    const estimate = (x) => x === "perplexity" ? SETUP_ESTIMATE.perplexity : billing === "subscription" ? SETUP_ESTIMATE.ownPlan(program) : SETUP_ESTIMATE.ownBilled(program);
-    const after = [`  ${SETUP_ESTIMATE_HEAD}`, ...order.map((x, i) => `    ${i + 1}) ${estimate(x)}`)];
-    let pick;
-    for (let def = 0; ;) {
-      pick = await choose(SETUP_RESEARCH_QUESTION, order.map((x) => ({ label: label[x], service: x })), def, after);
-      if (pick.service !== "own" || own.ok) break;
-      say(`  ${SETUP_NO_NATIVE_SEARCH}`);
-      def = order.indexOf("perplexity");
-    }
+    const menu = webResearchMenu({ answers: candidate, saved: workerSettings(), env: process.env });
+    if (menu.notice) say(`  ${menu.notice}`);
+    const pick = await choose(SETUP_RESEARCH_QUESTION, menu.options, 0, menu.after);
     candidate[WEB_RESEARCH_SETTING] = pick.service;
   }
 
