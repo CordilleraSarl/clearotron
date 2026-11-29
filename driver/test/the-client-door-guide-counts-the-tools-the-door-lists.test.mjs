@@ -51,7 +51,7 @@ test("the two pages that point a reader to the guide give the same count", () =>
   // Both carried their own copy of the count, and both were stale with the guide.
   const word = WORDS[ACCOUNT.length];
   for (const [page, said] of [
-    ["../../mcp-server/CONNECT.md", /A signed-in client reaches ([a-z-]+) tools/],
+    ["../../mcp-server/CONNECT.md", /A hosted connector gives your assistant ([a-z-]+) tools/],
     ["../../mcp-server/remote/README.md", /\n([a-z-]+) account tools, why the rest are withheld/],
   ]) {
     const m = readFileSync(new URL(page, import.meta.url), "utf8").match(said);
