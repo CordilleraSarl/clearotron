@@ -10334,6 +10334,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-connector-refuses-a-search-with-no-web-research.test.mjs": {
+          "tests": 4,
+          "asserts": 11,
+          "skips": 0,
+          "todos": 0
+        },
         "the-connector-says-what-its-handlers-do.test.mjs": {
           "tests": 8,
           "asserts": 37,
