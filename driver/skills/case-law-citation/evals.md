@@ -1,6 +1,6 @@
 # Evaluations — case-law-citation
 
-Eval-first per Anthropic best practices: these three scenarios define what "working" means and are the
+Eval-first: these three scenarios define what "working" means and are the
 source of truth when iterating the skill. There is no automated runner; run each by dispatching the
 skill (or invoking it inline) and checking the observed behaviour against `expected_behavior`.
 

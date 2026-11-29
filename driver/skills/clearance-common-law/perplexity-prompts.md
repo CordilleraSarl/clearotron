@@ -1,6 +1,6 @@
-# Perplexity prompts
+# Web research prompts
 
-Templates for the `perplexity_research` calls in `clearance-common-law`. Prompts are **prescriptive, not exploratory** — they tell Perplexity exactly what to search for, where, and how to report.
+Templates for the `perplexity_research` calls in `clearance-common-law`. Prompts are **prescriptive, not exploratory** — they tell the web research service exactly what to search for, where, and how to report.
 
 ## Depth routing (mandatory)
 
@@ -8,8 +8,8 @@ Do not pass depth. The run's search setting decides the tier of every follow-up;
 
 ## Search-as-code marketplace grid (Step 2)
 
-ONE call executes the whole variant × platform grid as a **program** in Perplexity's sandbox. The
-program's stdout is the deliverable; the executed code comes back as an audit receipt. This is what
+ONE call executes the whole variant × platform grid through the run's web research service, and every
+search it runs comes back as an audit receipt. This is what
 makes every "no results" row a *real executed search*, not a claim.
 
 **Deterministic-grid mode (the default when the profile has platforms):** you do NOT author this program.
