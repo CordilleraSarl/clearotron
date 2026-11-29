@@ -1,20 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 //
-// A REPEAT SETUP THAT TAKES THE DEFAULT KEEPS THE SAVED WEB-RESEARCH CHOICE, A ROUTE WITH NO SEARCH OF ITS OWN IS
-// OFFERED ONLY WHAT IT CAN RUN, AND A CHANGE REACHES THE WORKER (bin/onboard.mjs `webResearchMenu`, `workerSettings`,
-// `carryResearchChoice`, and doctor's reading of the choice).
+// SETUP'S WEB-RESEARCH STEP IS A CONFIRMATION, A REPEAT SETUP THAT TAKES ITS DEFAULT KEEPS THE SAVED CHOICE, AND A CHANGE
+// REACHES THE WORKER (bin/onboard.mjs `webResearchStep`, `workerSettings`, `carryResearchChoice`, and doctor's reading
+// of the choice).
 //
-// Setup does not load its settings file into its own environment, so a menu read from this run's answers and the
-// environment alone never saw the saved choice: setup run again on an API key put Perplexity first over a saved `own`,
-// and on a subscription put own search first over a saved `perplexity`, and Enter replaced either. The menu now reads
-// this run's answers, then what the worker would run with, then the environment.
+// The step: the AI chosen in setup runs its own web search by default, and it is the only AI named; one y/N question
+// offers Perplexity instead. A route with no web search of its own is asked nothing, told why, and goes to Perplexity.
+// No estimate is shown.
+//
+// Setup does not load its settings file into its own environment, so a step read from this run's answers and the
+// environment alone never saw the saved choice, and Enter replaced it. The step reads this run's answers, then what the
+// worker would run with, then the environment: with Perplexity saved, the question's default is yes.
 //
 // Setup writes the command line's settings file, and a worker started by its units reads the units' file first. Where
-// that file already holds a line for the choice, setup now changes that one line too, so a deliberate change reaches
-// the worker, and doctor names the choice the worker runs on.
+// that file already holds a line for the choice, setup changes that one line too, so a deliberate change reaches the
+// worker, and doctor names the choice the worker runs on.
 //
-// Each test runs setup's web-research step twice or more against a temporary install: the menu built from the files on
+// Each test runs setup's web-research step twice or more against a temporary install: the step built from the files on
 // disk, the answer a reader gives (Enter is the default), and the file written by setup's own composer. The AI and its
 // billing are answers given in the same run, as the wizard asks them first. The interactive wizard itself is not run:
 // its AI check is a model call. Every name is invented.
@@ -25,23 +28,24 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { carryResearchChoice, composeEnvBody, menuScreen, readEnvFile, webResearchMenu, workerSettings } from "../../bin/onboard.mjs";
+import { carryResearchChoice, composeEnvBody, readEnvFile, webResearchStep, workerSettings } from "../../bin/onboard.mjs";
 import { handRunEnv } from "./drive-env.mjs";
 import { settingIn, withWebResearchFromFiles } from "../web-research-files.mjs";
 import { parseEnvFile } from "../../shared/env-file-merge.mjs";
-import { SETUP_ESTIMATE, SETUP_NO_NATIVE_SEARCH, SETUP_RESEARCH_OPTIONS, SETUP_RESEARCH_QUESTION, WEB_RESEARCH_SETTING } from "../web-research-names.mjs";
+import { SETUP_NO_NATIVE_SEARCH, SETUP_RESEARCH_CONFIRM, SETUP_RESEARCH_DEFAULT, SETUP_RESEARCH_INTRO, SETUP_RESEARCH_LATER,
+  SETUP_RESEARCH_RECOMMEND, WEB_RESEARCH_SETTING } from "../web-research-names.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const { BACKGROUND_UNITS } = await import("../../bin/start.mjs");
 const TEMP = [];
 after(() => { for (const d of TEMP) rmSync(d, { recursive: true, force: true }); });
 
-const OWN_LABEL = SETUP_RESEARCH_OPTIONS.find((o) => o.service === "own").label;
 const CLAUDE = { CLEAROTRON_AI: "anthropic-agent", CLEAROTRON_CLAUDE_PATH: "/bin/true" };
 const ON_A_KEY = { ...CLAUDE, CLEAROTRON_AI_BILLING: "api-key", ANTHROPIC_API_KEY: "placeholder-not-a-key" };
 const ON_A_PLAN = { ...CLAUDE, CLEAROTRON_AI_BILLING: "subscription" };
+const CODEX_ON_A_PLAN = { CLEAROTRON_AI: "openai-agent", CLEAROTRON_AI_BILLING: "subscription" };
 
-/** A temporary install: the command line's settings file, and, when `units` is given, the worker's unit and its file. */
+/** A temporary install: the command line's settings file, and, when `units` is given, the shipped units and their file. */
 function install({ cli = null, units = null } = {}) {
   const home = mkdtempSync(join(tmpdir(), "repeat-setup-"));
   TEMP.push(home);
@@ -60,18 +64,19 @@ function install({ cli = null, units = null } = {}) {
 }
 
 /**
- * Setup's web-research step, once: the menu from what is on disk, the reader's answer (`answer` is the 1-based number
- * typed, or null for Enter), and the file setup writes. This command's own environment is empty, so nothing from the
- * shell running the suite reaches the menu.
+ * Setup's web-research step, once: the step from what is on disk, the reader's answer to the question (`answer` is
+ * "y" or "n", or null for Enter), and the files setup writes. `screen` is the step's lines and the question as setup
+ * prints them. This command's own environment is empty, so nothing from the shell running the suite reaches the step.
  */
 function setupStep(i, answers, answer = null) {
-  const menu = webResearchMenu({ answers, saved: workerSettings({ home: i.home, cliFile: i.cliFile }), env: {} });
-  const screen = [...(menu.notice ? [menu.notice] : []), ...menuScreen(SETUP_RESEARCH_QUESTION, menu.options, 0, menu.after)].join("\n");
-  const pick = menu.options[answer == null ? 0 : answer - 1];
-  const candidate = { ...answers, [WEB_RESEARCH_SETTING]: pick.service };
+  const step = webResearchStep({ answers, saved: workerSettings({ home: i.home, cliFile: i.cliFile }), env: {} });
+  const service = !step.ask ? step.service
+    : (answer == null ? step.perplexityByDefault : answer === "y") ? "perplexity" : "own";
+  const screen = [...step.lines, ...(step.ask ? [`${step.question} ${step.perplexityByDefault ? "[Y/n]" : "[y/N]"}`] : []), ...step.after].join("\n");
+  const candidate = { ...answers, [WEB_RESEARCH_SETTING]: service };
   writeFileSync(i.cliFile, composeEnvBody(candidate, existsSync(i.cliFile) ? readEnvFile(i.cliFile, { home: i.home }) : {}), { mode: 0o600 });
-  const carried = carryResearchChoice(pick.service, { home: i.home, written: i.cliFile });
-  return { menu, screen, written: settingIn(i.cliFile), carried };
+  const carried = carryResearchChoice(service, { home: i.home, written: i.cliFile });
+  return { step, screen, written: settingIn(i.cliFile), carried };
 }
 /** What a worker started by its units now would run on: the units' file as its environment, then the worker's reader. */
 const workerRuns = (i) => withWebResearchFromFiles(parseEnvFile(readFileSync(i.unitsFile, "utf8")),
@@ -85,58 +90,66 @@ function doctor(i) {
   assert.match(out, /Research provider/, `doctor never reached its research section:\n${out.slice(0, 900)}`);
   return out;
 }
-const offered = (menu) => menu.options.map((o) => o.service);
 
-test("own search saved, setup run again on an API key: Enter keeps own search", () => {
-  const i = install();
-  const first = setupStep(i, ON_A_KEY);
-  assert.deepEqual(offered(first.menu), ["perplexity", "own"], "nothing saved yet, on an API key: Perplexity first");
-  assert.equal(setupStep(i, ON_A_KEY, 2).written, "own", "the reader's deliberate choice was not written");
-  const again = setupStep(i, ON_A_KEY);
-  assert.deepEqual(offered(again.menu), ["own", "perplexity"], "the saved choice is not the default");
-  assert.equal(again.written, "own", "taking the default replaced the saved choice");
-  assert.equal(setupStep(i, ON_A_KEY).written, "own", "a third run moved it");
+test("the step names only the AI chosen in setup, offers Perplexity with one y/N question, and shows no estimate", () => {
+  for (const [ai, answers, other] of [["Claude", ON_A_PLAN, "Codex"], ["Claude", ON_A_KEY, "Codex"], ["Codex", CODEX_ON_A_PLAN, "Claude"]]) {
+    const r = setupStep(install(), answers);
+    assert.equal(r.step.ask, true, ai);
+    assert.equal(r.screen, [SETUP_RESEARCH_INTRO, SETUP_RESEARCH_DEFAULT(ai), SETUP_RESEARCH_RECOMMEND(ai),
+      `${SETUP_RESEARCH_CONFIRM} [y/N]`, SETUP_RESEARCH_LATER].join("\n"), ai);
+    assert.ok(!r.screen.includes(other), `${ai}: the other AI was named`);
+    assert.doesNotMatch(r.screen, /\$|estimate/i, `${ai}: a cost estimate was shown`);
+    assert.equal(r.written, "own", `${ai}: Enter did not keep the AI's own search`);
+  }
 });
 
-test("Perplexity saved, setup run again on a subscription: Enter keeps Perplexity", () => {
-  const i = install();
-  const first = setupStep(i, ON_A_PLAN);
-  assert.deepEqual(offered(first.menu), ["own", "perplexity"], "nothing saved yet, on a subscription: own search first");
-  assert.equal(setupStep(i, ON_A_PLAN, 2).written, "perplexity", "the reader's deliberate choice was not written");
-  const again = setupStep(i, ON_A_PLAN);
-  assert.deepEqual(offered(again.menu), ["perplexity", "own"], "the saved choice is not the default");
-  assert.equal(again.written, "perplexity", "taking the default replaced the saved choice");
+test("own search saved: Enter keeps it, on a subscription and on an API key", () => {
+  for (const answers of [ON_A_PLAN, ON_A_KEY]) {
+    const i = install();
+    assert.equal(setupStep(i, answers).written, "own");
+    const again = setupStep(i, answers);
+    assert.equal(again.step.perplexityByDefault, false);
+    assert.equal(again.written, "own", "taking the default replaced the saved choice");
+  }
 });
 
-test("a deliberate change is written, and the next setup keeps the new choice", () => {
+test("Perplexity saved: the question's default is yes, and Enter keeps Perplexity, on a subscription and on an API key", () => {
+  for (const answers of [ON_A_PLAN, ON_A_KEY]) {
+    const i = install();
+    assert.equal(setupStep(i, answers, "y").written, "perplexity", "the reader's yes was not written");
+    const again = setupStep(i, answers);
+    assert.equal(again.step.perplexityByDefault, true, "the saved choice is not the default");
+    assert.match(again.screen, new RegExp(`${SETUP_RESEARCH_CONFIRM.replace("?", "\\?")} \\[Y/n\\]`));
+    assert.equal(again.written, "perplexity", "taking the default replaced the saved choice");
+  }
+});
+
+test("a deliberate change is written either way, and the next setup keeps it", () => {
   const i = install({ cli: "CLEAROTRON_DATABASE=free-tier\nCLEAROTRON_WEB_RESEARCH=own\n" });
-  const change = setupStep(i, ON_A_PLAN, 2);
-  assert.deepEqual(offered(change.menu), ["own", "perplexity"]);
-  assert.equal(change.written, "perplexity");
+  assert.equal(setupStep(i, ON_A_PLAN, "y").written, "perplexity");
   assert.match(readFileSync(i.cliFile, "utf8"), /^CLEAROTRON_DATABASE=free-tier$/m, "a setting setup does not manage was lost");
   assert.equal(readFileSync(i.cliFile, "utf8").match(/^CLEAROTRON_WEB_RESEARCH=/gm).length, 1, "the file holds two choices");
-  const back = setupStep(i, ON_A_KEY, 2);
-  assert.deepEqual(offered(back.menu), ["perplexity", "own"]);
-  assert.equal(back.written, "own");
+  assert.equal(setupStep(i, ON_A_PLAN).written, "perplexity");
+  assert.equal(setupStep(i, ON_A_KEY, "n").written, "own");
   assert.equal(setupStep(i, ON_A_KEY).written, "own");
 });
 
-test("on an install whose worker runs from its units, the menu shows what the worker runs", () => {
+test("on an install whose worker runs from its units, the default is what the worker runs", () => {
   // The choice is in the units' file only (the worker's one-time upgrade can leave it there): setup still finds it.
-  const unitsOnly = install({ cli: "CLEAROTRON_DATABASE=free-tier\n", units: "CLEAROTRON_DATABASE=free-tier\nCLEAROTRON_WEB_RESEARCH=own\n" });
-  const r = setupStep(unitsOnly, ON_A_KEY);
-  assert.deepEqual(offered(r.menu), ["own", "perplexity"], "the choice the worker runs on was not the default");
-  assert.equal(r.written, "own");
+  const unitsOnly = install({ cli: "CLEAROTRON_DATABASE=free-tier\n", units: "CLEAROTRON_DATABASE=free-tier\nCLEAROTRON_WEB_RESEARCH=perplexity\n" });
+  const r = setupStep(unitsOnly, ON_A_PLAN);
+  assert.equal(r.step.perplexityByDefault, true, "the choice the worker runs on was not the default");
+  assert.equal(r.written, "perplexity");
   // A blank line in the units' file is no choice there; the command line's file then answers, as it does for the worker.
   const blank = install({ cli: "CLEAROTRON_WEB_RESEARCH=perplexity\n", units: "CLEAROTRON_WEB_RESEARCH=\n" });
-  assert.deepEqual(offered(setupStep(blank, ON_A_PLAN).menu), ["perplexity", "own"]);
+  assert.equal(setupStep(blank, ON_A_PLAN).step.perplexityByDefault, true);
   // Where the two files disagree, the worker runs on the units' file, and so does the default.
-  const split = install({ cli: "CLEAROTRON_WEB_RESEARCH=own\n", units: "CLEAROTRON_WEB_RESEARCH=perplexity\n" });
-  assert.equal(workerRuns(split), "perplexity");
-  assert.equal(setupStep(split, ON_A_KEY).menu.options[0].service, "perplexity", "the menu and the worker disagree");
+  const split = install({ cli: "CLEAROTRON_WEB_RESEARCH=perplexity\n", units: "CLEAROTRON_WEB_RESEARCH=own\n" });
+  assert.equal(workerRuns(split), "own");
+  assert.equal(setupStep(split, ON_A_KEY).step.perplexityByDefault, false, "the step and the worker disagree");
 });
 
-test("a route with no search of its own is offered Perplexity alone, told why, and shown no estimate for own search", () => {
+test("a route with no search of its own is asked nothing, told why, and goes to Perplexity", () => {
   const bedrock = { ...CLAUDE, CLEAROTRON_AI_BILLING: "cloud", CLAUDE_CODE_USE_BEDROCK: "1" };
   for (const [what, i, answers] of [
     ["nothing saved", install(), bedrock],
@@ -145,16 +158,13 @@ test("a route with no search of its own is offered Perplexity alone, told why, a
     ["the cloud only in the saved file", install({ cli: "CLAUDE_CODE_USE_BEDROCK=1\n" }), { ...CLAUDE, CLEAROTRON_AI_BILLING: "cloud" }],
   ]) {
     const r = setupStep(i, answers);
-    assert.deepEqual(offered(r.menu), ["perplexity"], what);
-    assert.equal(r.menu.notice, SETUP_NO_NATIVE_SEARCH, what);
-    assert.ok(!r.screen.includes(OWN_LABEL), `${what}: own search was offered`);
-    for (const est of [SETUP_ESTIMATE.ownPlan("Claude"), SETUP_ESTIMATE.ownBilled("Claude")])
-      assert.ok(!r.screen.includes(est), `${what}: an estimate was shown for own search`);
-    assert.ok(r.screen.includes(SETUP_ESTIMATE.perplexity), `${what}: Perplexity's estimate is missing`);
+    assert.equal(r.step.ask, false, `${what}: the question was asked`);
+    assert.equal(r.screen, [SETUP_RESEARCH_INTRO, SETUP_NO_NATIVE_SEARCH, SETUP_RESEARCH_LATER].join("\n"), what);
     assert.equal(r.written, "perplexity", what);
   }
-  // A route that has its own search is offered both, and says nothing about it.
-  assert.equal(setupStep(install(), ON_A_PLAN).menu.notice, null);
+  // With no AI chosen there is no program to name: Perplexity, and nothing said about a connection.
+  const none = setupStep(install(), {});
+  assert.deepEqual([none.step.ask, none.written, none.screen], [false, "perplexity", [SETUP_RESEARCH_INTRO, SETUP_RESEARCH_LATER].join("\n")]);
 });
 
 // The units' file of an install upgraded by the worker: its settings, then the line the worker's upgrade wrote.
@@ -164,10 +174,10 @@ const UNITS_TEXT = (service) => "CLEAROTRON_DATABASE=free-tier\nEUIPO_CLIENT_ID=
 
 test("on a units-run install whose units' file holds the line, a change in setup reaches the worker, both ways, and doctor says so", () => {
   const i = install({ cli: UNITS_TEXT("perplexity"), units: UNITS_TEXT("perplexity") });
-  for (const [to, from] of [["own", "perplexity"], ["perplexity", "own"]]) {
+  for (const [answer, to, from] of [["n", "own", "perplexity"], ["y", "perplexity", "own"]]) {
     const before = readFileSync(i.unitsFile, "utf8");
-    const r = setupStep(i, ON_A_KEY, 2);
-    assert.equal(r.menu.options[0].service, from, `${to}: the default was not the choice the worker runs on`);
+    const r = setupStep(i, ON_A_KEY, answer);
+    assert.equal(r.step.perplexityByDefault, from === "perplexity", `${to}: the default was not the choice the worker runs on`);
     assert.equal(r.written, to);
     assert.deepEqual(r.carried, [{ file: i.unitsFile, ok: true, from, to }], `${to}: the units' file was not changed, or not reported`);
     assert.equal(readFileSync(i.unitsFile, "utf8"), before.replace(`CLEAROTRON_WEB_RESEARCH=${from}`, `CLEAROTRON_WEB_RESEARCH=${to}`),
@@ -188,7 +198,7 @@ test("setup changes a units' file line only where it names something else, and s
   // choice from the file setup wrote rather than refusing a search for it.
   const noLine = install({ cli: UNITS_TEXT("perplexity").replace(/^CLEAROTRON_WEB_RESEARCH=.*\n/m, ""), units: UNITS_TEXT("x").replace(/^CLEAROTRON_WEB_RESEARCH=.*\n/m, "") });
   const before = readFileSync(noLine.unitsFile, "utf8");
-  assert.deepEqual(setupStep(noLine, ON_A_KEY, 2).carried, []);
+  assert.deepEqual(setupStep(noLine, ON_A_KEY).carried, []);
   assert.equal(readFileSync(noLine.unitsFile, "utf8"), before, "a units' file with no line was written");
   assert.equal(workerRuns(noLine), "own");
   const out = doctor(noLine);
@@ -196,7 +206,7 @@ test("setup changes a units' file line only where it names something else, and s
   assert.doesNotMatch(out, /refused until[^\n]*CLEAROTRON_WEB_RESEARCH/, `doctor refused a search for a choice the worker runs on:\n${out}`);
   // A blank line is no choice, and it is filled, so every reader sees the one choice.
   const blank = install({ cli: "CLEAROTRON_WEB_RESEARCH=perplexity\n", units: "CLEAROTRON_WEB_RESEARCH=\nCLEAROTRON_DATABASE=free-tier\n" });
-  assert.deepEqual(setupStep(blank, ON_A_PLAN, 2).carried.map((c) => [c.ok, c.from, c.to]), [[true, "", "own"]]);
+  assert.deepEqual(setupStep(blank, ON_A_PLAN, "n").carried.map((c) => [c.ok, c.from, c.to]), [[true, "", "own"]]);
   assert.equal(readFileSync(blank.unitsFile, "utf8"), "CLEAROTRON_WEB_RESEARCH=own\nCLEAROTRON_DATABASE=free-tier\n");
   // A write the file refuses is reported, never thrown, and the file keeps what it had.
   const refused = install({ units: "CLEAROTRON_WEB_RESEARCH=perplexity\n" });
