@@ -99,3 +99,16 @@ export function logoFigureHtml(rec, { uri = '', logo = null, href = null, captio
   const body = href ? `<a href="${href}" target="_blank" rel="noopener noreferrer">${img}</a>` : img;
   return `<figure class="rr-lg">${body}${caption && v.caption ? `<figcaption>${esc(v.caption)}</figcaption>` : ''}</figure>`;
 }
+
+/**
+ * One web picture in the logo's box, for both report pages, captioned with its site: the host the card cites, without
+ * `www.`. The site stays on one line where it fits, 150 px wide, or 116 px at 640 px and under, and a longer one breaks
+ * after a dot (owner, 2026-11-25). So a `<wbr>` follows each dot, and the stylesheet breaks inside a word only where one
+ * part of the name is too long for the line on its own. `rr-web` keeps the figure's phone width apart from a register
+ * logo's. `href` is an attribute-safe http(s) address, or null for no link. PURE.
+ */
+export function webFigureHtml({ src, alt, href = null, site = '' }) {
+  const img = `<img src="${escAttr(src)}" alt="${escAttr(alt)}">`;
+  const body = href ? `<a href="${href}" target="_blank" rel="noopener noreferrer">${img}</a>` : img;
+  return `<figure class="rr-lg rr-web">${body}<figcaption>${esc(site).replace(/\./g, '.<wbr>')}</figcaption></figure>`;
+}

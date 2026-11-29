@@ -15,7 +15,7 @@
 // docs/assets/README.md.
 //
 // WHEN TO RUN IT: a release that changes New clearance, the report page or the conflict landscape, and
-// every regeneration of demo/. docs/RELEASES.md names it as a step of the checklist.
+// every regeneration of demo/. docs/assets/README.md says the same, beside the pictures' provenance.
 //
 // ONLY THE PUBLIC DEMO IS ON SCREEN. The demo is SPAWNED (bin/example.mjs, the replay `npx clearotron demo`
 // serves) in a throwaway home with a minimal environment, so no setting of this machine, no pool and no
@@ -167,11 +167,15 @@ await open("/portal/new", "Boolean(document.querySelector('textarea[aria-label=\
 // WHAT THE README'S CAPTION NAMES: the company's classes and marketplaces, and the four searches. The company line
 // states the first two; the four searches sit behind "All four searches", opened as a reader opens it. The line
 // is brought just under the top bar.
+// The composer draws again once the company is picked, so the fold and the line are waited for, up to 15 s,
+// rather than looked for once: measured 2026-11-29, the first of two runs found neither on a single look.
 const folds = await evaluate(`(async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const b = [...document.querySelectorAll('button')].find((x) => /^All four searches$/.test((x.innerText || '').trim()));
+  const fold = () => [...document.querySelectorAll('button')].find((x) => /^All four searches$/.test((x.innerText || '').trim()));
+  for (let i = 0; i < 75 && !(fold() && document.querySelector('.nc-company-line')); i++) await sleep(200);
+  const b = fold();
   if (b) b.click();
-  await sleep(400);
+  for (let i = 0; i < 25 && document.querySelectorAll('.pick-row').length !== 4; i++) await sleep(200);
   const line = document.querySelector('.nc-company-line');
   const bar = document.querySelector('.topbar, header');
   const below = bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
