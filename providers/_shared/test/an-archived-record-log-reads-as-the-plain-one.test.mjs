@@ -147,3 +147,19 @@ test("the driver's whole-log readers read an archived log as the plain one", () 
     assert.deepEqual(read(), before, "a driver reader answers differently from the compressed log");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("a what-if sandbox's gap check counts an archived log as held, so a missing one is reported", async () => {
+  const { sandboxGaps } = await import("../../../driver/stage-context.mjs");
+  const { dir, path } = runLog();
+  const shadow = mkdtempSync(join(tmpdir(), "archived-record-log-shadow-"));
+  try {
+    assert.equal(archiveRecordLog(path).outcome, "compressed");
+    const manifest = [{ path, dir: false, kind: "tool-mediated" }];
+    const gaps = sandboxGaps(manifest, dir, shadow);
+    assert.deepEqual(gaps.map((g) => g.rel), [join("_driver", RUN_RECORD_LOG_FILE)],
+      "a canonical run holding only the .gz reads as holding no record log, so a sandbox without it is not a gap");
+    mkdirSync(join(shadow, "_driver"), { recursive: true });
+    copyFileSync(`${path}.gz`, join(shadow, "_driver", `${RUN_RECORD_LOG_FILE}.gz`));
+    assert.deepEqual(sandboxGaps(manifest, dir, shadow), [], "a sandbox holding the .gz still reads as missing the log");
+  } finally { rmSync(dir, { recursive: true, force: true }); rmSync(shadow, { recursive: true, force: true }); }
+});
