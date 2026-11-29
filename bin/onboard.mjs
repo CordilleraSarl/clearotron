@@ -5183,16 +5183,16 @@ try {
   // and asserts which command LEADS; a command named here would lead instead, and the guard that has
   // twice caught this screen regressing would start reporting the wrong thing.
   const stateLine = (label, value, absent) => `${value ? "set" : "not set"} — ${label}: ${value || absent}`;
-  // The AI by the name the engine question gives it; none unless one passed its proof turn.
-  const aiChosen = ENGINE_BINARIES[candidate.CLEAROTRON_AI]?.product ?? "";
-  // "NOTHING HERE NEEDS RUNNING AGAIN" ONLY WITH AN AI AND A REGISTER CHOSEN. Without either, setup
-  // has already told the reader to run it again (NO_AI_CHOSEN, and the warning under a missing register).
   // WHERE FAILURE NOTICES GO, as the worker will read it: the environment over the file setup has just written, in the
   // words doctor uses. Setup asks nothing about a route; it only says which one the install has (design, 2026-11-29).
   const { noticeRoute, noticeRouteSummary } = await import(pathToFileURL(join(REPO, "driver", "notice-route.mjs")).href);
   const written = readEnvFile(ENV_PATH);
   const notices = noticeRouteSummary(noticeRoute(Object.fromEntries(["CLEAROTRON_NOTICE_URL", "CLEAROTRON_NOTICE_AUDIENCES", "CLEAROTRON_NOTICE_DEDUPE"]
     .map((k) => [k, present(process.env[k]) ? process.env[k] : written[k]]).filter(([, v]) => present(v)))));
+  // The AI by the name the engine question gives it; none unless one passed its proof turn.
+  const aiChosen = ENGINE_BINARIES[candidate.CLEAROTRON_AI]?.product ?? "";
+  // "NOTHING HERE NEEDS RUNNING AGAIN" ONLY WITH AN AI AND A REGISTER CHOSEN. Without either, setup
+  // has already told the reader to run it again (NO_AI_CHOSEN, and the warning under a missing register).
   say(`\n  ${style.bold("Setup finished.")}${aiChosen && registerSelected ? " Nothing here needs running again." : ""}\n`);
   say("  What this install has now:");
   for (const line of [
