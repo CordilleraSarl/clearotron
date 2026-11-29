@@ -143,6 +143,50 @@ export function statedSlot(P, slot) {
   return slotText(slotsFilledFrom(record)?.[slot]);
 }
 
+// ── A FRAME THAT SAYS A STATED FACT WAS NOT GIVEN ────────────────────────────────────────────────────────────────
+//
+// The defect this file exists for began as a frame saying the brief gave no goods specification while its request
+// named a product. A contradiction is an EXPRESS statement that a fact was not given, on a field the order states
+// (design, 2026-11-27): a paraphrase, an extra sales channel or two different values is not one, and none of them is
+// matched here. A product description answers a frame that says no goods were given: both name what is sold.
+// One found is recorded with its field and source, and the frame's body is kept as written: the structured lines
+// already show the order's own value, and the body is the frame's judgment (design, 2026-11-29).
+// Measured 2026-11-29 on 89 saved frames (49 on the test box, 40 in production): these patterns found 4 such
+// statements, each true of its order, and no contradiction.
+const NOT_GIVEN = Object.freeze({
+  goods: [
+    /\bno (?:goods|products?|services|goods (?:or|and) services|goods\/services)\b[^.\n]{0,40}\b(?:specif|stat|given|provided|supplied|named|described|identified|listed|indicated|mention)/i,
+    /\b(?:did|does|do) not (?:specify|state|name|give|provide|supply|describe|identify|list|indicate|mention)\b[^.\n]{0,40}\b(?:goods|products?|services)\b/i,
+    /\bwithout (?:any |a )?(?:goods|products?|services)(?: (?:or|and) services)? (?:description|specification|detail)/i,
+    /\b(?:goods|products?|services)\b[^.\n]{0,30}\b(?:not|never) (?:specified|stated|given|provided|supplied|named|described|identified)\b/i,
+  ],
+  use: [
+    /\bno (?:intended |planned |stated )?use\b[^.\n]{0,40}\b(?:specif|stat|given|provided|supplied|described|indicated)/i,
+    /\b(?:did|does|do) not (?:specify|state|give|describe|indicate|mention)\b[^.\n]{0,30}\b(?:intended |planned )?use\b/i,
+  ],
+  channels: [
+    /\bno (?:sales |distribution |trade )?channels?\b[^.\n]{0,40}\b(?:specif|stat|given|provided|supplied|named|described|indicated)/i,
+    /\b(?:did|does|do) not (?:specify|state|name|give|describe|indicate|mention)\b[^.\n]{0,30}\b(?:sales |distribution )?channels?\b/i,
+  ],
+});
+
+/**
+ * The stated facts a frame's prose expressly says were not given: `[{ field, value, source }]`, one per field, each
+ * with the first stated value and where it was found; empty when there is none. `record` is the run's stated facts,
+ * as `statedFactsOf` returns them. PURE.
+ */
+export function contradictedStatedFacts(prose, record) {
+  const text = String(prose ?? "");
+  const facts = Array.isArray(record?.facts) ? record.facts : [];
+  const out = [];
+  for (const [field, patterns] of Object.entries(NOT_GIVEN)) {
+    if (!patterns.some((re) => re.test(text))) continue;
+    const stated = facts.find((f) => f.field === field || (field === "goods" && f.field === "description"));
+    if (stated) out.push({ field, value: stated.value, source: stated.source });
+  }
+  return out;
+}
+
 /**
  * Write the run's stated facts beside its instructed scope, at intake, before any model runs; an order that states
  * none leaves no file, and a stale one is removed. `P` is the run's paths. IMPURE.

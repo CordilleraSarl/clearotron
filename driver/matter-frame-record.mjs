@@ -46,7 +46,8 @@ import { captureCall, stampVerdict } from "./call-capture.mjs";
 import { join } from "node:path";
 import { refuseUndeclared as refuseUndeclaredShared, keepIfAbsent, lastAccepted, acceptedEnvelope } from "./preserve-merge.mjs";
 import { paths, readJson } from "./run-record.mjs";
-import { slotsFilledFrom, slotText } from "./stated-facts.mjs";
+import { slotsFilledFrom, slotText, contradictedStatedFacts } from "./stated-facts.mjs";
+import { runLog } from "./log.mjs";
 
 export const MATTER_CONTEXT_FILE = "matter-context.md";
 const SCHEMA_VERSION = 1;
@@ -511,7 +512,10 @@ export function acceptMatterFrame(params, { instructedScope = null, statedFacts 
     ratified_forms,
     house_element_candidate,
   };
-  return { ok: true, model, content: renderMatterFrame(model) };
+  // A BODY THAT SAYS A STATED FACT WAS NOT GIVEN is accepted as written, and the fact it contradicts is returned with
+  // its source for the record to log (stated-facts.mjs). Nothing is retried and nothing in the frame changes.
+  const contradicted = contradictedStatedFacts(prose_body, statedFacts);
+  return { ok: true, model, content: renderMatterFrame(model), ...(contradicted.length ? { contradicted } : {}) };
 }
 
 /** The driver's own intake record — the values the seat used to be asked to retype. IMPURE. */
@@ -561,6 +565,12 @@ export function recordMatterFrame(runDir, received, { now = () => new Date().toI
   }
   const call = mergeMatterFrameCall(lastAcceptedMatterFrame(runDir), received);
   const verdict = acceptMatterFrame(call, { instructedScope: readInstructedScope(runDir), statedFacts: readStatedFacts(runDir) });
+  if (verdict.ok && verdict.contradicted) {
+    try {
+      runLog(String(runDir ?? ""), { event: "matter-frame-contradicts-stated-fact",
+        contradictions: verdict.contradicted.map(({ field, source }) => ({ field, source })) });
+    } catch { /* a log that cannot be written must not stop the frame it describes */ }
+  }
   if (!verdict.ok) {
     return { written: null, refused: verdict.reason, captured: closeCapture({ ok: false, refused: verdict.reason }), capture_failed: captureFailed };
   }
