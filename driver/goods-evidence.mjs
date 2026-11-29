@@ -32,12 +32,13 @@
 // change with it. It carries no clock, so a replay derives it byte for byte.
 //
 // PURE except `heldRecordProvenance` and `readRunCallRows`, which read the run's files.
-import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { normalizeRecordUri, readRecordArtifacts, forEachLedgerLine, recordBodyHasContent, lineMayMatchRun } from "./registry-fidelity.mjs";
 import { recordGoodsProvenance } from "./record-goods.mjs";
 import { runPrefixSpellings } from "../shared/pre-rename-spellings.mjs";
 import { driverDir, paths, readJson } from "./run-record.mjs";
+import { readRecordLogText } from "../providers/_shared/record-log-file.mjs";   // the record log, plain or archived as .gz
 
 export const GOODS_EVIDENCE_SCHEMA_VERSION = 1;
 export const GOODS_EVIDENCE_FILE = "goods-evidence.json";
@@ -71,7 +72,7 @@ export function heldRecordProvenance(runDir) {
       session: facts.session ?? prev?.session ?? null, ts: facts.ts ?? prev?.ts ?? null, goods: recordGoodsProvenance(body) });
   };
   let text = "";
-  try { text = readFileSync(paths(runDir).registerRecordBodies, "utf8"); } catch { text = ""; }
+  try { text = readRecordLogText(paths(runDir).registerRecordBodies); } catch { text = ""; }
   for (const line of text.split("\n")) {
     if (!line.trim()) continue;
     let row; try { row = JSON.parse(line); } catch { continue; }
