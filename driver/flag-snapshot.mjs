@@ -586,7 +586,12 @@ export async function livePosture({ env = process.env } = {}) {
   const { coveredTerritoryNames } = await import("./register-coverage.mjs");
   const territories = await (async () => { try { return await coveredTerritoryNames(capabilitiesFor(REGISTER_PROVIDER)); } catch { return undefined; } })();
   const { engineInventory, providerInventory } = await import("./config-inventory.mjs");
-  return buildFlagSnapshot(env, {
+  // THE WEB-RESEARCH SETTING AS THIS PROCESS'S SETTINGS FILES HOLD IT, when its own environment has none: a unit started
+  // before the worker wrote the line (web-research-upgrade.mjs), or a choice setup wrote to the command line's file
+  // only, is read here as the worker reads it, so a screen reading this snapshot agrees with the order check.
+  const { withWebResearchFromFiles } = await import("./web-research-files.mjs");
+  const researchEnv = withWebResearchFromFiles(env);
+  return buildFlagSnapshot(researchEnv, {
     capturedAt: new Date().toISOString(), registerProvider: REGISTER_PROVIDER, registerLabel: label, registerCanCount: canCount,
     registerTerritories: territories,
     engine: engineInventory(env), providers: providerInventory(env),

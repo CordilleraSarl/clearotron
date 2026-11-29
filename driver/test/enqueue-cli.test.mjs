@@ -21,6 +21,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const CLAUDE = join(HERE, "mock-claude.mjs");
 const CLI = join(HERE, "..", "enqueue.mjs");
 process.env.CORSEARCH_SESSION_KEY ||= "test-offline";
+process.env.PERPLEXITY_API_KEY ||= "placeholder-not-a-key";   // a configured box names its research key: no order is taken without it
 
 // Run the CLI as a real subprocess (the contract is the process boundary: exit codes + stdout JSON).
 function runCli(args, env) {
@@ -56,7 +57,7 @@ test("enqueue CLI → explicit CLEAROTRON_QUEUE_DIR → runner drains to .done (
     CLEAROTRON_WORK_DIR: root, CLEAROTRON_REPORTS_DIR: join(root, "pool"),
     CLEAROTRON_QUEUE_DIR: qdir,
     CLEAROTRON_MAX_RETRIES: "0", MOCK_VERDICT: "CLEAR", MOCK_SKEPTIC: "no flags surfaced",
-    CORSEARCH_SESSION_KEY: "test-offline",  // doc-27 register-cred preflight is fail-closed at claim
+    CORSEARCH_SESSION_KEY: "test-offline", PERPLEXITY_API_KEY: "placeholder-not-a-key",  // doc-27 register-cred preflight is fail-closed at claim
     CLEAROTRON_SATPROBE_CODESIDE: "0", CLEAROTRON_BAND_TRUTH_GATE: "0",  // hermetic: no provider dialing, no ledger to evidence bands
   };
 
