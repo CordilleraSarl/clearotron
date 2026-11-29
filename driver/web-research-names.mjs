@@ -19,6 +19,26 @@ export const PERPLEXITY_KEY = "PERPLEXITY_API_KEY";
 export const WEB_RESEARCH_ADMIN_SENTENCE = "Choose a web research service in Clearotron setup before starting a clearance.";
 export const WEB_RESEARCH_SUBMITTER_SENTENCE = "This installation needs a web research service before the clearance can start. Contact your administrator.";
 
+// ── PENDING THE OWNER'S RULING (his item after 1375): placeholders, put to him as one item with the three refusals
+// below. Whatever he approves replaces these character for character; none of them merges before his answer. ──
+/** Setup's question: who runs the web research. */
+export const SETUP_RESEARCH_QUESTION = "Web research: every search checks the open web for unregistered use. Which service runs it?";
+export const SETUP_RESEARCH_OPTIONS = Object.freeze([
+  Object.freeze({ service: "perplexity", label: "Perplexity (needs a Perplexity API key)" }),
+  Object.freeze({ service: "own", label: "Your AI program's own web search (no extra key)" }),
+]);
+/** What is missing, by the order check's cause, in the frame "This install cannot run a search yet: <phrase>." */
+export const RESEARCH_PROBLEM_WORDS = Object.freeze({
+  "no-key": "the web research service's key is missing",
+  "own-unavailable": "the AI program cannot run its own web search here",
+  "codex-model": "the Codex program is too old for its own web search",
+});
+/** The remedy for a chosen route that cannot run, where setup is not the whole of it. */
+export const RESEARCH_PROBLEM_REMEDY = Object.freeze({
+  "own-unavailable": "Run `clearotron install` in a terminal to choose another web research service.",
+  "codex-model": "Update Codex, or run `clearotron install` in a terminal to choose another web research service.",
+});
+
 // THE PARTS OF A CLEARANCE'S WEB RESEARCH THAT OWN SEARCH DOES NOT RUN YET, each still sent to Perplexity. While one is
 // listed, own search needs the Perplexity key for it, and says so: a part with no service would be a question the writer
 // is refused, which a report reads as "no result". Each part leaves the list when own search runs it. None is listed:

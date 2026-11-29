@@ -810,7 +810,7 @@ export async function offerUsptoSync(dbPath, io, deps = {}) {
 // them rather than their owner. That module's header carries the reasoning.
 export { PROVIDERS } from "../shared/register-selection.mjs";
 import { PROVIDERS } from "../shared/register-selection.mjs";
-import { WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_SETTING } from "../driver/web-research-names.mjs";   // — who runs a search's web research, and the owner's words for none
+import { SETUP_RESEARCH_OPTIONS, SETUP_RESEARCH_QUESTION, WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_SETTING } from "../driver/web-research-names.mjs";   // — who runs a search's web research, and the owner's words for none
 
 // Every credential this wizard may find lying around, so ambient detection knows what it is looking at.
 // EXPORTED since: it is also the answer to "which credential names does this product
@@ -4795,6 +4795,17 @@ try {
     info(`step, before anything is spent, and names ${spec.credentials.join(" and ")}. Nothing is delivered half-done.`);
   }
 
+  // 5b ── WHO RUNS THE WEB RESEARCH (design, 2026-11-29: setup establishes it; no search runs without it). The
+  // operator's choice already in the settings is the default, and Perplexity otherwise. Own search needs no key, so
+  // the Perplexity key below is asked for only where Perplexity runs the research.
+  {
+    const current = String(candidate[WEB_RESEARCH_SETTING] ?? process.env[WEB_RESEARCH_SETTING] ?? "").trim().toLowerCase();
+    const def = Math.max(0, SETUP_RESEARCH_OPTIONS.findIndex((o) => o.service === current));
+    say("");
+    const pick = await choose(SETUP_RESEARCH_QUESTION, SETUP_RESEARCH_OPTIONS.map((o) => ({ label: o.label, service: o.service })), def);
+    candidate[WEB_RESEARCH_SETTING] = pick.service;
+  }
+
   // 6 ── research and web-search credentials, DERIVED from the driver's own tables
   //
   // The last hand-kept list here never mentioned SERPAPI_API_KEY, so a reader who completed setup
@@ -4807,6 +4818,7 @@ try {
   for (const [tableLabel, table] of [["research", RESEARCH_PROVIDERS], ["the Chinese marketplace search", SERP_PROVIDERS]]) {
     for (const adapter of Object.values(table)) {
       const name = adapter.credEnv;
+      if (table === RESEARCH_PROVIDERS && candidate[WEB_RESEARCH_SETTING] === "own") continue;   // own search needs no key
       say("");
       say(`  ${adapter.label} — used for ${tableLabel}.`);
       say(`  Without it: ${adapter.absentMeans ?? "that lane refuses or degrades, and the report says so"}.`);
