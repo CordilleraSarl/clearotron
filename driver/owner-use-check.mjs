@@ -158,7 +158,7 @@ export function firstSourceUrl(text) {
  * row as its lookup finishes, so its lines follow completion; the returned rows, which the report reads,
  * keep the owners' order.
  */
-export async function runOwnerChecks({ owners, exec, runDir, ledgerPath = null, rawDir = null, preset = "pro-search", concurrency = 1, now = () => new Date().toISOString() }) {
+export async function runOwnerChecks({ owners, exec, runDir, ledgerPath = null, rawDir = null, preset = "pro-search", concurrency = 1, now = () => new Date().toISOString(), service = null }) {
   const list = Array.isArray(owners) ? owners : [];
   const rows = new Array(list.length);
   // AN IDENTICAL QUESTION IS ASKED ONCE, and its answer goes to every row that owes it: a paid request is not repeated.
@@ -203,8 +203,9 @@ export async function runOwnerChecks({ owners, exec, runDir, ledgerPath = null, 
         ...(ok ? {} : { cause: String(r?.cause ?? "no result").slice(0, 300) }),
         // A LOOKUP THAT WAS NEVER SENT says so, and is not a lookup that did not answer: nothing searched for it.
         ...(r?.notRun === true ? { notRun: true } : {}),
-        // WHICH SERVICE ANSWERED, where the executor says: the report names who searched each part.
-        ...(typeof r?.service === "string" ? { service: r.service } : {}),
+        // WHICH SERVICE WAS ASKED, on every lookup sent, its failures included: the executor's own word where it gives
+        // one, else the service the run's sweep resolved (`service`). A lookup never sent names none: nothing searched.
+        ...(r?.notRun === true ? {} : typeof r?.service === "string" ? { service: r.service } : typeof service === "string" && service ? { service } : {}),
         ...(typeof r?.model === "string" ? { model: r.model } : {}),
         ...(r?.outage === true ? { outage: true } : {}),
         ...(k > 0 ? { sharedQuestion: true } : {}),

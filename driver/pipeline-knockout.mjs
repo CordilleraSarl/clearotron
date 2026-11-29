@@ -1346,6 +1346,7 @@ export async function knockoutInner(ctx, job, opts = {}) {
                   owners: ask, exec: sweep.exec, runDir: run.runDir, ledgerPath: K.ownerCheckLedger,
                   rawDir: paths(run.runDir).webResults, preset: KNOCKOUT_WEB.questionPreset,
                   concurrency: 3,   // step 3 — the same constant as the sibling calls above
+                  service: sweep.ownerChecksBy ?? sweep.source ?? null,   // which service the lookups were asked of
                 }) : [];
                 const answers = new Map(ask.map((o, j) => [o, asked[j]]));
                 const checks = owed.map((o, i) => held.get(i) ?? answers.get(o));
