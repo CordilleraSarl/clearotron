@@ -810,7 +810,8 @@ export async function offerUsptoSync(dbPath, io, deps = {}) {
 // them rather than their owner. That module's header carries the reasoning.
 export { PROVIDERS } from "../shared/register-selection.mjs";
 import { PROVIDERS } from "../shared/register-selection.mjs";
-import { SETUP_RESEARCH_OPTIONS, SETUP_RESEARCH_QUESTION, WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_SETTING } from "../driver/web-research-names.mjs";   // — who runs a search's web research, and the owner's words for none
+import { SETUP_ESTIMATE, SETUP_ESTIMATE_HEAD, SETUP_NO_NATIVE_SEARCH, SETUP_RESEARCH_OPTIONS, SETUP_RESEARCH_QUESTION, WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_SERVICES, WEB_RESEARCH_SETTING } from "../driver/web-research-names.mjs";
+import { webResearchCapability } from "../driver/web-research-install.mjs";   // — whether the chosen AI's route carries a web search of its own   // — who runs a search's web research, and the owner's words for none
 
 // Every credential this wizard may find lying around, so ambient detection knows what it is looking at.
 // EXPORTED since: it is also the answer to "which credential names does this product
@@ -4795,14 +4796,30 @@ try {
     info(`step, before anything is spent, and names ${spec.credentials.join(" and ")}. Nothing is delivered half-done.`);
   }
 
-  // 5b ── WHO RUNS THE WEB RESEARCH (design, 2026-11-29: setup establishes it; no search runs without it). The
-  // operator's choice already in the settings is the default, and Perplexity otherwise. Own search needs no key, so
-  // the Perplexity key below is asked for only where Perplexity runs the research.
+  // 5b ── WHO RUNS THE WEB RESEARCH (design, 2026-11-29: setup establishes it; no search runs without it, and a key alone
+  // chooses nothing). The order of the choices: an explicit choice already made first; on a subscription whose route
+  // carries the AI's own web search, the AI's search first; otherwise Perplexity first. Each choice shows a dated
+  // estimate for the same workload. Own search picked on a route with none is said, and the menu offered again: never a
+  // silent switch, never a paid probe. Own search needs no key, so the Perplexity key below is asked for only for it.
   {
+    const ai = String(candidate.CLEAROTRON_AI ?? process.env.CLEAROTRON_AI ?? "").trim();
+    const eng = ENGINE_BINARIES[ai];
+    const billing = String((eng && (candidate[eng.authEnv] ?? process.env[eng.authEnv])) ?? "").trim();
+    const own = ai ? webResearchCapability({ service: "own", engine: ai, env: { ...process.env, ...candidate } }) : { ok: false };
+    const program = own.search ?? (ai === "openai-agent" ? "Codex" : "Claude");
     const current = String(candidate[WEB_RESEARCH_SETTING] ?? process.env[WEB_RESEARCH_SETTING] ?? "").trim().toLowerCase();
-    const def = Math.max(0, SETUP_RESEARCH_OPTIONS.findIndex((o) => o.service === current));
-    say("");
-    const pick = await choose(SETUP_RESEARCH_QUESTION, SETUP_RESEARCH_OPTIONS.map((o) => ({ label: o.label, service: o.service })), def);
+    const first = WEB_RESEARCH_SERVICES.includes(current) ? current : billing === "subscription" && own.ok ? "own" : "perplexity";
+    const order = [first, ...SETUP_RESEARCH_OPTIONS.map((o) => o.service).filter((x) => x !== first)];
+    const label = Object.fromEntries(SETUP_RESEARCH_OPTIONS.map((o) => [o.service, o.label]));
+    const estimate = (x) => x === "perplexity" ? SETUP_ESTIMATE.perplexity : billing === "subscription" ? SETUP_ESTIMATE.ownPlan(program) : SETUP_ESTIMATE.ownBilled(program);
+    const after = [`  ${SETUP_ESTIMATE_HEAD}`, ...order.map((x, i) => `    ${i + 1}) ${estimate(x)}`)];
+    let pick;
+    for (let def = 0; ;) {
+      pick = await choose(SETUP_RESEARCH_QUESTION, order.map((x) => ({ label: label[x], service: x })), def, after);
+      if (pick.service !== "own" || own.ok) break;
+      say(`  ${SETUP_NO_NATIVE_SEARCH}`);
+      def = order.indexOf("perplexity");
+    }
     candidate[WEB_RESEARCH_SETTING] = pick.service;
   }
 

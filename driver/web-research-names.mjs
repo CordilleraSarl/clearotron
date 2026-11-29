@@ -19,17 +19,26 @@ export const PERPLEXITY_KEY = "PERPLEXITY_API_KEY";
 export const WEB_RESEARCH_ADMIN_SENTENCE = "Choose a web research service in Clearotron setup before starting a clearance.";
 export const WEB_RESEARCH_SUBMITTER_SENTENCE = "This installation needs a web research service before the clearance can start. Contact your administrator.";
 
-// ── PENDING THE OWNER'S RULING (his item after 1375): placeholders, put to him as one item with the three refusals
-// below. Whatever he approves replaces these character for character; none of them merges before his answer. ──
-/** Setup's question: who runs the web research. */
-export const SETUP_RESEARCH_QUESTION = "Web research: every search checks the open web for unregistered use. Which service runs it?";
+// ── PENDING THE OWNER'S RULING (put to him as one item with the three refusals below, as design signed them on
+// 2026-11-29). Whatever he approves replaces these character for character; none of them merges before his answer. ──
+/** Setup's question: who runs the web research. Design's words. */
+export const SETUP_RESEARCH_QUESTION = "Every clearance checks the open web for unregistered use. Which web research service do you want to use?";
 export const SETUP_RESEARCH_OPTIONS = Object.freeze([
-  Object.freeze({ service: "perplexity", label: "Perplexity (needs a Perplexity API key)" }),
-  Object.freeze({ service: "own", label: "Your AI program's own web search (no extra key)" }),
+  Object.freeze({ service: "own", label: "Your AI program’s own web search (no extra key)" }),
+  Object.freeze({ service: "perplexity", label: "Perplexity (requires a Perplexity API key)" }),
 ]);
+/** Said when own search is picked on a route with no web search of its own; the menu is then offered again. Design's words. */
+export const SETUP_NO_NATIVE_SEARCH = "Your AI program cannot search the web with this connection. To use web research here, choose Perplexity and enter its API key.";
+/** The estimates beside the choices: dated, for one workload, labelled as estimates. Drafts (1521, c.7255633602). */
+export const SETUP_ESTIMATE_HEAD = "Estimates, for one Global preliminary search:";
+export const SETUP_ESTIMATE = Object.freeze({
+  perplexity: "About $0.71 in Perplexity charges (measured 2026-11-27).",
+  ownPlan: (program) => `Uses your ${program} plan's usage. Cost estimate unavailable for this model.`,
+  ownBilled: (program) => `Billed to your ${program} API account. Cost estimate unavailable for this model.`,
+});
 /** What is missing, by the order check's cause, in the frame "This install cannot run a search yet: <phrase>." */
 export const RESEARCH_PROBLEM_WORDS = Object.freeze({
-  "no-key": "the web research service's key is missing",
+  "no-key": "the Perplexity API key is missing",
   "own-unavailable": "the AI program cannot run its own web search here",
   "codex-model": "the Codex program is too old for its own web search",
 });
