@@ -853,15 +853,6 @@ async function runBatched(items, limit, fn, { stop = null } = {}) {
  * The boundary of the screen is stated by the ENGINE rather than left to the assessing model, which is
  * the one party that cannot see it: a screen cannot know what it did not look for.
  *
- * The PRODUCT comes off the frozen policy through the registry join — the same name the masthead prints,
- * so the page cannot say one thing in the header and something else in the caveat.
- *
- * `.identity`, NOT `.banner`. Banner leads with the stage label, so on the two retired knockout
- * rows this caveat read "at the configured depth (Depth 1 — Knockout review)": a rung on a ladder the
- * offering no longer has, printed in client-facing prose, on the same page whose masthead had just
- * stopped printing one. The phrase "the configured depth" went with it — the screen is named by the
- * product it IS. A policy that resolves to no name says "a knockout screen" rather than asserting one.
- *
  * EXTRACTED FROM knockoutInner, WITH ITS GUARD, because the two must not drift. The idempotence check
  * used to be a regex literal written out beside the sentence, and rewording the sentence left the guard
  * matching the OLD phrase — so a re-merge would have appended a SECOND copy of the boundary to the
@@ -873,10 +864,14 @@ async function runBatched(items, limit, fn, { stop = null } = {}) {
 // direction is producer -> verifier; it cannot be the other way without a cycle.
 export { SURVIVOR_BOUNDARY_RE };
 
+// THE SCOPE NOTE IS DESIGN'S THREE SENTENCES (approved 2026-11-22, ruled 2026-11-29 on 1384). The sentence before them
+// called the screen "not a clearance", which the owner's ruling that a Knockout is a level of clearance contradicts. The
+// current product reads the approved words exactly; a run on a historical product row names its own masthead product in
+// the first sentence, so the masthead and the note agree. A policy that resolves to no product takes the current one's.
+const CURRENT_KNOCKOUT = reportIdentityFor("knockout-search").identity;
 export function survivorBoundaryNote(policy) {
-  const product = reportIdentityFor(policy ?? null).identity;
-  const screenName = product ? `a ${product}` : "a knockout screen";
-  return `This is ${screenName}, not a clearance. A mark not knocked out here is not clear — it is not knocked out at this screen's depth, and proceeds to clearance. Nothing above is a finding of availability.`;
+  const product = reportIdentityFor(policy ?? null).identity ?? CURRENT_KNOCKOUT;
+  return `This ${product} screens for obvious conflicts. A name that passes this screen proceeds to fuller clearance. Its availability remains unconfirmed.`;
 }
 
 // ── a next-step section the model wrote comes off, in code ──────────────────────────────────────────
