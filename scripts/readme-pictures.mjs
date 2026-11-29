@@ -4,7 +4,7 @@
 //
 // readme-pictures.mjs — retake the README's three portal pictures from this checkout's own demo.
 //
-//     npm run build:ui && node scripts/readme-pictures.mjs [--out <dir>]
+//     npm run build:ui && node scripts/readme-pictures.mjs [--out <dir>] [--height <CSS px>]
 //
 // Writes, light theme, 1,332 × 778 CSS pixels at device scale 1.5 (1,998 × 1,167, the size and type scale of the
 // pictures it replaces):
@@ -38,7 +38,14 @@ import { reapOnExit } from "../shared/reap-on-exit.mjs";   // a detached group d
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const argv = process.argv.slice(2);
 const OUT = resolve(argv.includes("--out") ? argv[argv.indexOf("--out") + 1] : join(ROOT, "docs", "assets"));
-const WIDTH = 1332, HEIGHT = 778, SCALE = 1.5;
+// A TALLER PICTURE IS ASKED FOR BY NAME: `--height <CSS px>` keeps the width and the scale and shows more of each
+// screen below its top line. Without it the pictures keep the size they replace.
+const asked = argv.includes("--height") ? Number(argv[argv.indexOf("--height") + 1]) : null;
+if (asked !== null && !(Number.isInteger(asked) && asked >= 600 && asked <= 3000)) {
+  console.error("readme-pictures: --height takes a whole number of CSS pixels from 600 to 3000");
+  process.exit(2);
+}
+const WIDTH = 1332, HEIGHT = asked ?? 778, SCALE = 1.5;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const die = (msg) => { console.error(`readme-pictures: ${msg}`); cleanup(); process.exit(1); };
 
