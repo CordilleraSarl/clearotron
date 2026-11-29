@@ -39,7 +39,7 @@ import { demoText } from "./demo-texts.mjs";   // — a demo's note names no too
 import { ORDERABLE_PRODUCTS, PRODUCT_POLICIES, productAvailability, gateCause, UNAVAILABLE_NOTE, loadRecipes } from "../../driver/search-policy.mjs";
 import { productRow } from "../../driver/product-rows.mjs";
 import { PRODUCTS, productName } from "../../driver/products.mjs";
-import { readFlagSnapshot, builtFor, registerCanCountFor, registerTerritoriesFor } from "../../driver/flag-snapshot.mjs";
+import { readFlagSnapshot, builtFor, registerCanCountFor, registerTerritoriesFor, webResearchFor } from "../../driver/flag-snapshot.mjs";
 import { ROUTING_NAMES } from "../../driver/scope-rules.mjs";
 import { loadProfiles, loadProjects, recipeProseGuard } from "../../driver/profiles.mjs";
 import { accountUsage, DEFAULT_CLIENT_DAILY_RUNS } from "../../driver/usage-ledger.mjs";
@@ -110,7 +110,7 @@ const SCOPE_RULES = {
 const _NOTE = "This is the MENU, not an order. Nothing here reserves, spends or starts anything. Pick a product, then call plan_run (free) with the arguments you intend — it resolves the depth, the territories and the marketplaces that would ACTUALLY be searched and reports any blockers. Show that to the requester, and only then call start_run with the SAME arguments.";
 
 /** The offering, in offering order, with each product's availability said the one way a client may hear it. */
-function products(built, registerCanCount = null, registerTerritories = undefined) {
+function products(built, registerCanCount = null, registerTerritories = undefined, webResearch = null) {
   return ORDERABLE_PRODUCTS.map((key) => {
     const p = PRODUCT_POLICIES[key];
     // The FLAGS are read from process.env, which is the right answer here: unlike the portal, the MCP
@@ -129,8 +129,10 @@ function products(built, registerCanCount = null, registerTerritories = undefine
     // `registerTerritories` comes from the snapshot rather than from capabilities directly, so this door
     // answers from the field the portal and the cockpit read; capabilitiesFor() here would be a second
     // source of one truth.
+    // — and the install's web research, from the same snapshot: with no service chosen every product is unavailable, in
+    // the owner's sentence for a submitter, as the portal shows it (design, 2026-11-29). A demo searches nothing.
     const cause = productAvailability(p, {
-      built, registerCanCount, registerTerritories, geography: row.geography,
+      built, registerCanCount, registerTerritories, geography: row.geography, webResearch, demo: demoServing(),
     });
     return {
       key,
@@ -355,7 +357,7 @@ export function describeOptions(args = {}, { scope, now = Date.now() } = {}) {
 
   return {
     _note: demoServing() ? demoText("describe_options:note", _NOTE) : _NOTE,
-    products: products(built, registerCanCountFor(snapshot), territories),
+    products: products(built, registerCanCountFor(snapshot), territories, webResearchFor(snapshot)),
     // What this deployment's register can actually search, in the composer's own display names. Omitted
     // — not nulled — when the snapshot does not say, and `null` when the register declares no
     // restriction: an assistant must be able to tell "everywhere" from "this box has not told me", and

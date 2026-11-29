@@ -886,7 +886,7 @@ export const CAPABILITY_SKIPPED_CAUSE = {
  * gateResolvedPolicy structural rather than a coincidence two edits can break (search-policy.test.mjs
  * pins it over the whole matrix).
  */
-export function gateCause(resolved, { built = BUILT, registerCanCount = null, registerTerritories = undefined } = {}) {
+export function gateCause(resolved, { built = BUILT, registerCanCount = null, registerTerritories = undefined, webResearch = null, demo = false } = {}) {
   const at = { product: resolved?.product ?? null, stageLabel: resolved?.stageLabel ?? null };
   if (!resolved || resolved.clarify) return { cause: "unresolved", ...at };
   // `registerCanCount` threads through to productAvailability (audit item 3): without it, a deployment
@@ -897,8 +897,10 @@ export function gateCause(resolved, { built = BUILT, registerCanCount = null, re
   // — `registerTerritories` threads the same way and for the same reason. The geography comes from
   // the PRODUCT SPEC rather than the caller, so no door can answer this question about a different
   // product than the one it resolved.
+  // — `webResearch` and `demo` thread the same way, so a door's preview answers the install's web research as
+  // describe_options and the portal's product rows do.
   const cause = productAvailability(resolved, {
-    built, registerCanCount, registerTerritories,
+    built, registerCanCount, registerTerritories, webResearch, demo,
     geography: productSpec(resolved.product)?.geography ?? null,
   });
   return cause ? { cause, ...at } : null;
