@@ -44,6 +44,8 @@ const CLAUDE = { CLEAROTRON_AI: "anthropic-agent", CLEAROTRON_CLAUDE_PATH: "/bin
 const ON_A_KEY = { ...CLAUDE, CLEAROTRON_AI_BILLING: "api-key", ANTHROPIC_API_KEY: "placeholder-not-a-key" };
 const ON_A_PLAN = { ...CLAUDE, CLEAROTRON_AI_BILLING: "subscription" };
 const CODEX_ON_A_PLAN = { CLEAROTRON_AI: "openai-agent", CLEAROTRON_AI_BILLING: "subscription" };
+/** How the reader invokes the command, as setup prints it: an install run from npx, here. */
+const PREFIX = "npx ";
 
 /** A temporary install: the command line's settings file, and, when `units` is given, the shipped units and their file. */
 function install({ cli = null, units = null } = {}) {
@@ -69,7 +71,7 @@ function install({ cli = null, units = null } = {}) {
  * prints them. This command's own environment is empty, so nothing from the shell running the suite reaches the step.
  */
 function setupStep(i, answers, answer = null) {
-  const step = webResearchStep({ answers, saved: workerSettings({ home: i.home, cliFile: i.cliFile }), env: {} });
+  const step = webResearchStep({ answers, saved: workerSettings({ home: i.home, cliFile: i.cliFile }), env: {}, prefix: PREFIX });
   const service = !step.ask ? step.service
     : (answer == null ? step.perplexityByDefault : answer === "y") ? "perplexity" : "own";
   const screen = [...step.lines, ...(step.ask ? [`${step.question} ${step.perplexityByDefault ? "[Y/n]" : "[y/N]"}`] : []), ...step.after].join("\n");
@@ -96,9 +98,10 @@ test("the step names only the AI chosen in setup, offers Perplexity with one y/N
     const r = setupStep(install(), answers);
     assert.equal(r.step.ask, true, ai);
     assert.equal(r.screen, [SETUP_RESEARCH_INTRO, SETUP_RESEARCH_DEFAULT(ai), SETUP_RESEARCH_RECOMMEND(ai),
-      `${SETUP_RESEARCH_CONFIRM} [y/N]`, SETUP_RESEARCH_LATER].join("\n"), ai);
+      `${SETUP_RESEARCH_CONFIRM} [y/N]`, SETUP_RESEARCH_LATER(PREFIX)].join("\n"), ai);
     assert.ok(!r.screen.includes(other), `${ai}: the other AI was named`);
     assert.doesNotMatch(r.screen, /\$|estimate/i, `${ai}: a cost estimate was shown`);
+    assert.match(r.screen, /by running npx clearotron install again\.$/, `${ai}: the command is not the one the reader can type`);
     assert.equal(r.written, "own", `${ai}: Enter did not keep the AI's own search`);
   }
 });
@@ -159,12 +162,12 @@ test("a route with no search of its own is asked nothing, told why, and goes to 
   ]) {
     const r = setupStep(i, answers);
     assert.equal(r.step.ask, false, `${what}: the question was asked`);
-    assert.equal(r.screen, [SETUP_RESEARCH_INTRO, SETUP_NO_NATIVE_SEARCH, SETUP_RESEARCH_LATER].join("\n"), what);
+    assert.equal(r.screen, [SETUP_RESEARCH_INTRO, SETUP_NO_NATIVE_SEARCH, SETUP_RESEARCH_LATER(PREFIX)].join("\n"), what);
     assert.equal(r.written, "perplexity", what);
   }
   // With no AI chosen there is no program to name: Perplexity, and nothing said about a connection.
   const none = setupStep(install(), {});
-  assert.deepEqual([none.step.ask, none.written, none.screen], [false, "perplexity", [SETUP_RESEARCH_INTRO, SETUP_RESEARCH_LATER].join("\n")]);
+  assert.deepEqual([none.step.ask, none.written, none.screen], [false, "perplexity", [SETUP_RESEARCH_INTRO, SETUP_RESEARCH_LATER(PREFIX)].join("\n")]);
 });
 
 // The units' file of an install upgraded by the worker: its settings, then the line the worker's upgrade wrote.

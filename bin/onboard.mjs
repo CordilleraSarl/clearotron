@@ -227,20 +227,21 @@ export function carryResearchChoice(service, { home = homedir(), written = ENV_P
  * only AI named; one y/N question offers Perplexity instead. Each setting is read from this run's answers first, then
  * from what is saved (workerSettings), then from this command's environment, so a repeat setup that takes the default
  * keeps the saved choice: with Perplexity saved, the question's default is yes. A route with no search of its own (or
- * no AI) is asked nothing: it is Perplexity, and `lines` says why when an AI is chosen. No estimate is shown. PURE.
+ * no AI) is asked nothing: it is Perplexity, and `lines` says why when an AI is chosen. No estimate is shown. `prefix` is
+ * how the reader invokes the command here, so the last line names one they can type. PURE but for that default.
  * Returns `{ ask, lines, question, perplexityByDefault, service, after }`; `service` is set only when nothing is asked.
  */
-export function webResearchStep({ answers = {}, saved = {}, env = {} } = {}) {
+export function webResearchStep({ answers = {}, saved = {}, env = {}, prefix = invocationPrefix() } = {}) {
   const value = (name) => [answers[name], saved[name], env[name]].map((v) => String(v ?? "").trim()).find(Boolean) ?? "";
   const ai = value("CLEAROTRON_AI");
   const eng = ENGINE_BINARIES[ai];
   const own = eng ? webResearchCapability({ service: "own", engine: ai, env: { ...env, ...saved, ...answers } }) : { ok: false };
   if (!own.ok) return { ask: false, service: "perplexity", lines: eng ? [SETUP_RESEARCH_INTRO, SETUP_NO_NATIVE_SEARCH] : [SETUP_RESEARCH_INTRO],
-    after: [SETUP_RESEARCH_LATER] };
+    after: [SETUP_RESEARCH_LATER(prefix)] };
   const program = own.search;
   return { ask: true, lines: [SETUP_RESEARCH_INTRO, SETUP_RESEARCH_DEFAULT(program), SETUP_RESEARCH_RECOMMEND(program)],
     question: SETUP_RESEARCH_CONFIRM, perplexityByDefault: value(WEB_RESEARCH_SETTING).toLowerCase() === "perplexity",
-    after: [SETUP_RESEARCH_LATER] };
+    after: [SETUP_RESEARCH_LATER(prefix)] };
 }
 
 /** The pay question setup asks for an engine, and its answers; each answer's id is a billing word. */

@@ -30,7 +30,8 @@ export const SETUP_RESEARCH_INTRO = "Common law search checks the web for unregi
 export const SETUP_RESEARCH_DEFAULT = (program) => `By default Clearotron uses ${program}'s own web search for this.`;
 export const SETUP_RESEARCH_RECOMMEND = (program) => `We recommend Perplexity instead: in our tests it found more, answered every question, and it doesn't use up your ${program} plan. It needs a Perplexity API key.`;
 export const SETUP_RESEARCH_CONFIRM = "Use Perplexity?";
-export const SETUP_RESEARCH_LATER = "You can change this later by running clearotron install again.";
+/** `prefix` is how the reader invokes the command from here (shared/invocation.mjs `invocationPrefix`), as setup prints it elsewhere. */
+export const SETUP_RESEARCH_LATER = (prefix = "") => `You can change this later by running ${prefix}clearotron install again.`;
 /** Said in place of the question on a route with no web search of its own, before the Perplexity key is asked for. Design's words. */
 export const SETUP_NO_NATIVE_SEARCH = "Your AI program cannot search the web with this connection. To use web research here, choose Perplexity and enter its API key.";
 /** What is missing, by the order check's cause, in the frame "This install cannot run a search yet: <phrase>." */
