@@ -473,7 +473,7 @@
         },
         "a-conflict-number-opens-its-card-beside-the-claim.test.mjs": {
           "tests": 5,
-          "asserts": 25,
+          "asserts": 31,
           "skips": 0,
           "todos": 0
         },
@@ -1296,6 +1296,12 @@
         "a-knockout-card-cites-a-filing-as-its-office-does.test.mjs": {
           "tests": 2,
           "asserts": 7,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-knockout-card-shows-the-web-page-s-own-picture.test.mjs": {
+          "tests": 2,
+          "asserts": 11,
           "skips": 0,
           "todos": 0
         },
@@ -4642,8 +4648,8 @@
           "todos": 0
         },
         "doctor-names-what-it-could-not-read.test.mjs": {
-          "tests": 12,
-          "asserts": 58,
+          "tests": 13,
+          "asserts": 61,
           "skips": 4,
           "todos": 0
         },
@@ -10712,8 +10718,8 @@
           "todos": 0
         },
         "reportFrame.test.ts": {
-          "tests": 18,
-          "asserts": 43,
+          "tests": 19,
+          "asserts": 49,
           "skips": 0,
           "todos": 0
         },
