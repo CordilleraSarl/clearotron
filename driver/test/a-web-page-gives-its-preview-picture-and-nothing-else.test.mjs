@@ -134,8 +134,9 @@ test("a card draws On the web after Register, captioned with the site and openin
     const html = renderHtml(parsed, [f], [], { runId: "pictures", webPictures: new Map([["4", [{ page: "https://shop.example/skarvel", site: "shop.example", src, fetchedOn: "2026-11-26" }]]]) });
     const line = html.match(/<div class="pic-line">([\s\S]*?)<\/div><\/div><\/div>/)?.[1] ?? "";
     assert.match(line, /<span class="pic-lab">On the web<\/span>/, "the frame is missing or mislabelled");
-    assert.match(line, /<a href="https:\/\/shop\.example\/skarvel" target="_blank" rel="noopener noreferrer"><img src="data:image\/png;base64,[^"]+" alt="SKARVEL, picture shown by shop\.example, fetched 2026-11-26"><\/a><figcaption>shop\.example<\/figcaption>/,
-      "the picture does not open its page, carry its alt text, or caption its site");
+    assert.match(line, /<a href="https:\/\/shop\.example\/skarvel" target="_blank" rel="noopener noreferrer"><img src="data:image\/png;base64,[^"]+" alt="SKARVEL, picture shown by shop\.example, fetched 2026-11-26"><\/a><figcaption>shop\.<wbr>example<\/figcaption>/,
+      "the picture does not open its page, carry its alt text, or caption its site, with a break point after each dot");
+    assert.match(line, /<figure class="rr-lg rr-web">/, "the web picture is not marked apart from a register logo, so the phone rule for logos pins its width");
     const none = renderHtml(parsed, [f], [], { runId: "pictures" });
     assert.doesNotMatch(none, /class="pic-line"|pic-lab">On the web/, "a card with no pictures drew a frame");
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -165,7 +166,19 @@ test("a Knockout finding card collects its Sources addresses in order, and draws
   const html = renderKnockoutHtml(doc, parseFrameworkManifest(JSON.parse(readFileSync(join(RUN, "_driver", "framework.json"), "utf8"))),
     { registerRecords: JSON.parse(readFileSync(join(RUN, "_driver", "register-records.json"), "utf8")), webPictures: pics });
   const card = html.match(/<div class="card ko-find" id="k0-1"[\s\S]*?<p class="ko-findnet">/)?.[0] ?? "";
-  assert.match(card, /<p class="ko-findmeta">[^<]*<\/p>\s*<div class="pic-line"><div class="pic-set"><div class="pic-head"><span class="pic-lab">On the web<\/span><\/div><div class="rr-logos rr-band"><figure class="rr-lg"><a href="https:\/\/talvoren\.example\.test\/products" target="_blank" rel="noopener noreferrer"><img src="data:image\/png;base64,[^"]+" alt="Talvoren Systems, picture shown by talvoren\.example\.test, fetched 2026-11-26"><\/a><figcaption>talvoren\.example\.test<\/figcaption><\/figure><\/div><\/div><\/div>/,
+  assert.match(card, /<p class="ko-findmeta">[^<]*<\/p>\s*<div class="pic-line"><div class="pic-set"><div class="pic-head"><span class="pic-lab">On the web<\/span><\/div><div class="rr-logos rr-band"><figure class="rr-lg rr-web"><a href="https:\/\/talvoren\.example\.test\/products" target="_blank" rel="noopener noreferrer"><img src="data:image\/png;base64,[^"]+" alt="Talvoren Systems, picture shown by talvoren\.example\.test, fetched 2026-11-26"><\/a><figcaption>talvoren\.<wbr>example\.<wbr>test<\/figcaption><\/figure><\/div><\/div><\/div>/,
     "the finding card has no On the web frame with its earliest picture under its meta line");
-  assert.equal((card.match(/<figure class="rr-lg">/g) ?? []).length, 1, "a Knockout finding card shows more than one web picture");
+  assert.equal((card.match(/<figure class="rr-lg rr-web">/g) ?? []).length, 1, "a Knockout finding card shows more than one web picture");
+});
+
+test("at phone width a web picture's figure takes its caption's width and the caption breaks after a dot, while a register logo keeps its box", () => {
+  // Measured in Chrome with the report's own stylesheet, 2026-11-29: at 390 px "thistlesystems.co.uk" was held to the
+  // logo box's 72 px and broke inside its first word. The phone rule for register logos fixed the web figure's width,
+  // so its 116 px maximum never applied, and `overflow-wrap:anywhere` let the caption break anywhere.
+  const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "publish", "templates", "report.css"), "utf8");
+  const phone = css.match(/@media \(max-width:640px\)\{\.pic-line[^\n]*/)?.[0] ?? "";
+  assert.match(phone, /\.pic-set \.rr-lg\{min-width:72px;max-width:116px\}\.pic-set \.rr-lg\.rr-web\{width:auto\}/,
+    "at 640 px and under a web picture's figure is still held to the logo box's width");
+  assert.match(css, /\.pic-set \.rr-web figcaption\{overflow-wrap:break-word\}/, "a web caption may still break inside a word that fits its line");
+  assert.match(css, /\.rr-band \.rr-lg,\.rr-band \.rr-lg img\{width:72px\}/, "a register logo's box at phone width changed");
 });

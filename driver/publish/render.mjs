@@ -39,7 +39,7 @@ import { logoLockup, BRAND, confPosture, PALETTE, QUADRANT_COLOURS as QC, BAND_S
 import { NAV_CSS } from '../../shared/site-nav.mjs';
 import { reportPage } from './page-shell.mjs';
 import { registerRecordView, RECORD_LABELS, registrationsCount } from './register-record.mjs';
-import { recordEntryHtml, logoFigureHtml } from './register-record-html.mjs';
+import { recordEntryHtml, logoFigureHtml, webFigureHtml } from './register-record-html.mjs';
 import { axisTwin, kindsForFollowUp, followUpKindsFrom } from '../follow-up-twins.mjs';   // when a written row stands in for a Follow-up row   // a record entry and a logo, drawn once for both report pages
 import { normalizeRecordUri } from '../registry-fidelity.mjs';   // the register's own record of a cited registration
 import { readerRowHead } from '../coverage-ledger.mjs';   // an engine-token row head in the reader's words   // the document shell, shared with the knockout template
@@ -2013,11 +2013,8 @@ function registerRecordBlock(f, recordsByUri, numberOf) {
 function webFrame(f) {
   const pics = WEB_PICTURES.get(String(f.ordinal)) ?? [];
   if (!pics.length) return '';
-  const figures = pics.slice(0, 8).map((p) => {
-    const href = hrefAttr(p.page);
-    const img = `<img src="${escAttr(p.src)}" alt="${escAttr(R.pictures.webAlt(f.mark ?? '', p.site ?? '', p.fetchedOn ?? ''))}">`;
-    return `<figure class="rr-lg">${href ? `<a href="${href}" target="_blank" rel="noopener noreferrer">${img}</a>` : img}<figcaption>${esc(p.site ?? '')}</figcaption></figure>`;
-  }).join('');
+  const figures = pics.slice(0, 8).map((p) => webFigureHtml({ src: p.src, href: hrefAttr(p.page), site: p.site ?? '',
+    alt: R.pictures.webAlt(f.mark ?? '', p.site ?? '', p.fetchedOn ?? '') })).join('');
   return `<div class="pic-set"><div class="pic-head"><span class="pic-lab">${esc(R.pictures.onTheWeb)}</span></div><div class="rr-logos rr-band">${figures}</div></div>`;
 }
 
