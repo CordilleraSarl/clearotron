@@ -3280,8 +3280,8 @@
           "todos": 0
         },
         "a-web-page-gives-its-preview-picture-and-nothing-else.test.mjs": {
-          "tests": 9,
-          "asserts": 36,
+          "tests": 10,
+          "asserts": 40,
           "skips": 0,
           "todos": 0
         },
@@ -5272,8 +5272,8 @@
           "todos": 0
         },
         "every-web-name-the-list-counts-is-printed-with-its-address.test.mjs": {
-          "tests": 5,
-          "asserts": 29,
+          "tests": 6,
+          "asserts": 38,
           "skips": 0,
           "todos": 0
         },
