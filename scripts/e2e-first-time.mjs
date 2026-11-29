@@ -215,6 +215,9 @@ export const NOT_COUNTED_EVENTS = {
     // A grid the run's own AI program searched, prepared before the stage that reads it: a RECORD of that preparation.
     // A grid it could not prepare is refused by the research server, and that stage's failure is what counts.
     "own-search-grid",
+    // A frame whose body says a fact the order states was not given, accepted as written: a RECORD of the field and
+    // where the order states it (matter-frame-record.mjs). Nothing is asked again.
+    "matter-frame-contradicts-stated-fact",
     // The run's own span against the ten-minute target, written at delivery because that is the first
     // point at which the run's span is known. Same class as the sweep's line below: a RECORD, never a
     // failure. `overBar: null` on it means the span could not be measured, which is a gap in the record
