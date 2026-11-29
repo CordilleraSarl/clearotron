@@ -102,6 +102,17 @@ export const SCHEMA_INSTRUCTIONS =
   "Populate the response schema from your research. Every URL must be one you actually found — never " +
   "fabricate URLs. Use null or the literal string 'not extracted' for fields you could not confirm.";
 
+/**
+ * THE AGENT API'S `effort` FIELD, FOR THE LEVELS IT NAMES. Perplexity renamed the request field `preset` to `effort`
+ * ("This is a naming change only"; "`preset` is still accepted as a deprecated alias", https://docs.perplexity.ai/changelog,
+ * October 2026), and its effort levels are fast, low, medium, high, xhigh and ultra
+ * (https://docs.perplexity.ai/docs/agent-api/effort.md, read 2026-11-29). A level of one of those names goes out as
+ * `effort`, the same name, so the search it asks for is the one it asked for before. Any other value this product sends
+ * (`pro-search`, the deep-research presets) has no documented effort equivalent and stays on the deprecated `preset`.
+ */
+export const EFFORT_LEVELS = Object.freeze(["fast", "low", "medium", "high", "xhigh", "ultra"]);
+export const levelField = (level) => (EFFORT_LEVELS.includes(level) ? "effort" : "preset");
+
 export function buildRequestBody({
   task,
   preset,
@@ -128,7 +139,7 @@ export function buildRequestBody({
   }
 
   const body = {
-    preset,
+    [levelField(preset)]: preset,
     input: task,
     tools,
     instructions: enableSandbox ? SANDBOX_INSTRUCTIONS : responseSchema ? SCHEMA_INSTRUCTIONS : REPORT_INSTRUCTIONS,
@@ -202,7 +213,7 @@ export function rateLimitWaitMs(n, retryAfter = null, { now = Date.now(), random
  * @throws {Error}               on persistent transport failure or non-retryable / final HTTP error
  */
 export async function callAgentAPI(apiKey, body, opts = {}) {
-  const retries = opts.retries ?? retriesForPreset(body.preset);
+  const retries = opts.retries ?? retriesForPreset(body.effort ?? body.preset);
   const backoffMs = opts.backoffMs ?? 1500;
   const fetchImpl = opts.fetchImpl ?? fetch;
   const sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
