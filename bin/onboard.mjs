@@ -4930,18 +4930,17 @@ try {
         // A KEY PASTED AT THE YES/NO IS THE ANSWER (confirmOrKey): taken, never shown, not asked for twice.
         // YES FOR RESEARCH, NO FOR THE CHINESE MARKETPLACE SEARCH: without the research key three clearance searches
         // refuse; the marketplace key serves only the China-region native-language lanes.
-        if (name === "PERPLEXITY_API_KEY" && researchKeyNext) {
-          // Perplexity was the answer to setup's web-research step (5b), or the only service this route can run, and
-          // no key is saved: its key is asked for now, not asked about a second time.
-          const v = await askValue(`${adapter.label} key:`, { secret: true, skippable: true, skipped: skippedLine });
-          if (v !== null) candidate[name] = v;
-        } else {
+        if (!(name === "PERPLEXITY_API_KEY" && researchKeyNext)) {
           const answer = await confirmOrKey(`Enter a ${adapter.label} API key now?`, table !== SERP_PROVIDERS);
           if (answer.value) candidate[name] = answer.value;
           else if (answer.yes) {
             const v = await askValue(`${adapter.label} key:`, { secret: true, skippable: true, skipped: skippedLine });
             if (v !== null) candidate[name] = v;
           } else info(skippedLine);
+        } else {
+          // Perplexity was step 5b's answer, or the only service this route runs, and no key is saved: asked once, now.
+          const v = await askValue(`${adapter.label} key:`, { secret: true, skippable: true, skipped: skippedLine });
+          if (v !== null) candidate[name] = v;
         }
       }
       const check = liveChecks[name];
