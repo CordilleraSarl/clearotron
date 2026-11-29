@@ -3,13 +3,18 @@
 
 # Onboarding a company
 
-One page, one command.
-
 A company is a business whose names this installation clears — your own, or one you clear names for.
 Onboarding one means creating its bundle in the company store and choosing the risk framework its
 clearances are rated under. The command still says `brandowner`, the word it used before the product
 settled on company. Before this page existed the command shipped and no document mentioned it, so an
 operator following the docs hand-edited JSON in a directory holding real companies' material.
+
+## Adding a company
+
+Open the company selector in the portal and choose **+ New company**. Enter the company’s name. If you
+manage more than one organisation, choose which one the company belongs to. Choose **Create**. You can
+return to **Company settings** to edit its profile. Adding a company requires permission to manage its
+organisation.
 
 ## Before you start
 
