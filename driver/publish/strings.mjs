@@ -621,6 +621,13 @@ export const REPORT_PAGE = Object.freeze({
     checksOnPlatforms: (n, platforms) => `${n} checks on ${platforms} platforms`,
     reputation: 'Reputation and meaning',
     checks: (n) => `${n} checks`,
+    // Which service ran the web research (design, 2026-11-29, 1521; awaiting the owner's word): the web searches and the
+    // follow-up questions, each with the service that ran it, as one row where both ran on the same service.
+    webSearches: 'Web searches',
+    followUpQuestions: 'Follow-up questions',
+    webAndQuestions: 'Web searches and follow-up questions',
+    researchService: Object.freeze({ perplexity: 'Perplexity', claude: 'Claude', codex: 'Codex' }),
+    researchServices: (names) => new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(names),
     localScript: 'Local-script spellings',
     // The scripts by name: what was searched lists those a search completed in, and Left open those planned with none
     // completed (2026-11-19). The names are the scripts' Unicode names, listed in this table's order, which gives
