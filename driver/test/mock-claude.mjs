@@ -59,6 +59,8 @@
 //                               runStage `nonzero_exit_1`, IDENTICAL to the retired gateway mock's non-zero-exit branch.
 //   MOCK_BARRIER_FILE=<path>  — hold the matter-frame turn (writes matter-context.md) until <path> exists
 //                               (continuous-admission test); Atomics.wait 100ms ticks, 15s deadline.
+//   MOCK_REVIEW_BARRIER_FILE=<path> — hold the Knockout's reviewing turn until <path> exists, the same way, so a test
+//                               can let work that runs beside the review end before publication follows it.
 //   MOCK_WARM_MODE=flake|draft|soft_fail|stubborn|form|form_noop — the warm-patch / in-dispatch
 //                               form-repair substrate (call-count in
 //                               MOCK_COUNT_FILE, argv to MOCK_CALL_LOG, file to MOCK_OUT_FILE); warm resume is
@@ -251,6 +253,14 @@ if (process.env.MOCK_BARRIER_FILE && /matter-context\.md/.test(msg)) {
   const sab = new Int32Array(new SharedArrayBuffer(4));
   const start = Date.now();
   while (!existsSync(process.env.MOCK_BARRIER_FILE) && Date.now() - start < 15000) Atomics.wait(sab, 0, 0, 100);
+}
+
+// The Knockout's reviewing turn, held the same way: the web-picture step runs beside it, and publication, which follows it,
+// takes what that step has finished. Known by its recording server, which its allowed tools name.
+if (process.env.MOCK_REVIEW_BARRIER_FILE && process.argv.some((a) => String(a).includes("recording-knockout-review"))) {
+  const sab = new Int32Array(new SharedArrayBuffer(4));
+  const start = Date.now();
+  while (!existsSync(process.env.MOCK_REVIEW_BARRIER_FILE) && Date.now() - start < 15000) Atomics.wait(sab, 0, 0, 100);
 }
 
 // Forced stage failure (ported from the retired gateway mock). init streamed above; stderr + exit(1) with NO result
