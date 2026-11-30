@@ -223,25 +223,38 @@ export function carryResearchChoice(service, { home = homedir(), written = ENV_P
 }
 
 /**
- * Setup's web-research step, a confirmation. The AI chosen in setup runs its own web search by default, and it is the
- * only AI named; one y/N question offers Perplexity instead. Each setting is read from this run's answers first, then
- * from what is saved (workerSettings), then from this command's environment, so a repeat setup that takes the default
- * keeps the saved choice: with Perplexity saved, the question's default is yes. A route with no search of its own (or
- * no AI) is asked nothing: it is Perplexity, and `lines` says why when an AI is chosen. No estimate is shown. `prefix` is
- * how the reader invokes the command here, so the last line names one they can type. PURE but for that default.
- * Returns `{ ask, lines, question, perplexityByDefault, service, after }`; `service` is set only when nothing is asked.
+ * Setup's web-research step, a confirmation, in the owner's words (his item 1385). The AI chosen in setup is the only
+ * one named. On a route where it has its own web search, that search is the default and one question offers Perplexity,
+ * default no; on a cloud route without one, Perplexity is the service, the route is named, and the same question asks
+ * whether to add its key now, default yes. Each setting is read from this run's answers first, then from what is saved
+ * (workerSettings), then from this command's environment, so a repeat setup that takes the default keeps the saved
+ * choice: with Perplexity saved, the question's default is yes. With no AI chosen nothing is asked or chosen. PURE.
+ * Returns `{ ask, lines, question, own, perplexityByDefault }`; `own` is whether the AI's own search is the other answer.
  */
-export function webResearchStep({ answers = {}, saved = {}, env = {}, prefix = invocationPrefix() } = {}) {
+export function webResearchStep({ answers = {}, saved = {}, env = {} } = {}) {
   const value = (name) => [answers[name], saved[name], env[name]].map((v) => String(v ?? "").trim()).find(Boolean) ?? "";
   const ai = value("CLEAROTRON_AI");
   const eng = ENGINE_BINARIES[ai];
-  const own = eng ? webResearchCapability({ service: "own", engine: ai, env: { ...env, ...saved, ...answers } }) : { ok: false };
-  if (!own.ok) return { ask: false, service: "perplexity", lines: eng ? [SETUP_RESEARCH_INTRO, SETUP_NO_NATIVE_SEARCH] : [SETUP_RESEARCH_INTRO],
-    after: [SETUP_RESEARCH_LATER(prefix)] };
-  const program = own.search;
-  return { ask: true, lines: [SETUP_RESEARCH_INTRO, SETUP_RESEARCH_DEFAULT(program), SETUP_RESEARCH_RECOMMEND(program)],
-    question: SETUP_RESEARCH_CONFIRM, perplexityByDefault: value(WEB_RESEARCH_SETTING).toLowerCase() === "perplexity",
-    after: [SETUP_RESEARCH_LATER(prefix)] };
+  if (!eng) return { ask: false, lines: [] };
+  const own = webResearchCapability({ service: "own", engine: ai, env: { ...env, ...saved, ...answers } });
+  const program = own.search ?? (ai === "openai-agent" ? "Codex" : "Claude");
+  if (!own.ok) {
+    const route = SETUP_RESEARCH_ROUTES[own.cloud];
+    return { ask: true, own: false, perplexityByDefault: true, question: SETUP_RESEARCH_QUESTION,
+      lines: route ? SETUP_RESEARCH_NO_OWN(program, route) : [SETUP_NO_NATIVE_SEARCH] };
+  }
+  return { ask: true, own: true, lines: SETUP_RESEARCH_OWN(program), question: SETUP_RESEARCH_QUESTION,
+    perplexityByDefault: value(WEB_RESEARCH_SETTING).toLowerCase() === "perplexity" };
+}
+
+/**
+ * What setup's credentials step does with the Perplexity key after the web-research question: "ask" for it next (added
+ * now, none saved), "skip" it with the skip line or "keep" the saved one (declined on a route where Perplexity is the
+ * only service), or null to ask its own question (own search needs no key; a saved key may be replaced). PURE.
+ */
+export function researchKeyStep({ own, yes, keySaved }) {
+  if (yes) return keySaved ? null : "ask";
+  return own ? null : keySaved ? "keep" : "skip";
 }
 
 /** The pay question setup asks for an engine, and its answers; each answer's id is a billing word. */
@@ -884,7 +897,7 @@ export async function offerUsptoSync(dbPath, io, deps = {}) {
 // them rather than their owner. That module's header carries the reasoning.
 export { PROVIDERS } from "../shared/register-selection.mjs";
 import { PROVIDERS } from "../shared/register-selection.mjs";
-import { SETUP_NO_NATIVE_SEARCH, SETUP_RESEARCH_CONFIRM, SETUP_RESEARCH_DEFAULT, SETUP_RESEARCH_INTRO, SETUP_RESEARCH_LATER, SETUP_RESEARCH_RECOMMEND, WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_SERVICES, WEB_RESEARCH_SETTING } from "../driver/web-research-names.mjs";
+import { SETUP_NO_NATIVE_SEARCH, SETUP_RESEARCH_NO_OWN, SETUP_RESEARCH_OWN, SETUP_RESEARCH_QUESTION, SETUP_RESEARCH_ROUTES, WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_SERVICES, WEB_RESEARCH_SETTING } from "../driver/web-research-names.mjs";
 import { settingIn, withWebResearchFromFiles } from "../driver/web-research-files.mjs";   // — the worker's own reader of a saved web-research choice
 import { webResearchCapability } from "../driver/web-research-install.mjs";   // — whether the chosen AI's route carries a web search of its own   // — who runs a search's web research, and the owner's words for none
 
@@ -4889,24 +4902,24 @@ try {
   }
 
   // 5b ── WHO RUNS THE WEB RESEARCH (design, 2026-11-29: setup establishes it; no search runs without it, and a key alone
-  // chooses nothing). A confirmation (webResearchStep): the chosen AI's own search unless the reader says yes to
-  // Perplexity, read from this run's answers, then what the worker would run with (workerSettings), then this
-  // command's environment, so a repeat setup that takes the default keeps the saved choice. A route with no search of
-  // its own is asked nothing and told why. Own search needs no key; a yes to Perplexity goes straight to its key below.
-  let researchKeyNext = false;   // Perplexity chosen here with no key saved: its key is the next thing asked (step 6)
+  // chooses nothing). A confirmation in the owner's words (webResearchStep): the chosen AI's own search unless the
+  // reader adds Perplexity, read from this run's answers, then what the worker would run with (workerSettings), then
+  // this command's environment, so a repeat setup that takes the default keeps the saved choice. On a cloud route
+  // without its own search, Perplexity is the service and the question is whether to add its key now.
+  // Step 6's Perplexity key: "ask" for it next; "skip" it, or "keep" the saved one, when declined here; null: its own question.
+  let researchKey = null;
   {
     const saved = workerSettings();
     const step = webResearchStep({ answers: candidate, saved, env: process.env });
-    say("");
-    for (const line of step.lines) say(`  ${line}`);
     if (step.ask) {
+      say("");
+      for (const line of step.lines) say(`  ${line}`);
       // A key pasted at the question is taken as the yes it means, and not shown, as at every question that leads to one.
       const answer = await confirmOrKey(step.question, step.perplexityByDefault);
       if (answer.value) candidate.PERPLEXITY_API_KEY = answer.value;
-      candidate[WEB_RESEARCH_SETTING] = answer.yes ? "perplexity" : "own";
-    } else candidate[WEB_RESEARCH_SETTING] = step.service;
-    for (const line of step.after) say(`  ${line}`);
-    researchKeyNext = candidate[WEB_RESEARCH_SETTING] === "perplexity" && !present(saved.PERPLEXITY_API_KEY);
+      candidate[WEB_RESEARCH_SETTING] = answer.yes || !step.own ? "perplexity" : "own";
+      researchKey = researchKeyStep({ own: step.own, yes: answer.yes, keySaved: present(saved.PERPLEXITY_API_KEY) });
+    }
   }
 
   // 6 ── research and web-search credentials, DERIVED from the driver's own tables
@@ -4931,7 +4944,10 @@ try {
         // A KEY PASTED AT THE YES/NO IS THE ANSWER (confirmOrKey): taken, never shown, not asked for twice.
         // YES FOR RESEARCH, NO FOR THE CHINESE MARKETPLACE SEARCH: without the research key three clearance searches
         // refuse; the marketplace key serves only the China-region native-language lanes.
-        if (!(name === "PERPLEXITY_API_KEY" && researchKeyNext)) {
+        if (name === "PERPLEXITY_API_KEY" && (researchKey === "skip" || researchKey === "keep")) {   // declined at step 5b
+          if (researchKey === "skip") info(skippedLine);
+        }
+        else if (!(name === "PERPLEXITY_API_KEY" && researchKey === "ask")) {
           const answer = await confirmOrKey(`Enter a ${adapter.label} API key now?`, table !== SERP_PROVIDERS);
           if (answer.value) candidate[name] = answer.value;
           else if (answer.yes) {
@@ -4939,7 +4955,7 @@ try {
             if (v !== null) candidate[name] = v;
           } else info(skippedLine);
         } else {
-          // Perplexity was step 5b's answer, or the only service this route runs, and no key is saved: asked once, now.
+          // Perplexity was added at step 5b's question and no key is saved: asked for once, now.
           const v = await askValue(`${adapter.label} key:`, { secret: true, skippable: true, skipped: skippedLine });
           if (v !== null) candidate[name] = v;
         }

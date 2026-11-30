@@ -19,21 +19,25 @@ export const PERPLEXITY_KEY = "PERPLEXITY_API_KEY";
 export const WEB_RESEARCH_ADMIN_SENTENCE = "Choose a web research service in Clearotron setup before starting a clearance.";
 export const WEB_RESEARCH_SUBMITTER_SENTENCE = "This installation needs a web research service before the clearance can start. Contact your administrator.";
 
-// ── PENDING THE OWNER'S RULING (put to him as one item with the three refusals below, as design signed them on
-// 2026-11-29). Whatever he approves replaces these character for character; none of them merges before his answer. ──
-/**
- * Setup's web-research step, a confirmation: the AI's own search is the default, and one y/N question offers Perplexity
- * instead. The owner's draft as shown to him (2026-11-29), pending his yes; `program` is the AI chosen in setup, Claude
- * or Codex, and the only one named.
- */
-export const SETUP_RESEARCH_INTRO = "Common law search checks the web for unregistered use of a trademark.";
-export const SETUP_RESEARCH_DEFAULT = (program) => `By default Clearotron uses ${program}'s own web search for this.`;
-export const SETUP_RESEARCH_RECOMMEND = (program) => `We recommend Perplexity instead: in our tests it found more, answered every question, and it doesn't use up your ${program} plan. It needs a Perplexity API key.`;
-export const SETUP_RESEARCH_CONFIRM = "Use Perplexity?";
-/** `prefix` is how the reader invokes the command from here (shared/invocation.mjs `invocationPrefix`), as setup prints it elsewhere. */
-export const SETUP_RESEARCH_LATER = (prefix = "") => `You can change this later by running ${prefix}clearotron install again.`;
-/** Said in place of the question on a route with no web search of its own, before the Perplexity key is asked for. Design's words. */
+// ── THE OWNER'S WORDS FOR SETUP'S WEB-RESEARCH STEP (his item 1385, 2026-11-30, as overwatch tightened them on his
+// word), character for character. `ai` is the AI configured in setup, Claude or Codex, and the only one named; `route`
+// is the cloud route its own web search is not available through. ──
+/** A route whose AI has its own web search: the two lines, then the question, whose default is no. */
+export const SETUP_RESEARCH_OWN = (ai) => [
+  `Clearotron does common law web research. You have configured ${ai}, so by default it uses ${ai}'s own web search.`,
+  `Clearotron also supports Perplexity deep research. Tests show it is faster, cheaper and deeper than ${ai}'s built-in web search. It needs a Perplexity API key, which you can add now or later.`,
+];
+/** A route without one: the line, then the question, whose default is yes. */
+export const SETUP_RESEARCH_NO_OWN = (ai, route) => [
+  `Clearotron does common law web research. ${ai}'s own web search is not available through ${route}, so Clearotron uses Perplexity deep research. It needs a Perplexity API key, which you can add now or later. No clearance can start without it.`,
+];
+export const SETUP_RESEARCH_QUESTION = "Add Perplexity deep research now?";
+/** The cloud routes, as his words name them. */
+export const SETUP_RESEARCH_ROUTES = Object.freeze({ bedrock: "Amazon Bedrock", vertex: "Google Vertex", foundry: "Microsoft Foundry", gateway: "a gateway" });
+/** Design's words, for a route with no web search of its own that is not one of those clouds. */
 export const SETUP_NO_NATIVE_SEARCH = "Your AI program cannot search the web with this connection. To use web research here, choose Perplexity and enter its API key.";
+// The pre-start refusals for a chosen service that cannot run: his item 1385 (2026-11-30), as shown to him, "no-key" as
+// design edited it.
 /** What is missing, by the order check's cause, in the frame "This install cannot run a search yet: <phrase>." */
 export const RESEARCH_PROBLEM_WORDS = Object.freeze({
   "no-key": "the Perplexity API key is missing",

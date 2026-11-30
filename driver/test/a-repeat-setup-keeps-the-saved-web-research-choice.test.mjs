@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 //
-// SETUP'S WEB-RESEARCH STEP IS A CONFIRMATION, A REPEAT SETUP THAT TAKES ITS DEFAULT KEEPS THE SAVED CHOICE, AND A CHANGE
-// REACHES THE WORKER (bin/onboard.mjs `webResearchStep`, `workerSettings`, `carryResearchChoice`, and doctor's reading
-// of the choice).
+// SETUP'S WEB-RESEARCH STEP IS A CONFIRMATION IN THE OWNER'S WORDS, A REPEAT SETUP THAT TAKES ITS DEFAULT KEEPS THE
+// SAVED CHOICE, AND A CHANGE REACHES THE WORKER (bin/onboard.mjs `webResearchStep`, `researchKeyStep`, `workerSettings`,
+// `carryResearchChoice`, and doctor's reading of the choice).
 //
-// The step: the AI chosen in setup runs its own web search by default, and it is the only AI named; one y/N question
-// offers Perplexity instead. A route with no web search of its own is asked nothing, told why, and goes to Perplexity.
-// No estimate is shown.
+// The step, in the owner's words (his item 1385): the AI chosen in setup is the only one named. Where it has its own web
+// search, that is the default and one question adds Perplexity, default no; on a cloud route without one, the route is
+// named, Perplexity is the service, and the same question adds its key now, default yes. No estimate is shown.
 //
 // Setup does not load its settings file into its own environment, so a step read from this run's answers and the
 // environment alone never saw the saved choice, and Enter replaced it. The step reads this run's answers, then what the
@@ -28,12 +28,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { carryResearchChoice, composeEnvBody, readEnvFile, webResearchStep, workerSettings } from "../../bin/onboard.mjs";
+import { carryResearchChoice, composeEnvBody, readEnvFile, researchKeyStep, webResearchStep, workerSettings } from "../../bin/onboard.mjs";
 import { handRunEnv } from "./drive-env.mjs";
 import { settingIn, withWebResearchFromFiles } from "../web-research-files.mjs";
 import { parseEnvFile } from "../../shared/env-file-merge.mjs";
-import { SETUP_NO_NATIVE_SEARCH, SETUP_RESEARCH_CONFIRM, SETUP_RESEARCH_DEFAULT, SETUP_RESEARCH_INTRO, SETUP_RESEARCH_LATER,
-  SETUP_RESEARCH_RECOMMEND, WEB_RESEARCH_SETTING } from "../web-research-names.mjs";
+import { WEB_RESEARCH_SETTING } from "../web-research-names.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const { BACKGROUND_UNITS } = await import("../../bin/start.mjs");
@@ -44,8 +43,6 @@ const CLAUDE = { CLEAROTRON_AI: "anthropic-agent", CLEAROTRON_CLAUDE_PATH: "/bin
 const ON_A_KEY = { ...CLAUDE, CLEAROTRON_AI_BILLING: "api-key", ANTHROPIC_API_KEY: "placeholder-not-a-key" };
 const ON_A_PLAN = { ...CLAUDE, CLEAROTRON_AI_BILLING: "subscription" };
 const CODEX_ON_A_PLAN = { CLEAROTRON_AI: "openai-agent", CLEAROTRON_AI_BILLING: "subscription" };
-/** How the reader invokes the command, as setup prints it: an install run from npx, here. */
-const PREFIX = "npx ";
 
 /** A temporary install: the command line's settings file, and, when `units` is given, the shipped units and their file. */
 function install({ cli = null, units = null } = {}) {
@@ -71,11 +68,11 @@ function install({ cli = null, units = null } = {}) {
  * prints them. This command's own environment is empty, so nothing from the shell running the suite reaches the step.
  */
 function setupStep(i, answers, answer = null) {
-  const step = webResearchStep({ answers, saved: workerSettings({ home: i.home, cliFile: i.cliFile }), env: {}, prefix: PREFIX });
-  const service = !step.ask ? step.service
-    : (answer == null ? step.perplexityByDefault : answer === "y") ? "perplexity" : "own";
-  const screen = [...step.lines, ...(step.ask ? [`${step.question} ${step.perplexityByDefault ? "[Y/n]" : "[y/N]"}`] : []), ...step.after].join("\n");
-  const candidate = { ...answers, [WEB_RESEARCH_SETTING]: service };
+  const step = webResearchStep({ answers, saved: workerSettings({ home: i.home, cliFile: i.cliFile }), env: {} });
+  const yes = answer == null ? step.perplexityByDefault : answer === "y";
+  const service = !step.ask ? null : yes || !step.own ? "perplexity" : "own";
+  const screen = step.ask ? [...step.lines, `${step.question} ${step.perplexityByDefault ? "[Y/n]" : "[y/N]"}`].join("\n") : "";
+  const candidate = service ? { ...answers, [WEB_RESEARCH_SETTING]: service } : { ...answers };
   writeFileSync(i.cliFile, composeEnvBody(candidate, existsSync(i.cliFile) ? readEnvFile(i.cliFile, { home: i.home }) : {}), { mode: 0o600 });
   const carried = carryResearchChoice(service, { home: i.home, written: i.cliFile });
   return { step, screen, written: settingIn(i.cliFile), carried };
@@ -93,15 +90,19 @@ function doctor(i) {
   return out;
 }
 
-test("the step names only the AI chosen in setup, offers Perplexity with one y/N question, and shows no estimate", () => {
+// The owner's words, as they print, written out here so a change to any character fails.
+const OWN_SCREEN = (ai) => `Clearotron does common law web research. You have configured ${ai}, so by default it uses ${ai}'s own web search.
+Clearotron also supports Perplexity deep research. Tests show it is faster, cheaper and deeper than ${ai}'s built-in web search. It needs a Perplexity API key, which you can add now or later.
+Add Perplexity deep research now? [y/N]`;
+const NO_OWN_SCREEN = (ai, route) => `Clearotron does common law web research. ${ai}'s own web search is not available through ${route}, so Clearotron uses Perplexity deep research. It needs a Perplexity API key, which you can add now or later. No clearance can start without it.
+Add Perplexity deep research now? [Y/n]`;
+
+test("the step is the owner's words, naming only the AI chosen in setup, and Enter keeps its own search", () => {
   for (const [ai, answers, other] of [["Claude", ON_A_PLAN, "Codex"], ["Claude", ON_A_KEY, "Codex"], ["Codex", CODEX_ON_A_PLAN, "Claude"]]) {
     const r = setupStep(install(), answers);
-    assert.equal(r.step.ask, true, ai);
-    assert.equal(r.screen, [SETUP_RESEARCH_INTRO, SETUP_RESEARCH_DEFAULT(ai), SETUP_RESEARCH_RECOMMEND(ai),
-      `${SETUP_RESEARCH_CONFIRM} [y/N]`, SETUP_RESEARCH_LATER(PREFIX)].join("\n"), ai);
+    assert.equal(r.screen, OWN_SCREEN(ai), ai);
     assert.ok(!r.screen.includes(other), `${ai}: the other AI was named`);
-    assert.doesNotMatch(r.screen, /\$|estimate/i, `${ai}: a cost estimate was shown`);
-    assert.match(r.screen, /by running npx clearotron install again\.$/, `${ai}: the command is not the one the reader can type`);
+    assert.doesNotMatch(r.screen, /\$|estimate|\bplan\b/i, `${ai}: a cost estimate or a plan was mentioned`);
     assert.equal(r.written, "own", `${ai}: Enter did not keep the AI's own search`);
   }
 });
@@ -122,7 +123,7 @@ test("Perplexity saved: the question's default is yes, and Enter keeps Perplexit
     assert.equal(setupStep(i, answers, "y").written, "perplexity", "the reader's yes was not written");
     const again = setupStep(i, answers);
     assert.equal(again.step.perplexityByDefault, true, "the saved choice is not the default");
-    assert.match(again.screen, new RegExp(`${SETUP_RESEARCH_CONFIRM.replace("?", "\\?")} \\[Y/n\\]`));
+    assert.match(again.screen, /\nAdd Perplexity deep research now\? \[Y\/n\]$/);
     assert.equal(again.written, "perplexity", "taking the default replaced the saved choice");
   }
 });
@@ -152,22 +153,39 @@ test("on an install whose worker runs from its units, the default is what the wo
   assert.equal(setupStep(split, ON_A_KEY).step.perplexityByDefault, false, "the step and the worker disagree");
 });
 
-test("a route with no search of its own is asked nothing, told why, and goes to Perplexity", () => {
-  const bedrock = { ...CLAUDE, CLEAROTRON_AI_BILLING: "cloud", CLAUDE_CODE_USE_BEDROCK: "1" };
-  for (const [what, i, answers] of [
-    ["nothing saved", install(), bedrock],
-    ["own search saved, then the route moved", install({ cli: "CLEAROTRON_WEB_RESEARCH=own\n" }), bedrock],
-    // The cloud is in the saved file and not among this run's answers: the worker's route still has no search.
-    ["the cloud only in the saved file", install({ cli: "CLAUDE_CODE_USE_BEDROCK=1\n" }), { ...CLAUDE, CLEAROTRON_AI_BILLING: "cloud" }],
-  ]) {
-    const r = setupStep(i, answers);
-    assert.equal(r.step.ask, false, `${what}: the question was asked`);
-    assert.equal(r.screen, [SETUP_RESEARCH_INTRO, SETUP_NO_NATIVE_SEARCH, SETUP_RESEARCH_LATER(PREFIX)].join("\n"), what);
-    assert.equal(r.written, "perplexity", what);
+test("a cloud route with no search of its own names the route, is Perplexity whatever the answer, and asks to add its key", () => {
+  for (const [route, switches] of [["Amazon Bedrock", { CLAUDE_CODE_USE_BEDROCK: "1" }], ["Google Vertex", { CLAUDE_CODE_USE_VERTEX: "1" }],
+    ["Microsoft Foundry", { CLAUDE_CODE_USE_FOUNDRY: "1" }], ["a gateway", { ANTHROPIC_BASE_URL: "https://gateway.example.invalid" }]]) {
+    const cloud = { ...CLAUDE, CLEAROTRON_AI_BILLING: "cloud", ...switches };
+    for (const [what, i, answers, answer] of [
+      ["nothing saved, Enter", install(), cloud, null],
+      ["nothing saved, no", install(), cloud, "n"],
+      ["own search saved, then the route moved", install({ cli: "CLEAROTRON_WEB_RESEARCH=own\n" }), cloud, null],
+      // The cloud is in the saved file and not among this run's answers: the worker's route still has no search.
+      ["the cloud only in the saved file", install({ cli: Object.entries(switches).map(([k, v]) => `${k}=${v}\n`).join("") }),
+        { ...CLAUDE, CLEAROTRON_AI_BILLING: "cloud" }, null],
+    ]) {
+      const r = setupStep(i, answers, answer);
+      assert.equal(r.screen, NO_OWN_SCREEN("Claude", route), `${route}, ${what}`);
+      assert.equal(r.written, "perplexity", `${route}, ${what}`);
+    }
   }
-  // With no AI chosen there is no program to name: Perplexity, and nothing said about a connection.
-  const none = setupStep(install(), {});
-  assert.deepEqual([none.step.ask, none.written, none.screen], [false, "perplexity", [SETUP_RESEARCH_INTRO, SETUP_RESEARCH_LATER(PREFIX)].join("\n")]);
+  // With no AI chosen there is no AI to name and no route to judge: nothing is asked, and nothing saved is changed.
+  const none = install({ cli: "CLEAROTRON_WEB_RESEARCH=own\n" });
+  const r = setupStep(none, {});
+  assert.deepEqual([r.step.ask, r.screen, r.written], [false, "", "own"]);
+});
+
+test("after the question, the Perplexity key is asked for once, skipped or kept as the answer says", () => {
+  // Added now: asked for next, unless one is saved, which its own question may replace.
+  assert.equal(researchKeyStep({ own: true, yes: true, keySaved: false }), "ask");
+  assert.equal(researchKeyStep({ own: false, yes: true, keySaved: false }), "ask");
+  assert.equal(researchKeyStep({ own: true, yes: true, keySaved: true }), null);
+  // Declined where own search is the other answer: no key is needed.
+  assert.equal(researchKeyStep({ own: true, yes: false, keySaved: false }), null);
+  // Declined where Perplexity is the only service: not asked again; the skip line, or the saved key kept.
+  assert.equal(researchKeyStep({ own: false, yes: false, keySaved: false }), "skip");
+  assert.equal(researchKeyStep({ own: false, yes: false, keySaved: true }), "keep");
 });
 
 // The units' file of an install upgraded by the worker: its settings, then the line the worker's upgrade wrote.
