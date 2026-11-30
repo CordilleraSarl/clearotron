@@ -5,8 +5,8 @@
 // Perplexity, or its own AI program's search. The trail printed "perplexity" for every owner lookup that got no answer
 // and for every search whose record was not kept, and for a web search with no recorded executor, whichever service
 // ran. Each row now names the service its own record names, and where that record names none, the service the run
-// recorded; a run with no record of the choice predates it and searched on Perplexity. The ids print as the run
-// writes them until their words are approved. Invented names only.
+// recorded; a run with no record of the choice predates it and searched on Perplexity. Each is named in the words design
+// approved: Perplexity, Claude's own web search, Codex's own web search. Invented names only.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -73,16 +73,20 @@ test("every trail row names the service that searched it, and Perplexity only wh
   });
   const sources = own.map((r) => r["Source / context"]).filter(Boolean);
   assert.equal(sources.length, 5, `the trail does not hold the five rows: ${JSON.stringify(own)}`);
-  assert.ok(sources.every((s) => s.startsWith("own:claude (")), `a row on an own-search run names another service: ${JSON.stringify(sources)}`);
+  assert.ok(sources.every((s) => s.startsWith("Claude's own web search (")), `a row on an own-search run names another service: ${JSON.stringify(sources)}`);
   assert.ok(!sources.some((s) => /perplexity/i.test(s)), "a run that searched with its own program is credited to Perplexity");
 
   // A row whose own record names a service keeps it, whatever the run recorded.
   const mixed = await trailOf(t, { researchService: "own:codex",
     receipts: [{ mark: "LANTERNWICK", callNo: 1, preset: "pro-search", executor: "perplexity", ok: true, bytes: 10 }] });
-  assert.match(mixed[0]["Source / context"], /^perplexity \(pro-search\)/);
+  assert.match(mixed[0]["Source / context"], /^Perplexity \(pro-search\)/);
 
   // A workbook built with no service at all, as one republished from a document written before this, reads as before.
   const before = await trailOf(t, { ownerChecks: [{ mark: "LANTERNWICK", query: "Who sells it?", preset: "pro", ok: false, cause: "x" }],
     recordsNotKept: [{ mark: "LANTERNWICK", preset: "pro" }] });
-  assert.deepEqual(before.map((r) => r["Source / context"]), ["perplexity (pro)", "perplexity (pro)"]);
+  assert.deepEqual(before.map((r) => r["Source / context"]), ["Perplexity (pro)", "Perplexity (pro)"]);
+  // Each approved name, and an id with none, such as a test's, as the run wrote it.
+  const codex = await trailOf(t, { researchService: "own:codex", recordsNotKept: [{ mark: "LANTERNWICK", preset: "light" }],
+    receipts: [{ mark: "LANTERNWICK", callNo: 1, preset: "light", executor: "fixtures:grid", ok: true, bytes: 1 }] });
+  assert.deepEqual(codex.map((r) => r["Source / context"]), ["fixtures:grid (light)", "Codex's own web search (light)"]);
 });
