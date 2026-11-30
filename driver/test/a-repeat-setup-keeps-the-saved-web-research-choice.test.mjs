@@ -188,12 +188,17 @@ test("after the question, the Perplexity key is asked for once, skipped or kept 
   assert.equal(researchKeyStep({ own: false, yes: false, keySaved: true }), "keep");
 });
 
+/** Why the units-run arms cannot hold on Windows: they install systemd user units, whose `%h/.env` is a Linux path, and
+ *  no Windows machine runs these units (setup changes no units' file there, because it finds none). */
+const NO_UNITS = process.platform === "win32"
+  && "systemd user units: their `%h/.env` is a Linux path, and no Windows machine runs these units";
+
 // The units' file of an install upgraded by the worker: its settings, then the line the worker's upgrade wrote.
 const UNITS_TEXT = (service) => "CLEAROTRON_DATABASE=free-tier\nEUIPO_CLIENT_ID=placeholder\nEUIPO_CLIENT_SECRET=placeholder\n"
   + "CLEAROTRON_AI=anthropic-agent\nCLEAROTRON_AI_BILLING=api-key\nANTHROPIC_API_KEY=placeholder-not-a-key\nPERPLEXITY_API_KEY=placeholder-not-a-key\n"
   + `\n# Added by the worker, once (driver/web-research-upgrade.mjs).\nCLEAROTRON_WEB_RESEARCH=${service}\nPORTAL_OPS_TOKEN=placeholder\n`;
 
-test("on a units-run install whose units' file holds the line, a change in setup reaches the worker, both ways, and doctor says so", () => {
+test("on a units-run install whose units' file holds the line, a change in setup reaches the worker, both ways, and doctor says so", { skip: NO_UNITS }, () => {
   const i = install({ cli: UNITS_TEXT("perplexity"), units: UNITS_TEXT("perplexity") });
   for (const [answer, to, from] of [["n", "own", "perplexity"], ["y", "perplexity", "own"]]) {
     const before = readFileSync(i.unitsFile, "utf8");
@@ -214,7 +219,7 @@ test("on a units-run install whose units' file holds the line, a change in setup
   }
 });
 
-test("setup changes a units' file line only where it names something else, and says when it could not", () => {
+test("setup changes a units' file line only where it names something else, and says when it could not", { skip: NO_UNITS }, () => {
   // No line there: the worker reads setup's file after it, so the units' file is left as it is, and doctor names the
   // choice from the file setup wrote rather than refusing a search for it.
   const noLine = install({ cli: UNITS_TEXT("perplexity").replace(/^CLEAROTRON_WEB_RESEARCH=.*\n/m, ""), units: UNITS_TEXT("x").replace(/^CLEAROTRON_WEB_RESEARCH=.*\n/m, "") });

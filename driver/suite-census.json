@@ -2472,7 +2472,7 @@
         "a-repeat-setup-keeps-the-saved-web-research-choice.test.mjs": {
           "tests": 9,
           "asserts": 51,
-          "skips": 0,
+          "skips": 2,
           "todos": 0
         },
         "a-repeated-placement-pass-is-held-to-its-floor-in-the-delivered-report.pipeline.test.mjs": {

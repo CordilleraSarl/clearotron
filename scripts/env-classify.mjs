@@ -384,6 +384,10 @@ export const DEPLOYMENT_NAMES = new Set([
   // ledger a "verified from the record" claim joins against from unseen to proposed for deletion.
   "CLEAROTRON_REGISTER_CALL_LOG",
   "CLEAROTRON_REGISTER_RECORD_LOG",
+  // The file where the installation keeps the Clarivate offices that refuse a goods field, beside the call ledger
+  // above. Its row declares `deployment`, it names where a file lives, and no shape matches it, so unlisted it fell
+  // through to `tuning`.
+  "CLEAROTRON_CLARIVATE_GOODS_REFUSALS",
   // Three names read only through optional chaining, so no catalogue check saw them until the scanner
   // learned `?.`. Each row declares `deployment`, and no shape matches them (`_PORT$` does not take
   // `_PORTS`), so unlisted each fell through to `tuning`, the bucket step 3 deletes from. The first is set

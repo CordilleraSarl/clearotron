@@ -55,7 +55,8 @@ test("an unset installation whose runs show Perplexity alone is written the line
   for (const f of [i.unitsFile, i.cliFile]) {
     assert.equal(lineIn(f), "perplexity", f);
     assert.match(readFileSync(f, "utf8"), /^CLEAROTRON_DATABASE=signa$/m, "another setting was changed");
-    assert.equal(statSync(f).mode & 0o777, 0o600, "a file holding secrets left its mode");
+    // Windows keeps no POSIX mode: the file there carries its folder's access list, which this write does not change.
+    if (process.platform !== "win32") assert.equal(statSync(f).mode & 0o777, 0o600, "a file holding secrets left its mode");
   }
   assert.equal(env[WEB_RESEARCH_SETTING], "perplexity", "the worker did not take what it wrote");
   assert.match(upgradeLogLine(r), /written once to .*\.env/);
