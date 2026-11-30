@@ -2463,6 +2463,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-repeat-setup-keeps-the-saved-web-research-choice.test.mjs": {
+          "tests": 9,
+          "asserts": 51,
+          "skips": 0,
+          "todos": 0
+        },
         "a-repeated-placement-pass-is-held-to-its-floor-in-the-delivered-report.pipeline.test.mjs": {
           "tests": 3,
           "asserts": 55,
@@ -7905,6 +7911,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-clearance-names-the-service-that-ran-its-web-research.test.mjs": {
+          "tests": 3,
+          "asserts": 14,
+          "skips": 0,
+          "todos": 0
+        },
         "the-client-door-guide-counts-the-tools-the-door-lists.test.mjs": {
           "tests": 3,
           "asserts": 8,
@@ -8507,7 +8519,7 @@
         },
         "the-knockout-trail-names-the-service-that-searched.test.mjs": {
           "tests": 3,
-          "asserts": 11,
+          "asserts": 12,
           "skips": 0,
           "todos": 0
         },
