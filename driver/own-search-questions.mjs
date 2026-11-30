@@ -25,7 +25,7 @@ const serving = new Map();
 
 /** The question tier ruled for the run's product, from its frozen search policy, or null. An experiment's shadow folder reads its run's. IMPURE (reads). */
 export function runQuestionTier(runDir) {
-  for (const dir of [runDir, String(runDir).split("/_experiments/")[0]]) {
+  for (const dir of [runDir, String(runDir).split(/[\\/]_experiments[\\/]/)[0]]) {
     let level = null;
     try { level = readJson(paths(dir).searchPolicy)?.level ?? null; } catch { continue; }
     if (level) return QUESTION_TIERS[level] ?? null;

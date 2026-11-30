@@ -73,7 +73,8 @@ async function runMockPipeline(root, env, codename = null) {
 // pass hands back nothing new, so the record is a floor nobody answered.
 
 // The placement prompt names its manual; the first placement turn of the resume is the late pass.
-const PLACEMENT_TURN = "placement-inquiry/SKILL.md";
+// The placement turn names its manual by path, with the platform's own separator.
+const PLACEMENT_TURN = join("placement-inquiry", "SKILL.md");
 
 for (const [engine, env] of [["claude", {}], ["codex", ON_CODEX]]) {
   test(`${engine}: a record the floor named is counted by the recall gate once the repeated placement pass answers the floor`, async () => {

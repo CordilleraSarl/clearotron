@@ -81,7 +81,7 @@ const tmpBeside = (p) => `${p}.tmp-${process.pid}-${Date.now()}`;
 function writeDurably(path, bytes) {
   const tmp = tmpBeside(path);
   writeFileSync(tmp, bytes);
-  const fd = openSync(tmp, "r");
+  const fd = openSync(tmp, "r+");   // writable: Windows refuses to flush a file opened read-only
   try { fsyncSync(fd); } finally { closeSync(fd); }
   renameSync(tmp, path);
 }
@@ -121,7 +121,7 @@ export function archiveRecordLog(path, { gzip = gzipSync, write = writeFileSync 
     const plain = readFileSync(path);
     tmp = `${gz}.tmp-${process.pid}-${Date.now()}`;
     write(tmp, gzip(plain));
-    const fd = openSync(tmp, "r");
+    const fd = openSync(tmp, "r+");   // writable: Windows refuses to flush a file opened read-only
     try { fsyncSync(fd); } finally { closeSync(fd); }
     // THE ROUND TRIP IS READ FROM THE FILE WRITTEN, not from the buffer that was meant to be written.
     if (!gunzipSync(readFileSync(tmp)).equals(plain)) { unlinkSync(tmp); return { outcome: "round-trip-failed", plainBytes: plain.length }; }

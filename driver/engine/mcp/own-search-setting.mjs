@@ -18,7 +18,7 @@ export const RUN_RECORD_FILE = "run-choices.json";
 /** The run's record, or null: a stage experiment's shadow folder reads its run's. IMPURE (reads). */
 function runRecord(runDir) {
   if (!runDir) return null;
-  const p = [runDir, String(runDir).split("/_experiments/")[0]].map((d) => driverDir(d, RUN_RECORD_FILE)).find((f) => existsSync(f));
+  const p = [runDir, String(runDir).split(/[\\/]_experiments[\\/]/)[0]].map((d) => driverDir(d, RUN_RECORD_FILE)).find((f) => existsSync(f));
   if (!p) return null;
   try { return JSON.parse(readFileSync(p, "utf8")); } catch { return null; }
 }
