@@ -9,6 +9,7 @@ import { mkdtempSync, chmodSync, writeFileSync, readFileSync, existsSync, append
 import { tmpdir } from "node:os";
 import { join, dirname, basename } from "node:path";
 import { driverDir } from "../../shared/driver-dir.mjs";   //
+import { recordLogForms } from "../../providers/_shared/record-log-file.mjs";
 import { fileURLToPath } from "node:url";
 // band-truth gate (2026-07-14): OFF in hermetic harnesses — mock runs never dial the provider.
 process.env.CLEAROTRON_BAND_TRUTH_GATE ||= "0";
@@ -119,8 +120,9 @@ test("V4-2 e2e: a cited record absent from the set triggers ONE targeted fetch; 
   // on the shape (this run's directory, its _driver/) rather than on a path string that has since moved.
   assert.ok(calls[0].recordLog.endsWith(driverDir(basename(res.runDir), "register-record-bodies.jsonl")),
     `the closure fetch is told THIS run's record log, derived from the run dir: ${calls[0].recordLog}`);
-  assert.ok(existsSync(driverDir(res.runDir, "register-record-bodies.jsonl")),
-    "and the body travelled with the run — not left behind in the home directory");
+  // An archived run keeps its record log compressed: either form is the log travelling with the run.
+  const travelled = recordLogForms(driverDir(res.runDir, "register-record-bodies.jsonl"));
+  assert.ok(travelled.plain || travelled.gz, "and the body travelled with the run — not left behind in the home directory");
   assert.ok(!existsSync(process.env.CLEAROTRON_REGISTER_RECORD_LOG),
     "nothing wrote to the ambient global path: the run's evidence is not split across two addresses");
   assert.equal(res.ok, true, JSON.stringify(res));

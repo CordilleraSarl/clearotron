@@ -52,6 +52,7 @@ import { PUBLISH_INPUTS } from "../driver/publish/publish-inputs.mjs";   //
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { gunzipSync } from "node:zlib";   // an archived run's record log is kept as .gz
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 // The record key the Knockout page looks a saved body up by, loaded from REPO as the publisher is below.
@@ -462,14 +463,17 @@ mkdirSync(frozenRun, { recursive: true });
 const copied = [];
 for (const entry of filesFor(template)) {
   const src = join(runDir, entry.path);
-  if (!existsSync(src)) {
+  // AN ARCHIVED RUN KEEPS ITS RECORD LOG COMPRESSED (`.gz`); the example is frozen from it as the plain log. The plain
+  // log wins where both are present, as it does for the product's own reader (providers/_shared/record-log-file.mjs).
+  const isRecordLog = entry.path === "_driver/register-record-bodies.jsonl";
+  if (!existsSync(src) && !(isRecordLog && existsSync(`${src}.gz`))) {
     if (entry.required) { finding(`required input absent: ${entry.path} (${entry.why})`); }
     else note(`absent: ${entry.path}`);
     continue;
   }
   const dst = join(frozenRun, entry.path);
   mkdirSync(dirname(dst), { recursive: true });
-  if (entry.reduce) writeFileSync(dst, entry.reduce(readFileSync(src, "utf8"), runDir));
+  if (entry.reduce) writeFileSync(dst, entry.reduce(isRecordLog && !existsSync(src) ? gunzipSync(readFileSync(`${src}.gz`)).toString("utf8") : readFileSync(src, "utf8"), runDir));
   else copyFileSync(src, dst);
   copied.push(entry.path);
 }

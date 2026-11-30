@@ -35,6 +35,7 @@ import { pinEnv, envFrom } from "../../shared/env-aliases.mjs";
 import { driverDir } from "../../shared/driver-dir.mjs";
 import { claimsGoodsCut } from "../predelivery-lint.mjs";
 import { recordGoods } from "../record-goods.mjs";
+import { readRecordLogText } from "../../providers/_shared/record-log-file.mjs";
 import { synthesisFindings, GOODS_STATEMENT_WHOLE, GOODS_CUT_CLAIM } from "./mock-stage-fixtures.mjs";
 
 const TEMP_DIRS = [];
@@ -94,9 +95,10 @@ const evidenceOf = (runDir, uri) => {
   const row = JSON.parse(readFileSync(driverDir(runDir, "goods-evidence.json"), "utf8")).records.find((r) => r.uri === uri);
   return [row?.source, row?.state];
 };
-// The goods of the last body the run's record log holds for the record, as the shared reader reads them.
+// The goods of the last body the run's record log holds for the record, as the shared reader reads them. The run is
+// archived by now, and an archived run keeps its log compressed, so it is read in whichever form is there.
 const heldGoods = (runDir, uri) => {
-  const rows = readFileSync(driverDir(runDir, "register-record-bodies.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l))
+  const rows = readRecordLogText(driverDir(runDir, "register-record-bodies.jsonl")).trim().split("\n").map((l) => JSON.parse(l))
     .filter((r) => r.target === uri);
   return rows.length ? recordGoods(rows.at(-1).body) : null;
 };
