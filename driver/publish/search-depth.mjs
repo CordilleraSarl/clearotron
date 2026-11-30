@@ -498,7 +498,7 @@ export function localScripts(registerPlan, planExecution) {
  *
  * @returns {{schemaVersion: number, cleared: object, counts: object}}
  */
-// ── WHICH SERVICE RAN THE WEB RESEARCH (1521) ─────────────────────────────────────────────────────
+// ── WHICH SERVICE RAN THE WEB RESEARCH ────────────────────────────────────────────────────────────
 //
 // The page names the service that ran each part of a clearance's web research: its web searches (the dictated grid,
 // reputation and meaning searches) and its follow-up questions (design, 2026-11-29). Each part is read from its own

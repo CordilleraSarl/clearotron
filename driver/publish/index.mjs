@@ -1309,7 +1309,7 @@ async function readTheSearchDepth({ runDir, reportMd, auditMd, recordsByUri, noM
       registerPlan: rdJson(paths(runBase).registerPlan), planExecution: readStore(runBase, '_driver/plan-execution.json').value ?? null,
       laneDepthVerdicts,
       noMarketplacesPicked,
-      // Which service ran the web searches and the follow-up questions, each read from its own records (1521).
+      // Which service ran the web searches and the follow-up questions, each read from its own records.
       researchBy: (() => {
         const choices = readRunChoices(runBase);
         const rec = choices.state === 'recorded' && Object.hasOwn(choices, 'research') ? choices : null;

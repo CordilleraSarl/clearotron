@@ -395,7 +395,7 @@ const MISSING_WORDS = Object.freeze([
 export function whatIsMissing(rows = []) {
   const kinds = new Set(rows.map((r) => r.about));
   if (kinds.has("ai")) { kinds.delete("program"); kinds.delete("payment"); }
-  // A chosen web-research service that cannot run says which way it cannot (PENDING the owner's words, in
+  // A chosen web-research service that cannot run says which way it cannot (the owner's words, in
   // web-research-names.mjs); no service at all has the owner's own sentence instead (orderTimeRefusal).
   const research = [...new Set(rows.filter((r) => r.about === "research" && RESEARCH_PROBLEM_WORDS[r.cause]).map((r) => RESEARCH_PROBLEM_WORDS[r.cause]))];
   return [...MISSING_WORDS.filter(([k]) => kinds.has(k)).map(([, words]) => words), ...research].join(" and ");

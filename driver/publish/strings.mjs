@@ -206,8 +206,8 @@ export const WORKBOOK = Object.freeze({
 /** The Knockout's audit workbook: its sheets' own words. A value a cell carries arrives formatted. */
 export const KNOCKOUT_WORKBOOK = Object.freeze({
   noResults: 'No results found',
-  // The web-research service that searched a trail row, as its Source / context cell names it (design, 2026-11-29, 1521;
-  // awaiting the owner's word). A service id with no entry, such as a test's, prints as the run wrote it.
+  // The web-research service that searched a trail row, as its Source / context cell names it (the owner's words,
+  // approved 2026-11-30). A service id with no entry, such as a test's, prints as the run wrote it.
   searchService: Object.freeze({ perplexity: 'Perplexity', 'own:claude': "Claude's own web search", 'own:codex': "Codex's own web search" }),
   inUseAs: (use) => ` — in use as ${use}`,
   callOk: (bytes) => `ok — ${bytes} bytes`,
@@ -621,8 +621,8 @@ export const REPORT_PAGE = Object.freeze({
     checksOnPlatforms: (n, platforms) => `${n} checks on ${platforms} platforms`,
     reputation: 'Reputation and meaning',
     checks: (n) => `${n} checks`,
-    // Which service ran the web research (design, 2026-11-29, 1521; awaiting the owner's word): the web searches and the
-    // follow-up questions, each with the service that ran it, as one row where both ran on the same service.
+    // Which service ran the web research (the owner's words, approved 2026-11-30): the web searches and the follow-up
+    // questions, each with the service that ran it, as one row where both ran on the same service.
     webSearches: 'Web searches',
     followUpQuestions: 'Follow-up questions',
     webAndQuestions: 'Web searches and follow-up questions',

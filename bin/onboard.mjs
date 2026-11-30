@@ -223,8 +223,8 @@ export function carryResearchChoice(service, { home = homedir(), written = ENV_P
 }
 
 /**
- * Setup's web-research step, a confirmation, in the owner's words (approved 2026-11-30). The AI chosen in setup is the only
- * one named. On a route where it has its own web search, that search is the default and one question offers Perplexity,
+ * Setup's web-research step, a confirmation, in the owner's words (approved 2026-11-30). The AI chosen in setup is the
+ * only one named. On a route where it has its own web search, that search is the default and one question offers Perplexity,
  * default no; on a cloud route without one, Perplexity is the service, the route is named, and the same question asks
  * whether to add its key now, default yes. Each setting is read from this run's answers first, then from what is saved
  * (workerSettings), then from this command's environment, so a repeat setup that takes the default keeps the saved
@@ -897,9 +897,9 @@ export async function offerUsptoSync(dbPath, io, deps = {}) {
 // them rather than their owner. That module's header carries the reasoning.
 export { PROVIDERS } from "../shared/register-selection.mjs";
 import { PROVIDERS } from "../shared/register-selection.mjs";
-import { SETUP_NO_NATIVE_SEARCH, SETUP_RESEARCH_NO_OWN, SETUP_RESEARCH_OWN, SETUP_RESEARCH_QUESTION, SETUP_RESEARCH_ROUTES, WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_SERVICES, WEB_RESEARCH_SETTING } from "../driver/web-research-names.mjs";
+import { SETUP_NO_NATIVE_SEARCH, SETUP_RESEARCH_NO_OWN, SETUP_RESEARCH_OWN, SETUP_RESEARCH_QUESTION, SETUP_RESEARCH_ROUTES, WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_SERVICES, WEB_RESEARCH_SETTING } from "../driver/web-research-names.mjs";   // — who runs a search's web research, the owner's words for none, and setup's step
 import { settingIn, withWebResearchFromFiles } from "../driver/web-research-files.mjs";   // — the worker's own reader of a saved web-research choice
-import { webResearchCapability } from "../driver/web-research-install.mjs";   // — whether the chosen AI's route carries a web search of its own   // — who runs a search's web research, and the owner's words for none
+import { webResearchCapability } from "../driver/web-research-install.mjs";   // — whether the chosen AI's route carries a web search of its own
 
 // Every credential this wizard may find lying around, so ambient detection knows what it is looking at.
 // EXPORTED since: it is also the answer to "which credential names does this product
