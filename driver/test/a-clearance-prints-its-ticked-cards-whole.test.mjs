@@ -68,6 +68,16 @@ test("before printing, the page opens only the folds of the cards the export pri
   assert.doesNotMatch(js, /forEach\(function\(d\)\{d\.dataset\.o=d\.open\?'1':'';d\.open=true;\}\)/, "the page still opens every fold");
 });
 
+test("a row set apart prints its register record open, and the rest of it as it reads on screen", () => {
+  // A conflict set apart is a row, not a card: its register record sat behind the row's own fold, which no export
+  // opened, so its record printed closed while every printing card's record printed open (measured on a delivered
+  // page, 2026-11-30). The row and its record now open for the print; its "Full detail" prints as it reads on screen.
+  const js = clearance().match(/window\.addEventListener\('beforeprint',function\(\)\{[^\n]*\}\);/)?.[0] ?? "";
+  assert.match(js, /document\.querySelectorAll\('details\.rn details\.rr-drill'\)\.forEach\(function\(d\)\{d\.open=true;for\(var p=d\.parentElement;p;p=p\.parentElement\)if\(p\.tagName==='DETAILS'\)p\.open=true;\}\);/,
+    "a row's register record, or the row and the folds it sits in, is not opened for the print");
+  assert.doesNotMatch(js, /details\.rn details\.drill'|details\.rn details'\)/, "a row's other folds are opened for the print too");
+});
+
 test("the Knockout carries none of it, and still prints every fold", () => {
   const manifest = parseFrameworkManifest({ schema_version: 1, framework_key: "print-test", title: "Invented test framework", source_deck: "none",
     entity_label: "the company", bands: [{ label: "Serious", tone: "high" }, { label: "Slight", tone: "low" }],

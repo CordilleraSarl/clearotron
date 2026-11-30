@@ -508,7 +508,7 @@ const SCRIPT = `
   out.recommendedReason = /because you named a region and a country/.test(out.preselected || '');
   out.tagOnOneRowOnly = document.querySelectorAll('.pick-tag').length === 1;
   out.footerCodes = /EU, CH/.test(footerText());
-  out.footerTurnaroundInWords = /1\\.5 to 2\\.5 hours/.test(footerText()) && !/\\d–\\d/.test(footerText());
+  out.footerTurnaroundInWords = /about an hour/.test(footerText()) && !/\\d–\\d/.test(footerText());
   out.footerOneSearch = /1 search/.test(footerText());
   // ── WHICH SEARCH SHOWS THE CHOSEN SEARCH, the other three one press away ──────────────────────────
   out.oneRowWhenChosen = document.querySelectorAll('.pick-row').length === 1
@@ -573,11 +573,11 @@ const SCRIPT = `
     && out.pickerRows.some((r) => /exactly one country/.test(r));
   out.pickerStatesNameCount = out.pickerRows.some((r) => /up to 8 names/.test(r))
     && !out.pickerRows.some((r) => /up to 20 names/.test(r));
-  // ONE FIGURE, SPELLED AS A READER SAYS IT: the server's own quote passes through the same door the
-  // footer's does, so no row carries "1.5–2.5".
-  out.pickerTurnaroundInWords = out.pickerRows.some((r) => /from 5 to 10 min/.test(r))
-    && out.pickerRows.some((r) => /from 1\\.5 to 2\\.5 hours/.test(r))
-    && !out.pickerRows.some((r) => /\\d–\\d/.test(r));
+  // ONE FIGURE, IN THE OWNER'S WORDS (ruling 2026-11-30): the server's own quote passes through the same door the
+  // footer's does, so no row carries a dash or the "from" a floor once took.
+  out.pickerTurnaroundInWords = out.pickerRows.some((r) => /about 20 minutes/.test(r))
+    && out.pickerRows.some((r) => /about an hour/.test(r))
+    && !out.pickerRows.some((r) => /\\d–\\d|from about/.test(r));
   // WHAT EACH CARRIES, marked on its own row, and the claim is in words for a reader who cannot see a tick.
   const rowOf = (re) => [...document.querySelectorAll('.pick-row')].find((b) => re.test(b.innerText || ''));
   const says = (row, label) => Boolean(row && row.querySelector('[aria-label="' + label + '"]'));
@@ -1818,15 +1818,15 @@ for (const [width, h] of Object.entries(howSoon)) {
   ok(h.group === 'radiogroup' && h.label === 'nc-how-soon-title' && h.afterWhich, `${at}: not a labelled radio group below Which search: ${JSON.stringify(h)}`)
   ok(Number(width) < 560 ? !h.sideBySide : h.sideBySide, `${at}: the two options ${h.sideBySide ? 'sit side by side' : 'are stacked'}`)
   ok(h.inside && h.overflow <= 1, `${at}: an option is off the screen or the page scrolls sideways (${h.overflow}px)`)
-  ok(JSON.stringify(h.ko?.map((o) => [o.label, o.line, o.checked])) === JSON.stringify([['Standard', '5 to 10 min · uses 1 search', 'true'], ['Urgent', '3 to 6 minutes · uses 2 searches', 'false']]),
+  ok(JSON.stringify(h.ko?.map((o) => [o.label, o.line, o.checked])) === JSON.stringify([['Standard', 'about 20 minutes · uses 1 search', 'true'], ['Urgent', '3 to 6 minutes · uses 2 searches', 'false']]),
     `${at}: a Knockout's options read ${JSON.stringify(h.ko)}`)
   ok(h.ko?.[1]?.note === "Uses AI fast mode setting at increased cost." && h.ko?.[0]?.note === null, `${at}: the Urgent note reads ${JSON.stringify(h.ko?.[1]?.note)}`)
-  ok(!/Urgent/.test(h.koFooter) && /1 search/.test(h.koFooter) && /5 to 10 min/.test(h.koFooter), `${at}: the Standard footer reads "${h.koFooter}"`)
+  ok(!/Urgent/.test(h.koFooter) && /1 search/.test(h.koFooter) && /about 20 minutes/.test(h.koFooter), `${at}: the Standard footer reads "${h.koFooter}"`)
   ok(/Knockout search · Urgent/.test(h.koUrgentFooter) && /2 searches/.test(h.koUrgentFooter) && /uses · 2 left today/i.test(h.koUrgentFooter) && /3 to 6 minutes/.test(h.koUrgentFooter),
     `${at}: the Urgent footer reads "${h.koUrgentFooter}"`)
   ok(h.koUrgent?.[1]?.checked === 'true' && h.koUrgent?.[1]?.tab === 0 && h.koUrgent?.[0]?.tab === -1, `${at}: choosing Urgent did not move the choice and the tab stop: ${JSON.stringify(h.koUrgent)}`)
   ok(h.byKey?.options?.[0]?.checked === 'true' && h.byKey?.focused === 'Standard', `${at}: an arrow key did not move the choice back to Standard: ${JSON.stringify(h.byKey)}`)
-  ok(JSON.stringify(h.gp?.map((o) => [o.label, o.line])) === JSON.stringify([['Standard', '1.5 to 2.5 hours · uses 1 search'], ['Urgent', '30 minutes to 1 hour · uses 2 searches']]),
+  ok(JSON.stringify(h.gp?.map((o) => [o.label, o.line])) === JSON.stringify([['Standard', 'about an hour · uses 1 search'], ['Urgent', '30 minutes to 1 hour · uses 2 searches']]),
     `${at}: a clearance's options read ${JSON.stringify(h.gp)}`)
   ok(/Global preliminary search · Urgent/.test(h.gpFooter) && /30 minutes to 1 hour/.test(h.gpFooter), `${at}: the clearance's Urgent footer reads "${h.gpFooter}"`)
   ok(/2 searches/.test(h.review) && /30 minutes to 1 hour/.test(h.review), `${at}: the review does not show the Urgent count and turnaround: ${h.review}`)
@@ -1867,7 +1867,7 @@ ok(out.recommendedTag, 'the preselected search does not carry "Recommended for w
 ok(out.recommendedReason, 'the recommended search does not say why — "because you named a region and a country"')
 ok(out.tagOnOneRowOnly, 'more than one search carries the recommendation')
 ok(out.footerCodes, 'the bar does not summarise the places as their codes — "EU, CH"')
-ok(out.footerTurnaroundInWords, 'the bar\'s turnaround is not one figure spelled as a reader says it — "1.5 to 2.5 hours"')
+ok(out.footerTurnaroundInWords, 'the bar\'s turnaround is not the owner\'s figure — "about an hour"')
 ok(out.footerOneSearch, 'the bar does not say the search uses 1 search')
 
 // ── DESCRIBE IT ─────────────────────────────────────────────────────────────────────────────────────
@@ -1931,7 +1931,7 @@ ok(out.pickerNamesAllFour, `the picker does not offer all four searches by name:
 ok(out.pickerStatesGeography, 'a row does not say the geography its search accepts — that is what a client is choosing between')
 ok(out.pickerStatesNameCount,
   'the name count on a row is not the offering\'s figure — a row reading "up to 20 names" over an eight-name wall is what this build deleted')
-ok(out.pickerTurnaroundInWords, `a row's turnaround is not spelled as a reader says it — "from 5 to 10 min", "from 1.5 to 2.5 hours": ${JSON.stringify(out.pickerRows)}`)
+ok(out.pickerTurnaroundInWords, `a row's turnaround is not the owner's figure — "about 20 minutes", "about an hour": ${JSON.stringify(out.pickerRows)}`)
 ok(out.chipsKnockout, 'the Knockout row does not mark "Registers, quick count" in and case law out')
 ok(out.chipsFull, 'the Full country row does not mark "Registers, full search" and case law in')
 ok(out.chipsGlobal, 'the Global preliminary row does not mark marketplaces in and case law out')

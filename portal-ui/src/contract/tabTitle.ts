@@ -2,7 +2,7 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // The browser tab's title, and the count at its front of searches that finished while the tab was out of view.
 //
-// A clearance runs 1.5 to 2.5 hours and nobody watches it. The delivery notice still goes out; this is the
+// A clearance runs about an hour and nobody watches it. The delivery notice still goes out; this is the
 // sign for the person who left the portal open in another tab (board TabTitle, approved 2026-11-25). The
 // count goes the moment the tab is looked at, and with the tab in view the title never carries one.
 

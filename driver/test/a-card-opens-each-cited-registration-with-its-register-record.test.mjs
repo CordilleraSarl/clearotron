@@ -88,7 +88,7 @@ test("a recent filing carries the Paris-priority flag beside its dates, with its
 
 test("a failed fetch keeps its warning in Full detail, and a card with no fetched record has no drop-down", () => {
   const html = render([finding([{ uri: INDEX_ONLY, jurisdiction: "US" }], { _recordFetchFailure: { cause: "404" } })], [record(EU, "em")]);
-  assert.doesNotMatch(html, /rr-drill/, "a card whose registrations were not fetched shows a record");
+  assert.doesNotMatch(html, /<details class="drill rr-drill">/, "a card whose registrations were not fetched shows a record");
   assert.ok(fullDetail(html).includes("Official register record could not be retrieved"), "the fetch-failure warning is gone");
 });
 
@@ -105,7 +105,7 @@ test("a card lists at most eight registrations, in order, then sends the reader 
 
 test("a run with no record set renders the card as it always has", () => {
   const html = renderHtml(REPORT, [finding([{ uri: EU, jurisdiction: "EM", classes: [9], status: "Registered" }])], [], { runId: "rr-none" });
-  assert.doesNotMatch(html, /rr-drill/, "an archived run grew a record block");
+  assert.doesNotMatch(html, /<details class="drill rr-drill">/, "an archived run grew a record block");
   assert.ok(fullDetail(html).includes("018046213"), "the back-compat registration line is gone");
 });
 

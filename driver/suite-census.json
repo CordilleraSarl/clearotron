@@ -334,8 +334,8 @@
           "todos": 0
         },
         "a-clearance-prints-its-ticked-cards-whole.test.mjs": {
-          "tests": 4,
-          "asserts": 11,
+          "tests": 5,
+          "asserts": 13,
           "skips": 0,
           "todos": 0
         },
@@ -820,8 +820,8 @@
           "todos": 0
         },
         "a-dictated-search-has-one-outcome-of-its-own.test.mjs": {
-          "tests": 13,
-          "asserts": 84,
+          "tests": 14,
+          "asserts": 88,
           "skips": 0,
           "todos": 0
         },
@@ -3311,7 +3311,7 @@
         },
         "a-web-page-gives-its-preview-picture-and-nothing-else.test.mjs": {
           "tests": 10,
-          "asserts": 40,
+          "asserts": 43,
           "skips": 0,
           "todos": 0
         },
@@ -3455,7 +3455,7 @@
         },
         "action-fits-bound-line.test.mjs": {
           "tests": 7,
-          "asserts": 33,
+          "asserts": 36,
           "skips": 0,
           "todos": 0
         },
@@ -8429,7 +8429,7 @@
         },
         "the-install-guide-times-the-demo-runs-it-ships.test.mjs": {
           "tests": 3,
-          "asserts": 12,
+          "asserts": 14,
           "skips": 0,
           "todos": 0
         },
@@ -9640,8 +9640,8 @@
           "todos": 0
         },
         "turnaround-quote-is-one-ruled-range.test.mjs": {
-          "tests": 7,
-          "asserts": 23,
+          "tests": 8,
+          "asserts": 33,
           "skips": 0,
           "todos": 0
         },
@@ -10132,7 +10132,7 @@
         },
         "an-urgent-order-runs-at-the-speed-this-installation-can.test.mjs": {
           "tests": 9,
-          "asserts": 37,
+          "asserts": 38,
           "skips": 0,
           "todos": 0
         },
@@ -10605,7 +10605,7 @@
         },
         "composerWords.test.ts": {
           "tests": 5,
-          "asserts": 19,
+          "asserts": 20,
           "skips": 0,
           "todos": 0
         },
@@ -11180,6 +11180,12 @@
         "providers/clarivate/test/an-exact-phrase-with-an-operator-word-is-asked-as-its-words-in-order.test.mjs": {
           "tests": 16,
           "asserts": 84,
+          "skips": 0,
+          "todos": 0
+        },
+        "providers/clarivate/test/an-office-that-refused-the-goods-field-is-left-out-for-the-install.test.mjs": {
+          "tests": 4,
+          "asserts": 18,
           "skips": 0,
           "todos": 0
         },

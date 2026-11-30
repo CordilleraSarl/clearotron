@@ -110,7 +110,9 @@ test("plan_run previews both options' turnaround and count, from the shared effo
   // THE SHARED COUNT: Urgent uses twice Standard's searches, on its own ruled turnaround (0.5 to 1 hour).
   assert.equal(can.urgent.searches, 2 * can.standard.searches);
   assert.deepEqual([can.urgent.turnaroundLowHours, can.urgent.turnaroundHighHours], [0.5, 1]);
-  assert.deepEqual([can.standard.turnaroundLowHours, can.standard.turnaroundHighHours], [1.5, 2.5]);
+  // Standard is one figure, "about an hour" (ruling 2026-11-30).
+  assert.deepEqual([can.standard.turnaroundLowHours, can.standard.turnaroundHighHours], [1, 1]);
+  assert.equal(can.standard.turnaround, "about an hour");
   installation(CANNOT);
   const cannot = JSON.parse((await call("plan_run", order({ urgent: true }))).content[0].text);
   assert.equal(cannot.howSoon.chosen, "standard", "previewed as it would run: Standard");

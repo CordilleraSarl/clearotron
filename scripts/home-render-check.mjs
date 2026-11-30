@@ -32,7 +32,7 @@ import { tmpdir } from 'node:os'
 import { reportIdentityFor } from '../driver/search-policy.mjs'
 // The quote bounds, from the engine's own effort model — so the past-the-bound state below is derived
 // from the table it is testing against rather than from a number typed beside it.
-import { TURNAROUND_QUOTE } from '../driver/effort-model.mjs'
+import { TURNAROUND_QUOTE, lateAfterHours } from '../driver/effort-model.mjs'
 // THE STEP NAMES A RUNNING CARD LISTS are the engine's own lists, read here from their one home: a fixture
 // that typed them would certify a card the engine never feeds.
 import { displayStepsFor } from '../driver/progress.mjs'
@@ -121,7 +121,7 @@ const STATES = {
   one: {
     runs: [run({ runId: 'a', mark: 'CORAL FREEZE', state: 'running', product: 'global-preliminary-search', ...at(displayStepsFor('global-preliminary-search'), 6), startedAt: ago(38) }), ...FINISHED],
     expectCards: 1, expectQueue: 0, expectFirstCardPips: 0, expectStops: 1,
-    expectExpect: '· usually 1.5 to 2.5 h',
+    expectExpect: '· about an hour',
     // A GLOBAL PRELIMINARY NEVER READS THE CASE-LAW STEP: its sixth step reviews the conclusions.
     expectSteps: { count: 9, current: displayStepsFor('global-preliminary-search')[5], done: 5, absent: displayStepsFor('full-country-search')[5] },
     phone: true,
@@ -133,12 +133,12 @@ const STATES = {
   },
   // A knockout has FIVE steps, or six with the register probe. The pip row follows the RUN.
   knockout: {
-    runs: [run({ runId: 'k', mark: 'DRIVERS HAVEN', state: 'running', kind: 'knockout-batch', product: 'knockout-search', ...at(koSteps(), 3), startedAt: ago(14) }), ...FINISHED],
+    runs: [run({ runId: 'k', mark: 'DRIVERS HAVEN', state: 'running', kind: 'knockout-batch', product: 'knockout-search', ...at(koSteps(), 3), startedAt: ago(35) }), ...FINISHED],
     expectCards: 1, expectQueue: 0, expectFirstCardPips: 0, expectStops: 1,
     expectSteps: { count: koSteps().length, current: koSteps()[2], done: 2 },
-    // PAST ITS OWN BOUND, AND THAT IS THE POINT. A knockout quotes 5 to 10 MINUTES, so a run 14 minutes
-    // in is late by its own table while the same elapsed time is early for a clearance. One quote per
-    // pipeline, read from the run rather than from the screen.
+    // PAST ITS OWN BOUND, AND THAT IS THE POINT. A knockout quotes about 20 MINUTES and reads as late past one
+    // and a half times that, so a run 35 minutes in is late by its own table while the same elapsed time is
+    // early for a clearance. One quote per pipeline, read from the run rather than from the screen.
     expectExpect: '· taking longer than usual',
   },
   // A RUN THAT STOPPED IS NOT IN FLIGHT. It leaves the live band for its own fold, which states the
@@ -183,12 +183,12 @@ const STATES = {
     cap: 3,
     expectCards: 1, expectQueue: 0, expectFirstCardPips: 9, expectStops: 1, expectCapNote: /Three runs at once/,
   },
-  // PAST THE UPPER BOUND. The quote for a clearance is 1.5 to 2.5 hours, so a run started three hours
-  // ago is past it and the card must REPLACE the quote with "taking longer than usual" rather than
+  // PAST THE LATE POINT. The quote for a clearance is about an hour, and a run reads as late past one and a half
+  // times it, so a run started well past that must REPLACE the quote with "taking longer than usual" rather than
   // revise it. Started from the table's own bound rather than a literal, so a ruling that moves the
   // quote moves this state with it instead of silently making it an ordinary card.
   slow: {
-    runs: [run({ runId: 's', mark: 'CORAL FREEZE', state: 'running', step: 'Register sweeps', stepN: 6, stepTotal: 9, startedAt: ago(Math.ceil(TURNAROUND_QUOTE.clearance.highHours * 60) + 11) }), ...FINISHED],
+    runs: [run({ runId: 's', mark: 'CORAL FREEZE', state: 'running', step: 'Register sweeps', stepN: 6, stepTotal: 9, startedAt: ago(Math.ceil(lateAfterHours(TURNAROUND_QUOTE.clearance) * 60) + 11) }), ...FINISHED],
     expectCards: 1, expectQueue: 0, expectFirstCardPips: 9, expectStops: 1,
     expectExpect: '· taking longer than usual',
   },

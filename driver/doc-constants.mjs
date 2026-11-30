@@ -55,7 +55,7 @@
 import { maxNamesFor } from "./products.mjs";
 import { MAX_JURISDICTIONS } from "./enqueue-schema.mjs";
 import { STAGES } from "./stages.mjs";
-import { quoteBoundsFor } from "./effort-model.mjs";
+import { quoteBoundsFor, turnaround } from "./effort-model.mjs";
 // Both of these are OUTSIDE driver/, and that is the point: the doors' ports live in `shared/` (the start
 // command and the server install both read them there) and the index's freshness in a provider, and a
 // manifest that could only reach driver/ would have had nothing to bind them to. Neither import has a
@@ -87,8 +87,6 @@ const KNOCKOUT_LEVERS = { pipeline: "knockout", caseLaw: false, nativeLanguage: 
 const CLEARANCE_LEVERS = { pipeline: "clearance", caseLaw: false, nativeLanguage: false, territories: [] };
 
 const asMinutes = (hours) => String(Math.round(hours * 60));
-/** `String` gives 1.5 → "1.5" and 3 → "3", which is exactly how the docs write them. */
-const asHours = (hours) => String(hours);
 
 /**
  * Every quantity a bound doc quotes, computed from its declaration. Exported so the test's failure
@@ -103,10 +101,9 @@ export const DERIVED = {
   // — BOTH ends, for the reason the clearance rows below already give: a doc
   // quoting one end of a range lets the other move silently. This was a single scalar taken from
   // `highHours`, so a 5-10 quote would have left both docs asserting "10 minutes" as the whole quote.
-  knockoutLowMinutes: asMinutes(quoteBoundsFor(KNOCKOUT_LEVERS).lowHours),
-  knockoutHighMinutes: asMinutes(quoteBoundsFor(KNOCKOUT_LEVERS).highHours),
-  clearanceLowHours: asHours(quoteBoundsFor(CLEARANCE_LEVERS).lowHours),
-  clearanceHighHours: asHours(quoteBoundsFor(CLEARANCE_LEVERS).highHours),
+  // Each Standard quote is one figure, said "about" (ruling 2026-11-30), so each doc quotes it as the engine says it.
+  knockoutQuote: turnaround({ levers: KNOCKOUT_LEVERS }),
+  clearanceQuote: turnaround({ levers: CLEARANCE_LEVERS }),
   // — the engine door's default, read through the resolver rather than off the literal, so a
   // change to how the default is chosen (not merely to the number) also has to come past this.
   mcpPort: String(resolvePorts({}).mcp),
@@ -206,61 +203,20 @@ export const DOC_CONSTANTS = [
   },
 
   // ── the effort model's timings ────────────────────────────────────────────────────────────────────
-  // — FOUR rows, not two: each end of the range in each doc. A pattern carries
-  // exactly one capture group by this file's own rule, so a range needs one row per end — the same shape
-  // the clearance rows below use, and for the same reason.
+  // — one row per quote: each Standard quote is one figure (ruling 2026-11-30), said as the engine says it.
   {
-    constant: "TURNAROUND_QUOTE.knockout.lowHours",
+    constant: "TURNAROUND_QUOTE.knockout",
     source: { file: "effort-model.mjs", symbol: "TURNAROUND_QUOTE" },
-    expected: () => DERIVED.knockoutLowMinutes,
+    expected: () => DERIVED.knockoutQuote,
     doc: "INSTALL.md",
-    pattern: /A knockout search is sized at (\d+) to \d+ minutes/,
+    pattern: /and a Knockout search at (about \d+ minutes)/,
   },
   {
-    constant: "TURNAROUND_QUOTE.knockout.highHours",
+    constant: "TURNAROUND_QUOTE.clearance",
     source: { file: "effort-model.mjs", symbol: "TURNAROUND_QUOTE" },
-    expected: () => DERIVED.knockoutHighMinutes,
+    expected: () => DERIVED.clearanceQuote,
     doc: "INSTALL.md",
-    pattern: /A knockout search is sized at \d+ to (\d+) minutes/,
-  },
-  {
-    constant: "TURNAROUND_QUOTE.knockout.lowHours",
-    source: { file: "effort-model.mjs", symbol: "TURNAROUND_QUOTE" },
-    expected: () => DERIVED.knockoutLowMinutes,
-    doc: "INSTALL.md",
-    pattern: /sizes a knockout search at (\d+) to \d+ minutes/,
-  },
-  {
-    constant: "TURNAROUND_QUOTE.knockout.highHours",
-    source: { file: "effort-model.mjs", symbol: "TURNAROUND_QUOTE" },
-    expected: () => DERIVED.knockoutHighMinutes,
-    doc: "INSTALL.md",
-    pattern: /sizes a knockout search at \d+ to (\d+) minutes/,
-  },
-  {
-    constant: "TURNAROUND_QUOTE.clearance.lowHours",
-    source: { file: "effort-model.mjs", symbol: "TURNAROUND_QUOTE" },
-    expected: () => DERIVED.clearanceLowHours,
-    doc: "INSTALL.md",
-    pattern: /A clearance starts at ([\d.]+) hours/,
-  },
-  // BOTH ends of the ruled range are bound. A doc quoting only one of them would let the other move
-  // silently, and the PAIR is the quote. There is no full-country row any more: every clearance
-  // carries the same range, so a separate figure for one product would be exactly the second source of
-  // the bounds the ruling asked to remove.
-  {
-    constant: "TURNAROUND_QUOTE.clearance.highHours",
-    source: { file: "effort-model.mjs", symbol: "TURNAROUND_QUOTE" },
-    expected: () => DERIVED.clearanceHighHours,
-    doc: "INSTALL.md",
-    pattern: /and runs to ([\d.]+) hours/,
-  },
-  {
-    constant: "TURNAROUND_QUOTE.clearance.highHours",
-    source: { file: "effort-model.mjs", symbol: "TURNAROUND_QUOTE" },
-    expected: () => DERIVED.clearanceHighHours,
-    doc: "INSTALL.md",
-    pattern: /a clearance\s+at\s+up\s+to\s+([\d.]+)\s+hours/,
+    pattern: /A clearance is quoted at (about an hour|about [\d.]+ hours)/,
   },
 
   // ── the engine door's port ─────────────────────────────────────────────────────────────────

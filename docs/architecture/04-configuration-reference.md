@@ -261,6 +261,7 @@ deployment may override (verify live values per deployment).
 | `CLEAROTRON_KNOCKOUT_VARIANT_CAP` | unset (⇒ the lane's own cap) | Ceiling on variants a knockout screens per name. Set only to bound an unusually wide batch; absent means the lane decides. |
 | `CLEAROTRON_SIGNA_ANSWER_MEMORY` | `on` | On the Signa register, whether a run reuses an answer it already holds instead of asking again. `off` asks every time. `watch` also asks every time, and records whether a held answer would have matched. `on` reuses held answers. |
 | `CLEAROTRON_CLARIVATE_ANSWER_MEMORY` | `on` | On the Clarivate register, whether a run reuses a count, a search, an owner lookup or a record it already holds instead of asking again. `off` asks every time. |
+| `CLEAROTRON_CLARIVATE_GOODS_REFUSALS` | beside the register call log | The file in which the installation keeps the Clarivate offices that refused a goods-narrowed search, each with the day it last refused. A search leaves those offices out of its goods-narrowed requests for 30 days, then asks them again. Unset, the file sits beside `CLEAROTRON_REGISTER_CALL_LOG`. |
 
 ### Retries, timeouts, watchdogs
 

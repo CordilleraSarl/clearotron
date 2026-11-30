@@ -31,19 +31,19 @@ import assert from "node:assert/strict";
 
 import * as model from "../effort-model.mjs";
 import {
-  TURNAROUND_QUOTE, quoteBoundsFor, turnaroundBounds, turnaroundHours, turnaround, quoteEffort,
+  TURNAROUND_QUOTE, quoteBoundsFor, turnaroundBounds, turnaroundHours, turnaround, quoteEffort, lateAfterHours, LATE_AFTER_ABOUT,
 } from "../effort-model.mjs";
 
 const job = (levers, names = 1) => ({ levers, names, platforms: 0 });
 const clearance = (extra = {}) => ({ pipeline: "clearance", territories: ["US"], ...extra });
 
 test("the ruled figures, exactly as the owner stated them", () => {
-  assert.equal(turnaround(job(clearance())), "1.5–2.5 hours");
-  // — the knockout quote is a RANGE, 5-10 minutes, on a later ruling. The
-  // "~15 min" this asserted came from and is superseded; the header's eight-run evidence above is
-  // about clearance VARIANCE and is untouched by it. Note what that header already records: the knockout
-  // delivered 4-6 minutes against 45 quoted, so 5-10 sits on the measurement and 15 never did.
-  assert.equal(turnaround(job({ pipeline: "knockout", territories: ["US"] })), "5–10 min");
+  // RULING 2026-11-30: "A clearance takes about an hour. A Knockout search takes about 20 minutes." The quotes follow
+  // the install guide; the earlier 1.5–2.5 hours and 5–10 minutes are superseded, and Urgent is unchanged until measured.
+  assert.equal(turnaround(job(clearance())), "about an hour");
+  assert.equal(turnaround(job({ pipeline: "knockout", territories: ["US"] })), "about 20 minutes");
+  assert.equal(turnaround(job(clearance({ urgent: true }))), "30 min–1 hour");
+  assert.equal(turnaround(job({ pipeline: "knockout", territories: ["US"], urgent: true })), "3–6 min");
 });
 
 // THE ARM THAT MATTERS. Every lever combination the old model priced, asserted to move nothing.
@@ -63,7 +63,7 @@ test("NO lever changes a clearance quote — the adders cannot come back one at 
     const i = job(clearance(c));
     seen.add(`${turnaround(i)}|${turnaroundHours(i)}`);
   }
-  assert.deepEqual([...seen], ["1.5–2.5 hours|2.5"],
+  assert.deepEqual([...seen], ["about an hour|1"],
     "a lever moved the quote. #1669 ruled ONE range for every clearance because the adders were "
     + "manufacturing spread the measured walls do not have — the run carrying every lane came in shorter "
     + `than five carrying fewer. Got: ${[...seen].join("  ")}`);
@@ -77,25 +77,29 @@ test("ONE SOURCE — the rendered figures are the table's own numbers, not a sec
   // The job must render the table verbatim. If someone adds a second set of constants anywhere between
   // the table and the string, this is what stops agreeing.
   const i = job(clearance());
-  assert.deepEqual(turnaroundBounds(i), { lowHours: 1.5, highHours: 2.5 });
+  assert.deepEqual(turnaroundBounds(i), { lowHours: 1, highHours: 1 });
   assert.equal(turnaroundHours(i), TURNAROUND_QUOTE.clearance.highHours,
     "the recorded figure is the table's upper bound — reconcileTurnaround divides by it, and a range cannot be divided by");
 });
 
-test("the ruled bounds are what the table holds, and 2.5h is BELOW the highest measured wall", () => {
-  assert.deepEqual(TURNAROUND_QUOTE.clearance, { lowHours: 1.5, highHours: 2.5 });
-  // — 5-10 minutes, expressed as the same division the table uses so the arm
-  // pins the ruled MINUTES rather than a rounded decimal somebody would have to reverse-engineer.
-  assert.deepEqual(TURNAROUND_QUOTE.knockout, { lowHours: 5 / 60, highHours: 10 / 60 });
-  // AND THAT IT IS A RANGE. The failure this guards is a later change flattening the two ends back to one
-  // figure: the deepEqual above would be edited to match and read as correct, while the picker silently
-  // returned to quoting a single number. Both bounds are stated, so state the relation between them.
-  assert.ok(TURNAROUND_QUOTE.knockout.lowHours < TURNAROUND_QUOTE.knockout.highHours,
-    "the knockout quote was flattened back to a single figure — 2009 ruled it a range");
-  // 2h44 = 2.73h was the longest wall in the evidence. The quote deliberately does not cover it.
-  // Asserted so that raising the bound reads as reversing a ruling rather than fixing an oversight.
-  assert.ok(TURNAROUND_QUOTE.clearance.highHours < 2.73,
-    "the owner ruled 2.5h with a 2.73h observed maximum in front of him — this is decided, not missed");
+test("the ruled bounds are what the table holds: one figure for each Standard row, a range for each Urgent row", () => {
+  assert.deepEqual(TURNAROUND_QUOTE.clearance, { lowHours: 1, highHours: 1 });
+  // — 20 minutes, expressed as the same division the table uses so the arm pins the ruled MINUTES.
+  assert.deepEqual(TURNAROUND_QUOTE.knockout, { lowHours: 20 / 60, highHours: 20 / 60 });
+  // Urgent is unchanged until it is measured (ruling 2026-11-30), and stays a range.
+  assert.deepEqual(TURNAROUND_QUOTE.clearanceUrgent, { lowHours: 0.5, highHours: 1 });
+  assert.deepEqual(TURNAROUND_QUOTE.knockoutUrgent, { lowHours: 3 / 60, highHours: 6 / 60 });
+  // The figure was set from the searches measured on 0.8.0-beta.1: 61 and 65 minutes for a clearance, 20 for a Knockout.
+  // A running card says "taking longer than usual" only past one and a half times the figure, so those walls are usual.
+  for (const wall of [61, 65]) assert.ok(wall / 60 <= lateAfterHours(TURNAROUND_QUOTE.clearance), `a ${wall}-minute clearance reads as late`);
+  assert.ok(20 / 60 <= lateAfterHours(TURNAROUND_QUOTE.knockout), "the measured 20-minute Knockout reads as late");
+});
+
+test("a running search is late past one and a half times an about-quote, and past the upper bound of a range", () => {
+  assert.equal(LATE_AFTER_ABOUT, 1.5);
+  assert.equal(lateAfterHours(TURNAROUND_QUOTE.clearance), 1.5);
+  assert.equal(Math.round(lateAfterHours(TURNAROUND_QUOTE.knockout) * 60), 30);
+  assert.equal(lateAfterHours(TURNAROUND_QUOTE.clearanceUrgent), 1);
 });
 
 // REPLACED THE ARM THAT USED TO SIT HERE. It asserted the opposite — that five names quoted
@@ -111,14 +115,14 @@ test("the name count does not move the quote — there is no arithmetic left to 
     assert.ok(model.runCount(i) === names, `the fixture must actually carry ${names} runs`);
     seen.add(`${turnaround(i)}|${turnaroundHours(i)}|${JSON.stringify(turnaroundBounds(i))}`);
   }
-  assert.deepEqual([...seen], [`1.5–2.5 hours|2.5|${JSON.stringify({ lowHours: 1.5, highHours: 2.5 })}`],
-    "a name count moved the quote. #1894 ruled the turnaround is a table lookup with no compute in it — "
-    + `"No compute. We just say 1.5-2.5 hours for big reports, period." Got: ${[...seen].join("  ")}`);
+  assert.deepEqual([...seen], [`about an hour|1|${JSON.stringify({ lowHours: 1, highHours: 1 })}`],
+    "a name count moved the quote. The turnaround is a table lookup with no compute in it (rulings 2026-08-26 and "
+    + `2026-11-30). Got: ${[...seen].join("  ")}`);
 
   // The knockout row is NOT flattened into the clearance one. The ruling named the clearance figure; a
   // change that made both rows answer the same would satisfy the assertion above and be wrong.
   const k = job({ pipeline: "knockout", territories: ["US"] }, 8);
-  assert.equal(turnaround(k), "5–10 min");
+  assert.equal(turnaround(k), "about 20 minutes");
 });
 
 // That third acceptance line — "exactly one place defines the number" — as something that can fail.
@@ -141,13 +145,15 @@ test("the run-slot cap is not copied into the effort model, in any exported form
   assert.deepEqual(capish, [], `these exports look like a re-copied run-slot cap: ${capish.join(", ")}`);
 });
 
-test("the quote object carries the RANGE, so nothing downstream has to re-derive it", () => {
+test("the quote object carries both bounds, so nothing downstream has to re-derive them", () => {
   const q = quoteEffort(job(clearance()));
-  assert.equal(q.turnaround, "1.5–2.5 hours");
-  assert.equal(q.turnaroundHours, 2.5, "the legacy single figure stays the upper bound");
-  assert.equal(q.turnaroundLowHours, 1.5);
-  assert.equal(q.turnaroundHighHours, 2.5);
-  // The point of carrying both: a consumer that wants to SHOW the range must not have to re-derive it
-  // from the one number, which is how a second source of the bounds gets created.
-  assert.equal(`${q.turnaroundLowHours}–${q.turnaroundHighHours} hours`, q.turnaround);
+  assert.equal(q.turnaround, "about an hour");
+  assert.equal(q.turnaroundHours, 1, "the legacy single figure stays the upper bound");
+  assert.equal(q.turnaroundLowHours, 1);
+  assert.equal(q.turnaroundHighHours, 1);
+  // An Urgent order still carries a range, and shows it from its own bounds.
+  const u = quoteEffort(job(clearance({ urgent: true })));
+  assert.equal(u.turnaround, "30 min–1 hour");
+  assert.equal(u.turnaroundLowHours, 0.5);
+  assert.equal(u.turnaroundHighHours, 1);
 });

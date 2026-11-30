@@ -327,7 +327,7 @@ test('machineryFor reads the product, so the bar prices what the server will run
 
 test('the footer’s own figures still read, and a clearance is one search', () => {
   const i = { levers: machineryFor(draft({ product: GLOBAL.key }), GLOBAL), names: 1, classes: 2, platforms: 7, density: null }
-  assert.equal(turnaround(i), '1.5–2.5 hours')   // — one ruled range for every clearance
+  assert.equal(turnaround(i), 'about an hour')   // — one ruled figure for every clearance (ruling 2026-11-30)
   assert.ok(effortUnits(i) >= 1 && effortUnits(i) <= 10)
   assert.match(checksSummary(i), /checks per name/)
   assert.equal(runsNote(i), '', 'one name, one search — nothing to say')
@@ -560,6 +560,7 @@ test('the not-available line is the owner\'s ruled bytes, and names no register 
 test('an Urgent turnaround reads in the board’s words, from the ruled rows', () => {
   assert.equal(rangeInWords(TURNAROUND_QUOTE.clearanceUrgent), '30 minutes to 1 hour')
   assert.equal(rangeInWords(TURNAROUND_QUOTE.knockoutUrgent), '3 to 6 minutes')
-  assert.equal(rangeInWords(TURNAROUND_QUOTE.clearance), '1.5 to 2.5 hours')
-  assert.equal(turnaroundInWords('5–10 min'), '5 to 10 min', 'the shipped Standard Knockout spelling is unchanged')
+  // A Standard row is one figure (ruling 2026-11-30), and is said in the owner's words wherever it is shown.
+  assert.equal(rangeInWords(TURNAROUND_QUOTE.clearance), 'about an hour')
+  assert.equal(rangeInWords(TURNAROUND_QUOTE.knockout), 'about 20 minutes')
 })

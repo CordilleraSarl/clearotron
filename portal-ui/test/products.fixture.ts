@@ -24,7 +24,7 @@ export const product = (over: Partial<Product> = {}): Product => ({
   key: 'global-preliminary-search', name: 'Global preliminary search',
   stageLabel: 'Global preliminary search', pipeline: 'clearance', components: ['commonLawGrid'],
   geography: 'worldwide, and nothing else', caseLaw: false, nativeLanguage: 'absent', maxNames: 1,
-  baseTurnaround: '1.5–2.5 hours', baseTurnaroundHours: 2.5, orderable: true,
+  baseTurnaround: 'about an hour', baseTurnaroundHours: 1, orderable: true,
   available: true, unavailableNote: null, ...over,
 } as Product)
 
@@ -32,7 +32,7 @@ export const PRODUCTS: readonly Product[] = [
   product({
     key: 'knockout-search', name: 'Knockout search', stageLabel: 'Knockout search', pipeline: 'knockout',
     components: ['registerProbe'], geography: 'worldwide, or any set of territories',
-    nativeLanguage: 'absent', maxNames: 8, baseTurnaround: '5–10 min', baseTurnaroundHours: 10 / 60,
+    nativeLanguage: 'absent', maxNames: 8, baseTurnaround: 'about 20 minutes', baseTurnaroundHours: 20 / 60,
   }),
   product({}),
   product({
@@ -44,7 +44,7 @@ export const PRODUCTS: readonly Product[] = [
     key: 'full-country-search', name: 'Full country search', stageLabel: 'Full country search',
     components: ['jxLanes', 'commonLawGrid'], geography: 'exactly one country',
     caseLaw: true, nativeLanguage: 'automatic',
-    baseTurnaround: '1.5–2.5 hours', baseTurnaroundHours: 2.5,
+    baseTurnaround: 'about an hour', baseTurnaroundHours: 1,
   }),
 ]
 

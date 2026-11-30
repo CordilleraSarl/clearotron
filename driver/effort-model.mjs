@@ -261,8 +261,13 @@ export const costBand = (i) => Math.max(1, Math.min(5, Math.ceil(effortUnits(i) 
  * ruling to 5-10 minutes, a range. Recorded rather than rewritten,
  * because the 4–6 min measurement beside it is the reason 5-10 is the better quote: 15 never sat on it.
  */
+// — RULING, 2026-11-30 (the owner): the product's quotes follow the install guide, "A clearance takes about an hour. A
+// Knockout search takes about 20 minutes." It was set from the searches measured on 0.8.0-beta.1 (61 and 65 minutes for
+// a clearance, 20 for a Knockout) and the demo's clearances (26 to 64 minutes). Each Standard row is one figure, read
+// "about": both bounds are that figure, and `turnaround` below says it in his words. Urgent stays as ruled until it is
+// measured. The rulings below are kept as the record of how the quote got here.
 export const TURNAROUND_QUOTE = Object.freeze({
-  clearance: Object.freeze({ lowHours: 1.5, highHours: 2.5 }),
+  clearance: Object.freeze({ lowHours: 1, highHours: 1 }),
   // — RULING: a knockout quotes 5-10 MINUTES, a range, not a flat figure.
   //
   // The flat 0.25 came from the "no compute, just say it, keep it simple", and that ruling is
@@ -274,12 +279,24 @@ export const TURNAROUND_QUOTE = Object.freeze({
   // fifteen minutes being the right centre. The same file's own header records what the knockout actually
   // delivered when the ruling was made: 4-6 minutes, against 45 quoted. So 5-10 is closer to the measured
   // wall than 15 was, and a range that spans it says something a single figure cannot.
-  knockout: Object.freeze({ lowHours: 5 / 60, highHours: 10 / 60 }),
+  knockout: Object.freeze({ lowHours: 20 / 60, highHours: 20 / 60 }),
   // — URGENT, ONE RULED ROW PER PIPELINE (ruling 2026-11-25): 0.5 to 1 hour for a clearance, 3 to 6
   // minutes for a Knockout. A row of its own, looked up like the two above: not a factor applied to them.
   clearanceUrgent: Object.freeze({ lowHours: 0.5, highHours: 1 }),
   knockoutUrgent: Object.freeze({ lowHours: 3 / 60, highHours: 6 / 60 }),
 });
+
+/**
+ * How far past an "about" quote a running search is said to be taking longer than usual: one and a half times the figure,
+ * an hour and a half for a clearance and 30 minutes for a Knockout (decided 2026-11-30). A quote of one figure has no
+ * upper bound to pass, and the measured walls sit just over it (61 and 65 minutes against "about an hour"), so flipping at
+ * the figure would call an ordinary run late. A range keeps its upper bound. The portal mirrors this; the parity test
+ * pins both.
+ */
+export const LATE_AFTER_ABOUT = 1.5;
+
+/** The point past which a running search with these bounds is taking longer than usual. */
+export const lateAfterHours = ({ lowHours, highHours }) => (lowHours === highHours ? highHours * LATE_AFTER_ABOUT : highHours);
 
 /** Which row of the table a job's levers select. The ONLY place that choice is made. */
 export const quoteBoundsFor = (l) =>
@@ -335,14 +352,15 @@ export function turnaround(i) {
   // bound alone, so setting a 5-10 range rendered "~10 min": the change looks landed, the picker still
   // shows one figure, and nobody notices until a screenshot. `~N min` is kept for the flat case rather
   // than deleted — a pipeline whose two bounds are equal has one figure, and saying "5-5" would be worse.
+  // A quote of one figure is said as the owner says it (ruling 2026-11-30): "about 20 minutes", "about an hour".
   if (highHours < 1) {
     const lo = Math.round(lowHours * 60), hi = Math.round(highHours * 60);
-    return lo === hi ? `~${hi} min` : `${lo}–${hi} min`;
+    return lo === hi ? `about ${hi} minutes` : `${lo}–${hi} min`;
   }
   // A range that starts under an hour and ends at one or more says each bound in its own unit: the Urgent
   // clearance row reads "30 min–1 hour", never "0.5–1 hours".
   if (lowHours < 1) return `${Math.round(lowHours * 60)} min–${fmtHours(highHours)} ${highHours === 1 ? "hour" : "hours"}`;
-  if (lowHours === highHours) return `~${fmtHours(highHours)} ${highHours === 1 ? "hour" : "hours"}`;
+  if (lowHours === highHours) return highHours === 1 ? "about an hour" : `about ${fmtHours(highHours)} hours`;
   return `${fmtHours(lowHours)}–${fmtHours(highHours)} hours`;
 }
 

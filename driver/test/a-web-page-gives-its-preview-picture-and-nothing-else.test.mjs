@@ -134,7 +134,7 @@ test("a card draws On the web after Register, captioned with the site and openin
     const html = renderHtml(parsed, [f], [], { runId: "pictures", webPictures: new Map([["4", [{ page: "https://shop.example/skarvel", site: "shop.example", src, fetchedOn: "2026-11-26" }]]]) });
     const line = html.match(/<div class="pic-line">([\s\S]*?)<\/div><\/div><\/div>/)?.[1] ?? "";
     assert.match(line, /<span class="pic-lab">On the web<\/span>/, "the frame is missing or mislabelled");
-    assert.match(line, /<a href="https:\/\/shop\.example\/skarvel" target="_blank" rel="noopener noreferrer"><img src="data:image\/png;base64,[^"]+" alt="SKARVEL, picture shown by shop\.example, fetched 2026-11-26"><\/a><figcaption>shop\.<wbr>example<\/figcaption>/,
+    assert.match(line, /<a href="https:\/\/shop\.example\/skarvel" target="_blank" rel="noopener noreferrer"><img src="data:image\/png;base64,[^"]+" alt="SKARVEL, picture shown by shop\.example, fetched 2026-11-26"><\/a><figcaption title="shop\.example"><span class="rr-host">shop\.<\/span><wbr><span class="rr-host">example<\/span><\/figcaption>/,
       "the picture does not open its page, carry its alt text, or caption its site, with a break point after each dot");
     assert.match(line, /<figure class="rr-lg rr-web">/, "the web picture is not marked apart from a register logo, so the phone rule for logos pins its width");
     const none = renderHtml(parsed, [f], [], { runId: "pictures" });
@@ -166,12 +166,12 @@ test("a Knockout finding card collects its Sources addresses in order, and draws
   const html = renderKnockoutHtml(doc, parseFrameworkManifest(JSON.parse(readFileSync(join(RUN, "_driver", "framework.json"), "utf8"))),
     { registerRecords: JSON.parse(readFileSync(join(RUN, "_driver", "register-records.json"), "utf8")), webPictures: pics });
   const card = html.match(/<div class="card ko-find" id="k0-1"[\s\S]*?<p class="ko-findnet">/)?.[0] ?? "";
-  assert.match(card, /<p class="ko-findmeta">[^<]*<\/p>\s*<div class="pic-line"><div class="pic-set"><div class="pic-head"><span class="pic-lab">On the web<\/span><\/div><div class="rr-logos rr-band"><figure class="rr-lg rr-web"><a href="https:\/\/talvoren\.example\.test\/products" target="_blank" rel="noopener noreferrer"><img src="data:image\/png;base64,[^"]+" alt="Talvoren Systems, picture shown by talvoren\.example\.test, fetched 2026-11-26"><\/a><figcaption>talvoren\.<wbr>example\.<wbr>test<\/figcaption><\/figure><\/div><\/div><\/div>/,
+  assert.match(card, /<p class="ko-findmeta">[^<]*<\/p>\s*<div class="pic-line"><div class="pic-set"><div class="pic-head"><span class="pic-lab">On the web<\/span><\/div><div class="rr-logos rr-band"><figure class="rr-lg rr-web"><a href="https:\/\/talvoren\.example\.test\/products" target="_blank" rel="noopener noreferrer"><img src="data:image\/png;base64,[^"]+" alt="Talvoren Systems, picture shown by talvoren\.example\.test, fetched 2026-11-26"><\/a><figcaption title="talvoren\.example\.test"><span class="rr-host">talvoren\.<\/span><wbr><span class="rr-host">example\.<\/span><wbr><span class="rr-host">test<\/span><\/figcaption><\/figure><\/div><\/div><\/div>/,
     "the finding card has no On the web frame with its earliest picture under its meta line");
   assert.equal((card.match(/<figure class="rr-lg rr-web">/g) ?? []).length, 1, "a Knockout finding card shows more than one web picture");
 });
 
-test("at phone width a web picture's figure takes its caption's width and the caption breaks after a dot, while a register logo keeps its box", () => {
+test("at phone width a web picture's figure takes its caption's width, the caption breaks only after a dot and shortens a label wider than its frame, and a register logo keeps its 94 × 72 box", () => {
   // Measured in Chrome with the report's own stylesheet, 2026-11-29: at 390 px "thistlesystems.co.uk" was held to the
   // logo box's 72 px and broke inside its first word. The phone rule for register logos fixed the web figure's width,
   // so its 116 px maximum never applied, and `overflow-wrap:anywhere` let the caption break anywhere.
@@ -179,6 +179,16 @@ test("at phone width a web picture's figure takes its caption's width and the ca
   const phone = css.match(/@media \(max-width:640px\)\{\.pic-line[^\n]*/)?.[0] ?? "";
   assert.match(phone, /\.pic-set \.rr-lg\{min-width:72px;max-width:116px\}\.pic-set \.rr-lg\.rr-web\{width:auto\}/,
     "at 640 px and under a web picture's figure is still held to the logo box's width");
-  assert.match(css, /\.pic-set \.rr-web figcaption\{overflow-wrap:break-word\}/, "a web caption may still break inside a word that fits its line");
-  assert.match(css, /\.rr-band \.rr-lg,\.rr-band \.rr-lg img\{width:72px\}/, "a register logo's box at phone width changed");
+  // Measured again on a delivered page, 2026-11-30: a host label longer than the 116 px frame still broke inside the
+  // word. Each label is now kept whole on its line and ends in an ellipsis when it is wider than the frame.
+  assert.match(css, /\.pic-set \.rr-web figcaption\{overflow-wrap:normal\}/, "a web caption may still break inside a label");
+  assert.match(css, /\.rr-web \.rr-host\{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top\}/,
+    "a host label wider than its frame is not shortened with an ellipsis");
+  // THE REGISTER LOGO'S BOX IS 94 × 72 AT EVERY WIDTH, as the approved board and its spec say: the phone rule that
+  // shrank it to 72 × 56 is gone.
+  assert.match(css, /\.rr-lg img\{display:block;width:94px;height:72px;/, "a register logo's box is not 94 × 72");
+  assert.doesNotMatch(css, /\.rr-band \.rr-lg[^{]*\{width:72px\}|\.rr-band \.rr-lg img\{height:56px\}/, "a register logo's box still shrinks at phone width");
+  // The Knockout's filings table draws the same logo, and it keeps the same box.
+  const ko = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "publish", "templates", "knockout.css"), "utf8");
+  assert.doesNotMatch(ko, /\.rr-ko \.rr-lg[^{]*\{width:72px\}|\.rr-ko \.rr-lg img\{height:56px\}/, "a Knockout filing's logo box still shrinks at phone width");
 });

@@ -30,8 +30,9 @@ test('the server\'s copies of the quote pass through the same door — no row ke
     levers: { pipeline, caseLaw: false, nativeLanguage: false, registerCounts: false, territories: [] },
     names: 1, classes: 1, platforms: 0, density: null,
   })
-  assert.equal(turnaroundInWords(turnaround(effort('clearance'))), `${TURNAROUND_QUOTE.clearance.lowHours} to ${TURNAROUND_QUOTE.clearance.highHours} hours`)
-  assert.equal(turnaroundInWords(turnaround(effort('knockout'))), '5 to 10 min')
+  assert.equal(TURNAROUND_QUOTE.clearance.lowHours, TURNAROUND_QUOTE.clearance.highHours, 'a Standard row is one figure (ruling 2026-11-30)')
+  assert.equal(turnaroundInWords(turnaround(effort('clearance'))), 'about an hour')
+  assert.equal(turnaroundInWords(turnaround(effort('knockout'))), 'about 20 minutes')
 })
 
 test('a list reads as a sentence, and a place takes its article', () => {

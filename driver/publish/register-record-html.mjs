@@ -110,5 +110,8 @@ export function logoFigureHtml(rec, { uri = '', logo = null, href = null, captio
 export function webFigureHtml({ src, alt, href = null, site = '' }) {
   const img = `<img src="${escAttr(src)}" alt="${escAttr(alt)}">`;
   const body = href ? `<a href="${href}" target="_blank" rel="noopener noreferrer">${img}</a>` : img;
-  return `<figure class="rr-lg rr-web">${body}<figcaption>${esc(site).replace(/\./g, '.<wbr>')}</figcaption></figure>`;
+  // EACH LABEL OF THE HOST WHOLE, a line ending only after a dot; a label wider than the frame ends in an ellipsis
+  // (report.css), and the whole host is the caption's title. Breaking inside a label read "fernquillcandleworksh / op.example" at 390 px.
+  const labels = String(site ?? '').split(/(?<=\.)/).filter(Boolean).map((l) => `<span class="rr-host">${esc(l)}</span>`).join('<wbr>');
+  return `<figure class="rr-lg rr-web">${body}<figcaption title="${escAttr(site)}">${labels}</figcaption></figure>`;
 }

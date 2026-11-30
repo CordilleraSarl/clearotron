@@ -849,8 +849,7 @@ its own header says never to expose it, and nothing here starts it.
    ```
 
    **The example above is sized in minutes; a real clearance is sized in hours.**
-   The engine sizes a knockout search at 5 to 10 minutes — which is what this job orders — and a clearance
-   at up to 2.5 hours.
+   A clearance takes about an hour. A Knockout search takes about 20 minutes.
    The three clearances in `demo/` took 26 to 64 minutes each, and its knockout search 16 minutes. A
    single stage of a clearance can legitimately run 45 minutes — let it finish.
    [How long a run takes](#how-long-a-run-takes) below gives the provenance of each figure.
@@ -880,15 +879,14 @@ its internal refutation verdict, and then:
 
 ### How long a run takes
 
-Minutes for a knockout search, an hour or more for a clearance.
+A clearance takes about an hour. A Knockout search takes about 20 minutes.
 
 **Four measured runs.** Each sample in `demo/` records its own wall, from `startedAt` to `deliveredAt`
-in `run/status.json`. The three clearances took **26 to 64 minutes** each, quicker than the quote
-below; the knockout search took **16 minutes**.
+in `run/status.json`. The three clearances took **26 to 64 minutes** each; the knockout search took
+**16 minutes**.
 
-**What the engine quotes.** A knockout search is sized at 5 to 10 minutes. A clearance starts at 1.5 hours
-and runs to 2.5 hours — one range for every clearance, whichever lanes it carries
-(`driver/effort-model.mjs`). The quote used to add half an hour each for the case-law reading, the
+**What the engine quotes.** A clearance is quoted at about an hour, and a Knockout search at about 20 minutes:
+one figure for every clearance, whichever lanes it carries (`driver/effort-model.mjs`). The quote used to add half an hour each for the case-law reading, the
 native-language lane and a single-territory deep-dive; the delivered walls refuted that, so the adders
 were removed.
 

@@ -416,7 +416,7 @@ export function actionBoundLineChecks(actionsRegister, findings) {
     .sort((x, y) => y.len - x.len);
   return [check("action-fits-bound-line", "actions", "report", over.length === 0,
     over.length
-      ? `${over.length} condition${over.length === 1 ? "" : "s"} longer than the ${STATEMENT_CLAUSE_MAX}-character clause the verdict statement carries, so the delivered "conditional on:" sentence ends in an ellipsis on every surface that renders it: ${over.slice(0, 4).map((a) => `action ${a.id} at ${a.len}`).join(", ")}${over.length > 4 ? ` (+${over.length - 4} more)` : ""}. State the step; the reasoning belongs in the finding the action closes.`
+      ? `${over.length} condition${over.length === 1 ? "" : "s"} longer than the ${STATEMENT_CLAUSE_MAX}-character clause the verdict statement carries, so the delivered "conditional on:" sentence ends in an ellipsis wherever ${over.length === 1 ? "that condition leads it" : "one of them leads it"}: ${over.slice(0, 4).map((a) => `action ${a.id} at ${a.len}`).join(", ")}${over.length > 4 ? ` (+${over.length - 4} more)` : ""}. State the step; the reasoning belongs in the finding the action closes.`
       : "")];
 }
 
@@ -3080,7 +3080,7 @@ const DELIVERY_LINES = {
   "prescription-prose": "The report instructs the reader where it should state a fact.",
   // actions / verdict
   "actions-reachability": "An action asks the reader to commission work this search itself covers.",
-  "action-fits-bound-line": "An action is longer than the line it renders on, so the reader is shown a sentence that stops mid-clause.",
+  "action-fits-bound-line": "An action is longer than the verdict line can carry, so the verdict line stops mid-clause whenever that action leads it.",
   "actions-register-present": "The report's actions are not carried on the run's action register.",
   "only-you-register": "An item presented as one only the client can close is not recorded as one.",
   "verdict-actions-coherence": "The delivered outcome and the open actions do not agree.",
