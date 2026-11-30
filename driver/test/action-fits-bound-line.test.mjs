@@ -112,10 +112,14 @@ test("arm 4 — the check measures what reaches the clause: `condition ?? text`,
   assert.equal(over[0].pass, false, "…and an untyped one puts its ask text straight into the clip");
   assert.match(over[0].detail, /action 2 at 255/, "the offender and its length are named, so the fix is obvious");
   assert.match(over[0].detail, /conditional on:/, "and the detail says WHICH sentence ellipsises it");
+  // It ellipsises only while an offender leads it. A delivered run whose statement led with a shorter condition, plus
+  // "(and 2 more)", showed no ellipsis anywhere, and the detail said "on every surface" (measured 2026-11-30).
+  assert.match(over[0].detail, /ends in an ellipsis wherever that condition leads it: action 2 at 255/, "the detail does not say when the ellipsis falls");
+  assert.doesNotMatch(over[0].detail, /on every surface/, "the detail still says the sentence is cut everywhere");
 
   // EVERY offender, not just whichever the register happens to sort first into the lede.
   const two = actionBoundLineChecks([bare, { ...bare, id: 3 }], []);
-  assert.match(two[0].detail, /action 2 at 255, action 3 at 255/,
+  assert.match(two[0].detail, /wherever one of them leads it: action 2 at 255, action 3 at 255/,
     "which clause leads depends on register order — measuring only the lede passes today and fails on a reorder");
 
   // Advisory kinds never enter the statement, and nothing shortens them any more.

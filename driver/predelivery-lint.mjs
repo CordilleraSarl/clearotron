@@ -416,7 +416,7 @@ export function actionBoundLineChecks(actionsRegister, findings) {
     .sort((x, y) => y.len - x.len);
   return [check("action-fits-bound-line", "actions", "report", over.length === 0,
     over.length
-      ? `${over.length} condition${over.length === 1 ? "" : "s"} longer than the ${STATEMENT_CLAUSE_MAX}-character clause the verdict statement carries, so the delivered "conditional on:" sentence ends in an ellipsis on every surface that renders it: ${over.slice(0, 4).map((a) => `action ${a.id} at ${a.len}`).join(", ")}${over.length > 4 ? ` (+${over.length - 4} more)` : ""}. State the step; the reasoning belongs in the finding the action closes.`
+      ? `${over.length} condition${over.length === 1 ? "" : "s"} longer than the ${STATEMENT_CLAUSE_MAX}-character clause the verdict statement carries, so the delivered "conditional on:" sentence ends in an ellipsis wherever ${over.length === 1 ? "that condition leads it" : "one of them leads it"}: ${over.slice(0, 4).map((a) => `action ${a.id} at ${a.len}`).join(", ")}${over.length > 4 ? ` (+${over.length - 4} more)` : ""}. State the step; the reasoning belongs in the finding the action closes.`
       : "")];
 }
 
