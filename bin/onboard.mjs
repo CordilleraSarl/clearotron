@@ -223,6 +223,61 @@ export function carryResearchChoice(service, { home = homedir(), written = ENV_P
 }
 
 /**
+ * A Perplexity key the reader gave in this run, carried to the worker that will use it (design, 2026-11-30). Setup writes
+ * the command line's file, and a units-run worker takes its key from its units: a file its units read overrides the
+ * unit's own `Environment=` lines, as systemd applies them (unit-environment.mjs). Without this, a worker that had no
+ * key refused every search on Perplexity after the restart, and one that had another key went on using that account.
+ *
+ * - A key line in a file the units read takes the new key, in place; nothing else in the file changes.
+ * - With no line anywhere, the one file the units read gains the line.
+ * - A key the units set themselves, in the unit's `Environment=`, is the operator's: it is not overwritten, and no line
+ *   is added that would override it.
+ *
+ * Then the units' key is read again as the worker will read it. Returns `{ files, units, differs }`: each file changed
+ * or refused (`{ file, ok, code? }`), the unit file, and whether the worker's key still differs from the one given.
+ * No value is ever returned or printed. `home` is named so a test drives a temporary install. IMPURE (reads, writes).
+ */
+export function carryResearchKey(key, { home = homedir(), written = ENV_PATH, unit = "clearotron-worker.service",
+  read = (f) => readFileSync(f, "utf8"), write = writeSecretFile } = {}) {
+  const NAME = "PERPLEXITY_API_KEY";
+  const to = String(key ?? "").trim();
+  const unitFile = join(home, ".config", "systemd", "user", unit);
+  const unitText = readIfPresent(unitFile);
+  if (!to || unitText == null) return { files: [], units: unitFile, differs: false };
+  const readOr = (f) => { try { return read(f); } catch { return null; } };
+  const keyOf = (texts) => unitEnvironment({ units: [{ name: unit, text: unitText }], home,
+    readEnvFile: (f) => (texts.has(f) ? texts.get(f) : readOr(f)) });
+  const files = environmentFilesOf(unitText, home);
+  if (files == null) return { files: [], units: unitFile, differs: true };   // what the units read cannot be named
+  const inline = unitEnvironment({ units: [{ name: unit, text: unitText }], home, readEnvFile: () => "" }).env[NAME];
+  const changed = new Map();
+  const out = [];
+  const holding = files.filter((f) => parseEnvFile(readOr(f) ?? "")[NAME] != null);
+  const targets = holding.length ? holding : (String(inline ?? "").trim() || files.length !== 1 ? [] : files);
+  for (const file of targets) {
+    if (file === written) continue;   // setup has just written it
+    try {
+      const text = readOr(file) ?? "";
+      const had = parseEnvFile(text)[NAME];
+      if (had != null && String(had).trim() === to) continue;
+      // `refresh` is kept to values the code mints, so a reader's own value is never overwritten; this one is the
+      // reader's own, given in this run, replacing their last. A file with no line gains the bare line: the comment
+      // `mergeEnvFile` puts above an added line says it is generated afresh, which a key is not.
+      const next = had != null
+        ? mergeEnvFile(text, { [NAME]: to }, { by: "setup", refresh: [NAME] }).text
+        : `${text}${text && !text.endsWith("\n") ? "\n" : ""}${NAME}=${to}\n`;
+      write(file, next);
+      changed.set(file, next);
+      out.push({ file, ok: true });
+    } catch (e) { out.push({ file, ok: false, code: e?.code ?? String(e?.message ?? e).slice(0, 80) }); }
+  }
+  const after = keyOf(changed);
+  const differs = !after.known || String(after.env[NAME] ?? "").trim() !== to;
+  // The file to name when they differ: one setup could not write, else the unit, which holds the operator's own key.
+  return { files: out, units: unitFile, differs, where: out.find((r) => !r.ok)?.file ?? unitFile };
+}
+
+/**
  * Setup's web-research step, a confirmation, in the owner's words (approved 2026-11-30). The AI chosen in setup is the
  * only one named. On a route where it has its own web search, that search is the default and one question offers Perplexity,
  * default no; on a cloud route without one, Perplexity is the service, the route is named, and the same question asks
@@ -1161,6 +1216,8 @@ const isExec = (p) => { try { accessSync(p, constants.X_OK); return statSync(p).
 /** That running services read what setup writes only when they start. One sentence, printed by doctor's demo advice and by setup when it changes the units' file. */
 const RESTART_AFTER_SETUP = "If Clearotron's services are already running, restart them afterwards: they read the settings setup writes "
   + "when they start, and the portal reports what the engine saw when it last started.";
+/** Said under start's own two lines naming a key the units keep elsewhere (design, approved 2026-11-30). */
+export const KEY_KEPT_ELSEWHERE = "To use the key you entered, change it in that file, then restart Clearotron's services.";
 
 /**
  * How to leave demo mode. The first line is the same everywhere; the second differs by whether the
@@ -5244,12 +5301,21 @@ try {
   // A units-run worker reads its units' file first: a choice changed here reaches it there too (carryResearchChoice).
   // Every line here is one setup or the worker already prints: the file as setup names each it writes, a refusal as
   // the worker's upgrade names one, and the restart sentence doctor gives.
+  // A Perplexity key given in this run reaches it too (carryResearchKey). Where the worker would still use another key,
+  // the change is not ready: start's own lines name the file and the setting, and setup says what to do there, in place
+  // of the restart sentence. No value is printed.
   const carried = carryResearchChoice(candidate[WEB_RESEARCH_SETTING]);
-  for (const c of carried) {
-    if (c.ok) ok(`${c.file} (mode 600)`);
+  const carriedKey = carryResearchKey(candidate.PERPLEXITY_API_KEY);
+  const shown = new Set();
+  for (const c of [...carried, ...carriedKey.files]) {
+    if (c.ok) { if (!shown.has(c.file)) ok(`${c.file} (mode 600)`); shown.add(c.file); }
     else warn(`${c.file} (not written: ${c.code})`);
   }
-  if (carried.some((c) => c.ok)) info(RESTART_AFTER_SETUP);
+  if (carriedKey.differs) {
+    const { keptSettingsNotice } = await import(pathToFileURL(join(REPO, "bin", "start.mjs")).href);
+    for (const line of keptSettingsNotice(["PERPLEXITY_API_KEY"], { homeEnv: carriedKey.where }).slice(0, 2)) say(line);
+    say(`    ${KEY_KEPT_ELSEWHERE}`);
+  } else if (shown.size) info(RESTART_AFTER_SETUP);
 
   for (const k of ["CLEAROTRON_REPORTS_DIR", "CLEAROTRON_WORK_DIR", "CLEAROTRON_QUEUE_DIR", "CLEAROTRON_OUTBOX_DIR", "CLEAROTRON_RUN_LOCK_DIR"]) mkdirSync(candidate[k], { recursive: true });
   ok(`data directories created under ${base}`);
