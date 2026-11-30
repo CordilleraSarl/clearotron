@@ -32,9 +32,9 @@
 import { appendFileSync, mkdirSync, statSync, readFileSync, writeFileSync, renameSync, rmdirSync } from "node:fs";
 import { dirname, basename } from "node:path";
 import { createHash } from "node:crypto";
-import { ledgerPath, RUN_RECORD_LOG_FILE } from "./ledger-path.mjs";
+import { ledgerPath, RUN_RECORD_LOG_FILE, runRecordLogPath } from "./ledger-path.mjs";
 import { normalizeRecordUri } from "./record-uri.mjs";
-import { statRecordLog, openRecordLog, unpackRecordLog, recordLogForms } from "./record-log-file.mjs";   // the log, plain or archived as .gz
+import { statRecordLog, openRecordLog, unpackRecordLog, recordLogForms, archiveRecordLog } from "./record-log-file.mjs";   // the log, plain or archived as .gz
 
 export const CALL_LOG_PATH = ledgerPath("call");
 // Spec A1 (citation fidelity): every fetched record's BODY is persisted alongside the call ledger, so the
@@ -265,6 +265,21 @@ function withLedgerLock(dest, fn) {
   }
   try { fn(); } finally { try { rmdirSync(lock); } catch { /* already gone */ } }
   return true;
+}
+
+/**
+ * An archived run's record log, compressed under the log's own write lock, so nothing is appended to it while it is
+ * compressed (record-log-file.mjs `archiveRecordLog`, design 2026-11-29). A run with no log is left alone and takes no
+ * lock; `{ outcome: "locked" }` when the lock could not be had, and the log stays plain and readable. Never throws.
+ */
+export function archiveRunRecordLog(runDir, opts = {}) {
+  const dest = runRecordLogPath(runDir);
+  const forms = recordLogForms(dest);
+  if (!forms.plain) return { outcome: forms.gz ? "already-compressed" : "absent" };
+  let result = { outcome: "locked" };
+  try { withLedgerLock(dest, () => { result = archiveRecordLog(dest, opts); RUN_INDEXES.delete(dest); }); }
+  catch (e) { result = { outcome: "failed", reason: String(e?.code ?? e?.message ?? e) }; }
+  return result;
 }
 
 function writeRecordOnce(dest, row) {

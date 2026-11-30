@@ -55,6 +55,8 @@ import { capabilitiesFor } from "./register-capabilities.mjs";
 // — the ONE binding of the office split to this box's env, shared with the plan lane.
 import { registerUnavailableOffices } from "./register-unreachable.mjs";
 import { runRecordLogPath } from "../providers/_shared/ledger-path.mjs";   // — this run's record log
+import { archiveRunRecordLog } from "../providers/_shared/ledger.mjs";   // — an archived run's record log, compressed under its write lock
+import { archiveNote } from "./run-end-state.mjs";   // — the archive log's line for the record log, one wording for both products
 import { beginAnswerMemory } from "../providers/_shared/answer-memory.mjs";
 import { validateMergedFindings, worstBand, registerSurfacedFilings, raterCaveats, SURVIVOR_BOUNDARY_RE, REGISTER_LANE_FILE, PERMITTED_SOURCES } from "./verify-knockout.mjs";
 import { KNOCKOUT_CARD_ORDER } from "./findings-model.mjs";
@@ -87,9 +89,13 @@ export const TRIAGE_FRAMEWORK = "skills/clearance-search/risk-framework-triage.m
 // sentinel and archive are this lane's own. The clearance's archive (run-end-state.mjs) also settles any pending what-if
 // before it moves the run; this one does not.
 const sentinel = (runDir, name, obj) => atomicWrite(join(runDir, name), JSON.stringify({ ts: new Date().toISOString(), ...obj }, null, 2) + "\n");
-function archive(run) {
-  try { mkdirSync(dirname(run.archiveDir), { recursive: true }); renameSync(run.runDir, run.archiveDir); return run.archiveDir; }
-  catch (e) { note(`archive failed (non-fatal): ${e.message}`); return null; }
+export function archive(run) {   // @internal: exported so a test drives the Knockout's own archive step
+  try {
+    mkdirSync(dirname(run.archiveDir), { recursive: true }); renameSync(run.runDir, run.archiveDir);
+    // The record log compressed as a clearance's is (run-end-state.mjs `archive`).
+    archiveNote(archiveRunRecordLog(run.archiveDir));
+    return run.archiveDir;
+  } catch (e) { note(`archive failed (non-fatal): ${e.message}`); return null; }
 }
 // Steps are addressed BY LABEL: Depth 2 inserts a step, so every index after the frame shifts. The
 // run's own step list is frozen on ctx at dispatch (ctx.koSteps).

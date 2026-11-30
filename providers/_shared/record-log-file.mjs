@@ -102,22 +102,39 @@ export function unpackRecordLog(path) {
 }
 
 /**
- * Compress an archived run's log: gzip the plain log to a temporary file, check that it decompresses to the same bytes,
- * rename it into place, and only then remove the plain log. A log already compressed, or absent, is left as it is.
- * Never throws: a log it could not compress stays plain and readable. Returns `{ outcome, plainBytes?, gzBytes? }`.
+ * Compress an archived run's log (design, 2026-11-29): gzip the plain log to a temporary file beside it, read that file
+ * back and check it decompresses to the same bytes, publish it under the `.gz` name by an atomic rename, and only then
+ * remove the plain log. The plain log is left in place, readable, if anything fails, and also if it changed while it was
+ * being compressed. A temporary file is never left behind by a failure this function sees. A log already compressed,
+ * or absent, is left as it is. Never throws. The caller holds the log's write lock (ledger.mjs `archiveRunRecordLog`),
+ * so nothing is appended meanwhile. `gzip` and `write` are injectable so a test can make the round trip fail, in the
+ * compressed bytes or on their way to disk.
+ * Returns `{ outcome, plainBytes?, gzBytes?, ms? }`.
  */
-export function archiveRecordLog(path) {
+export function archiveRecordLog(path, { gzip = gzipSync, write = writeFileSync } = {}) {
   const gz = `${path}${GZ_SUFFIX}`;
+  const t0 = Date.now();
+  let tmp = null;
   try {
     if (!existsSync(path)) return { outcome: existsSync(gz) ? "already-compressed" : "absent" };
+    const before = statSync(path);
     const plain = readFileSync(path);
-    const packed = gzipSync(plain);
-    if (!gunzipSync(packed).equals(plain)) return { outcome: "round-trip-failed", plainBytes: plain.length };
-    writeDurably(gz, packed);
+    tmp = `${gz}.tmp-${process.pid}-${Date.now()}`;
+    write(tmp, gzip(plain));
+    const fd = openSync(tmp, "r");
+    try { fsyncSync(fd); } finally { closeSync(fd); }
+    // THE ROUND TRIP IS READ FROM THE FILE WRITTEN, not from the buffer that was meant to be written.
+    if (!gunzipSync(readFileSync(tmp)).equals(plain)) { unlinkSync(tmp); return { outcome: "round-trip-failed", plainBytes: plain.length }; }
+    const after = statSync(path);
+    if (after.size !== before.size || after.mtimeMs !== before.mtimeMs) { unlinkSync(tmp); return { outcome: "changed-while-compressing", plainBytes: plain.length }; }
+    const gzBytes = statSync(tmp).size;
+    renameSync(tmp, gz);
+    tmp = null;
     unlinkSync(path);
     UNPACKED.delete(gz);
-    return { outcome: "compressed", plainBytes: plain.length, gzBytes: packed.length };
+    return { outcome: "compressed", plainBytes: plain.length, gzBytes, ms: Date.now() - t0 };
   } catch (e) {
+    if (tmp) { try { unlinkSync(tmp); } catch { /* already gone */ } }
     return { outcome: "failed", reason: String(e?.code ?? e?.message ?? e) };
   }
 }

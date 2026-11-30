@@ -18,6 +18,7 @@ import { NOT_COMPLETED } from "./degraded-parts.mjs";
 import { readReadingLog } from "./delivered-record-run.mjs";
 import { REGISTER_PROVIDER } from "./driver.config.mjs";
 import { fileMeta, note, runLog } from "./log.mjs";
+import { archiveRunRecordLog } from "../providers/_shared/ledger.mjs";   // — an archived run's record log, compressed under its write lock
 import { NOT_COMPLETED_DIR } from "./parts-not-completed.mjs";
 import { buildAuditMd } from "./publish/audit-from-spine.mjs";
 import { loadCoverageLedger } from "./register-digest-run.mjs";
@@ -97,11 +98,21 @@ export function settlePendingWhatIfsBeforeArchive(run) {   // @internal
   }
 }
 
+/** The archive log's line for its record log: the sizes and time when compressed, the reason when it stays plain. */
+export function archiveNote(r) {
+  if (!r || r.outcome === "absent" || r.outcome === "already-compressed") return;
+  if (r.outcome === "compressed") note(`record log compressed: ${r.plainBytes} → ${r.gzBytes} bytes in ${r.ms} ms`);
+  else note(`record log left uncompressed (${r.outcome}${r.reason ? `: ${r.reason}` : ""}); it stays readable as it is`);
+}
+
 export function archive(run) {
   try {
     settlePendingWhatIfsBeforeArchive(run);
     mkdirSync(dirname(run.archiveDir), { recursive: true });
     renameSync(run.runDir, run.archiveDir);
+    // AN ARCHIVED RUN'S RECORD LOG IS COMPRESSED (design, 2026-11-29): a lossless gzip of the same bytes, `.gz` appended to
+    // its name, published only after it reads back whole. Whatever fails, the plain log stays and is read as before.
+    archiveNote(archiveRunRecordLog(run.archiveDir));
     return run.archiveDir;
   } catch (e) {
     note(`archive failed (non-fatal): ${e.message}`);
