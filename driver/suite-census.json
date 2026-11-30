@@ -7769,7 +7769,7 @@
         },
         "the-advice-fits-the-machine-it-is-printed-on.test.mjs": {
           "tests": 15,
-          "asserts": 65,
+          "asserts": 66,
           "skips": 0,
           "todos": 0
         },
