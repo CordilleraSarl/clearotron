@@ -1,6 +1,6 @@
 ---
 name: clearance-common-law
-description: Common-law / marketplace execution for the trademark search workflow. **Run by the driver** — do not call directly. Reads the variant manifest produced by `clearance-variants` and runs structured Perplexity research in two parts: the marketplace grid across the DICTATED platform list plus general web, social, e-commerce and industry press (`grid.md`), and the meaning sweep (`meaning.md`). Produces a common-law findings file that synthesis reads. Runs alongside `clearance-register`.
+description: Common-law / marketplace execution for the trademark search workflow. **Run by the driver** — do not call directly. Reads the variant manifest produced by `clearance-variants` and runs structured web research in two parts: the marketplace grid across the DICTATED platform list plus general web, social, e-commerce and industry press (`grid.md`), and the meaning sweep (`meaning.md`). Produces a common-law findings file that synthesis reads. Runs alongside `clearance-register`.
 ---
 
 ## Spawned session
@@ -16,11 +16,11 @@ Writes:
 Returns to the driver: your **final session message** MUST be a 2–3 line summary (call
 count, platform coverage, whether the Negative results matrix is present, finding counts) plus
 the **absolute path** to the findings file you wrote. **Write the findings file before you return — returning without it is a failure** (the deterministic driver gates on this file: if it is missing after your turn it fails/retries the stage under a fresh session key; a common-law findings file that never lands as a file is lost coverage). Synthesis reads that file, and the skeptic review
-checks your coverage. Keep raw Perplexity output in your own session — do
+checks your coverage. Keep raw web research output in your own session — do
 not paste it into the final message (that would defeat the isolation this worker exists for).
 
 Companion files:
-- [perplexity-prompts.md](perplexity-prompts.md) — prescriptive Perplexity prompt templates + worked example
+- [perplexity-prompts.md](perplexity-prompts.md) — prescriptive web research prompt templates + worked example
 
 ## Trigger
 
@@ -30,7 +30,7 @@ Called by `clearance-search` after `clearance-variants` has produced the manifes
 
 The model tier is set **by the deterministic driver** — `driver/stages.mjs` is the
 source of truth (currently Haiku, low thinking). This worker is extraction, not open analysis: it
-fills templated Perplexity prompts from the manifest and transcribes what Perplexity returns into
+fills templated web research prompts from the manifest and transcribes what the research returns into
 the fixed finding taxonomy. The creative variant/strategy work is already done upstream by
 `clearance-variants`. Synthesis assesses risk across the search.
 
@@ -38,7 +38,7 @@ the fixed finding taxonomy. The creative variant/strategy work is already done u
 
 This workflow's searches are pre-approved at workflow trigger time, when the requesting lawyer or a staff lawyer forwards the request email.
 
-Operative rules for this sub-skill (Perplexity-side):
+Operative rules for this sub-skill (the web research side):
 - **Include in queries:** mark name, product type, relevant industry context
 - **Strip from queries:** client identity, reference numbers, internal contact names
 - Mark names are public-bound (destined for trademark registries); who is asking is confidential.
@@ -57,6 +57,6 @@ so there is **no partial-delivery fallback**:
    a final message reporting the tool failure and the exact errors seen. The driver detects the
    missing file, re-runs the stage on a fresh session, and — if the layer still cannot run — fails
    the whole run and surfaces it. That is the correct outcome.
-3. If Perplexity worked for some calls and coverage is merely incomplete: that is NOT a
+3. If web research worked for some calls and coverage is merely incomplete: that is NOT a
    failure — write the real findings file with honest `coverage-limited` / `deferred` ledger rows
    for the parts that did not run.

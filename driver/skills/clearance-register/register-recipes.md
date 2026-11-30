@@ -144,7 +144,7 @@ Ask one script question per market the frame names. Where the register files for
    → transliteration plausibility is a verification flag for the lawyer (Verify? ✅)
 ```
 
-**Important:** transliteration hits are NOT confirmed without senior-lawyer sign-off. Claude generates plausible transliterations but Korean/Arabic/etc native speakers must confirm. The `Verify? ✅` flag from `clearance-variants` carries through to the band so judgment surfaces it. The funnel does not decide a transliteration is wrong — it enumerates and passes the record with its flag.
+**Important:** transliteration hits are NOT confirmed without senior-lawyer sign-off. The model generates plausible transliterations but Korean/Arabic/etc native speakers must confirm. The `Verify? ✅` flag from `clearance-variants` carries through to the band so judgment surfaces it. The funnel does not decide a transliteration is wrong — it enumerates and passes the record with its flag.
 
 **Breadth note.** The script questions here are owned by the `transliteration-numeric` unit. `register_enumerate` owns each query's page loop. If a query genuinely cannot run (provider error), that surfaces as an `incomplete` block, not a silently-dropped sweep.
 
