@@ -34,8 +34,9 @@ node scripts/readme-pictures.mjs
 ```
 
 It starts the demo in a throwaway home, signs in, and captures New clearance, the demo's Global
-preliminary search report, and that report's conflict landscape. The captures are in the light theme at
-1,332 × 778 CSS pixels and device scale 1.5. It writes over the three files here and prints the line for
+preliminary search report, and that report's conflict landscape. The captures are in the light theme,
+1,332 CSS pixels wide at device scale 1.5: New clearance and the report 1,200 tall, so that each shows what its
+README caption names, and the landscape 778. It writes over the three files here and prints the line for
 the table above. Only the committed demo is on screen. Run it whenever a change alters one of those
 screens or regenerates `demo/`, look at each picture before committing it, and never edit one by hand.
 
