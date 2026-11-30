@@ -1229,7 +1229,7 @@ const isExec = (p) => { try { accessSync(p, constants.X_OK); return statSync(p).
 /** That running services read what setup writes only when they start. One sentence, printed by doctor's demo advice and by setup when it changes the units' file. */
 const RESTART_AFTER_SETUP = "If Clearotron's services are already running, restart them afterwards: they read the settings setup writes "
   + "when they start, and the portal reports what the engine saw when it last started.";
-/** Said under start's own two lines naming a key the units keep elsewhere (design, approved 2026-11-30). */
+/** Said under start's own two lines naming a key the units keep elsewhere (the owner's approval of 2026-11-30). */
 export const KEY_KEPT_ELSEWHERE = "To use the key you entered, change it in that file, then restart Clearotron's services.";
 
 /**
