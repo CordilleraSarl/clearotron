@@ -17,7 +17,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { carryResearchKey, KEY_KEPT_ELSEWHERE, unitDropIns } from "../../bin/onboard.mjs";
+import { carryResearchKey, KEY_KEPT_ELSEWHERE } from "../../bin/onboard.mjs";
+import { unitDropIns, readDropIns } from "../unit-drop-ins.mjs";
+import { dropInSettings } from "../unit-environment.mjs";
 import { unitEnvironment } from "../unit-environment.mjs";
 import { parseEnvFile } from "../../shared/env-file-merge.mjs";
 
@@ -128,6 +130,21 @@ test("a key the operator set in a drop-in, as `systemctl --user edit` writes one
   assert.equal(r.differs, true, "the change was reported ready while the worker keeps the drop-in's key");
   assert.equal(r.where, i.dropIn, "setup did not name the drop-in that holds the key");
   assert.equal(readFileSync(i.unitsPath, "utf8"), before);
+});
+
+test("after the carry leaves a drop-in's key in place, the next background start leaves it in place too, and names the drop-in", async () => {
+  const { unitsFileAfterStart } = await import("../../bin/start.mjs");
+  const { runTables } = await import("../order-tables.mjs");
+  const tables = await runTables();
+  const base = "CLEAROTRON_AI=anthropic-agent\nCLEAROTRON_AI_BILLING=api-key\nANTHROPIC_API_KEY=placeholder-engine-not-a-key\nCLEAROTRON_WEB_RESEARCH=perplexity\n";
+  const i = install(base, { dropInText: `[Service]\nEnvironment=PERPLEXITY_API_KEY=${OPERATOR}\n` });
+  carryResearchKey(NEW, { home: i.home, written: i.cliFile });
+  const config = { ...parseEnvFile(base), ...parseEnvFile(readFileSync(i.cliFile, "utf8")) };
+  const held = dropInSettings(readDropIns(WORKER, { home: i.home }), i.home);
+  const r = unitsFileAfterStart(readFileSync(i.unitsPath, "utf8"), config, { config, tables, held });
+  assert.equal(r.reads.PERPLEXITY_API_KEY, OPERATOR, "the next start overrode the operator's drop-in key");
+  assert.ok(!/^PERPLEXITY_API_KEY=/m.test(r.merged.text));
+  assert.deepEqual(r.elsewhere, { PERPLEXITY_API_KEY: i.dropIn }, "start does not name the drop-in that holds the key");
 });
 
 test("a drop-in that names a settings file of its own leaves the worker's key unknown, so nothing is written", () => {

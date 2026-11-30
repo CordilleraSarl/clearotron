@@ -1960,8 +1960,8 @@
           "todos": 0
         },
         "a-perplexity-key-given-in-setup-reaches-the-worker.test.mjs": {
-          "tests": 12,
-          "asserts": 53,
+          "tests": 13,
+          "asserts": 56,
           "skips": 0,
           "todos": 0
         },
@@ -3234,6 +3234,12 @@
         "a-unit-is-attributed-by-what-it-runs-not-only-by-what-it-declares.test.mjs": {
           "tests": 10,
           "asserts": 27,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-units-drop-in-is-part-of-the-unit.test.mjs": {
+          "tests": 6,
+          "asserts": 29,
           "skips": 0,
           "todos": 0
         },

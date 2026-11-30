@@ -26,6 +26,7 @@ import { SERVER_INSTALL_SET, SERVER_UNITS, aBackgroundStartRefreshes } from "../
 import { mergeEnvFile } from "../shared/env-file-merge.mjs";
 import { unitEnvPath, activeEnvPath, envFileRead } from "../shared/env-local.mjs";
 import { environmentFilesOf } from "./unit-environment.mjs";
+import { readDropIns } from "./unit-drop-ins.mjs";
 import { startEnvFileOf } from "./run-requirements.mjs";
 
 const INSTALL_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -92,7 +93,7 @@ export function howItRuns({ missing = [], env = process.env, argv = process.argv
     }
     const files = new Set();
     for (const u of installed) {
-      const named = texts[u] === null ? null : environmentFilesOf(texts[u], home);
+      const named = texts[u] === null ? null : environmentFilesOf(texts[u], home, readDropIns(u, { home, read }));
       if (!named || named.length !== 1) return { kind: "service" };
       files.add(named[0]);
     }

@@ -1,5 +1,5 @@
 {
-  "total": 305,
+  "total": 306,
   "files": {
     "driver/test/a-backgrounded-install-can-actually-run-a-clearance.test.mjs": [
       0,
@@ -280,6 +280,10 @@
     "driver/test/a-turns-tool-servers-are-told-when-to-stop-sending.test.mjs": [
       1,
       0
+    ],
+    "driver/test/a-units-drop-in-is-part-of-the-unit.test.mjs": [
+      0,
+      1
     ],
     "driver/test/a-warm-turn-that-never-landed-costs-no-rung.test.mjs": [
       1,

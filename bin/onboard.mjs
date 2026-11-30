@@ -180,9 +180,10 @@ export function menuScreen(question, options, def = 0, after = []) {
  */
 export function workerSettings({ home = homedir(), cliFile = READ_ENV_PATH(), unit = "clearotron-worker.service" } = {}) {
   const unitText = readIfPresent(join(home, ".config", "systemd", "user", unit));
+  const dropIns = unitText == null ? [] : readDropIns(unit, { home });
   const fromUnit = unitText == null ? {}
-    : unitEnvironment({ units: [{ name: unit, text: unitText }], readEnvFile: readIfPresent, home }).env;
-  const files = unitText == null ? null : environmentFilesOf(unitText, home);
+    : unitEnvironment({ units: [{ name: unit, text: unitText, dropIns }], readEnvFile: readIfPresent, home }).env;
+  const files = unitText == null ? null : environmentFilesOf(unitText, home, dropIns);
   const how = files?.length === 1 ? { kind: "units", file: files[0] } : { kind: "hand", file: cliFile };
   const saved = { ...readEnvFile(cliFile, { home }) };
   for (const [k, v] of Object.entries(fromUnit)) if (String(v ?? "").trim()) saved[k] = v;
@@ -207,7 +208,7 @@ export function carryResearchChoice(service, { home = homedir(), written = ENV_P
   const unitText = readIfPresent(join(home, ".config", "systemd", "user", unit));
   if (!to || unitText == null) return [];
   const out = [];
-  for (const file of new Set(environmentFilesOf(unitText, home) ?? [])) {
+  for (const file of new Set(environmentFilesOf(unitText, home, readDropIns(unit, { home, read })) ?? [])) {
     if (file === written) continue;
     let from = null;
     try {
@@ -241,7 +242,7 @@ export function carryResearchChoice(service, { home = homedir(), written = ENV_P
  */
 export function carryResearchKey(key, { home = homedir(), written = ENV_PATH, unit = "clearotron-worker.service",
   read = (f) => readFileSync(f, "utf8"), write = writeSecretFile,
-  dropInRoots = [join(home, ".config", "systemd", "user"), "/etc/systemd/user"] } = {}) {
+  dropInRoots = defaultDropInRoots(home) } = {}) {
   const NAME = "PERPLEXITY_API_KEY";
   const to = String(key ?? "").trim();
   const unitFile = join(home, ".config", "systemd", "user", unit);
@@ -250,7 +251,7 @@ export function carryResearchKey(key, { home = homedir(), written = ENV_PATH, un
   const readOr = (f) => { try { return read(f); } catch { return null; } };
   // systemd reads `Environment = x` as `Environment=x`; the reader below takes the second form only.
   const plain = (t) => String(t).replace(/^[ \t]*(Environment(?:File)?)[ \t]*=[ \t]*/gm, "$1=");
-  const dropIns = unitDropIns(unit, dropInRoots).map((f) => ({ f, text: readOr(f) }));
+  const dropIns = readDropIns(unit, { home, roots: dropInRoots, read }).map((d) => ({ f: d.path, text: d.text }));
   const unknown = dropIns.find((d) => d.text == null || /^EnvironmentFile=/m.test(plain(d.text)));
   if (unknown) return { files: [], units: unitFile, differs: true, where: unknown.f };
   const unitText = [own, ...dropIns.map((d) => d.text)].map(plain).join("\n");
@@ -286,30 +287,6 @@ export function carryResearchKey(key, { home = homedir(), written = ENV_PATH, un
   const setsKey = (t) => unitEnvironment({ units: [{ name: unit, text: plain(t) }], home, readEnvFile: () => "" }).env[NAME] != null;
   const keyHome = [...dropIns].reverse().find((d) => setsKey(d.text))?.f ?? unitFile;
   return { files: out, units: unitFile, differs, where: out.find((r) => !r.ok)?.file ?? keyHome };
-}
-
-/**
- * The `.conf` drop-ins systemd applies to a user unit, in the order it applies them: by file name, across the unit's own
- * folder, its name-prefix folders (`clearotron-.service.d`) and its type's (`service.d`), in each of `roots`. A name
- * found earlier, in the reader's own folder or the more specific one, takes the place of the same name further out.
- * Missing folders are skipped. IMPURE (lists folders).
- */
-export function unitDropIns(unit, roots) {
-  const dot = unit.lastIndexOf(".");
-  const stem = unit.slice(0, dot);
-  const type = unit.slice(dot + 1);
-  const dirs = [`${unit}.d`];
-  for (let i = stem.indexOf("-"); i > 0; i = stem.indexOf("-", i + 1)) dirs.splice(1, 0, `${stem.slice(0, i + 1)}.${type}.d`);
-  dirs.push(`${type}.d`);
-  const byName = new Map();
-  for (const root of roots) {
-    for (const d of dirs) {
-      let names;
-      try { names = readdirSync(join(root, d)); } catch { continue; }
-      for (const n of names) if (n.endsWith(".conf") && !byName.has(n)) byName.set(n, join(root, d, n));
-    }
-  }
-  return [...byName.keys()].sort().map((n) => byName.get(n));
 }
 
 /**
@@ -448,7 +425,8 @@ import { usageBlock } from "../shared/usage-block.mjs";
 import { invoke } from "../shared/invocation.mjs";   // — name a command the reader can actually type
 import { parseEnvFile } from "../shared/env-file-merge.mjs";   // — ONE KEY=value reader, taken from a leaf: the unit renderer re-exports this same function, and it is a COMMAND, so importing it from here would put a command in this binary's graph
 import { mergeEnvFile } from "../shared/env-file-merge.mjs";   // — the one in-place line writer, for the web-research line setup carries into the units' file
-import { unitEnvironment, unitValue, couldNotDetermine, environmentFilesOf } from "../driver/unit-environment.mjs";   // — F34: claim about the UNITS only from the units' own environment
+import { unitEnvironment, unitValue, couldNotDetermine, environmentFilesOf } from "../driver/unit-environment.mjs";
+import { readDropIns, dropInRoots as defaultDropInRoots } from "../driver/unit-drop-ins.mjs";   // a unit's drop-ins are part of it   // — F34: claim about the UNITS only from the units' own environment
 import { DEPLOYMENT_BOXES } from "../shared/deployment-box.mjs";   // the allowlist, imported — never a second copy that drifts
 
 /**
@@ -1251,7 +1229,7 @@ const isExec = (p) => { try { accessSync(p, constants.X_OK); return statSync(p).
 /** That running services read what setup writes only when they start. One sentence, printed by doctor's demo advice and by setup when it changes the units' file. */
 const RESTART_AFTER_SETUP = "If Clearotron's services are already running, restart them afterwards: they read the settings setup writes "
   + "when they start, and the portal reports what the engine saw when it last started.";
-/** Said under start's own two lines naming a key the units keep elsewhere (design, approved 2026-11-30). */
+/** Said under start's own two lines naming a key the units keep elsewhere (the owner's approval of 2026-11-30). */
 export const KEY_KEPT_ELSEWHERE = "To use the key you entered, change it in that file, then restart Clearotron's services.";
 
 /**
@@ -1933,7 +1911,7 @@ async function readCheckContext() {
   const hosted = BACKGROUND_UNITS.some((u) => existsSync(join(unitDir, u)));
   const unitEnv = hosted
     ? unitEnvironment({
-        units: BACKGROUND_UNITS.map((u) => ({ name: u, text: readIfPresent(join(unitDir, u)) })),
+        units: BACKGROUND_UNITS.map((u) => ({ name: u, text: readIfPresent(join(unitDir, u)), dropIns: readDropIns(u, { home: homedir() }) })),
         readEnvFile: readIfPresent,
         // These are USER units under ~/.config/systemd/user, so systemd's %h is this home.
         home: homedir() })
