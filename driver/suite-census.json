@@ -1959,6 +1959,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-perplexity-key-given-in-setup-reaches-the-worker.test.mjs": {
+          "tests": 12,
+          "asserts": 53,
+          "skips": 0,
+          "todos": 0
+        },
         "a-pin-change-asks-for-a-bench-replay.test.mjs": {
           "tests": 16,
           "asserts": 37,
@@ -2463,6 +2469,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-repeat-setup-keeps-the-saved-web-research-choice.test.mjs": {
+          "tests": 9,
+          "asserts": 51,
+          "skips": 0,
+          "todos": 0
+        },
         "a-repeated-placement-pass-is-held-to-its-floor-in-the-delivered-report.pipeline.test.mjs": {
           "tests": 3,
           "asserts": 55,
@@ -2526,6 +2538,12 @@
         "a-research-answer-is-kept-in-the-run-for-a-later-attempt-of-its-stage.test.mjs": {
           "tests": 3,
           "asserts": 7,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-research-level-goes-out-as-effort-where-the-vendor-names-one.test.mjs": {
+          "tests": 3,
+          "asserts": 10,
           "skips": 0,
           "todos": 0
         },
@@ -7413,6 +7431,12 @@
           "skips": 0,
           "todos": 0
         },
+        "setup-says-what-a-missing-perplexity-key-stops.test.mjs": {
+          "tests": 2,
+          "asserts": 3,
+          "skips": 0,
+          "todos": 0
+        },
         "setup-says-where-and-when-to-sign-in.test.mjs": {
           "tests": 4,
           "asserts": 20,
@@ -7896,6 +7920,12 @@
         "the-classifier-names-what-the-validator-named.test.mjs": {
           "tests": 13,
           "asserts": 40,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-clearance-names-the-service-that-ran-its-web-research.test.mjs": {
+          "tests": 3,
+          "asserts": 14,
           "skips": 0,
           "todos": 0
         },
@@ -8501,7 +8531,7 @@
         },
         "the-knockout-trail-names-the-service-that-searched.test.mjs": {
           "tests": 3,
-          "asserts": 11,
+          "asserts": 12,
           "skips": 0,
           "todos": 0
         },
@@ -8730,6 +8760,12 @@
         "the-portal-does-not-withhold-a-passphrase-start-prints.test.mjs": {
           "tests": 3,
           "asserts": 11,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-portal-refuses-an-order-with-no-web-research-service-in-each-readers-words.test.mjs": {
+          "tests": 5,
+          "asserts": 24,
           "skips": 0,
           "todos": 0
         },
