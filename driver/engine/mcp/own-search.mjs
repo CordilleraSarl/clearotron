@@ -559,7 +559,8 @@ export function ownSearchKnockoutGrid(runDir, { makeSessions = makeOwnSearchSess
     keepSearchRecords(runDir, records);
     const ledger = ledgerFromOutcomes(items, outcomes, { keep: spec.results_per_cell ?? 8 });
     const cap = captureGridFromResponse({ output: [{ type: "sandbox_results", code: `own search (${s.search})`,
-      results: [{ stdout: JSON.stringify(ledger), stderr: "", exit_code: 0, status: "completed" }] }] }, spec);
+      results: [{ stdout: JSON.stringify(ledger), stderr: "", exit_code: 0, status: "completed" }] }] }, spec,
+      { service: s.search, outcomes: outcomeCounts(outcomes) });
     if (!cap.ok) return { ok: false, cause: `own search: below the grid's checks: ${String(cap.error ?? "").slice(0, 200)}`, tookMs: Date.now() - started };
     return { ok: true, ledgerJson: cap.ledgerJson, present: cap.present, requested: cap.requested, missing: cap.missing.length,
       bytes: Buffer.byteLength(cap.ledgerJson), tookMs: Date.now() - started, search: s.search };
@@ -577,6 +578,13 @@ export function meaningReissuerFor(runDir, { sessions = null, otherwise }) {
   return (queries, { spec } = {}) => reissueMeaningSearches(runDir, queries, { sessions, keep: spec?.results_per_cell ?? 8 });
 }
 
+/** How many of a grid's searches ended in each outcome. PURE. */
+const outcomeCounts = (outcomes) => {
+  const counts = {};
+  for (const o of outcomes ?? []) counts[o.outcome] = (counts[o.outcome] ?? 0) + 1;
+  return counts;
+};
+
 /**
  * Prepare one grid spec's ledger through the run's own AI program, where the run's searches are its own and the spec's
  * ledger is not already recorded: run its dictated searches, write the ledger where the spec says, keep each search's
@@ -591,14 +599,14 @@ export async function prepareOwnSearchGrid(runDir, specPath, { sessions } = {}) 
   const { outcomes, records } = await runDictatedSearches(sessions.search, items, sessions.session);
   const ledger = ledgerFromOutcomes(items, outcomes, { keep: spec.results_per_cell ?? 8 });
   keepSearchRecords(runDir, records);
-  const counts = {};
-  for (const o of outcomes) counts[o.outcome] = (counts[o.outcome] ?? 0) + 1;
+  const counts = outcomeCounts(outcomes);
   // THE GRID'S OWN CHECKS, BEFORE IT IS WRITTEN. The ledger goes through the capture the research service's grid goes
   // through, as one program result, so the same reconciliation and coverage floors judge it. Under a floor (the
   // program's search down, every search refused, a cap) no ledger is written: the research server then refuses the
   // grid, and the stage fails as it would on the other service, rather than shipping a grid of gaps as searched.
   const cap = captureGridFromResponse({ output: [{ type: "sandbox_results", code: `own search (${sessions.search})`,
-    results: [{ stdout: JSON.stringify(ledger), stderr: "", exit_code: 0, status: "completed" }] }] }, spec);
+    results: [{ stdout: JSON.stringify(ledger), stderr: "", exit_code: 0, status: "completed" }] }] }, spec,
+    { service: sessions.search, outcomes: counts });
   if (!cap.ok) return { prepared: false, why: `below the grid's checks: ${String(cap.error ?? "").slice(0, 200)}`, searches: items.length, outcomes: counts };
   mkdirSync(dirname(spec.output_path), { recursive: true });
   writeFileSync(`${spec.output_path}.tmp`, String(cap.ledgerJson).endsWith("\n") ? cap.ledgerJson : `${cap.ledgerJson}\n`);

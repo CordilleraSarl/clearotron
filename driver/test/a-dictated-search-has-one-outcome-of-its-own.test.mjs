@@ -12,6 +12,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 const { searchOutcomes, SEARCH_OUTCOMES, RETRIED_OUTCOMES, onSite } = await import("../engine/mcp/own-search.mjs");
+const { captureGridFromResponse } = await import("../../providers/perplexity/src/core.js");
 
 const ITEMS = [
   { query: "qzorvak candles", site: "etsy.com" },
@@ -281,11 +282,25 @@ test("a session whose searches all fail writes no ledger: the grid's floors judg
   const refusing = { search: "codex", engine: "openai-agent", session: async () => ({ events: [], answered: true, seconds: 1, usage: null, model: "gpt-6-luna", speed: "standard" }) };
   const r = await prepareOwnSearchGrid(runDir, specPath, { sessions: refusing });
   assert.equal(r.prepared, false);
-  assert.match(r.why, /below the grid's checks: grid catastrophically incomplete — only 0\/4 cells/);
+  // The reason names the service that ran and what became of its searches, and none of the research service's advice.
+  assert.match(r.why, /below the grid's checks: grid incomplete — only 0\/4 cells answered by Codex's own web search \(floor 50%\): 4 refused$/);
+  assert.doesNotMatch(r.why, /pplx|program likely errored/);
   assert.deepEqual(r.outcomes, { refused: 4 });
   assert.equal(exists(spec.output_path), false, "no ledger of gaps is written, so the grid is never served as searched");
   assert.equal(gridRecorded(spec), false);
   assert.equal(savedSearchRecords(runDir).length, 8, "each search's two attempts are still kept as evidence");
+});
+
+test("below the floor, a grid's reason names the service that searched it: own search's, or the research service's advice", () => {
+  const spec = { terms: ["QZORVAK", "QZORVA"], platforms: ["web", "shop.example.com"], output_path: "/tmp/never-written.json" };
+  const program = (ledger) => ({ output: [{ type: "sandbox_results", code: "x", results: [{ stdout: JSON.stringify(ledger), stderr: "", exit_code: 0, status: "completed" }] }] });
+  const empty = { cells: [], extras: { pr_risk: [] }, gaps: ["QZORVAK | web | own search: wrong-site"] };
+  const own = captureGridFromResponse(program(empty), spec, { service: "claude", outcomes: { "wrong-site": 3, found: 0, refused: 1 } });
+  assert.equal(own.ok, false);
+  assert.equal(own.error, "grid incomplete — only 0/4 cells answered by Claude's own web search (floor 50%): 3 wrong-site, 1 refused");
+  // A grid the research service ran keeps its own advice, as before.
+  const research = captureGridFromResponse(program(empty), spec);
+  assert.match(research.error, /^grid catastrophically incomplete — only 0\/4 cells returned \(floor 50%\)\. The program likely errored/);
 });
 
 test("a pooled search is recovered on its own, so each query gets its own list and no link is copied into both", async () => {

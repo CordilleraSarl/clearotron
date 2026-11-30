@@ -859,7 +859,15 @@ export function ledgersPrinted(stdout) {
   return out;
 }
 
-export function captureGridFromResponse(data, spec) {
+/** Own search's services, as the floor's reason names the one that ran. */
+const OWN_SEARCH_NAMES = Object.freeze({ claude: "Claude's own web search", codex: "Codex's own web search" });
+
+/**
+ * `service` and `outcomes` are given for a grid the run's own AI program searched (engine/mcp/own-search.mjs): the
+ * service that ran, and how many of its searches ended in each outcome. Below the coverage floor, its reason then names
+ * that service and the searches that went unanswered, and gives none of the research service's program advice.
+ */
+export function captureGridFromResponse(data, spec, { service = null, outcomes = null } = {}) {
   validateGridSpec(spec);
   const runs = parseSandboxResults(data);
   if (runs.length === 0) return { ok: false, error: "sandbox was not used — no program executed" };
@@ -885,6 +893,16 @@ export function captureGridFromResponse(data, spec) {
   // on MOST cells, return ERROR so the stage RETRIES the grid — never write a mostly-gaps ledger that
   // silently passes the receipts gate and ships an unrun marketplace layer.
   if (rec.present < rec.requested * GRID_COVERAGE_FLOOR) {
+    if (service) {
+      const unanswered = Object.entries(outcomes ?? {}).filter(([o, n]) => n > 0 && o !== "found" && o !== "empty").map(([o, n]) => `${n} ${o}`);
+      return {
+        ok: false,
+        catastrophic: true,
+        present: rec.present,
+        requested: rec.requested,
+        error: `grid incomplete — only ${rec.present}/${rec.requested} cells answered by ${OWN_SEARCH_NAMES[service] ?? `${service}'s own web search`} (floor ${Math.round(GRID_COVERAGE_FLOOR * 100)}%)${unanswered.length ? `: ${unanswered.join(", ")}` : ""}`,
+      };
+    }
     const errs = [...new Set(rec.ledger.gaps
       .map((g) => (typeof g === "string" ? g.split("|").pop() : g?.error) || "")
       .map((s) => String(s).trim()).filter(Boolean))].slice(0, 2);
