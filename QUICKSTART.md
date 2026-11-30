@@ -79,7 +79,7 @@ prove the install works. Delete that line and the territories decide instead —
 you a full country search, the deepest of the four, with case law on. Narrowing the scope orders
 **more** work, not less.
 
-**Clearotron quotes 5 to 10 minutes for a knockout search, and 1.5 to 2.5 hours for the other three.** Every finished
+**Clearotron quotes about 20 minutes for a Knockout search, and about an hour for the other three.** Every finished
 stage stays on disk, so a run survives interruption and a resume re-runs only what is missing.
 
 ## Then

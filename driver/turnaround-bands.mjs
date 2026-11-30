@@ -28,7 +28,7 @@
 //
 // AND ITS 180 WAS NEVER A BENCHMARK. It was the effort model's own QUOTE for `full-country-search`,
 // back when that quote was 1.5h base + 0.5 case law + 0.5 native lane + 0.5 single territory = 3.0h =
-// 180 min. retired those adders — every clearance now quotes one ruled 1.5-2.5h range — so the
+// 180 min. retired those adders — every clearance now quotes one ruled figure, about an hour — so the
 // coincidence is gone, but the point stands and is the reason this note stays: a quote is the size of
 // the search we resolved to run; a benchmark is the wall the
 // owner said that search should land inside. Tabulating the first as the second is the same substitution

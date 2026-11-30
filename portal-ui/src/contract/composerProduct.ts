@@ -1101,10 +1101,11 @@ export const costBand = (i: EffortInput): number => Math.max(1, Math.min(5, Math
 // What it replaced: a base plus one adder per lane. Eight delivered runs refuted it — the run carrying
 // every lane came in SHORTER than five carrying fewer, and the base sat below every observed wall. The
 // adders were manufacturing variation the wall does not have.
+// — RULING, 2026-11-30 (the owner): each Standard row is one figure, "about an hour" for a clearance and "about 20
+// minutes" for a Knockout, as the install guide says. Urgent is unchanged until measured. Mirrors the server.
 export const TURNAROUND_QUOTE = {
-  clearance: { lowHours: 1.5, highHours: 2.5 },
-  // — 5-10 minutes, a range. Mirrors the server; the parity test pins both.
-  knockout: { lowHours: 5 / 60, highHours: 10 / 60 },
+  clearance: { lowHours: 1, highHours: 1 },
+  knockout: { lowHours: 20 / 60, highHours: 20 / 60 },
   // — Urgent, one ruled row per pipeline (ruling 2026-11-25). Mirrors the server.
   clearanceUrgent: { lowHours: 0.5, highHours: 1 },
   knockoutUrgent: { lowHours: 3 / 60, highHours: 6 / 60 },
@@ -1117,6 +1118,13 @@ export const quoteBoundsFor = (m: Pick<Machinery, 'pipeline' | 'urgent'>): { low
   m.pipeline === 'knockout'
     ? (m.urgent === true ? TURNAROUND_QUOTE.knockoutUrgent : TURNAROUND_QUOTE.knockout)
     : (m.urgent === true ? TURNAROUND_QUOTE.clearanceUrgent : TURNAROUND_QUOTE.clearance)
+
+/** One and a half times an "about" quote: past it, a running search is taking longer than usual. Mirrors the server. */
+export const LATE_AFTER_ABOUT = 1.5
+
+/** The point past which a running search with these bounds is taking longer than usual. Mirrors the server. */
+export const lateAfterHours = ({ lowHours, highHours }: { readonly lowHours: number; readonly highHours: number }): number =>
+  lowHours === highHours ? highHours * LATE_AFTER_ABOUT : highHours
 
 /** The ruled range, and nothing is done to it. Mirrors the server; the parity test pins both. */
 export const turnaroundBounds = (i: EffortInput): { lowHours: number; highHours: number } =>
@@ -1131,13 +1139,14 @@ export function turnaround(i: EffortInput): string {
   const { lowHours, highHours } = turnaroundBounds(i)
   // — a sub-hour RANGE renders as one. This printed the high bound alone, which
   // would have rendered the new 5-10 quote as "~10 min" with nothing looking wrong.
+  // One figure is said as the owner says it: "about 20 minutes", "about an hour". Mirrors the server.
   if (highHours < 1) {
     const lo = Math.round(lowHours * 60), hi = Math.round(highHours * 60)
-    return lo === hi ? `~${hi} min` : `${lo}–${hi} min`
+    return lo === hi ? `about ${hi} minutes` : `${lo}–${hi} min`
   }
   // Under an hour to an hour or more: each bound in its own unit, "30 min–1 hour". Mirrors the server.
   if (lowHours < 1) return `${Math.round(lowHours * 60)} min–${fmtHours(highHours)} ${highHours === 1 ? 'hour' : 'hours'}`
-  if (lowHours === highHours) return `~${fmtHours(highHours)} ${highHours === 1 ? 'hour' : 'hours'}`
+  if (lowHours === highHours) return highHours === 1 ? 'about an hour' : `about ${fmtHours(highHours)} hours`
   return `${fmtHours(lowHours)}–${fmtHours(highHours)} hours`
 }
 
@@ -1161,6 +1170,8 @@ export const turnaroundInWords = (quote: string): string => quote.replace(/(\d)\
 export function rangeInWords({ lowHours, highHours }: { readonly lowHours: number; readonly highHours: number }): string {
   const minutes = (h: number): number => Math.round(h * 60)
   const hours = (h: number): string => `${fmtHours(h)} ${h === 1 ? 'hour' : 'hours'}`
+  // One figure is said as the owner says it (ruling 2026-11-30): "about an hour", "about 20 minutes".
+  if (lowHours === highHours) return highHours < 1 ? `about ${minutes(highHours)} minutes` : highHours === 1 ? 'about an hour' : `about ${hours(highHours)}`
   if (highHours < 1) return `${minutes(lowHours)} to ${minutes(highHours)} minutes`
   if (lowHours < 1) return `${minutes(lowHours)} minutes to ${hours(highHours)}`
   return `${fmtHours(lowHours)} to ${hours(highHours)}`
