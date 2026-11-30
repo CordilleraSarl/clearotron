@@ -181,7 +181,8 @@ test("an answer is never a guess: bad references, two homes and unreadable queue
   assert.ok(ORDER_REF_RE.test("portal-mabc12-xyz9") && ORDER_REF_RE.test("mcp-l9x-1a2b3c4d") && ORDER_REF_RE.test("cli-k2-9f8e7d6c"));
   const q1 = queueWith({ "x.json": JOB() }), q2 = queueWith({ "x.done": JOB() });
   assert.deepEqual(orderReceipt({ queueDirs: [q1, q2], reference: "x", scope: A }), { found: false, basis: "ambiguous" });
-  if (process.getuid?.() !== 0) {
+  // Mode bits: a Windows folder made mode 000 is still read, so the unreadable queue cannot be made there.
+  if (process.getuid?.() !== 0 && process.platform !== "win32") {
     const locked = mkdtempSync(join(tmpdir(), "receipt-locked-"));
     mkdirSync(join(locked, "q"));
     chmodSync(join(locked, "q"), 0o000);

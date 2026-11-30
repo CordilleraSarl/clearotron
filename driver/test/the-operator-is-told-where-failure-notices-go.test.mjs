@@ -72,7 +72,8 @@ function install() {
   return home;
 }
 const cleanEnv = (home) => {
-  const env = { ...process.env, HOME: home, CLEAROTRON_NO_ENV_FILE: "1" };
+  // USERPROFILE too: on Windows the command finds its home there, not in HOME, and would read the runner's own.
+  const env = { ...process.env, HOME: home, USERPROFILE: home, CLEAROTRON_NO_ENV_FILE: "1" };
   for (const k of Object.keys(env)) if (/^CLEAROTRON_(OUTBOX_DIR|WORK_DIR|NOTICE_)/.test(k)) delete env[k];
   return env;
 };
