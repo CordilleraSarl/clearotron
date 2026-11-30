@@ -49,10 +49,10 @@ import { leversFromResolved, turnaround, turnaroundHours } from "./effort-model.
  *
  * The base is the ruled bounds formatted:
  *
- *     knockout-search              0.17h   5–10 min
- *     global-preliminary-search    2.5h    1.5–2.5 hours
- *     multi-country-focus-search   2.5h    1.5–2.5 hours
- *     full-country-search          2.5h    1.5–2.5 hours
+ *     knockout-search              0.33h   about 20 minutes
+ *     global-preliminary-search    1h      about an hour
+ *     multi-country-focus-search   1h      about an hour
+ *     full-country-search          1h      about an hour
  *
  * ALL THREE CLEARANCES ARE IDENTICAL HERE and that is the ruling, not a flattening to fix.
  * The table above used to separate them with lane adders (+0.5 case law, +0.5 native, +0.5 single

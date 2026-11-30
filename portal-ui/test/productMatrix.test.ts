@@ -96,7 +96,7 @@ test('names and turnaround are quoted from the payload — the OFFERING’s figu
   // by the delivered walls. A knockout is still a different size of job, which is the separation this
   // row exists to show.
   assert.deepEqual(rowFor('Turnaround'),
-    ['from 5–10 min', 'from 1.5–2.5 hours', 'from 1.5–2.5 hours', 'from 1.5–2.5 hours'])
+    ['about 20 minutes', 'about an hour', 'about an hour', 'about an hour'])
 })
 
 test('a payload that states no turnaround leaves a mark, never a blank', () => {

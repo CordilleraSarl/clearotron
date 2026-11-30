@@ -186,10 +186,9 @@ const ROWS: readonly RowSpec[] = [
   },
   {
     label: 'Turnaround',
-    // "from", because this is the product's FLOOR and not a quote: a single-territory dig and a native
-    // lane each add to it, and a bare figure here would read as the whole answer. The composer's footer
-    // carries the computed one for the search actually being built.
-    cell: (l) => cell(null, l.baseTurnaround ? `from ${l.baseTurnaround}` : UNSTATED),
+    // The quote as the engine says it, "about an hour" (ruling 2026-11-30). It said "from" while lanes added to a
+    // floor; no lever moves the quote now, so the figure here is the whole answer.
+    cell: (l) => cell(null, l.baseTurnaround ?? UNSTATED),
   },
 ]
 

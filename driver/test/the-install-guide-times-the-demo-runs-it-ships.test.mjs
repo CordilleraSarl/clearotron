@@ -17,7 +17,6 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { policyFor } from "../search-policy.mjs";
-import { quoteBoundsFor } from "../effort-model.mjs";
 import { spell, DERIVED } from "../doc-constants.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -39,7 +38,7 @@ test("the samples are the four the guide describes, each with a measured wall", 
   for (const s of SAMPLES) assert.ok(Number.isFinite(s.minutes) && s.minutes > 0, `${s.product} records no wall`);
 });
 
-test("the guide's figures are the samples' own, and the clearances are quicker than the quote", () => {
+test("the guide's figures are the samples' own", () => {
   const low = whole(Math.min(...clearances.map((s) => s.minutes)));
   const high = whole(Math.max(...clearances.map((s) => s.minutes)));
   const ko = whole(knockouts[0].minutes);
@@ -48,11 +47,11 @@ test("the guide's figures are the samples' own, and the clearances are quicker t
     `§6 does not give the samples' walls: ${count} clearances at ${low} to ${high} minutes, a knockout at ${ko}`);
   const all = spell(SAMPLES.length);
   assert.ok(INSTALL.includes(`**${all[0].toUpperCase()}${all.slice(1)} measured runs.**`), `How long a run takes does not count ${all} measured runs`);
-  assert.ok(INSTALL.includes(`The ${count} clearances took **${low} to ${high} minutes** each, quicker than the quote below; the knockout search took **${ko} minutes**.`),
+  assert.ok(INSTALL.includes(`The ${count} clearances took **${low} to ${high} minutes** each; the knockout search took **${ko} minutes**.`),
     "How long a run takes does not give the samples' walls");
-  // "Quicker than the quote" is only true while every clearance sample beat the low end of the range.
-  const { lowHours } = quoteBoundsFor({ pipeline: "clearance", caseLaw: false, nativeLanguage: false, territories: [] });
-  for (const s of clearances) assert.ok(s.minutes < lowHours * 60, `${s.product} took ${whole(s.minutes)} minutes, which is not quicker than the quote`);
+  // The guide no longer says the samples beat the quote: a quote of about an hour is not a bound the 64-minute sample is
+  // under, so the sentence would be false (ruling 2026-11-30).
+  assert.doesNotMatch(INSTALL, /quicker than the quote/, "the guide says the samples beat a quote they do not all beat");
   assert.doesNotMatch(INSTALL, /2 h 35 m|1\.29×/, "the guide still times a sample it no longer ships");
 });
 
@@ -66,7 +65,6 @@ test("the lines beside the walls agree with them, and the quickstart gives the q
   assert.ok(INSTALL.includes(`a real clearance is sized in hours.** ${SENTENCE}`), "the first run's step does not give the approved sentence");
   assert.doesNotMatch(INSTALL, /Minutes for a knockout search, an hour or more|The engine sizes a knockout search at/, "a time sentence the approved one replaced is back");
   const quickstart = readFileSync(join(ROOT, "QUICKSTART.md"), "utf8").replace(/\s+/g, " ");
-  assert.ok(quickstart.includes(`Clearotron quotes ${DERIVED.knockoutLowMinutes} to ${DERIVED.knockoutHighMinutes} minutes for a knockout search, `
-    + `and ${DERIVED.clearanceLowHours} to ${DERIVED.clearanceHighHours} hours for the other three.`),
+  assert.ok(quickstart.includes(`Clearotron quotes ${DERIVED.knockoutQuote} for a Knockout search, and ${DERIVED.clearanceQuote} for the other three.`),
   "the quickstart states the quote as how long a search takes, or quotes figures the effort model does not give");
 });

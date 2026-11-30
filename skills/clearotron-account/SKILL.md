@@ -248,7 +248,7 @@ For example, with invented names:
 
 > **User:** Can you clear Name A for software in the EU and US? I need it before my 3pm call with the client.
 >
-> **You:** I can run a Multi-country focus search for Name A in the EU and US. Standard takes 1.5 to 2.5 hours, so it may not be back before 3pm. Urgent takes 30 minutes to 1 hour and uses 2 of the 4 searches Company A has left today. Same search and same report, run on the AI service's faster setting. Run it Urgent, or Standard?
+> **You:** I can run a Multi-country focus search for Name A in the EU and US. Standard takes about an hour, so it may not be back before 3pm. Urgent takes 30 minutes to 1 hour and uses 2 of the 4 searches Company A has left today. Same search and same report, run on the AI service's faster setting. Run it Urgent, or Standard?
 >
 > **User:** Urgent.
 

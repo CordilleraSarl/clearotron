@@ -188,7 +188,7 @@ test('the name count moves neither half of the quote', () => {
     assert.equal(ui.runCount(i), names, `the fixture must actually carry ${names} runs`)
     seen.add(`${ui.turnaround(i)}|${ui.turnaroundHours(i)}|${srv.turnaround(i)}|${srv.turnaroundHours(i)}`)
   }
-  assert.deepEqual([...seen], ['1.5–2.5 hours|2.5|1.5–2.5 hours|2.5'],
+  assert.deepEqual([...seen], ['about an hour|1|about an hour|1'],
     `a name count moved a quote: ${[...seen].join('  ')}`)
 })
 

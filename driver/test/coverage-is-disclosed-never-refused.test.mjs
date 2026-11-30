@@ -213,7 +213,7 @@ test("D6 arm 2 — and the fact moved to the disclosure rather than disappearing
 // is the difference between "true today" and "cannot drift".
 test("D7 — the turnaround is a flat ruled range and does not move with territories", () => {
   const bounds = TURNAROUND_QUOTE.clearance;
-  assert.deepEqual({ ...bounds }, { lowHours: 1.5, highHours: 2.5 }, "the ruled clearance range moved");
+  assert.deepEqual({ ...bounds }, { lowHours: 1, highHours: 1 }, "the ruled clearance quote moved (ruling 2026-11-30: about an hour)");
 
   // THE PROPERTY, driven rather than read: same job, 1 territory to 37, one answer.
   const quotes = new Set();
@@ -222,7 +222,7 @@ test("D7 — the turnaround is a flat ruled range and does not move with territo
     const levers = leversFromResolved({ pipeline: "clearance", components: { commonLawGrid: true }, caseLaw: false, territories });
     quotes.add(quoteEffort({ levers, names: 1, classes: 2, platforms: 4, density: "dense" }).turnaround);
   }
-  assert.deepEqual([...quotes], ["1.5–2.5 hours"],
+  assert.deepEqual([...quotes], ["about an hour"],
     `the turnaround varies with territory count: ${[...quotes].join(" | ")}`);
 
   // AND THE BROWSER'S COPY SAYS THE SAME NUMBER. The effort model exists twice and the parity test pins
@@ -230,7 +230,7 @@ test("D7 — the turnaround is a flat ruled range and does not move with territo
   // territories would show a moving number beside a server that does not.
   const ui = readFileSync(fileURLToPath(new URL("../../portal-ui/src/contract/composerProduct.ts", import.meta.url)), "utf8");
   const block = ui.slice(ui.indexOf("export const TURNAROUND_QUOTE"), ui.indexOf("export const quoteBoundsFor"));
-  assert.match(block, /clearance:\s*\{\s*lowHours:\s*1\.5,\s*highHours:\s*2\.5\s*\}/,
+  assert.match(block, /clearance:\s*\{\s*lowHours:\s*1,\s*highHours:\s*1\s*\}/,
     "the browser quotes a different clearance range from the server");
   // ── PINNED TO THE PROPERTY, NOT TO THE PARAMETER'S SPELLING ────────────────────────────────────
   //

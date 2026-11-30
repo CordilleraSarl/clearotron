@@ -17,7 +17,7 @@ import { readableFailure } from './failure.ts'
 // The quote bounds, through the portal's mirror of the engine's effort model. Imported rather than
 // restated: `effortModelParity.test.ts` pins that mirror to `driver/effort-model.mjs`, and a second copy
 // of the numbers here would be outside the pin — right on the day it was typed, silently wrong after.
-import { quoteBoundsFor } from './composerProduct.ts'
+import { quoteBoundsFor, lateAfterHours } from './composerProduct.ts'
 import { runKey } from './genericKey.ts'
 
 /**
@@ -593,7 +593,10 @@ export function expectation(r: Run, now = Date.now()): string | null {
   const t = Date.parse(r.startedAt)
   if (Number.isNaN(t)) return null
   const hours = (now - t) / 3_600_000
-  if (hours > bounds.highHours) return 'taking longer than usual'
+  if (hours > lateAfterHours(bounds)) return 'taking longer than usual'
+  // A quote of one figure is the owner's words, "about an hour" or "about 20 minutes" (ruling 2026-11-30).
+  if (bounds.lowHours === bounds.highHours)
+    return bounds.highHours < 1 ? `about ${Math.round(bounds.highHours * 60)} minutes` : bounds.highHours === 1 ? 'about an hour' : `about ${bounds.highHours} hours`
   return bounds.highHours < 1
     ? `usually ${Math.round(bounds.lowHours * 60)} to ${Math.round(bounds.highHours * 60)} min`
     : `usually ${bounds.lowHours} to ${bounds.highHours} h`

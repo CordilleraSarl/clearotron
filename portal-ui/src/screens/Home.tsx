@@ -24,7 +24,7 @@
 // own reset time, which is why it is the only thing here that ever states a time.
 //
 // A QUOTE IS NOT AN ETA, and the line between them is the whole of that rule rather than an exception
-// to it. A running card carries the standing quote for its own pipeline — "usually 1.5 to 2.5 h" — which
+// to it. A running card carries the standing quote for its own pipeline — "about an hour" — which
 // is a LOOKUP against the effort model's frozen table and says the same thing on the first minute as on
 // the last. Nothing is computed from the run, nothing counts down, and past the upper bound the quote is
 // replaced by "taking longer than usual" rather than revised: a revised figure is a prediction, and the
@@ -383,7 +383,7 @@ function Card({
   // because that is true; stopping is the pair (stopRequestedAt, non-terminal). The button goes with
   // it: a second press achieves nothing and should not be offered.
   const stopping = Boolean(run.stopRequestedAt) && canStop
-  // NOT WHILE STOPPING. A run whose stop is taking effect is not going to take "usually 1.5 to 2.5 h";
+  // NOT WHILE STOPPING. A run whose stop is taking effect is not going to take "about an hour";
   // it is going to end. The quote beside that sentence would read as a wait the reader still owes.
   const expect = stopping ? null : expectation(run)
   // — terminal and NOT delivered. A delivered run never reaches this band; a paused or recovering

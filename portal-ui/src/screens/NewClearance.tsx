@@ -1474,7 +1474,7 @@ export function NewClearance({ ctx }: { readonly ctx: ShellContext }) {
                 title={t.name}
                 // BOTH FIGURES ARE THE SERVER'S. A hand-typed "up to 20 names" beside a wall that
                 // refuses at eight is what this row used to carry.
-                tagline={`${t.geography} · up to ${t.maxNames} name${t.maxNames === 1 ? '' : 's'}${t.baseTurnaround ? ` · from ${turnaroundInWords(t.baseTurnaround)}` : ''}`}
+                tagline={`${t.geography} · up to ${t.maxNames} name${t.maxNames === 1 ? '' : 's'}${t.baseTurnaround ? ` · ${turnaroundInWords(t.baseTurnaround)}` : ''}`}
                 recommended={recommendation?.product.key === t.key ? recommendation.reason : null}
                 description={
                   // — THE COUNTS ARE PART OF WHAT A KNOCKOUT IS, so the row says so first. It read "No
@@ -2500,7 +2500,7 @@ function ReviewDialog({
           {/* The SERVER's figure when it has one, the level's coarse hint otherwise. Same row, and the
               composer's own footer bar is unchanged: that one has to be instant while the form moves,
               and it is computed from the same table (effortModelParity.test.ts pins it). Spelled as a
-              reader says it — "1.5 to 2.5 hours" — through the one door every quote on this screen
+              reader says it — "about an hour" — through the one door every quote on this screen
               passes. */}
           {urgentTurnaround
             ? <Row label="Turnaround">{urgentTurnaround}</Row>

@@ -1727,15 +1727,15 @@ test("the plan door names the product it QUOTED — one resolution, not two", as
     assert.equal(res.status, 200, JSON.stringify(res.json));
     assert.equal(res.json.name, "Knockout search", "the recipe's BASE level names the plan");
     assert.equal(res.json.stageLabel, "Knockout search", "no longer the placeholder 'saved search'");
-    // The turnaround must come off the same level as the name. A knockout quotes 5–10 min; a clearance
-    // quotes 1.5–2.5 hours, which is what the old `|| "clearance"` fallback would have quoted here. The two
+    // The turnaround must come off the same level as the name. A knockout quotes about 20 minutes; a clearance
+    // quotes about an hour, which is what the old `|| "clearance"` fallback would have quoted here. The two
     // are unmistakable for each other, which is the property this arm needs — it is checking that ONE
     // resolution produced both the name and the figure, not that the figure has any particular value.
     // ( ruled the knockout quote down from ~45 min against 4–6 min delivered.)
-    assert.equal(res.json.turnaround, "5–10 min");
+    assert.equal(res.json.turnaround, "about 20 minutes");
     // And the effort quote — the other half that used to disagree — describes that same knockout.
     assert.ok(res.json.effort, "a resolved plan quotes effort");
-    assert.equal(res.json.effort.turnaround, "5–10 min", "the quote and the name describe one product");
+    assert.equal(res.json.effort.turnaround, "about 20 minutes", "the quote and the name describe one product");
   } finally {
     if (prev === undefined) delete process.env.CLEAROTRON_RECIPES_DIR; else process.env.CLEAROTRON_RECIPES_DIR = prev;
   }

@@ -22,7 +22,7 @@ finding. What you do with it is your call.
 
 The four searches are declared in `driver/products.mjs`, and that declaration is what the rest of the
 system reads: a knockout screens up to eight names and skips case law, and only the full country
-search turns case law on. A knockout takes 5 to 10 minutes; the other three take 1.5 to 2.5 hours.
+search turns case law on. A clearance takes about an hour. A Knockout search takes about 20 minutes.
 
 Under any of them the system resolves the matter (mark, scope, deadline), investigates the trademark
 registers and the live marketplace in the variations a searcher would try, reasons the risk in the
