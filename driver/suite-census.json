@@ -10132,7 +10132,7 @@
         },
         "an-urgent-order-runs-at-the-speed-this-installation-can.test.mjs": {
           "tests": 9,
-          "asserts": 37,
+          "asserts": 38,
           "skips": 0,
           "todos": 0
         },
