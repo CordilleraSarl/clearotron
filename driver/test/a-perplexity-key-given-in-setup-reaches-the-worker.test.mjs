@@ -8,7 +8,8 @@
 // of the file the units read; and where the operator set the key in the unit itself, setup leaves it and says so.
 //
 // Each case reads the worker's key as its units will load it after a restart: the shipped worker unit, with its files
-// applied over its own `Environment=` lines, as systemd applies them. Every value here is a placeholder.
+// applied over its own `Environment=` lines, as systemd applies them. A key the operator set in a drop-in, where
+// `systemctl --user edit` puts it, is the operator's as much as one in the unit. Every value here is a placeholder.
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
@@ -16,7 +17,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { carryResearchKey, KEY_KEPT_ELSEWHERE } from "../../bin/onboard.mjs";
+import { carryResearchKey, KEY_KEPT_ELSEWHERE, unitDropIns } from "../../bin/onboard.mjs";
 import { unitEnvironment } from "../unit-environment.mjs";
 import { parseEnvFile } from "../../shared/env-file-merge.mjs";
 
@@ -30,7 +31,7 @@ const TEMP = [];
 after(() => { for (const d of TEMP) rmSync(d, { recursive: true, force: true }); });
 
 /** A temporary install with the shipped units, each reading `%h/.env`, and setup's own file already written. */
-function install(unitsFile, { operatorKey = null } = {}) {
+function install(unitsFile, { operatorKey = null, dropInText = null } = {}) {
   const home = mkdtempSync(join(tmpdir(), "research-key-"));
   TEMP.push(home);
   const unitDir = join(home, ".config", "systemd", "user");
@@ -40,11 +41,13 @@ function install(unitsFile, { operatorKey = null } = {}) {
     const p = join(unitDir, WORKER);
     writeFileSync(p, readFileSync(p, "utf8").replace(/^EnvironmentFile=.*$/m, (l) => `${l}\nEnvironment=PERPLEXITY_API_KEY=${operatorKey}`));
   }
+  const dropIn = join(unitDir, `${WORKER}.d`, "override.conf");
+  if (dropInText !== null) { mkdirSync(dirname(dropIn), { recursive: true }); writeFileSync(dropIn, dropInText); }
   if (unitsFile !== null) writeFileSync(join(home, ".env"), unitsFile, { mode: 0o600 });
   const cliFile = join(home, ".config", "clearotron", ".env");
   mkdirSync(dirname(cliFile), { recursive: true });
   writeFileSync(cliFile, `CLEAROTRON_WEB_RESEARCH=perplexity\nPERPLEXITY_API_KEY=${NEW}\n`, { mode: 0o600 });
-  return { home, cliFile, unitsPath: join(home, ".env"), unitPath: join(unitDir, WORKER) };
+  return { home, cliFile, unitsPath: join(home, ".env"), unitPath: join(unitDir, WORKER), dropIn };
 }
 
 /** The worker's key after a restart: its unit, with the files it reads applied over its own lines. */
@@ -115,6 +118,53 @@ test("nothing is written when no key was given, the worker already has it, or no
   const hand = mkdtempSync(join(tmpdir(), "research-key-hand-"));
   TEMP.push(hand);
   assert.deepEqual(carryResearchKey(NEW, { home: hand }), { files: [], units: join(hand, ".config", "systemd", "user", WORKER), differs: false });
+});
+
+test("a key the operator set in a drop-in, as `systemctl --user edit` writes one, is not overridden", () => {
+  const before = "CLEAROTRON_AI=anthropic-agent\nCLEAROTRON_WEB_RESEARCH=perplexity\n";
+  const i = install(before, { dropInText: `[Service]\nEnvironment = PERPLEXITY_API_KEY=${OPERATOR}\n` });
+  const r = carryResearchKey(NEW, { home: i.home, written: i.cliFile });
+  assert.deepEqual(r.files, [], "setup added a line to the units' file, which systemd applies over the drop-in's key");
+  assert.equal(r.differs, true, "the change was reported ready while the worker keeps the drop-in's key");
+  assert.equal(r.where, i.dropIn, "setup did not name the drop-in that holds the key");
+  assert.equal(readFileSync(i.unitsPath, "utf8"), before);
+});
+
+test("a drop-in that names a settings file of its own leaves the worker's key unknown, so nothing is written", () => {
+  const i = install("CLEAROTRON_WEB_RESEARCH=perplexity\n", { dropInText: "[Service]\nEnvironmentFile=-/srv/example/worker.env\n" });
+  const r = carryResearchKey(NEW, { home: i.home, written: i.cliFile });
+  assert.deepEqual(r.files, []);
+  assert.equal(r.differs, true);
+  assert.equal(r.where, i.dropIn);
+  assert.equal(readFileSync(i.unitsPath, "utf8"), "CLEAROTRON_WEB_RESEARCH=perplexity\n");
+});
+
+test("a drop-in that does not touch the key leaves the carry as it was", () => {
+  const i = install(`PERPLEXITY_API_KEY=${OLD}\n`, { dropInText: "[Service]\nRestart=always\nEnvironment=CLEAROTRON_EXAMPLE=1\n" });
+  const r = carryResearchKey(NEW, { home: i.home, written: i.cliFile });
+  assert.deepEqual(r.files, [{ file: i.unitsPath, ok: true }]);
+  assert.equal(r.differs, false);
+  assert.equal(workerKey(i), NEW);
+});
+
+test("a unit's drop-ins come in systemd's order: by file name across its own, prefix and type folders, nearer first", () => {
+  const root = mkdtempSync(join(tmpdir(), "drop-ins-"));
+  const far = mkdtempSync(join(tmpdir(), "drop-ins-far-"));
+  TEMP.push(root, far);
+  const put = (base, dir, name) => { mkdirSync(join(base, dir), { recursive: true }); writeFileSync(join(base, dir, name), "[Service]\n"); };
+  put(root, `${WORKER}.d`, "20-own.conf");
+  put(root, "clearotron-.service.d", "10-prefix.conf");
+  put(root, "service.d", "30-every.conf");
+  put(root, "service.d", "20-own.conf");
+  put(root, `${WORKER}.d`, "notes.txt");
+  put(far, `${WORKER}.d`, "10-prefix.conf");
+  put(far, `${WORKER}.d`, "05-machine.conf");
+  assert.deepEqual(unitDropIns(WORKER, [root, far]), [
+    join(far, `${WORKER}.d`, "05-machine.conf"),
+    join(root, "clearotron-.service.d", "10-prefix.conf"),
+    join(root, `${WORKER}.d`, "20-own.conf"),
+    join(root, "service.d", "30-every.conf"),
+  ]);
 });
 
 test("a file setup cannot write is named, and the change is not reported ready", () => {

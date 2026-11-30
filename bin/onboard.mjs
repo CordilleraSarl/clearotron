@@ -230,25 +230,34 @@ export function carryResearchChoice(service, { home = homedir(), written = ENV_P
  *
  * - A key line in a file the units read takes the new key, in place; nothing else in the file changes.
  * - With no line anywhere, the one file the units read gains the line.
- * - A key the units set themselves, in the unit's `Environment=`, is the operator's: it is not overwritten, and no line
- *   is added that would override it.
+ * - A key the units set themselves, in the unit's `Environment=` or in one of its drop-ins (where `systemctl --user edit`
+ *   puts the operator's own lines), is the operator's: it is not overwritten, and no line is added that would override it.
+ * - A drop-in that names a settings file of its own, or cannot be read, leaves what the units read unknown: nothing is
+ *   written, and the change is not reported ready.
  *
  * Then the units' key is read again as the worker will read it. Returns `{ files, units, differs }`: each file changed
  * or refused (`{ file, ok, code? }`), the unit file, and whether the worker's key still differs from the one given.
  * No value is ever returned or printed. `home` is named so a test drives a temporary install. IMPURE (reads, writes).
  */
 export function carryResearchKey(key, { home = homedir(), written = ENV_PATH, unit = "clearotron-worker.service",
-  read = (f) => readFileSync(f, "utf8"), write = writeSecretFile } = {}) {
+  read = (f) => readFileSync(f, "utf8"), write = writeSecretFile,
+  dropInRoots = [join(home, ".config", "systemd", "user"), "/etc/systemd/user"] } = {}) {
   const NAME = "PERPLEXITY_API_KEY";
   const to = String(key ?? "").trim();
   const unitFile = join(home, ".config", "systemd", "user", unit);
-  const unitText = readIfPresent(unitFile);
-  if (!to || unitText == null) return { files: [], units: unitFile, differs: false };
+  const own = readIfPresent(unitFile);
+  if (!to || own == null) return { files: [], units: unitFile, differs: false };
   const readOr = (f) => { try { return read(f); } catch { return null; } };
+  // systemd reads `Environment = x` as `Environment=x`; the reader below takes the second form only.
+  const plain = (t) => String(t).replace(/^[ \t]*(Environment(?:File)?)[ \t]*=[ \t]*/gm, "$1=");
+  const dropIns = unitDropIns(unit, dropInRoots).map((f) => ({ f, text: readOr(f) }));
+  const unknown = dropIns.find((d) => d.text == null || /^EnvironmentFile=/m.test(plain(d.text)));
+  if (unknown) return { files: [], units: unitFile, differs: true, where: unknown.f };
+  const unitText = [own, ...dropIns.map((d) => d.text)].map(plain).join("\n");
   const keyOf = (texts) => unitEnvironment({ units: [{ name: unit, text: unitText }], home,
     readEnvFile: (f) => (texts.has(f) ? texts.get(f) : readOr(f)) });
   const files = environmentFilesOf(unitText, home);
-  if (files == null) return { files: [], units: unitFile, differs: true };   // what the units read cannot be named
+  if (files == null) return { files: [], units: unitFile, differs: true, where: unitFile };   // what the units read cannot be named
   const inline = unitEnvironment({ units: [{ name: unit, text: unitText }], home, readEnvFile: () => "" }).env[NAME];
   const changed = new Map();
   const out = [];
@@ -273,8 +282,34 @@ export function carryResearchKey(key, { home = homedir(), written = ENV_PATH, un
   }
   const after = keyOf(changed);
   const differs = !after.known || String(after.env[NAME] ?? "").trim() !== to;
-  // The file to name when they differ: one setup could not write, else the unit, which holds the operator's own key.
-  return { files: out, units: unitFile, differs, where: out.find((r) => !r.ok)?.file ?? unitFile };
+  // The file to name when they differ: one setup could not write, else the drop-in or the unit holding the operator's key.
+  const setsKey = (t) => unitEnvironment({ units: [{ name: unit, text: plain(t) }], home, readEnvFile: () => "" }).env[NAME] != null;
+  const keyHome = [...dropIns].reverse().find((d) => setsKey(d.text))?.f ?? unitFile;
+  return { files: out, units: unitFile, differs, where: out.find((r) => !r.ok)?.file ?? keyHome };
+}
+
+/**
+ * The `.conf` drop-ins systemd applies to a user unit, in the order it applies them: by file name, across the unit's own
+ * folder, its name-prefix folders (`clearotron-.service.d`) and its type's (`service.d`), in each of `roots`. A name
+ * found earlier, in the reader's own folder or the more specific one, takes the place of the same name further out.
+ * Missing folders are skipped. IMPURE (lists folders).
+ */
+export function unitDropIns(unit, roots) {
+  const dot = unit.lastIndexOf(".");
+  const stem = unit.slice(0, dot);
+  const type = unit.slice(dot + 1);
+  const dirs = [`${unit}.d`];
+  for (let i = stem.indexOf("-"); i > 0; i = stem.indexOf("-", i + 1)) dirs.splice(1, 0, `${stem.slice(0, i + 1)}.${type}.d`);
+  dirs.push(`${type}.d`);
+  const byName = new Map();
+  for (const root of roots) {
+    for (const d of dirs) {
+      let names;
+      try { names = readdirSync(join(root, d)); } catch { continue; }
+      for (const n of names) if (n.endsWith(".conf") && !byName.has(n)) byName.set(n, join(root, d, n));
+    }
+  }
+  return [...byName.keys()].sort().map((n) => byName.get(n));
 }
 
 /**
