@@ -3501,6 +3501,12 @@
           "skips": 0,
           "todos": 0
         },
+        "an-archived-run-keeps-its-record-log-compressed-and-whole.test.mjs": {
+          "tests": 5,
+          "asserts": 30,
+          "skips": 0,
+          "todos": 0
+        },
         "an-archived-run-says-whether-it-was-delivered.test.mjs": {
           "tests": 8,
           "asserts": 44,
