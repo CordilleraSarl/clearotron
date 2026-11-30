@@ -3237,6 +3237,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-units-drop-in-is-part-of-the-unit.test.mjs": {
+          "tests": 6,
+          "asserts": 29,
+          "skips": 0,
+          "todos": 0
+        },
         "a-verb-is-a-module-until-it-is-the-command.test.mjs": {
           "tests": 3,
           "asserts": 8,
