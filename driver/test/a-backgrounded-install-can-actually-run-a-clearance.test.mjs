@@ -249,7 +249,7 @@ test("start.mjs wires both halves — composition and guard — at the --backgro
   // would pass on exactly the box that fails, because the supervisor always has what the units lack. And
   // against the file the add-only merge leaves, which the write below then uses: a guard over
   // `{ ...file, ...union }` let this command's value win where the file keeps its own line.
-  assert.match(src, /const unitsFile = unitsFileAfterStart\(homeText, union, \{ config: process\.env, tables: RUN_TABLES \}\)/,
+  assert.match(src, /const unitsFile = unitsFileAfterStart\(homeText, union, \{ config: process\.env, tables: RUN_TABLES, held \}\)/,
     "the guard and the write no longer share one reading of the file");
   assert.match(src, /const willRead = \{ \.\.\.unitsFile\.reads \}/,
     "the guard reads something other than the composed unit environment");

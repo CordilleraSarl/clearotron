@@ -40,6 +40,25 @@ import { parseEnvFile } from "../shared/env-file-merge.mjs";   // the leaf the u
 /** systemd's own name for "load this file, and do not fail if it is missing". */
 const OPTIONAL = "-";
 
+/** systemd reads `Environment = x` as `Environment=x`; the matchers below take the second form. */
+const plain = (text) => String(text ?? "").replace(/^[ \t]*(Environment(?:File)?)[ \t]*=[ \t]*/gm, "$1=");
+
+/**
+ * A unit's lines as systemd applies them: the unit file's, then each drop-in's, in the order given (unit-drop-ins.mjs
+ * lists them). A drop-in whose text could not be read is a hole in `missing`, never an empty file, and so is a line that
+ * empties a list (`Environment=` or `EnvironmentFile=` with nothing after it), which this reader does not model.
+ */
+function linesOf(unitText, dropIns, missing) {
+  const texts = [unitText];
+  for (const d of dropIns ?? []) {
+    if (typeof d?.text === "string") texts.push(d.text);
+    else missing.push(`${d?.path} (a drop-in that could not be read)`);
+  }
+  const lines = texts.flatMap((t) => plain(t).split("\n").map((l) => l.trim()));
+  for (const l of lines) if (/^Environment(?:File)?=$/.test(l)) missing.push(`${l} (a line that empties the list, not read here)`);
+  return lines;
+}
+
 /**
  * Expand the systemd specifiers we actually understand, and REFUSE the ones we do not.
  *
@@ -82,15 +101,15 @@ function expandSpecifiers(raw, home) {
  *
  * @param {string} unitText            the unit file's contents
  * @param {(path: string) => string|null} readEnvFile  returns the file's text, or null if unreadable
+ * @param {{path: string, text: string|null}[]} dropIns  the unit's drop-ins, applied after it in this order
  * @returns {{env: Object, missing: string[]}}  `missing` names REQUIRED files that could not be read, and
  *   assignments whose value carries a specifier that could not be expanded
  */
-function applyUnit(unitText, readEnvFile, home) {
+function applyUnit(unitText, readEnvFile, home, dropIns = []) {
   const env = {};
   const fromFiles = {};
   const missing = [];
-  for (const raw of String(unitText ?? "").split("\n")) {
-    const line = raw.trim();
+  for (const line of linesOf(unitText, dropIns, missing)) {
     // `Environment=` may carry several assignments on one line; systemd splits on whitespace.
     //
     // ITS VALUES ARE EXPANDED TOO, by the same rule as a file path. Every shipped unit writes
@@ -140,14 +159,18 @@ function applyUnit(unitText, readEnvFile, home) {
 }
 
 /**
- * The files a unit's `EnvironmentFile=` lines name, resolved as `applyUnit` resolves them (`%h` is `home`, and a
- * leading `-` only marks the file optional), in the order listed. Null when a path cannot be resolved: then what
- * the unit reads is not known, and naming one of its files would be a guess. PURE.
+ * The files a unit's `EnvironmentFile=` lines name, its drop-ins' included, resolved as `applyUnit` resolves them
+ * (`%h` is `home`, and a leading `-` only marks the file optional), in the order listed. Null when a path cannot be
+ * resolved, or a drop-in could not be read or empties a list: then what the unit reads is not known, and naming one of
+ * its files would be a guess. PURE.
  */
-export function environmentFilesOf(unitText, home) {
+export function environmentFilesOf(unitText, home, dropIns = []) {
   const out = [];
-  for (const raw of String(unitText ?? "").split("\n")) {
-    const file = /^EnvironmentFile=(.*)$/.exec(raw.trim());
+  const holes = [];
+  const lines = linesOf(unitText, dropIns, holes);
+  if (holes.length) return null;
+  for (const raw of lines) {
+    const file = /^EnvironmentFile=(.*)$/.exec(raw);
     if (!file) continue;
     let spec = file[1].trim();
     if (spec.startsWith(OPTIONAL)) spec = spec.slice(1);
@@ -162,7 +185,8 @@ export function environmentFilesOf(unitText, home) {
  * The environment the units actually run with.
  *
  * @param {object} a
- * @param {{name: string, text: string|null}[]} a.units  the unit files, in the order they are applied
+ * @param {{name: string, text: string|null, dropIns?: {path: string, text: string|null}[]}[]} a.units  the unit
+ *   files, in the order they are applied, each with its drop-ins (unit-drop-ins.mjs `readDropIns`)
  * @param {(path: string) => string|null} a.readEnvFile  reads an EnvironmentFile, null when unreadable
  * @returns {{known: boolean, env: Object, read: string[], why: string|null}}
  *   `known` is false when NOTHING could be read — the caller must then say "could not determine".
@@ -179,7 +203,7 @@ export function unitEnvironment({ units = [], readEnvFile = () => null, home = n
   const read = [];
   const holes = [];
   for (const u of present) {
-    const { env: one, missing } = applyUnit(u.text, readEnvFile, home);
+    const { env: one, missing } = applyUnit(u.text, readEnvFile, home, u.dropIns);
     Object.assign(env, one);
     read.push(u.name);
     holes.push(...missing);
@@ -192,6 +216,21 @@ export function unitEnvironment({ units = [], readEnvFile = () => null, home = n
       why: `the units require environment file(s) or values this command could not read: ${[...new Set(holes)].join(", ")}` };
   }
   return { known: true, env, read, why: null };
+}
+
+/**
+ * The settings a unit's drop-ins give it by `Environment=`, each with the drop-in that sets it last:
+ * `{ NAME: { value, where } }`. These are the operator's own, since no Clearotron command writes a drop-in. A drop-in
+ * that could not be read gives nothing here; `unitEnvironment` counts it as a hole. PURE.
+ */
+export function dropInSettings(dropIns, home) {
+  const out = {};
+  for (const d of dropIns ?? []) {
+    if (typeof d?.text !== "string") continue;
+    const { env } = applyUnit(d.text, () => "", home);
+    for (const [name, value] of Object.entries(env)) out[name] = { value, where: d.path };
+  }
+  return out;
 }
 
 /**
