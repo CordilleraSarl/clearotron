@@ -19,7 +19,7 @@ import { chunkScope, knockoutCorrectionFile, sameFinding, validateKnockoutCorrec
 import { longSentencesInScope } from "./knockout-plain-language.mjs";   // the long sentences a correction of its names may rewrite
 import { lengthRepairSay } from "./plain-register.mjs";   // the lint's own repair line
 
-// PENDING DESIGN'S YES (1491, c.7256039311): the block's header and its instruction. The line after each sentence is the lint's own.
+// The block's header and its instruction are design's words (approved 2026-11-29). The line after each sentence is the lint's own.
 const LONG_SENTENCES_HEAD = "THE VISIBLE SENTENCES OVER THE LIMIT in these names, as rated. Shorten each in the same hand-back, in the field it sits in, keeping its evidence, qualification, reason and band:";
 const firstWords = (s, n = 12) => { const w = String(s).split(/\s+/).filter(Boolean); return w.slice(0, n).join(" ") + (w.length > n ? " …" : ""); };
 import { FROZEN_METHOD_FILE, methodDictation, inputsShape } from "./framework-method.mjs";

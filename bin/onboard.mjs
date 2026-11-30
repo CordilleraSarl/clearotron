@@ -1283,12 +1283,13 @@ export function leaveDemoAdvice(engSpec, { platform = process.platform, command 
   if (platform === "win32") {
     return [first, "If Clearotron is already running, close its window and start it again: it reads the settings setup writes when it starts."];
   }
-  // BACKGROUND SERVICES ARE THE EXCEPTION to "restart them": they read `~/.env`, which setup does not write,
-  // and `start --background` only adds lines to it (see programDisagreement below, which says the same).
+  // BACKGROUND SERVICES ARE THE EXCEPTION to "restart them": they read `~/.env`, where setup changes only the web-research
+  // line it already holds (carryResearchChoice), and `start --background` only adds lines to it (see programDisagreement
+  // below, which says the same).
   return [
     first,
     `${RESTART_AFTER_SETUP} Background services `
-      + `read \`~/.env\` instead, which setup does not write, and \`${startCommand} --background\` adds to it only the `
+      + `read \`~/.env\` instead, and \`${startCommand} --background\` adds to it only the `
       + "lines it lacks, so change there any setting it already has.",
   ];
 }
