@@ -578,3 +578,44 @@ test("the review and the correction each name the frozen framework and state the
     "Apply the frozen risk framework supplied for this run. If it or another required instruction is missing or unreadable, report the missing input; do not search other folders for a replacement.");
 });
 
+
+// ── THE FLAGGED FIELDS RIDE THE CORRECTION ALREADY OWED (design, 2026-11-29: 1491 row 3) ─────────────────────────────────────
+//
+// A group the review sends to correction is handed its names' visible sentences over the limit, as rated, with the lint's own
+// repair line: its own fields, the findings its defects name, and its block of the group summary. A name no defect concerns,
+// a finding no defect names and a group with no defect are handed nothing, so no turn is added for them.
+const LONG = "This sentence runs well past the limit because it keeps adding clause after clause about the filing, the goods, the owner and the market until no reader can hold it.";
+test("a correction is handed its names' long sentences with the lint's repair line, and nothing outside its scope", async () => {
+  const { longSentencesInScope } = await import("../knockout-plain-language.mjs");
+  const { lengthRepairSay } = await import("../plain-register.mjs");
+  const chunk = rated();
+  chunk.marks[0].basis = LONG;                                 // the defect's name: its own field
+  chunk.marks[0].findings[1].net = LONG;                        // the finding the defect names
+  chunk.marks[0].findings[0].net = LONG;                        // a finding no defect names: left out
+  chunk.marks[1].basis = LONG;                                  // a name no defect concerns: left out
+  chunk.chunkSummary = `An opening line.\n\n## ${NAME}\n${LONG}\n\n## ${SIBLING}\n${LONG}`;
+  const w = work([{ kind: "band", mark: NAME, finding: 2, problem: "The second conflict is rated too low.", rests_on: ["/mark/em/x"] }]);
+  const scope = chunkScope(w, 0, chunk);
+  const got = longSentencesInScope(chunk, scope).map((l) => [l.mark, l.field, l.ordinal]);
+  assert.deepEqual(got.sort(), [[NAME, "basis", null], [NAME, "conflict", 2], [NAME, "summary", null]].sort());
+  // The dispatch carries them, each with the lint's own line, after the defects.
+  const dir = mkdtempSync(join(tmpdir(), "ko-long-"));
+  const chunkFile = join(dir, "knockout-assess-0.json");
+  writeFileSync(chunkFile, JSON.stringify(chunk));
+  const K = { runDir: dir, assessChunk: () => chunkFile, plan: join(dir, "plan.json"), research: (k) => join(dir, "research", `${k}.md`), registerRecords: join(dir, "absent"), inboundRequest: join(dir, "absent"), confirmationBrief: join(dir, "absent") };
+  const msg = KO_STAGES["knockout-correct"].message({ K, chunkNo: 0, work: w, chunkMarks: [{ name: NAME }, { name: SIBLING }] });
+  assert.ok(msg.indexOf("THE VISIBLE SENTENCES OVER THE LIMIT") > msg.indexOf("THE DEFECTS."), "the block is not after the defects");
+  assert.equal(msg.split("\n").filter((l) => l.includes(lengthRepairSay(LONG.split(/\s+/).length))).length, 3, "each long sentence in scope, with the lint's own line");
+  assert.match(msg, new RegExp(`- "${NAME}", conflict, finding 2: "This sentence runs`));
+  assert.doesNotMatch(msg, new RegExp(`- "${SIBLING}"`), "a name no defect concerns was handed a sentence to rewrite");
+  // With no long sentence in scope, no block at all.
+  const clean = mkdtempSync(join(tmpdir(), "ko-short-"));
+  writeFileSync(join(clean, "knockout-assess-0.json"), JSON.stringify(rated()));
+  const plain = KO_STAGES["knockout-correct"].message({ K: { ...K, runDir: clean, assessChunk: () => join(clean, "knockout-assess-0.json") }, chunkNo: 0, work: w, chunkMarks: [{ name: NAME }, { name: SIBLING }] });
+  assert.doesNotMatch(plain, /THE VISIBLE SENTENCES OVER THE LIMIT/);
+});
+
+test("the lint's repair line is one sentence, read by the lint and by the correction alike", async () => {
+  const { lengthRepairSay, SENTENCE_WORD_LIMIT } = await import("../plain-register.mjs");
+  assert.equal(lengthRepairSay(31), `31 words in one sentence, and a visible line takes ${SENTENCE_WORD_LIMIT}. Split it — one idea per sentence, the conclusion first. Do not shorten it by dropping the reason.`);
+});

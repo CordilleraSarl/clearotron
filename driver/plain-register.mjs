@@ -49,6 +49,10 @@ export const PLAIN_FORMS = Object.freeze([
 /** The longest visible sentence a reader should meet. The issue's number, not a derived one. */
 export const SENTENCE_WORD_LIMIT = 25;
 
+/** What a sentence over the limit is told: the lint's repair line, read by every step asked to fix one. PURE. */
+export const lengthRepairSay = (n) => `${n} words in one sentence, and a visible line takes ${SENTENCE_WORD_LIMIT}. Split it — one idea per sentence, `
+  + "the conclusion first. Do not shorten it by dropping the reason.";
+
 /**
  * How a term in `PLAIN_FORMS` is looked for in prose — ONE definition, because two of them drift.
  *
@@ -116,8 +120,7 @@ export function plainRegisterFlags(text, about = {}) {
       flags.push({
         kind: "length",
         words: n,
-        say: `${n} words in one sentence, and a visible line takes ${SENTENCE_WORD_LIMIT}. Split it — one idea per sentence, `
-          + "the conclusion first. Do not shorten it by dropping the reason.",
+        say: lengthRepairSay(n),
       });
     }
   }
