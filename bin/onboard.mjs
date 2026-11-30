@@ -2110,7 +2110,7 @@ async function readCheckContext() {
     if (!serviceKnown) info("the units' environment could not be read, so whether the services hold PERPLEXITY_API_KEY is not judged here — a failure to look, not a finding");
     else if (!px && researchChoice?.v.toLowerCase() === "own") info("PERPLEXITY_API_KEY is not set — not needed while web research is the AI's own search");
     else if (px) ok(`PERPLEXITY_API_KEY present (${px.from}) — presence only; add --probe-providers to prove it answers`);
-    else info("PERPLEXITY_API_KEY is not set — a search stops before it starts, and names the missing key");
+    else info(`PERPLEXITY_API_KEY is not set — ${RESEARCH_PROVIDERS.perplexity.absentMeans}`);
   };
   return { fileEnv, settingsPath, settingsUnread, unjudged, unitDir, startPaths, hosted, unitEnv, effective, serviceEnvLabel, serviceEnvFile, serviceKnown,
     serviceFileEnv, effectiveForService, servicesRead, engineEnvOf, engSel, engineId, engSpec, serviceValue,

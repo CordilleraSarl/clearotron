@@ -1006,7 +1006,9 @@ export const RESEARCH_PROVIDERS = {
     // and where a key comes from. Stated beside the credential like `label`, so setup and doctor can
     // DERIVE their prompts from this table instead of keeping a second hand list — the second list is
     // how SERPAPI_API_KEY went unprompted while the code said "required for live grid cells".
-    absentMeans: "the three clearance searches refuse before spending anything; a Knockout still runs and discloses the open-web half it skipped",
+    // Every search is refused without its web research, a Knockout's included (design, 2026-11-29), so this is doctor's
+    // own shipped line for a missing key, and doctor reads it from here: setup and doctor say the one thing.
+    absentMeans: "a search stops before it starts, and names the missing key",
     obtain: "https://www.perplexity.ai/settings/api — self-serve, the key is shown once",
     async research(task, { preset = "pro-search" } = {}) {
       if (!process.env.PERPLEXITY_API_KEY) return { ok: false, cause: "PERPLEXITY_API_KEY absent from driver env" };

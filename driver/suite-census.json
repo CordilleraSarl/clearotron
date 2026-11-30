@@ -7425,6 +7425,12 @@
           "skips": 0,
           "todos": 0
         },
+        "setup-says-what-a-missing-perplexity-key-stops.test.mjs": {
+          "tests": 2,
+          "asserts": 3,
+          "skips": 0,
+          "todos": 0
+        },
         "setup-says-where-and-when-to-sign-in.test.mjs": {
           "tests": 4,
           "asserts": 20,
