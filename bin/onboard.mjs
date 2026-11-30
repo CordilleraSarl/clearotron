@@ -223,7 +223,7 @@ export function carryResearchChoice(service, { home = homedir(), written = ENV_P
 }
 
 /**
- * Setup's web-research step, a confirmation, in the owner's words (his item 1385). The AI chosen in setup is the only
+ * Setup's web-research step, a confirmation, in the owner's words (approved 2026-11-30). The AI chosen in setup is the only
  * one named. On a route where it has its own web search, that search is the default and one question offers Perplexity,
  * default no; on a cloud route without one, Perplexity is the service, the route is named, and the same question asks
  * whether to add its key now, default yes. Each setting is read from this run's answers first, then from what is saved

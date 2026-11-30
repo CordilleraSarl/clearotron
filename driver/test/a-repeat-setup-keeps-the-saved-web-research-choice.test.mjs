@@ -5,7 +5,7 @@
 // SAVED CHOICE, AND A CHANGE REACHES THE WORKER (bin/onboard.mjs `webResearchStep`, `researchKeyStep`, `workerSettings`,
 // `carryResearchChoice`, and doctor's reading of the choice).
 //
-// The step, in the owner's words (his item 1385): the AI chosen in setup is the only one named. Where it has its own web
+// The step, in the owner's words (approved 2026-11-30): the AI chosen in setup is the only one named. Where it has its own web
 // search, that is the default and one question adds Perplexity, default no; on a cloud route without one, the route is
 // named, Perplexity is the service, and the same question adds its key now, default yes. No estimate is shown.
 //

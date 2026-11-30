@@ -19,9 +19,9 @@ export const PERPLEXITY_KEY = "PERPLEXITY_API_KEY";
 export const WEB_RESEARCH_ADMIN_SENTENCE = "Choose a web research service in Clearotron setup before starting a clearance.";
 export const WEB_RESEARCH_SUBMITTER_SENTENCE = "This installation needs a web research service before the clearance can start. Contact your administrator.";
 
-// ── THE OWNER'S WORDS FOR SETUP'S WEB-RESEARCH STEP (his item 1385, 2026-11-30, as overwatch tightened them on his
-// word), character for character. `ai` is the AI configured in setup, Claude or Codex, and the only one named; `route`
-// is the cloud route its own web search is not available through. ──
+// ── THE OWNER'S WORDS FOR SETUP'S WEB-RESEARCH STEP (approved 2026-11-30), character for character. `ai` is the AI
+// configured in setup, Claude or Codex, and the only one named; `route` is the cloud route its own web search is not
+// available through. ──
 /** A route whose AI has its own web search: the two lines, then the question, whose default is no. */
 export const SETUP_RESEARCH_OWN = (ai) => [
   `Clearotron does common law web research. You have configured ${ai}, so by default it uses ${ai}'s own web search.`,
@@ -36,8 +36,8 @@ export const SETUP_RESEARCH_QUESTION = "Add Perplexity deep research now?";
 export const SETUP_RESEARCH_ROUTES = Object.freeze({ bedrock: "Amazon Bedrock", vertex: "Google Vertex", foundry: "Microsoft Foundry", gateway: "a gateway" });
 /** Design's words, for a route with no web search of its own that is not one of those clouds. */
 export const SETUP_NO_NATIVE_SEARCH = "Your AI program cannot search the web with this connection. To use web research here, choose Perplexity and enter its API key.";
-// The pre-start refusals for a chosen service that cannot run: his item 1385 (2026-11-30), as shown to him, "no-key" as
-// design edited it.
+// The pre-start refusals for a chosen service that cannot run: the owner's, approved 2026-11-30 as shown to him, with
+// "no-key" as design edited it.
 /** What is missing, by the order check's cause, in the frame "This install cannot run a search yet: <phrase>." */
 export const RESEARCH_PROBLEM_WORDS = Object.freeze({
   "no-key": "the Perplexity API key is missing",
