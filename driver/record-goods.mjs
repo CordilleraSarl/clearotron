@@ -24,6 +24,7 @@ import { parseVariantManifestModel } from "./variant-manifest-model.mjs";
 import { canonicalJurisdictionCode } from "./jurisdiction-codes.mjs";
 import { savedStatusPages, savedPageStatement, usSerialOf } from "./saved-register-pages.mjs";
 import { paths, readJson } from "./run-record.mjs";
+import { readRecordLogText, recordLogForms } from "../providers/_shared/record-log-file.mjs";   // the record log, plain or archived as .gz
 
 /**
  * The registers whose language is English (ruled 2026-10-12): there, a goods statement with no language tag
@@ -262,9 +263,10 @@ export function bandGoodsIndex(runDir) {
     if (goods.length) index.set(key, goods);
   };
   const ledger = paths(runDir).registerRecordBodies;
-  if (existsSync(ledger)) {
+  const forms = recordLogForms(ledger);
+  if (forms.plain || forms.gz) {
     let text = "";
-    try { text = readFileSync(ledger, "utf8"); } catch { text = ""; }
+    try { text = readRecordLogText(ledger); } catch { text = ""; }
     for (const line of text.split("\n")) {
       if (!line.trim()) continue;
       let row; try { row = JSON.parse(line); } catch { continue; }

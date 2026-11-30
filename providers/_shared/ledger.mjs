@@ -29,11 +29,12 @@
 //
 // Telemetry is fully isolated in try/catch: a ledger failure must NEVER affect a search.
 
-import { appendFileSync, mkdirSync, statSync, openSync, readSync, closeSync, readFileSync, writeFileSync, renameSync, rmdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, statSync, readFileSync, writeFileSync, renameSync, rmdirSync } from "node:fs";
 import { dirname, basename } from "node:path";
 import { createHash } from "node:crypto";
 import { ledgerPath, RUN_RECORD_LOG_FILE } from "./ledger-path.mjs";
 import { normalizeRecordUri } from "./record-uri.mjs";
+import { statRecordLog, openRecordLog, unpackRecordLog, recordLogForms } from "./record-log-file.mjs";   // the log, plain or archived as .gz
 
 export const CALL_LOG_PATH = ledgerPath("call");
 // Spec A1 (citation fidelity): every fetched record's BODY is persisted alongside the call ledger, so the
@@ -160,20 +161,20 @@ function indexRow(ix, line, start = null, len = null) {
 /** Index every whole line appended since this process last looked; a file that shrank is re-read. */
 function indexOf(dest) {
   let size = 0, ino = null;
-  try { const st = statSync(dest); size = st.size; ino = st.ino; } catch { size = 0; }
+  try { const st = statRecordLog(dest); size = st.size; ino = st.ino; } catch { size = 0; }
   let ix = RUN_INDEXES.get(dest);
   // A replacement elsewhere renames a NEW file over this one: same path, different inode, and an offset
   // into the old file means nothing in the new one. Re-read from the start.
   if (!ix || size < ix.offset || ix.ino !== ino) { ix = { offset: 0, ino, byTarget: new Map(), byGuid: new Map(), withBody: new Map() }; RUN_INDEXES.set(dest, ix); }
   if (size <= ix.offset) return ix;
-  const fd = openSync(dest, "r");
+  const log = openRecordLog(dest);
   try {
     const CHUNK = 8 * 1024 * 1024;
     let carry = Buffer.alloc(0);
     let pos = ix.offset;
     while (pos < size) {
       const buf = Buffer.alloc(Math.min(CHUNK, size - pos));
-      const n = readSync(fd, buf, 0, buf.length, pos);
+      const n = log.read(buf, 0, buf.length, pos);
       if (n <= 0) break;
       pos += n;
       const data = carry.length ? Buffer.concat([carry, buf.subarray(0, n)]) : buf.subarray(0, n);
@@ -188,7 +189,7 @@ function indexOf(dest) {
       carry = data.subarray(last + 1);   // a line still being written waits for the next look
       ix.offset = pos - carry.length;
     }
-  } finally { closeSync(fd); }
+  } finally { log.close(); }
   return ix;
 }
 
@@ -208,18 +209,18 @@ export function heldRecordBodies(dest, ids) {
   const wanted = [...new Set((ids ?? []).map((g) => String(g ?? "").toLowerCase()).filter(Boolean))]
     .map((g) => [g, ix.byTarget.get(ix.byGuid.get(g) ?? "")]).filter(([, e]) => e && Number.isInteger(e.start) && Number.isInteger(e.len));
   if (!wanted.length) return out;
-  let fd;
+  let log;
   try {
-    fd = openSync(dest, "r");
+    log = openRecordLog(dest);
     for (const [g, e] of wanted) {
       try {
         const buf = Buffer.alloc(e.len);
-        if (readSync(fd, buf, 0, e.len, e.start) !== e.len) continue;
+        if (log.read(buf, 0, e.len, e.start) !== e.len) continue;
         const row = JSON.parse(buf.toString("utf8"));
         if (row?.body && typeof row.body === "object") out.set(g, row.body);
       } catch { /* a line that moved under us is simply not held */ }
     }
-  } catch { /* unreadable: nothing held */ } finally { if (fd !== undefined) try { closeSync(fd); } catch { /* closed */ } }
+  } catch { /* unreadable: nothing held */ } finally { if (log) try { log.close(); } catch { /* closed */ } }
   return out;
 }
 
@@ -236,15 +237,15 @@ export function heldRecordBodies(dest, ids) {
 export function recordBodyFromLog(dest, uri) {
   if (typeof dest !== "string" || basename(dest) !== RUN_RECORD_LOG_FILE) return null;
   const want = normalizeRecordUri(uri) || targetKey(uri);
-  let fd;
+  let log;
   try {
     const at = indexOf(dest).withBody.get(want);
     if (!at || !Number.isInteger(at.start) || !Number.isInteger(at.len)) return null;
-    fd = openSync(dest, "r");
+    log = openRecordLog(dest);
     const buf = Buffer.alloc(at.len);
-    if (readSync(fd, buf, 0, at.len, at.start) !== at.len) return null;
+    if (log.read(buf, 0, at.len, at.start) !== at.len) return null;
     return JSON.parse(buf.toString("utf8"))?.body || null;
-  } catch { return null; } finally { if (fd !== undefined) try { closeSync(fd); } catch { /* closed */ } }
+  } catch { return null; } finally { if (log) try { log.close(); } catch { /* closed */ } }
 }
 
 const sleepMs = (ms) => { try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); } catch { /* no sleep available */ } };
@@ -268,6 +269,9 @@ function withLedgerLock(dest, fn) {
 
 function writeRecordOnce(dest, row) {
   const done = withLedgerLock(dest, () => {
+    // AN ARCHIVED LOG IS UNPACKED BEFORE ANYTHING IS ADDED TO IT (record-log-file.mjs): nothing is ever appended
+    // while its .gz exists, so a plain log is always the whole log. A log that cannot be unpacked takes no write.
+    if (recordLogForms(dest).gz) { unpackRecordLog(dest); RUN_INDEXES.delete(dest); }
     const ix = indexOf(dest);
     const key = targetKey(row.target);
     const hash = bodyHash(row.body);
@@ -292,5 +296,7 @@ function writeRecordOnce(dest, row) {
     RUN_INDEXES.delete(dest);
     indexOf(dest);
   });
-  if (!done) append(dest, JSON.stringify(row));
+  // Without the lock, an append goes on as before, except onto an archived log: unpacking it needs the lock, and a
+  // tail appended beside a .gz would read as the whole log. That body is not kept, which costs a fetch, never a log.
+  if (!done && !recordLogForms(dest).gz) append(dest, JSON.stringify(row));
 }
