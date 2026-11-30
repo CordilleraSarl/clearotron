@@ -17,7 +17,7 @@ import { parseFindingsJson, parseFindingsJsonLenient, deriveDisplayVerdict, proj
 import { recordsOfDeliveredPositions } from '../declination-duty.mjs'; import { findingUris } from '../record-carry.mjs';   // — a position a finding delivers is not listed as set aside
 import { readStore, requiredAbsent, nonClosingAbsences } from './publish-inputs.mjs'; import { coverageFormStamp, readCoverageForm } from '../coverage-form-io.mjs'; import { readReleasedFamilies, readWithheldFamilies } from '../withheld-families.mjs'; import { unitLabel } from '../coverage-form.mjs'; import { coverageUnitLabel } from '../coverage-ledger.mjs'; import { recallReceiptForOwnCompany } from '../recall-receipt.mjs';   // — and why an absence did not close; whose recall checks an audit lists
 import { clearanceReportDocument, clearanceReportDataOf, clearanceRatingOf, clearanceWorkbookOf } from './report-document.mjs';   // the run's report as one document, and what it carries
-import { searchDepthRecord, planTerritoriesOf, caseLawPassRecord } from './search-depth.mjs'; import { bandRecords } from '../named-band.mjs'; import { CASELAW_BRIDGES } from '../engine/mcp/gather-config.mjs';   // how much was read to reach the answer, as counts and tokens; and the case-law sources whose calls the court state reads
+import { searchDepthRecord, planTerritoriesOf, caseLawPassRecord, researchServices } from './search-depth.mjs'; import { readRunChoices } from '../engine/run-choices.mjs'; import { searchRecordsPath } from '../engine/mcp/own-search.mjs'; import { bandRecords } from '../named-band.mjs'; import { CASELAW_BRIDGES } from '../engine/mcp/gather-config.mjs';   // how much was read to reach the answer, as counts and tokens; and the case-law sources whose calls the court state reads
 import { parseFrameworkManifest } from '../framework.mjs'; import { readFrozenMethod, FROZEN_METHOD_FILE } from '../framework-method.mjs';
 import { rollupTokens } from '../tokens.mjs';
 import { reportIdentityFor, productCoverageNote, isRegisterOnly } from '../search-policy.mjs';
@@ -1309,6 +1309,13 @@ async function readTheSearchDepth({ runDir, reportMd, auditMd, recordsByUri, noM
       registerPlan: rdJson(paths(runBase).registerPlan), planExecution: readStore(runBase, '_driver/plan-execution.json').value ?? null,
       laneDepthVerdicts,
       noMarketplacesPicked,
+      // Which service ran the web searches and the follow-up questions, each read from its own records.
+      researchBy: (() => {
+        const choices = readRunChoices(runBase);
+        const rec = choices.state === 'recorded' && Object.hasOwn(choices, 'research') ? choices : null;
+        return researchServices({ readingLogJsonl: rdText(paths(runBase).readingLog), ownSearchJsonl: rdText(searchRecordsPath(runBase)),
+          recordedResearch: rec?.research ?? null, recordedEngine: rec?.engine ?? null });
+      })(),
     });
   } catch { /* the depth record is additive — a publish never fails for want of it */ }
   return { searchDepth };

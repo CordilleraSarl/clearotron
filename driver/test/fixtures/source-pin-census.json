@@ -1,5 +1,5 @@
 {
-  "total": 304,
+  "total": 305,
   "files": {
     "driver/test/a-backgrounded-install-can-actually-run-a-clearance.test.mjs": [
       0,
@@ -176,6 +176,10 @@
     "driver/test/a-part-not-completed-is-a-stated-state.test.mjs": [
       1,
       0
+    ],
+    "driver/test/a-perplexity-key-given-in-setup-reaches-the-worker.test.mjs": [
+      0,
+      1
     ],
     "driver/test/a-pin-change-asks-for-a-bench-replay.test.mjs": [
       0,

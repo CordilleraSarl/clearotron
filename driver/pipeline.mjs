@@ -45,6 +45,7 @@ import "../shared/env-local.mjs";   // side effect: apply <repo>/.env when THIS 
 import "./engine/mcp/http-dispatcher.mjs"; import { readFileSync, existsSync, mkdirSync, writeFileSync, copyFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, dirname, basename, resolve } from "node:path";   // resolve: the resume line must work from any cwd
+import { RUN_RECORD_LOG_FILE } from "../providers/_shared/ledger-path.mjs";   // the record log, which an archived run keeps as .gz
 import { driverDir, driverRel, ensureDriverDir } from "../shared/driver-dir.mjs";
 import { goodsOf } from "./queue-markers.mjs";   // — one reading of "does this job name goods", shared with the intake gate
 import { selectEngine } from "./gateway.mjs";
@@ -1451,10 +1452,14 @@ async function runExperimentInner(job, opts) {
     }
   };
   for (const e of manifest) {
-    if (!existsSync(e.path)) continue;   // not on the canonical run — step 3 decides whether that is honest
-    const dst = join(shadowDir, e.path.slice(ctx.paths.runDir.length + 1));
-    if (e.dir) { mkdirSync(dst, { recursive: true }); copyTree(e.path, dst); }
-    else { mkdirSync(dirname(dst), { recursive: true }); copyFileSync(e.path, dst); }
+    // A run's record log may be held only as its archived .gz (providers/_shared/record-log-file.mjs), and the sandbox
+    // takes it in that form: its readers read either, and a write there unpacks the sandbox's copy, never the run's.
+    const src = existsSync(e.path) ? e.path
+      : !e.dir && basename(e.path) === RUN_RECORD_LOG_FILE && existsSync(`${e.path}.gz`) ? `${e.path}.gz` : null;
+    if (!src) continue;   // not on the canonical run — step 3 decides whether that is honest
+    const dst = join(shadowDir, src.slice(ctx.paths.runDir.length + 1));
+    if (e.dir) { mkdirSync(dst, { recursive: true }); copyTree(src, dst); }
+    else { mkdirSync(dirname(dst), { recursive: true }); copyFileSync(src, dst); }
   }
   // ── 2. DERIVE — inside the sandbox, through the pipeline's own functions ──────────────────────────
   //

@@ -15,11 +15,12 @@
 // ordering, and renewal/expiry cycle arithmetic (renewals fall at year 10/20/… from registration — the
 // check that catches "registration 2013 … renewed 2025" from the document alone).
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, openSync, readSync, closeSync, fstatSync } from "node:fs"; import { runPrefixSpellings } from "../shared/pre-rename-spellings.mjs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from "node:fs"; import { runPrefixSpellings } from "../shared/pre-rename-spellings.mjs";
 import { join } from "node:path";
 import { ledgerPath, runRecordLogPath, ledgerDeprecationNotice, retiredGlobalRecordLogNotice }
   from "../providers/_shared/ledger-path.mjs";
 import { normalizeRecordUri } from "../providers/_shared/record-uri.mjs";   // one record key for every reader of the record log
+import { openRecordLog } from "../providers/_shared/record-log-file.mjs";   // the log, plain or archived as .gz, read at the same offsets
 import { recordedRegister } from "./engine/run-choices.mjs";   // the register the run recorded, which named its receipts
 import { envFrom } from "../shared/env-aliases.mjs";   // — resolves EITHER spelling; names the retired one because that is the live-writable half
 import { USE_SOURCE_QUALITY } from "./findings-model.mjs";   // — the attested vocabulary; an unknown value falls back to the heuristic
@@ -95,18 +96,18 @@ const LEDGER_CHUNK = 8 * 1024 * 1024;
  */
 export function forEachLedgerLine(path, onLine, { chunk = LEDGER_CHUNK } = {}) {
   let fd = null;
-  try { fd = openSync(path, "r"); }
+  try { fd = openRecordLog(path); }
   catch (e) { return { lines: 0, error: e?.code === "ENOENT" ? null : `${e?.code ?? "read failed"}` }; }
   try {
     const { lines } = walkFd(fd, 0, chunk, onLine, onLine);
     return { lines, error: null };
   } catch (e) {
     return { lines: 0, error: String(e?.code ?? e?.message ?? "read failed").slice(0, 80) };
-  } finally { try { closeSync(fd); } catch { /* nothing left to do about it */ } }
+  } finally { try { fd.close(); } catch { /* nothing left to do about it */ } }
 }
 
 /**
- * Walk an open ledger from byte `start`: each complete line to `onLine`, then a last line with no newline, if any,
+ * Walk an open ledger (an `openRecordLog` reader) from byte `start`: each complete line to `onLine`, then a last line with no newline, if any,
  * to `onTail`. Returns the line count and `end`, the byte after the last newline read. Throws on a read failure.
  */
 function walkFd(fd, start, chunk, onLine, onTail) {
@@ -117,7 +118,7 @@ function walkFd(fd, start, chunk, onLine, onTail) {
   let end = start;                    // the byte after the last newline
   const text = (bytes, from, to) => bytes.toString("utf8", from, to);
   for (;;) {
-    const n = readSync(fd, buf, 0, chunk, pos);
+    const n = fd.read(buf, 0, chunk, pos);
     if (n <= 0) break;
     pos += n;
     const data = carry ? Buffer.concat([carry, buf.subarray(0, n)]) : buf.subarray(0, n);
@@ -211,10 +212,10 @@ function foldLedger(kind, path, runPrefix, { init, fold, copy, result, text = ()
   let entry = FOLDED.get(key) ?? null;
   FOLDED.delete(key);
   let fd = null;
-  try { fd = openSync(path, "r"); }
+  try { fd = openRecordLog(path); }
   catch (e) { return { state: result(init()), read: noteLedger({ lines: 0, error: e?.code === "ENOENT" ? null : `${e?.code ?? "read failed"}` }) }; }
   try {
-    const { ino, size } = fstatSync(fd);
+    const { ino, size } = fd;
     if (entry && (entry.ino !== ino || size < entry.offset || !markHolds(fd, entry))) entry = null;
     entry ??= { ino, offset: 0, mark: null, state: init() };
     const mayMatch = lineMayMatchRun(runPrefix);
@@ -239,12 +240,12 @@ function foldLedger(kind, path, runPrefix, { init, fold, copy, result, text = ()
   } catch (e) {
     // What was folded before the failure goes out, uncached, with the reason: what a read from the start gave.
     return { state: result(entry?.state ?? init()), read: noteLedger({ lines: 0, error: String(e?.code ?? e?.message ?? "read failed").slice(0, 80) }) };
-  } finally { try { closeSync(fd); } catch { /* nothing left to do about it */ } }
+  } finally { try { fd.close(); } catch { /* nothing left to do about it */ } }
 }
 function markAt(fd, end) {
   const n = Math.min(MARK_BYTES, end);
   const b = Buffer.alloc(n);
-  if (n) readSync(fd, b, 0, n, end - n);
+  if (n) fd.read(b, 0, n, end - n);
   return b;
 }
 const markHolds = (fd, entry) => markAt(fd, entry.offset).equals(entry.mark ?? Buffer.alloc(0));

@@ -171,6 +171,182 @@ export function menuScreen(question, options, def = 0, after = []) {
     ...options.map((o, i) => `    ${i + 1}) ${o.label}${i === def ? "   (default)" : ""}`),
     ...(after.length ? ["", ...after] : [])];
 }
+/**
+ * What a worker started now would run with, as far as the saved settings say: its unit's environment when its unit is
+ * installed (what the unit's `EnvironmentFile=` and `Environment=` lines give it), then the command line's settings
+ * file. Each name takes the first non-blank value in that order. The web-research choice is read by the worker's own
+ * reader (web-research-files.mjs), so this and the worker cannot disagree about what is saved. `home` and `cliFile` are
+ * named so a test drives a temporary install and never this machine's. IMPURE (reads).
+ */
+export function workerSettings({ home = homedir(), cliFile = READ_ENV_PATH(), unit = "clearotron-worker.service" } = {}) {
+  const unitText = readIfPresent(join(home, ".config", "systemd", "user", unit));
+  const fromUnit = unitText == null ? {}
+    : unitEnvironment({ units: [{ name: unit, text: unitText }], readEnvFile: readIfPresent, home }).env;
+  const files = unitText == null ? null : environmentFilesOf(unitText, home);
+  const how = files?.length === 1 ? { kind: "units", file: files[0] } : { kind: "hand", file: cliFile };
+  const saved = { ...readEnvFile(cliFile, { home }) };
+  for (const [k, v] of Object.entries(fromUnit)) if (String(v ?? "").trim()) saved[k] = v;
+  const research = String(withWebResearchFromFiles(fromUnit, { how, cliFile })[WEB_RESEARCH_SETTING] ?? "").trim();
+  if (research) saved[WEB_RESEARCH_SETTING] = research;
+  else delete saved[WEB_RESEARCH_SETTING];
+  return saved;
+}
+
+/**
+ * Setup's web-research choice, carried into the settings files a units-run worker reads that already hold a line for
+ * it (design, 2026-11-29: one effective choice across worker, setup, doctor and portal, and one that can be changed
+ * later). Setup writes the command line's file (`written`), and a worker started by its units reads its units' file
+ * first, so a line there would outlive every later choice. Only that line is changed, in place, and only where it names
+ * something else, a blank line included; a file with no line is left alone, because the worker reads setup's file after
+ * it. Returns each file changed or refused, `{ file, ok, from, to, code? }`. `home` is named so a test drives a
+ * temporary install. IMPURE (reads, writes).
+ */
+export function carryResearchChoice(service, { home = homedir(), written = ENV_PATH, unit = "clearotron-worker.service",
+  read = (f) => readFileSync(f, "utf8"), write = writeSecretFile } = {}) {
+  const to = String(service ?? "").trim();
+  const unitText = readIfPresent(join(home, ".config", "systemd", "user", unit));
+  if (!to || unitText == null) return [];
+  const out = [];
+  for (const file of new Set(environmentFilesOf(unitText, home) ?? [])) {
+    if (file === written) continue;
+    let from = null;
+    try {
+      from = settingIn(file, { read });
+      if (from === null || from === to) continue;
+      // `refresh` replaces the line where it stands. Its rule keeps it to values the code mints, so that a reader's
+      // own value is never overwritten; this one is the reader's own answer, given in this run, replacing their last.
+      write(file, mergeEnvFile(read(file), { [WEB_RESEARCH_SETTING]: to }, { by: "setup", refresh: [WEB_RESEARCH_SETTING] }).text);
+      out.push({ file, ok: true, from, to });
+    } catch (e) { out.push({ file, ok: false, from, to, code: e?.code ?? String(e?.message ?? e).slice(0, 80) }); }
+  }
+  return out;
+}
+
+/**
+ * A Perplexity key the reader gave in this run, carried to the worker that will use it (design, 2026-11-30). Setup writes
+ * the command line's file, and a units-run worker takes its key from its units: a file its units read overrides the
+ * unit's own `Environment=` lines, as systemd applies them (unit-environment.mjs). Without this, a worker that had no
+ * key refused every search on Perplexity after the restart, and one that had another key went on using that account.
+ *
+ * - A key line in a file the units read takes the new key, in place; nothing else in the file changes.
+ * - With no line anywhere, the one file the units read gains the line.
+ * - A key the units set themselves, in the unit's `Environment=` or in one of its drop-ins (where `systemctl --user edit`
+ *   puts the operator's own lines), is the operator's: it is not overwritten, and no line is added that would override it.
+ * - A drop-in that names a settings file of its own, or cannot be read, leaves what the units read unknown: nothing is
+ *   written, and the change is not reported ready.
+ *
+ * Then the units' key is read again as the worker will read it. Returns `{ files, units, differs }`: each file changed
+ * or refused (`{ file, ok, code? }`), the unit file, and whether the worker's key still differs from the one given.
+ * No value is ever returned or printed. `home` is named so a test drives a temporary install. IMPURE (reads, writes).
+ */
+export function carryResearchKey(key, { home = homedir(), written = ENV_PATH, unit = "clearotron-worker.service",
+  read = (f) => readFileSync(f, "utf8"), write = writeSecretFile,
+  dropInRoots = [join(home, ".config", "systemd", "user"), "/etc/systemd/user"] } = {}) {
+  const NAME = "PERPLEXITY_API_KEY";
+  const to = String(key ?? "").trim();
+  const unitFile = join(home, ".config", "systemd", "user", unit);
+  const own = readIfPresent(unitFile);
+  if (!to || own == null) return { files: [], units: unitFile, differs: false };
+  const readOr = (f) => { try { return read(f); } catch { return null; } };
+  // systemd reads `Environment = x` as `Environment=x`; the reader below takes the second form only.
+  const plain = (t) => String(t).replace(/^[ \t]*(Environment(?:File)?)[ \t]*=[ \t]*/gm, "$1=");
+  const dropIns = unitDropIns(unit, dropInRoots).map((f) => ({ f, text: readOr(f) }));
+  const unknown = dropIns.find((d) => d.text == null || /^EnvironmentFile=/m.test(plain(d.text)));
+  if (unknown) return { files: [], units: unitFile, differs: true, where: unknown.f };
+  const unitText = [own, ...dropIns.map((d) => d.text)].map(plain).join("\n");
+  const keyOf = (texts) => unitEnvironment({ units: [{ name: unit, text: unitText }], home,
+    readEnvFile: (f) => (texts.has(f) ? texts.get(f) : readOr(f)) });
+  const files = environmentFilesOf(unitText, home);
+  if (files == null) return { files: [], units: unitFile, differs: true, where: unitFile };   // what the units read cannot be named
+  const inline = unitEnvironment({ units: [{ name: unit, text: unitText }], home, readEnvFile: () => "" }).env[NAME];
+  const changed = new Map();
+  const out = [];
+  const holding = files.filter((f) => parseEnvFile(readOr(f) ?? "")[NAME] != null);
+  const targets = holding.length ? holding : (String(inline ?? "").trim() || files.length !== 1 ? [] : files);
+  for (const file of targets) {
+    if (file === written) continue;   // setup has just written it
+    try {
+      const text = readOr(file) ?? "";
+      const had = parseEnvFile(text)[NAME];
+      if (had != null && String(had).trim() === to) continue;
+      // `refresh` is kept to values the code mints, so a reader's own value is never overwritten; this one is the
+      // reader's own, given in this run, replacing their last. A file with no line gains the bare line: the comment
+      // `mergeEnvFile` puts above an added line says it is generated afresh, which a key is not.
+      const next = had != null
+        ? mergeEnvFile(text, { [NAME]: to }, { by: "setup", refresh: [NAME] }).text
+        : `${text}${text && !text.endsWith("\n") ? "\n" : ""}${NAME}=${to}\n`;
+      write(file, next);
+      changed.set(file, next);
+      out.push({ file, ok: true });
+    } catch (e) { out.push({ file, ok: false, code: e?.code ?? String(e?.message ?? e).slice(0, 80) }); }
+  }
+  const after = keyOf(changed);
+  const differs = !after.known || String(after.env[NAME] ?? "").trim() !== to;
+  // The file to name when they differ: one setup could not write, else the drop-in or the unit holding the operator's key.
+  const setsKey = (t) => unitEnvironment({ units: [{ name: unit, text: plain(t) }], home, readEnvFile: () => "" }).env[NAME] != null;
+  const keyHome = [...dropIns].reverse().find((d) => setsKey(d.text))?.f ?? unitFile;
+  return { files: out, units: unitFile, differs, where: out.find((r) => !r.ok)?.file ?? keyHome };
+}
+
+/**
+ * The `.conf` drop-ins systemd applies to a user unit, in the order it applies them: by file name, across the unit's own
+ * folder, its name-prefix folders (`clearotron-.service.d`) and its type's (`service.d`), in each of `roots`. A name
+ * found earlier, in the reader's own folder or the more specific one, takes the place of the same name further out.
+ * Missing folders are skipped. IMPURE (lists folders).
+ */
+export function unitDropIns(unit, roots) {
+  const dot = unit.lastIndexOf(".");
+  const stem = unit.slice(0, dot);
+  const type = unit.slice(dot + 1);
+  const dirs = [`${unit}.d`];
+  for (let i = stem.indexOf("-"); i > 0; i = stem.indexOf("-", i + 1)) dirs.splice(1, 0, `${stem.slice(0, i + 1)}.${type}.d`);
+  dirs.push(`${type}.d`);
+  const byName = new Map();
+  for (const root of roots) {
+    for (const d of dirs) {
+      let names;
+      try { names = readdirSync(join(root, d)); } catch { continue; }
+      for (const n of names) if (n.endsWith(".conf") && !byName.has(n)) byName.set(n, join(root, d, n));
+    }
+  }
+  return [...byName.keys()].sort().map((n) => byName.get(n));
+}
+
+/**
+ * Setup's web-research step, a confirmation, in the owner's words (approved 2026-11-30). The AI chosen in setup is the
+ * only one named. On a route where it has its own web search, that search is the default and one question offers Perplexity,
+ * default no; on a cloud route without one, Perplexity is the service, the route is named, and the same question asks
+ * whether to add its key now, default yes. Each setting is read from this run's answers first, then from what is saved
+ * (workerSettings), then from this command's environment, so a repeat setup that takes the default keeps the saved
+ * choice: with Perplexity saved, the question's default is yes. With no AI chosen nothing is asked or chosen. PURE.
+ * Returns `{ ask, lines, question, own, perplexityByDefault }`; `own` is whether the AI's own search is the other answer.
+ */
+export function webResearchStep({ answers = {}, saved = {}, env = {} } = {}) {
+  const value = (name) => [answers[name], saved[name], env[name]].map((v) => String(v ?? "").trim()).find(Boolean) ?? "";
+  const ai = value("CLEAROTRON_AI");
+  const eng = ENGINE_BINARIES[ai];
+  if (!eng) return { ask: false, lines: [] };
+  const own = webResearchCapability({ service: "own", engine: ai, env: { ...env, ...saved, ...answers } });
+  const program = own.search ?? (ai === "openai-agent" ? "Codex" : "Claude");
+  if (!own.ok) {
+    const route = SETUP_RESEARCH_ROUTES[own.cloud];
+    return { ask: true, own: false, perplexityByDefault: true, question: SETUP_RESEARCH_QUESTION,
+      lines: route ? SETUP_RESEARCH_NO_OWN(program, route) : [SETUP_NO_NATIVE_SEARCH] };
+  }
+  return { ask: true, own: true, lines: SETUP_RESEARCH_OWN(program), question: SETUP_RESEARCH_QUESTION,
+    perplexityByDefault: value(WEB_RESEARCH_SETTING).toLowerCase() === "perplexity" };
+}
+
+/**
+ * What setup's credentials step does with the Perplexity key after the web-research question: "ask" for it next (added
+ * now, none saved), "skip" it with the skip line or "keep" the saved one (declined on a route where Perplexity is the
+ * only service), or null to ask its own question (own search needs no key; a saved key may be replaced). PURE.
+ */
+export function researchKeyStep({ own, yes, keySaved }) {
+  if (yes) return keySaved ? null : "ask";
+  return own ? null : keySaved ? "keep" : "skip";
+}
+
 /** The pay question setup asks for an engine, and its answers; each answer's id is a billing word. */
 export function payQuestion({ engineId, eng, bin }) {
   if (engineId === "anthropic-agent") return { question: CLAUDE_PAY_QUESTION, answers: CLAUDE_PAY_ANSWERS };
@@ -271,7 +447,8 @@ import { isEntrypoint } from "../shared/is-entrypoint.mjs";   // — one entry-p
 import { usageBlock } from "../shared/usage-block.mjs";
 import { invoke } from "../shared/invocation.mjs";   // — name a command the reader can actually type
 import { parseEnvFile } from "../shared/env-file-merge.mjs";   // — ONE KEY=value reader, taken from a leaf: the unit renderer re-exports this same function, and it is a COMMAND, so importing it from here would put a command in this binary's graph
-import { unitEnvironment, unitValue, couldNotDetermine } from "../driver/unit-environment.mjs";   // — F34: claim about the UNITS only from the units' own environment
+import { mergeEnvFile } from "../shared/env-file-merge.mjs";   // — the one in-place line writer, for the web-research line setup carries into the units' file
+import { unitEnvironment, unitValue, couldNotDetermine, environmentFilesOf } from "../driver/unit-environment.mjs";   // — F34: claim about the UNITS only from the units' own environment
 import { DEPLOYMENT_BOXES } from "../shared/deployment-box.mjs";   // the allowlist, imported — never a second copy that drifts
 
 /**
@@ -810,7 +987,9 @@ export async function offerUsptoSync(dbPath, io, deps = {}) {
 // them rather than their owner. That module's header carries the reasoning.
 export { PROVIDERS } from "../shared/register-selection.mjs";
 import { PROVIDERS } from "../shared/register-selection.mjs";
-import { WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_SETTING } from "../driver/web-research-names.mjs";   // — who runs a search's web research, and the owner's words for none
+import { SETUP_NO_NATIVE_SEARCH, SETUP_RESEARCH_NO_OWN, SETUP_RESEARCH_OWN, SETUP_RESEARCH_QUESTION, SETUP_RESEARCH_ROUTES, WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_SERVICES, WEB_RESEARCH_SETTING } from "../driver/web-research-names.mjs";   // — who runs a search's web research, the owner's words for none, and setup's step
+import { settingIn, withWebResearchFromFiles } from "../driver/web-research-files.mjs";   // — the worker's own reader of a saved web-research choice
+import { webResearchCapability } from "../driver/web-research-install.mjs";   // — whether the chosen AI's route carries a web search of its own
 
 // Every credential this wizard may find lying around, so ambient detection knows what it is looking at.
 // EXPORTED since: it is also the answer to "which credential names does this product
@@ -1069,6 +1248,12 @@ export function windowsShimNote(skipped, bin) {
 }
 const isExec = (p) => { try { accessSync(p, constants.X_OK); return statSync(p).isFile(); } catch { return false; } };
 
+/** That running services read what setup writes only when they start. One sentence, printed by doctor's demo advice and by setup when it changes the units' file. */
+const RESTART_AFTER_SETUP = "If Clearotron's services are already running, restart them afterwards: they read the settings setup writes "
+  + "when they start, and the portal reports what the engine saw when it last started.";
+/** Said under start's own two lines naming a key the units keep elsewhere (design, approved 2026-11-30). */
+export const KEY_KEPT_ELSEWHERE = "To use the key you entered, change it in that file, then restart Clearotron's services.";
+
 /**
  * How to leave demo mode. The first line is the same everywhere; the second differs by whether the
  * machine has a background form. Windows has none, so there it names closing the window and starting
@@ -1102,8 +1287,7 @@ export function leaveDemoAdvice(engSpec, { platform = process.platform, command 
   // and `start --background` only adds lines to it (see programDisagreement below, which says the same).
   return [
     first,
-    "If Clearotron's services are already running, restart them afterwards: they read the settings setup writes "
-      + "when they start, and the portal reports what the engine saw when it last started. Background services "
+    `${RESTART_AFTER_SETUP} Background services `
       + `read \`~/.env\` instead, which setup does not write, and \`${startCommand} --background\` adds to it only the `
       + "lines it lacks, so change there any setting it already has.",
   ];
@@ -1858,6 +2042,16 @@ async function readCheckContext() {
   // effectiveForService is the true answer there.
   const servicesRead = (k) => (!hosted ? effectiveForService(k)
     : serviceFileEnv && present(serviceFileEnv[k]) ? { v: serviceFileEnv[k], from: serviceEnvLabel, name: k } : null);
+  // THE WEB-RESEARCH CHOICE AS THE WORKER READS IT. On a machine with units the worker takes it from the units' file,
+  // and from the command line's when the units' has none (web-research-files.mjs), so it is read here by the worker's
+  // own reader: read from the units' file alone, doctor reported a search refused for a choice the worker ran on.
+  const researchChoice = (() => {
+    const read = servicesRead(WEB_RESEARCH_SETTING);
+    if (read) return { v: String(read.v).trim(), from: read.from };
+    if (!hosted || !serviceFileEnv) return null;
+    const v = String(withWebResearchFromFiles({}, { how: { kind: "units", file: serviceEnvFile }, cliFile: settingsPath })[WEB_RESEARCH_SETTING] ?? "").trim();
+    return v ? { v, from: shownPath(settingsPath) } : null;
+  })();
 
   // ON A MACHINE WITH UNITS THIS SECTION DESCRIBES THE SERVICES: which AI, which program, how they pay. They read their
   // own file and search their own PATH (servicesRead, above), so a shell that chose another AI says nothing about them,
@@ -1975,6 +2169,7 @@ async function readCheckContext() {
     // Read as the services read it (servicesRead): a value in this shell never reaches a unit.
     const fill = (names) => { for (const n of names) { const e = servicesRead(n); if (e) view[n] = e.v; } };
     fill([REGISTER_ENV, ENGINE_ENV]);
+    if (researchChoice) view[WEB_RESEARCH_SETTING] = researchChoice.v;
     let before;
     do { before = Object.keys(view).length; fill(runRequiredNames(view, tables)); } while (Object.keys(view).length > before);
     // AND THE PATH THE SERVICES SEARCH, so the engine's program is looked for where a run looks for it.
@@ -2002,9 +2197,12 @@ async function readCheckContext() {
     say("\n  Research provider");
     // The same reader as the register, for the same reason: this is a key the services use.
     const px = serviceKnown ? serviceValue("PERPLEXITY_API_KEY") : null;
+    if (serviceKnown && researchChoice)
+      (WEB_RESEARCH_SERVICES.includes(researchChoice.v.toLowerCase()) ? ok : info)(`${WEB_RESEARCH_SETTING}=${researchChoice.v} (${researchChoice.from})`);
     if (!serviceKnown) info("the units' environment could not be read, so whether the services hold PERPLEXITY_API_KEY is not judged here — a failure to look, not a finding");
+    else if (!px && researchChoice?.v.toLowerCase() === "own") info("PERPLEXITY_API_KEY is not set — not needed while web research is the AI's own search");
     else if (px) ok(`PERPLEXITY_API_KEY present (${px.from}) — presence only; add --probe-providers to prove it answers`);
-    else info("PERPLEXITY_API_KEY is not set — a search stops before it starts, and names the missing key");
+    else info(`PERPLEXITY_API_KEY is not set — ${RESEARCH_PROVIDERS.perplexity.absentMeans}`);
   };
   return { fileEnv, settingsPath, settingsUnread, unjudged, unitDir, startPaths, hosted, unitEnv, effective, serviceEnvLabel, serviceEnvFile, serviceKnown,
     serviceFileEnv, effectiveForService, servicesRead, engineEnvOf, engSel, engineId, engSpec, serviceValue,
@@ -4795,6 +4993,27 @@ try {
     info(`step, before anything is spent, and names ${spec.credentials.join(" and ")}. Nothing is delivered half-done.`);
   }
 
+  // 5b ── WHO RUNS THE WEB RESEARCH (design, 2026-11-29: setup establishes it; no search runs without it, and a key alone
+  // chooses nothing). A confirmation in the owner's words (webResearchStep): the chosen AI's own search unless the
+  // reader adds Perplexity, read from this run's answers, then what the worker would run with (workerSettings), then
+  // this command's environment, so a repeat setup that takes the default keeps the saved choice. On a cloud route
+  // without its own search, Perplexity is the service and the question is whether to add its key now.
+  // Step 6's Perplexity key: "ask" for it next; "skip" it, or "keep" the saved one, when declined here; null: its own question.
+  let researchKey = null;
+  {
+    const saved = workerSettings();
+    const step = webResearchStep({ answers: candidate, saved, env: process.env });
+    if (step.ask) {
+      say("");
+      for (const line of step.lines) say(`  ${line}`);
+      // A key pasted at the question is taken as the yes it means, and not shown, as at every question that leads to one.
+      const answer = await confirmOrKey(step.question, step.perplexityByDefault);
+      if (answer.value) candidate.PERPLEXITY_API_KEY = answer.value;
+      candidate[WEB_RESEARCH_SETTING] = answer.yes || !step.own ? "perplexity" : "own";
+      researchKey = researchKeyStep({ own: step.own, yes: answer.yes, keySaved: present(saved.PERPLEXITY_API_KEY) });
+    }
+  }
+
   // 6 ── research and web-search credentials, DERIVED from the driver's own tables
   //
   // The last hand-kept list here never mentioned SERPAPI_API_KEY, so a reader who completed setup
@@ -4807,6 +5026,7 @@ try {
   for (const [tableLabel, table] of [["research", RESEARCH_PROVIDERS], ["the Chinese marketplace search", SERP_PROVIDERS]]) {
     for (const adapter of Object.values(table)) {
       const name = adapter.credEnv;
+      if (table === RESEARCH_PROVIDERS && candidate[WEB_RESEARCH_SETTING] === "own") continue;   // own search needs no key
       say("");
       say(`  ${adapter.label} — used for ${tableLabel}.`);
       say(`  Without it: ${adapter.absentMeans ?? "that lane refuses or degrades, and the report says so"}.`);
@@ -4816,12 +5036,21 @@ try {
         // A KEY PASTED AT THE YES/NO IS THE ANSWER (confirmOrKey): taken, never shown, not asked for twice.
         // YES FOR RESEARCH, NO FOR THE CHINESE MARKETPLACE SEARCH: without the research key three clearance searches
         // refuse; the marketplace key serves only the China-region native-language lanes.
-        const answer = await confirmOrKey(`Enter a ${adapter.label} API key now?`, table !== SERP_PROVIDERS);
-        if (answer.value) candidate[name] = answer.value;
-        else if (answer.yes) {
+        if (name === "PERPLEXITY_API_KEY" && (researchKey === "skip" || researchKey === "keep")) {   // declined at step 5b
+          if (researchKey === "skip") info(skippedLine);
+        }
+        else if (!(name === "PERPLEXITY_API_KEY" && researchKey === "ask")) {
+          const answer = await confirmOrKey(`Enter a ${adapter.label} API key now?`, table !== SERP_PROVIDERS);
+          if (answer.value) candidate[name] = answer.value;
+          else if (answer.yes) {
+            const v = await askValue(`${adapter.label} key:`, { secret: true, skippable: true, skipped: skippedLine });
+            if (v !== null) candidate[name] = v;
+          } else info(skippedLine);
+        } else {
+          // Perplexity was added at step 5b's question and no key is saved: asked for once, now.
           const v = await askValue(`${adapter.label} key:`, { secret: true, skippable: true, skipped: skippedLine });
           if (v !== null) candidate[name] = v;
-        } else info(skippedLine);
+        }
       }
       const check = liveChecks[name];
       if (check && present(candidate[name])) {
@@ -5104,6 +5333,24 @@ try {
   // name, then rename over.
   writeSecretFile(ENV_PATH, body);
   ok(`${ENV_PATH} (mode 600)`);
+  // A units-run worker reads its units' file first: a choice changed here reaches it there too (carryResearchChoice).
+  // Every line here is one setup or the worker already prints: the file as setup names each it writes, a refusal as
+  // the worker's upgrade names one, and the restart sentence doctor gives.
+  // A Perplexity key given in this run reaches it too (carryResearchKey). Where the worker would still use another key,
+  // the change is not ready: start's own lines name the file and the setting, and setup says what to do there, in place
+  // of the restart sentence. No value is printed.
+  const carried = carryResearchChoice(candidate[WEB_RESEARCH_SETTING]);
+  const carriedKey = carryResearchKey(candidate.PERPLEXITY_API_KEY);
+  const shown = new Set();
+  for (const c of [...carried, ...carriedKey.files]) {
+    if (c.ok) { if (!shown.has(c.file)) ok(`${c.file} (mode 600)`); shown.add(c.file); }
+    else warn(`${c.file} (not written: ${c.code})`);
+  }
+  if (carriedKey.differs) {
+    const { keptSettingsNotice } = await import(pathToFileURL(join(REPO, "bin", "start.mjs")).href);
+    for (const line of keptSettingsNotice(["PERPLEXITY_API_KEY"], { homeEnv: carriedKey.where }).slice(0, 2)) say(line);
+    say(`    ${KEY_KEPT_ELSEWHERE}`);
+  } else if (shown.size) info(RESTART_AFTER_SETUP);
 
   for (const k of ["CLEAROTRON_REPORTS_DIR", "CLEAROTRON_WORK_DIR", "CLEAROTRON_QUEUE_DIR", "CLEAROTRON_OUTBOX_DIR", "CLEAROTRON_RUN_LOCK_DIR"]) mkdirSync(candidate[k], { recursive: true });
   ok(`data directories created under ${base}`);
