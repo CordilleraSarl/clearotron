@@ -820,8 +820,8 @@
           "todos": 0
         },
         "a-dictated-search-has-one-outcome-of-its-own.test.mjs": {
-          "tests": 13,
-          "asserts": 84,
+          "tests": 14,
+          "asserts": 88,
           "skips": 0,
           "todos": 0
         },
