@@ -47,8 +47,9 @@ import { normalizeTerritory } from "../../_shared/territory-codes.mjs";
 import { CAPABILITIES, CLARIVATE_OFFICE_CODES } from "./capabilities.js";
 import { stripGoodsReservedWords } from "../../_shared/term-shape.mjs";   // the goods field parses these words as operators
 import { runDriverDirOf } from "../../_shared/follow-up-searches.mjs";   // the run's own folder, from its record log
-import { readFileSync, writeFileSync, renameSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, writeFileSync, renameSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { resolveLedger, SUITE_TELEMETRY_DIR_ENV } from "../../_shared/ledger-path.mjs";   // the install's register call log, beside which its refusing offices are kept
 
 export const DEFAULT_BASE = "https://api.clarivate.com/compumark-content/api/v1";
 
@@ -1856,6 +1857,53 @@ export function goodsRefusalsOf(driverDir) {
   } catch { return []; }
 }
 
+// AND FOR THE INSTALL, RE-LEARNED AFTER 30 DAYS (owner, 2026-11-30). The run's memory starts empty, so every worldwide
+// goods-narrowed search paid the same refusals again: 15 a run, measured on the test instance's ledger, each a request
+// that answered nothing. The offices that refused are also kept beside the install's register call log, each with the
+// day it last refused, and a run's first goods-narrowed request leaves out those that refused within the last 30 days,
+// exactly as it leaves out the ones its own run has seen. Past 30 days an office is asked again, so one that has gained
+// the field is not left out for good; if it refuses, its day is renewed. No question changes: an office left out is
+// named on the result, as before. A test suite keeps none, unless a test names its own file.
+export const GOODS_REFUSALS_INSTALL_FILE = "clarivate-offices-without-goods-field.json";
+export const GOODS_REFUSALS_INSTALL_ENV = "CLEAROTRON_CLARIVATE_GOODS_REFUSALS";
+export const GOODS_REFUSAL_RELEARN_DAYS = 30;
+
+/** The install's file, beside its register call log; null in a test suite that names none. */
+export function installGoodsRefusalsPath(env = process.env) {
+  const named = String(env?.[GOODS_REFUSALS_INSTALL_ENV] ?? "").trim();
+  if (named) return named;
+  if (String(env?.[SUITE_TELEMETRY_DIR_ENV] ?? "").trim()) return null;
+  try { return join(dirname(resolveLedger("call", env).path), GOODS_REFUSALS_INSTALL_FILE); } catch { return null; }
+}
+
+const installRefusals = (path) => {
+  try {
+    const held = JSON.parse(readFileSync(path, "utf8"));
+    return held && typeof held === "object" && !Array.isArray(held) ? held : {};
+  } catch { return {}; }
+};
+
+/** The offices the install has seen refuse the goods field within the re-learn period. [] with no file. */
+export function installGoodsRefusalsOf(path, { now = Date.now(), days = GOODS_REFUSAL_RELEARN_DAYS } = {}) {
+  if (!path) return [];
+  const fresh = now - days * 86_400_000;
+  return Object.entries(installRefusals(path))
+    .filter(([c, at]) => /^[A-Z]{2}$/.test(c) && Number.isFinite(Date.parse(at)) && Date.parse(at) >= fresh)
+    .map(([c]) => c);
+}
+
+/** Keep an office that refused the goods field for the install, with the day it refused. Never breaks a search. */
+export function rememberInstallGoodsRefusal(path, office, { now = Date.now() } = {}) {
+  if (!path || !/^[A-Z]{2}$/.test(String(office ?? ""))) return;
+  try {
+    mkdirSync(dirname(path), { recursive: true });
+    const held = { ...installRefusals(path), [office]: new Date(now).toISOString() };
+    const tmp = `${path}.${process.pid}.tmp`;
+    writeFileSync(tmp, JSON.stringify(held, null, 2) + "\n");
+    renameSync(tmp, path);
+  } catch { /* an install that cannot keep it learns the refusal again in its next run */ }
+}
+
 /** Keep an office that refused the goods field, for the rest of the run. Never breaks a search. */
 export function rememberGoodsRefusal(driverDir, office) {
   if (!driverDir || !/^[A-Z]{2}$/.test(String(office ?? ""))) return;
@@ -1942,7 +1990,11 @@ export async function doEnumerate(apiKey, base, params, tctx) {
     sink.length = 0;
     const rr = await __enumerate({ apiKey, base }, { ...q, __countSink: sink }, tctx);
     return { rr, parsed: parseToolText(rr) };
-  }, (o) => o.parsed?.reason, { known: goodsRefusalsOf(runFolder), remember: (office) => rememberGoodsRefusal(runFolder, office) });
+  }, (o) => o.parsed?.reason, {
+    // The run's own, and, for a run, the install's: a process with no run asks as it always has.
+    known: runFolder ? [...new Set([...goodsRefusalsOf(runFolder), ...installGoodsRefusalsOf(installGoodsRefusalsPath())])] : [],
+    remember: (office) => { rememberGoodsRefusal(runFolder, office); if (runFolder) rememberInstallGoodsRefusal(installGoodsRefusalsPath(), office); },
+  });
   p = asked.params;
   let r = asked.out.rr;
   let parsed = asked.out.parsed;
