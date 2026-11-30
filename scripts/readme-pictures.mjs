@@ -6,11 +6,11 @@
 //
 //     npm run build:ui && node scripts/readme-pictures.mjs [--out <dir>]
 //
-// Writes, light theme, 1,332 × 778 CSS pixels at device scale 1.5 (1,998 × 1,167, the size and type scale of the
-// pictures it replaces):
-//   portal-new-clearance.png       New clearance as it opens
-//   portal-clearance-report.jpg    the demo's Global preliminary search report, at its top
-//   portal-conflict-landscape.jpg  the same report's conflict landscape
+// Writes, light theme, 1,332 CSS pixels wide at device scale 1.5, each as tall as its README caption needs:
+//   portal-new-clearance.png       New clearance with all four searches, 1,200 tall (1,998 × 1,800)
+//   portal-clearance-report.jpg    the demo's Global preliminary search report: its summary, with the verdict, the
+//                                  risk band and the four answers, 1,200 tall (1,998 × 1,800)
+//   portal-conflict-landscape.jpg  the same report's conflict landscape, 778 tall (1,998 × 1,167)
 // into docs/assets/ unless --out names another folder, and prints the provenance line for
 // docs/assets/README.md.
 //
@@ -38,7 +38,12 @@ import { reapOnExit } from "../shared/reap-on-exit.mjs";   // a detached group d
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const argv = process.argv.slice(2);
 const OUT = resolve(argv.includes("--out") ? argv[argv.indexOf("--out") + 1] : join(ROOT, "docs", "assets"));
-const WIDTH = 1332, HEIGHT = 778, SCALE = 1.5;
+// EACH PICTURE AS TALL AS ITS CAPTION NEEDS (owner, 2026-11-30). At 778 New clearance showed three of its four searches
+// above the pinned footer, and the report its verdict and risk band without the four answers its caption names. The
+// landscape keeps 778: taller, it adds only empty space and the list of countries.
+const WIDTH = 1332, SCALE = 1.5;
+const HEIGHTS = Object.freeze({ "portal-new-clearance.png": 1200, "portal-clearance-report.jpg": 1200, "portal-conflict-landscape.jpg": 778 });
+const HEIGHT = Math.max(...Object.values(HEIGHTS));   // the window, which holds the tallest
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const die = (msg) => { console.error(`readme-pictures: ${msg}`); cleanup(); process.exit(1); };
 
@@ -127,7 +132,8 @@ await cmd("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: fa
 await cmd("Network.enable");
 await cmd("Network.setCookie", { name: cookieName, value: cookieValue, url: origin, httpOnly: true });
 await cmd("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
-await cmd("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: SCALE, mobile: false });
+const sizeFor = (file) => cmd("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHTS[file], deviceScaleFactor: SCALE, mobile: false });
+await sizeFor("portal-new-clearance.png");
 
 // THE REPORT IS A SANDBOXED FRAME with a null origin, so the page cannot read into it, and Chrome runs it as a
 // target of its own. DevTools attaches to that target and reads its document without changing it.
@@ -190,6 +196,7 @@ const reportPath = `/portal/result/${encodeURIComponent(report.runId)}`;
 // Ready when the frame holds THIS run's report with its sections drawn, and has posted its height to the page.
 const frameReady = async () => (await inFrame(`location.pathname.includes(${JSON.stringify(`/${encodeURIComponent(report.runId)}`)}) && document.querySelectorAll('h2').length > 3`)) === true
   && (await evaluate("(document.querySelector('iframe')?.getBoundingClientRect().height ?? 0) > 1000")) === true;
+await sizeFor("portal-clearance-report.jpg");
 await open(reportPath, frameReady, "the demo report");
 // WHAT THE CAPTION NAMES: the verdict, the risk band and the four answers, which the report's summary holds
 // (`.heroGrid` inside `#summary`). Brought just under the header that stays on screen.
@@ -211,6 +218,8 @@ await placeUnderHeader(await inFrame(`(() => { const g = document.querySelector(
 await shoot("portal-clearance-report.jpg");
 
 // The conflict landscape, brought to the top of the view the way a reader's section link brings it.
+await sizeFor("portal-conflict-landscape.jpg");
+await sleep(500);
 const headingTop = await inFrame(`(() => {
   const h = [...document.querySelectorAll('h2, h3')].find((e) => /conflict landscape/i.test(e.textContent || ''));
   return h ? h.getBoundingClientRect().top + window.scrollY : null;
@@ -226,6 +235,6 @@ try { const { execFileSync } = await import("node:child_process"); commit = exec
 const { version } = JSON.parse(await (await import("node:fs/promises")).readFile(join(ROOT, "package.json"), "utf8"));
 cleanup();
 console.log(`readme-pictures: wrote portal-new-clearance.png, portal-clearance-report.jpg and portal-conflict-landscape.jpg to ${OUT}`);
-console.log(`  from the demo's run ${report.runId}, at ${WIDTH}×${HEIGHT} CSS px, device scale ${SCALE}, light theme`);
+console.log(`  from the demo's run ${report.runId}, ${WIDTH} CSS px wide (${Object.entries(HEIGHTS).map(([f, h]) => `${f} ${h} tall`).join(", ")}), device scale ${SCALE}, light theme`);
 console.log(`  provenance: Clearotron ${version}${commit ? ` (${commit})` : ""}, \`node scripts/readme-pictures.mjs\``);
 process.exit(0);
