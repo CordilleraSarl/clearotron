@@ -34,7 +34,7 @@ For specific country lists, the driver passes the jurisdiction list through; thi
 - **Example:** "Lumengarde" → エバーライト (ebārait̄o)
 - **Example:** "Level" → レベル (reberu)
 - **Notes:** Katakana phonetic rules are predictable. Long vowels marked with ー. The "L" sound becomes "R" (and vice versa).
-- **Verification:** Pattern is mechanical enough that the model's output is generally reliable; flag for human confirmation on hits
+- **Verification:** Flag for human confirmation on hits
 
 ### Korean (Hangul / 한글)
 

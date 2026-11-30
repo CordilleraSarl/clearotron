@@ -8,9 +8,9 @@ Do not pass depth. The run's search setting decides the tier of every follow-up;
 
 ## Search-as-code marketplace grid (Step 2)
 
-ONE call executes the whole variant × platform grid through the run's web research service, and every
-search it runs comes back as an audit receipt. This is what
-makes every "no results" row a *real executed search*, not a claim.
+ONE call executes the whole variant × platform grid through the run's web research service. Each assigned
+search needs an execution receipt before an empty result can count; a search that could not run stays
+incomplete. This is what makes every "no results" row a *real executed search*, not a claim.
 
 **Deterministic-grid mode (the default when the profile has platforms):** you do NOT author this program.
 The driver writes `grid-spec.json` — including a `connotation.queries` list: the matter frame's meaning
