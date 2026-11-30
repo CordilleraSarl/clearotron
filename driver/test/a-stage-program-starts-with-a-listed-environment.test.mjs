@@ -267,11 +267,12 @@ function serverReads() {
   files.forEach((f, i) => { for (const n of namesRead(texts[i], bindings)) read.set(n, relative(ROOT, f)); });
   assert.ok(read.size >= 40, `the servers read only ${read.size} names — the extractor is broken`);
 
-  // What gather-config writes into each server's own entry, for every tool group it knows. Two of those
-  // names it copies only when the driver has them, so they are set here for the look; and the writer's dispatch is
-  // also built as a correction's, which hands its save the positions its flags name.
+  // What gather-config writes into each server's own entry, for every tool group it knows. Some of those names it
+  // copies only when the driver has them, so they are set here for the look; and the writer's dispatch is also built
+  // as a correction's, which hands its save the positions its flags name.
   const perServer = new Set();
-  const lookEnv = { CLEAROTRON_DATABASE: "euipo", CLEAROTRON_GATHER_SESSION_ID: "id", EUIPO_ENVIRONMENT: "sandbox" };
+  const lookEnv = { CLEAROTRON_DATABASE: "euipo", CLEAROTRON_GATHER_SESSION_ID: "id", EUIPO_ENVIRONMENT: "sandbox",
+    CLEAROTRON_CLARIVATE_GOODS_REFUSALS: "/srv/example/clarivate-offices-without-goods-field.json" };
   const saved = Object.fromEntries(Object.keys(lookEnv).map((k) => [k, process.env[k]]));
   Object.assign(process.env, lookEnv);
   try {

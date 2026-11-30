@@ -793,6 +793,10 @@ function serverEnv({ sessionKey, agent, runDir, recordAxis, bandGroups = false, 
   //     somewhere the reader never looks. Resolving once, here, makes that unrepresentable.
   // Unconditional, so the child is never left to guess.
   e.CLEAROTRON_REGISTER_CALL_LOG = ledgerPath("call");
+  // — THE INSTALL'S CLARIVATE OFFICES THAT REFUSE A GOODS FIELD are kept beside that call log, where the server finds
+  // them on its own. A setting that names another file is handed on when the driver has it, so an operator's choice
+  // reaches the server instead of stopping at the spawn; unset, nothing is written and the default stands.
+  if (String(process.env.CLEAROTRON_CLARIVATE_GOODS_REFUSALS ?? "").trim()) e.CLEAROTRON_CLARIVATE_GOODS_REFUSALS = process.env.CLEAROTRON_CLARIVATE_GOODS_REFUSALS;
   // — THE RECORD LOG IS THE RUN'S, THE CALL LEDGER IS THE BOX'S, and the asymmetry is deliberate.
   // A register response body belongs to the run that fetched it and dies with that run; the call ledger
   // is billing-grade and read across runs by provider-usage.mjs. Handing the child the run's path here
