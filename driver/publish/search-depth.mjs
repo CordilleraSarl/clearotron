@@ -40,6 +40,7 @@ import { parseCaseLawLedger, ledgerSeparatesUnsentQueries } from "../case-law-le
 import { normRegion, regionName } from "./regions.mjs";   // pure: the page's own folding of a territory's spellings
 import { capabilitiesFor } from "../register-capabilities.mjs";   // a register's own territory-to-office translate
 import { withPlanRegions } from "../../providers/_shared/execute-plan.mjs";   // pure: the territories a term is sent with
+import { researchCall } from "../research-records.mjs";   // pure: one call-log row read as a research call, with its service
 
 /** The closed set a group key may take. The renderer's headings are keyed on these, never on prose. */
 export const CLEARED_GROUPS = Object.freeze(["dead-filing", "different-goods", "other"]);
@@ -497,7 +498,43 @@ export function localScripts(registerPlan, planExecution) {
  *
  * @returns {{schemaVersion: number, cleared: object, counts: object}}
  */
-export function searchDepthRecord({ auditMd = "", recordIndex = {}, recordFileNames = [], bandRecordIds = null, commonLawGrid = null, caseLawText = "", caseLawRecord = null, registerPlan = null, planExecution = null, laneDepthVerdicts = null, noMarketplacesPicked = false } = {}) {
+// ── WHICH SERVICE RAN THE WEB RESEARCH ────────────────────────────────────────────────────────────
+//
+// The page names the service that ran each part of a clearance's web research: its web searches (the dictated grid,
+// reputation and meaning searches) and its follow-up questions (design, 2026-11-29). Each part is read from its own
+// records and names only work that ran:
+//   - a web search is a sent own-search record (`service` "claude" or "codex") or a completed grid row in the call log;
+//   - a follow-up question is a completed question row in the call log. Its service is the row's own ("own:claude",
+//     "own:codex"), or Perplexity for a row that names none, which is how the call log has always written Perplexity's.
+// A row that cannot be read, or an own-search answer reused from the run's saved research ("own"), takes the run's
+// recorded choice only where the run recorded one; a run from before the choice was recorded leaves it unattributed.
+// The services come back as "perplexity", "claude" or "codex", once each, in the order they first ran. PURE.
+const OWN_PROGRAM = Object.freeze({ "anthropic-agent": "claude", "openai-agent": "codex" });
+const serviceName = (id, recorded) => {
+  const v = String(id ?? "").trim().toLowerCase();
+  if (v === "perplexity" || v === "claude" || v === "codex") return v;
+  if (v === "own:claude" || v === "own:codex") return v.slice(4);
+  if (v === "own" || v === "") return recorded;
+  return null;
+};
+export function researchServices({ readingLogJsonl = "", ownSearchJsonl = "", recordedResearch = null, recordedEngine = null } = {}) {
+  const recorded = recordedResearch === "perplexity" ? "perplexity" : recordedResearch === "own" ? (OWN_PROGRAM[recordedEngine] ?? null) : null;
+  const web = [], questions = [];
+  const add = (list, svc) => { if (svc && !list.includes(svc)) list.push(svc); };
+  const rows = (text) => String(text ?? "").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } });
+  for (const r of rows(ownSearchJsonl))
+    if (r && r.sent && r.outcome !== "failed") add(web, serviceName(r.service, recorded));
+  for (const row of rows(readingLogJsonl)) {
+    const call = row ? researchCall(row) : null;
+    if (!call) continue;
+    if (!call.known) { add(call.kind === "grid" ? web : questions, recorded); continue; }
+    if (!call.ok) continue;
+    add(call.kind === "grid" ? web : questions, serviceName(call.service, recorded));
+  }
+  return { web, questions };
+}
+
+export function searchDepthRecord({ auditMd = "", recordIndex = {}, recordFileNames = [], bandRecordIds = null, commonLawGrid = null, caseLawText = "", caseLawRecord = null, registerPlan = null, planExecution = null, researchBy = null, laneDepthVerdicts = null, noMarketplacesPicked = false } = {}) {
   // `recordFileNames: null` travels all the way to the page — see recordsByCountry. The default stays `[]`
   // because that is "the caller said nothing", not "the store is absent"; only the publish path knows the
   // difference and it is the one producer.
@@ -526,6 +563,8 @@ export function searchDepthRecord({ auditMd = "", recordIndex = {}, recordFileNa
       // the investigation went against what was configured. Two different facts, and the row the report
       // reserves is for the second.
       localLanguage: localLanguageDepth(laneDepthVerdicts),
+      // Which service ran each part of the web research, where the run recorded it; absent for a caller that read none.
+      ...(researchBy && (researchBy.web?.length || researchBy.questions?.length) ? { researchBy } : {}),
     },
   };
 }

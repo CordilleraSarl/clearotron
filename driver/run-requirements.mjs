@@ -82,7 +82,7 @@
 // decides for itself which names are its own and a runner that decides separately are two opinions
 // about one list, and they drift in the direction where the second asks for less.
 
-import { WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_SETTING, WEB_RESEARCH_SUBMITTER_SENTENCE } from "./web-research-names.mjs";   // — who runs the web research, carried beside its key, and the owner's words for none
+import { RESEARCH_PROBLEM_REMEDY, RESEARCH_PROBLEM_WORDS, WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_SETTING, WEB_RESEARCH_SUBMITTER_SENTENCE } from "./web-research-names.mjs";   // — who runs the web research, carried beside its key, and the owner's words for none
 import { installWebResearch, webResearchCapability } from "./web-research-install.mjs";   // — the setting read as the run door reads it, and whether its route can run here
 import { BILLING_MODES, CLOUD_SWITCH, CLOUD_SETTINGS, CLOUD_CREDENTIAL_CHECK, billingMode, cloudsSwitchedOn, resolveAuthMode } from "./engine/auth.mjs";   // — the billing row asks the one resolver which ways an engine can be paid for, and the cloud rows read its own lists
 
@@ -395,7 +395,10 @@ const MISSING_WORDS = Object.freeze([
 export function whatIsMissing(rows = []) {
   const kinds = new Set(rows.map((r) => r.about));
   if (kinds.has("ai")) { kinds.delete("program"); kinds.delete("payment"); }
-  return MISSING_WORDS.filter(([k]) => kinds.has(k)).map(([, words]) => words).join(" and ");
+  // A chosen web-research service that cannot run says which way it cannot (the owner's words, in
+  // web-research-names.mjs); no service at all has the owner's own sentence instead (orderTimeRefusal).
+  const research = [...new Set(rows.filter((r) => r.about === "research" && RESEARCH_PROBLEM_WORDS[r.cause]).map((r) => RESEARCH_PROBLEM_WORDS[r.cause]))];
+  return [...MISSING_WORDS.filter(([k]) => kinds.has(k)).map(([, words]) => words), ...research].join(" and ");
 }
 
 /**
@@ -499,6 +502,8 @@ export function orderTimeRefusal(env = {}, tables = {}, { howFor = null } = {}) 
   }
   const names = missing.map((r) => r.name);
   const gap = whatIsMissing(missing);
+  // A route that cannot run, alone: setup is not the whole remedy for own search on a route with none, or an old Codex.
+  const routeOnly = missing.length === 1 && missing[0].about === "research" ? RESEARCH_PROBLEM_REMEDY[missing[0].cause] ?? null : null;
   const how = howFor ? howFor(missing) : null;
   const forOperator = remedyFor(how, { it: "this runner" })
     ?? "Run `clearotron install` in a terminal to configure them, or set them in the file this install's units read.";
@@ -515,7 +520,7 @@ export function orderTimeRefusal(env = {}, tables = {}, { howFor = null } = {}) 
     // this to a person who sees everything, the one its Installation settings page is for, and the client sentence
     // to everyone else. A gap with no phrase keeps the client sentence. The browser is never shown a setting's
     // name, so where the remedy has the reader set settings by hand, it points at doctor, which names them.
-    installer: (gap
+    installer: (routeOnly ? `This install cannot run a search yet: ${gap}. ${routeOnly} Nothing has been searched and nothing has been charged.` : gap
       ? `${cannotSearchYet(gap, "clearotron install", how)}${setsByHand(how) ? " `clearotron doctor` names each setting." : ""} `
         + "Nothing has been searched and nothing has been charged."
       : CLIENT_REFUSAL) + (noService.length ? ` ${WEB_RESEARCH_REFUSAL.installer}` : ""),
