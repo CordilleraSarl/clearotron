@@ -56,12 +56,15 @@ test("the guide's figures are the samples' own, and the clearances are quicker t
   assert.doesNotMatch(INSTALL, /2 h 35 m|1\.29×/, "the guide still times a sample it no longer ships");
 });
 
-// The section's opening line and the quickstart's figures sit beside these walls, so they say what both the
-// walls and the quote allow: a knockout in minutes, a clearance in about an hour or more, and a quote as a quote.
+// The section's opening line and the quickstart's figures sit beside these walls. The guide's own time sentence is the
+// owner's, approved as written on 2026-11-30 from the measured walls, at the top of the section and where the first run
+// is started; the quickstart gives the quote as a quote.
 test("the lines beside the walls agree with them, and the quickstart gives the quote as a quote", () => {
   assert.doesNotMatch(INSTALL, /Hours, not minutes\./, "How long a run takes opens with a line its own figures contradict");
-  assert.ok(INSTALL.includes("### How long a run takes Minutes for a knockout search, an hour or more for a clearance."),
-    "How long a run takes does not open with a line its figures agree with");
+  const SENTENCE = "A clearance takes about an hour. A Knockout search takes about 20 minutes.";
+  assert.ok(INSTALL.includes(`### How long a run takes ${SENTENCE}`), "How long a run takes does not open with the approved sentence");
+  assert.ok(INSTALL.includes(`a real clearance is sized in hours.** ${SENTENCE}`), "the first run's step does not give the approved sentence");
+  assert.doesNotMatch(INSTALL, /Minutes for a knockout search, an hour or more|The engine sizes a knockout search at/, "a time sentence the approved one replaced is back");
   const quickstart = readFileSync(join(ROOT, "QUICKSTART.md"), "utf8").replace(/\s+/g, " ");
   assert.ok(quickstart.includes(`Clearotron quotes ${DERIVED.knockoutLowMinutes} to ${DERIVED.knockoutHighMinutes} minutes for a knockout search, `
     + `and ${DERIVED.clearanceLowHours} to ${DERIVED.clearanceHighHours} hours for the other three.`),
