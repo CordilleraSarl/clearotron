@@ -139,7 +139,10 @@ export async function buildKnockoutWorkbook(findings, receipts, outPath, registe
   };
   // WHICH SERVICE SEARCHED EACH ROW (1521): the one its own record names, else the one the run recorded, else Perplexity,
   // which is where every run before the choice searched. A row is never credited to a service that did not search it.
-  const searchedBy = (own) => (typeof own === 'string' && own.trim() ? own.trim() : researchService ?? WEB_RESEARCH_BEFORE_THE_SETTING);
+  const searchedBy = (own) => {
+    const id = typeof own === 'string' && own.trim() ? own.trim() : researchService ?? WEB_RESEARCH_BEFORE_THE_SETTING;
+    return Object.hasOwn(KW.searchService, id) ? KW.searchService[id] : id;
+  };
   const trailRows = (receipts ?? []).map((r) => ({
     // A grid call's row names what it searched: the spellings with their kind of use, and the places each
     // was searched on. An archived run's rows print as they were delivered: the mark as the term, and on

@@ -1256,6 +1256,17 @@ function whatWasSearchedSection(opts, coverage = [], findings = [], recordsByUri
     ? R.searched.checksWebAndStores(sw.checks.toLocaleString('en-GB'))
     : R.searched.checksOnPlatforms(sw.checks.toLocaleString('en-GB'), sw.platforms)]);
   if (sw.reputation) rows.push([R.searched.reputation, R.searched.checks(sw.reputation.toLocaleString('en-GB'))]);
+  // WHICH SERVICE RAN THE WEB RESEARCH, in the web research's own part of the section (design, 2026-11-29): the services
+  // the run's records show ran its web searches and its follow-up questions, as one row where both ran on the same
+  // services. A part the record does not attribute draws no row (search-depth.mjs, researchServices).
+  const rb = c.researchBy || {};
+  const said = (ids) => (Array.isArray(ids) ? ids : []).map((id) => R.searched.researchService[id]).filter(Boolean);
+  const webBy = said(rb.web), askedBy = said(rb.questions);
+  if (webBy.length && askedBy.length && webBy.join() === askedBy.join()) rows.push([R.searched.webAndQuestions, R.searched.researchServices(webBy)]);
+  else {
+    if (webBy.length) rows.push([R.searched.webSearches, R.searched.researchServices(webBy)]);
+    if (askedBy.length) rows.push([R.searched.followUpQuestions, R.searched.researchServices(askedBy)]);
+  }
   // The local-script row says what the run's record shows ran (owner, 2026-11-19): the scripts a native-script search
   // completed in, by name, or not searched when the record shows none did, and no row when the run kept no execution
   // record to say either. The scripts planned with none completed are left open, in the grid below (`scriptGapRows`).
