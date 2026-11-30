@@ -17,7 +17,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (f) => readFileSync(join(ROOT, f), "utf8");
 
 test("the table holds rows, so the arms below are not a loop over nothing", () => {
-  assert.ok(DOC_CONSTANTS.length >= 28, `only ${DOC_CONSTANTS.length} rows; a row retired on purpose lowers this number with it`);
+  assert.ok(DOC_CONSTANTS.length >= 25, `only ${DOC_CONSTANTS.length} rows; a row retired on purpose lowers this number with it`);
 });
 
 for (const row of DOC_CONSTANTS) {

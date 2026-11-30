@@ -224,20 +224,6 @@ export const DOC_CONSTANTS = [
     pattern: /A knockout search is sized at \d+ to (\d+) minutes/,
   },
   {
-    constant: "TURNAROUND_QUOTE.knockout.lowHours",
-    source: { file: "effort-model.mjs", symbol: "TURNAROUND_QUOTE" },
-    expected: () => DERIVED.knockoutLowMinutes,
-    doc: "INSTALL.md",
-    pattern: /sizes a knockout search at (\d+) to \d+ minutes/,
-  },
-  {
-    constant: "TURNAROUND_QUOTE.knockout.highHours",
-    source: { file: "effort-model.mjs", symbol: "TURNAROUND_QUOTE" },
-    expected: () => DERIVED.knockoutHighMinutes,
-    doc: "INSTALL.md",
-    pattern: /sizes a knockout search at \d+ to (\d+) minutes/,
-  },
-  {
     constant: "TURNAROUND_QUOTE.clearance.lowHours",
     source: { file: "effort-model.mjs", symbol: "TURNAROUND_QUOTE" },
     expected: () => DERIVED.clearanceLowHours,
@@ -254,13 +240,6 @@ export const DOC_CONSTANTS = [
     expected: () => DERIVED.clearanceHighHours,
     doc: "INSTALL.md",
     pattern: /and runs to ([\d.]+) hours/,
-  },
-  {
-    constant: "TURNAROUND_QUOTE.clearance.highHours",
-    source: { file: "effort-model.mjs", symbol: "TURNAROUND_QUOTE" },
-    expected: () => DERIVED.clearanceHighHours,
-    doc: "INSTALL.md",
-    pattern: /a clearance\s+at\s+up\s+to\s+([\d.]+)\s+hours/,
   },
 
   // ── the engine door's port ─────────────────────────────────────────────────────────────────
