@@ -388,7 +388,9 @@ test("start's guard reads the file its merge leaves, and names every run setting
   // AND START PRINTS IT, through the notice below. Read from its source, as the wiring tests in the
   // background-install file read it: the background path installs systemd units and cannot run here.
   const src = readFileSync(join(REPO, "bin", "start.mjs"), "utf8");
-  assert.match(src, /for \(const line of keptSettingsNotice\(unitsFile\.differ, \{ homeEnv: HOME_ENV, cliEnv: envFileRead\(\) \}\)\) say\(line\);/,
+  // A setting the worker's drop-in holds is named with its drop-in instead (a-units-drop-in-is-part-of-the-unit.test.mjs);
+  // every other one the file keeps is said here.
+  assert.match(src, /const inFile = unitsFile\.differ\.filter\(\(k\) => !unitsFile\.elsewhere\[k\]\);\s+for \(const line of keptSettingsNotice\(inFile, \{ homeEnv: HOME_ENV, cliEnv: envFileRead\(\) \}\)\) say\(line\);/,
     "start no longer says which settings the file keeps");
 });
 

@@ -91,7 +91,8 @@ import { runRequiredNames, missingRequirements, whatIsMissing, CLOUD_ROUTES } fr
 import { CLOUD_SWITCH, cloudsSwitchedOn } from "../driver/engine/auth.mjs";   // a switch compared the way the program reads it: on or off
 import { ENGINE_BINARIES, DEFAULT_ENGINE_ID as RUN_DEFAULT_ENGINE, resolveEngineProgram } from "../driver/driver.config.mjs";
 import { spawnsDetached, killWindowsTreesNow } from "../driver/engine/engine-spawn.mjs";   // Windows has no process group to stop
-import { unitEnvironment, unitValue } from "../driver/unit-environment.mjs";   // the PATH the worker unit will run with, read the way doctor reads it
+import { unitEnvironment, unitValue, dropInSettings } from "../driver/unit-environment.mjs";
+import { readDropIns } from "../driver/unit-drop-ins.mjs";   // the worker's drop-ins: the operator's own settings, which a start leaves in force   // the PATH the worker unit will run with, read the way doctor reads it
 
 /**
  * The tables the requirements authority needs — resolved at CALL time, never at module scope.
@@ -214,6 +215,11 @@ export function homeEnvUpdate(homeText, union) {
  * `differ` names the run settings on which the two disagree, so start can say which. Names only, never a
  * value.
  *
+ * A SETTING THE WORKER'S DROP-IN GIVES IT IS LEFT THERE (`held`, from dropInSettings): no line is added for it, because
+ * systemd applies this file over a drop-in's `Environment=`, so the line would replace the operator's value without a
+ * word. A file that already holds a line keeps it, as before. `reads` then carries the drop-in's value, and
+ * `elsewhere` names the drop-in for each such setting in `differ`.
+ *
  * WHICH DISAGREEMENTS, BY THE KIND OF SETTING, and never by which side holds the value. A healthy install
  * can keep its register key, its engine's path and its research key in the units' file alone, because
  * that file is where start tells an operator to change what the services use; this command's shell then
@@ -233,9 +239,11 @@ export function homeEnvUpdate(homeText, union) {
  * beside either word and start never carries one: naming it sent the operator to put into the file a
  * switch every search would then be refused over. A cloud the FILE holds under those words still counts.
  */
-export function unitsFileAfterStart(homeText, union, { config = {}, tables = {} } = {}) {
-  const merged = homeEnvUpdate(homeText, union);
-  const reads = parseEnvFile(merged.text);
+export function unitsFileAfterStart(homeText, union, { config = {}, tables = {}, held = {} } = {}) {
+  const inFile = parseEnvFile(homeText);
+  const kept = Object.keys(held).filter((k) => !Object.hasOwn(inFile, k));
+  const merged = homeEnvUpdate(homeText, Object.fromEntries(Object.entries(union).filter(([k]) => !kept.includes(k))));
+  const reads = { ...Object.fromEntries(kept.map((k) => [k, held[k].value])), ...parseEnvFile(merged.text) };
   const ours = (k) => String(union[k] ?? config[k] ?? "").trim();
   const theirs = (k) => String(reads[k] ?? "").trim();
   const words = new Set(Object.values(tables.engines ?? {}).map((e) => e?.authEnv).filter(Boolean));
@@ -252,7 +260,8 @@ export function unitsFileAfterStart(homeText, union, { config = {}, tables = {} 
   const names = new Set([...runRequiredNames(config, tables), ...runRequiredNames(reads, tables), ...CLOUD_ROUTES]);
   const differ = [...names].filter((k) => !LAUNCHER_MINTED.includes(k)
     && (eitherWay(k) ? opinion(k) && oursAs(k) !== as(k, theirs(k)) : ours(k) !== "" && ours(k) !== theirs(k)));
-  return { merged, reads, differ };
+  const elsewhere = Object.fromEntries(differ.filter((k) => kept.includes(k)).map((k) => [k, held[k].where]));
+  return { merged, reads, differ, elsewhere };
 }
 
 /**
@@ -1960,7 +1969,8 @@ if (isMain) {
     // measure this shell rather than the units, and pass on exactly the box that fails.
     let homeText = "";
     try { homeText = readFileSync(HOME_ENV, "utf8"); } catch (e) { if (e.code !== "ENOENT") fatal(`${HOME_ENV} exists but could not be read (${e.code}).`); }
-    const unitsFile = unitsFileAfterStart(homeText, union, { config: process.env, tables: RUN_TABLES });
+    const held = dropInSettings(readDropIns("clearotron-worker.service", { home: homedir() }), homedir());
+    const unitsFile = unitsFileAfterStart(homeText, union, { config: process.env, tables: RUN_TABLES, held });
     //
     // BLOCKING REFUSES; NARROWING IS SAID OUT LOUD AND STARTS ANYWAY. A research key this box does not
     // hold means the three clearance searches refuse at preflight and a Knockout search still runs and
@@ -2000,7 +2010,8 @@ if (isMain) {
         let text = null;
         try { text = readFileSync(join(REPO, "driver", "systemd", "clearotron-worker.service"), "utf8"); } catch { /* the install loop below names a missing unit */ }
         const settingsFile = (p) => { if (p !== HOME_ENV) return ""; try { return readFileSync(p, "utf8"); } catch { return ""; } };
-        const workerPath = unitValue(unitEnvironment({ units: [{ name: "clearotron-worker.service", text }],
+        const workerPath = unitValue(unitEnvironment({ units: [{ name: "clearotron-worker.service", text,
+          dropIns: readDropIns("clearotron-worker.service", { home: homedir() }) }],
           readEnvFile: settingsFile, home: homedir() }), "PATH").value;
         if (workerPath) willRead.PATH = workerPath;
       }
@@ -2097,7 +2108,11 @@ if (isMain) {
       // cloud to another went on billing the first, and a rotated key stayed at its first value, while this
       // command reported the file complete. Said here, by name and never by value, naming both places the
       // setting lives (see `keptSettingsNotice` for why one is not enough).
-      for (const line of keptSettingsNotice(unitsFile.differ, { homeEnv: HOME_ENV, cliEnv: envFileRead() })) say(line);
+      const inDropIns = Object.groupBy(Object.keys(unitsFile.elsewhere), (k) => unitsFile.elsewhere[k]);
+      const inFile = unitsFile.differ.filter((k) => !unitsFile.elsewhere[k]);
+      for (const line of keptSettingsNotice(inFile, { homeEnv: HOME_ENV, cliEnv: envFileRead() })) say(line);
+      // A drop-in's setting is never added over, so the file-and-configuration remedy below the first two lines is not its.
+      for (const [where, names] of Object.entries(inDropIns)) for (const line of keptSettingsNotice(names, { homeEnv: where }).slice(0, 2)) say(line);
     }
 
     // THE TRIGGER KEY IS MINTED HERE, SO IT IS REWRITTEN HERE. Everything else in this union is
