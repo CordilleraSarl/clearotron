@@ -188,4 +188,7 @@ test("at phone width a web picture's figure takes its caption's width, the capti
   // shrank it to 72 × 56 is gone.
   assert.match(css, /\.rr-lg img\{display:block;width:94px;height:72px;/, "a register logo's box is not 94 × 72");
   assert.doesNotMatch(css, /\.rr-band \.rr-lg[^{]*\{width:72px\}|\.rr-band \.rr-lg img\{height:56px\}/, "a register logo's box still shrinks at phone width");
+  // The Knockout's filings table draws the same logo, and it keeps the same box.
+  const ko = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "publish", "templates", "knockout.css"), "utf8");
+  assert.doesNotMatch(ko, /\.rr-ko \.rr-lg[^{]*\{width:72px\}|\.rr-ko \.rr-lg img\{height:56px\}/, "a Knockout filing's logo box still shrinks at phone width");
 });
