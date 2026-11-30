@@ -70,7 +70,7 @@ import OFFERED from '../../shared/offered-territories.json' with { type: 'json' 
 import { normalizeTerritory } from '../../providers/_shared/territory-codes.mjs';   // a territory as written → its code
 import { KNOCKOUT_PAGE as K } from './strings.mjs';
 import { knockoutLeftOpenOf } from './knockout-left-open.mjs';   // a name's Left open rows, one projection for every reader
-import { recordEntryHtml, logoFigureHtml } from './register-record-html.mjs';   // a record entry and a logo, drawn once for both report pages
+import { recordEntryHtml, logoFigureHtml, webFigureHtml } from './register-record-html.mjs';   // a record entry and a logo, drawn once for both report pages
 import { RECORD_LABELS } from './register-record.mjs';
 import { REC, ownerDisplayName, normalizeRecordUri } from '../registry-fidelity.mjs';
 
@@ -139,13 +139,14 @@ export function inlineMd(s) {
 // re-rendered by this build is byte-identical to the document it was delivered as. This renderer must
 // never edit a delivered report — the same rule QUALIFIER_WORDS states further down this file.
 //
-// Depth is deliberate: `##` and `###` become <h4>/<h5>, never <h1>/<h2>. The summary sits under the
-// report's own <h1>, and a heading that outranks its container reads as a second document.
+// THE SUMMARY'S HEADINGS STEP DOWN ONE LEVEL AT A TIME under the page's <h1> (design, 1384 L-17): `##` is an <h2> and
+// `###` an <h3>, so a screen reader's outline has no gap. Never an <h1>: a heading that matched the page's own would read
+// as a second document, so `#` is an <h2> too. They keep their class, so they look as they did.
 /** One chunk that DOES carry a block line, laid out. The GRAMMAR is shared (see summary-blocks.mjs);
  *  this function owns only the HTML. PURE. */
 function mdChunkBlocks(chunk) {
   return parseSummaryBlocks(chunk).map((b) => {
-    if (b.kind === 'heading') { const lvl = Math.min(6, b.level + 2); return `<h${lvl} class="ko-sumh">${inlineMd(b.text)}</h${lvl}>`; }
+    if (b.kind === 'heading') { const lvl = Math.min(6, Math.max(2, b.level)); return `<h${lvl} class="ko-sumh">${inlineMd(b.text)}</h${lvl}>`; }
     if (b.kind === 'bullets') return `<ul class="ko-bul ko-sumbul">${b.items.map((i) => `<li>${inlineMd(i)}</li>`).join('')}</ul>`;
     return `<p>${inlineMd(b.text).replace(/\n/g, '<br>')}</p>`;
   }).join('');
@@ -709,10 +710,9 @@ function evidenceCell(u, { filings = null, provider = null } = {}) {
 function findingWebFrame(v, markIndex, webPictures = new Map()) {
   const p = (webPictures.get(koCardId(markIndex, v.ordinal)) ?? [])[0];
   if (!p) return '';
-  const href = isHttpUrl(p.page) ? escAttr(p.page) : null;
-  const img = `<img src="${escAttr(p.src)}" alt="${escAttr(K.pictures.webAlt(v.name ?? '', p.site ?? '', p.fetchedOn ?? ''))}">`;
-  return `<div class="pic-line"><div class="pic-set"><div class="pic-head"><span class="pic-lab">${esc(K.pictures.onTheWeb)}</span></div><div class="rr-logos rr-band"><figure class="rr-lg">${
-    href ? `<a href="${href}" target="_blank" rel="noopener noreferrer">${img}</a>` : img}<figcaption>${esc(p.site ?? '')}</figcaption></figure></div></div></div>`;
+  const figure = webFigureHtml({ src: p.src, href: isHttpUrl(p.page) ? escAttr(p.page) : null, site: p.site ?? '',
+    alt: K.pictures.webAlt(v.name ?? '', p.site ?? '', p.fetchedOn ?? '') });
+  return `<div class="pic-line"><div class="pic-set"><div class="pic-head"><span class="pic-lab">${esc(K.pictures.onTheWeb)}</span></div><div class="rr-logos rr-band">${figure}</div></div></div>`;
 }
 
 function findingBlock(v, framework, markIndex, method = null, cite = {}, webPictures = new Map()) {

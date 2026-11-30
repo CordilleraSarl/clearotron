@@ -8,13 +8,15 @@
 import { driverDir, ensureDriverDir } from "../../shared/driver-dir.mjs";
 import { orderSnapshot, readAcceptedOrder, retainAcceptedOrder } from "../accepted-order.mjs";
 import { recordSpan } from "../attributed-span.mjs";
-import { config, preflightCredentials, preflightEngineBinary, preflightFreeSpace, preflightResearchCredential, REGISTER_PROVIDER } from "../driver.config.mjs";
+import { config, preflightCredentials, preflightEngineBinary, preflightFreeSpace, REGISTER_PROVIDER } from "../driver.config.mjs";
 import { engineProvenance } from "../engine-build.mjs";
 import { recordEngineAnswered } from "../engine/health.mjs";
 import { preflightEngineTurn } from "../engine/probe.mjs";
 import { engineNamed, registeredEngines, selectEngine } from "../engine/registry.mjs";
 import { RunChoiceUnavailable, readRunChoices, recordRunChoices, registerAdapter, registerDoor, registerForRun, unservedChoice } from "../engine/run-choices.mjs";
 import { urgentDecision } from "../engine/speed.mjs";
+import { installWebResearch, researchDoor, WEB_RESEARCH_BEFORE_THE_SETTING, WEB_RESEARCH_SETTING } from "../web-research.mjs";
+import { serveOwnQuestions } from "../own-search-questions.mjs";   // a run on its own search has its stages' questions answered here
 import { resolveAuthMode } from "../engine/auth.mjs";
 import { note, runLog } from "../log.mjs";
 import { buildRunContext } from "../phase0.mjs";
@@ -49,9 +51,11 @@ export async function openRun({ job, opts }) {
     parkedRun = { runDir: at.runDir, codename: at.codename, date };
     return readRunChoices(at.runDir);
   })();
-  const park = (choice) => {
+  // The engine's own words, where a refusal carried them, go to the run's own log and nowhere a person reads
+  // (design, 2026-11-27).
+  const park = (choice, engineSaid = null) => {
     const err = new RunChoiceUnavailable({ ...choice, run: parkedRun });
-    try { runLog(parkedRun.runDir, { event: "run-choices-park", ...err.dependency }); } catch { /* best-effort */ }
+    try { runLog(parkedRun.runDir, { event: "run-choices-park", ...err.dependency, ...(engineSaid ? { engineSaid } : {}) }); } catch { /* best-effort */ }
     return err;
   };
   if (recorded.state === "unreadable") {
@@ -62,14 +66,24 @@ export async function openRun({ job, opts }) {
   const unserved = unservedChoice(recorded, { engineRegistered: recorded.state === "recorded" && Boolean(engineNamed(recorded.engine)) });
   if (unserved) throw park({ ...unserved, ...(unserved.kind === "engine" ? { detail: `registered: ${registeredEngines().join(", ")}` } : {}) });
   const engineEnv = recorded.state === "recorded" ? { ...process.env, CLEAROTRON_AI: recorded.engine } : process.env;
+  // THE WEB-RESEARCH SERVICE THIS RUN SEARCHES WITH (web-research.mjs). A resumed run keeps the one it recorded, and one
+  // recorded before the service was ran on Perplexity, as did a resumed run with no record at all, which predates the
+  // record; a new run takes the installation's setting. An installation that names none, and a setting that names no
+  // service, each refuse every new run at the research door below: no search runs without web research.
+  const machineResearch = installWebResearch(process.env);
+  const runResearch = recorded.state === "recorded" ? (Object.hasOwn(recorded, "research") ? recorded.research : WEB_RESEARCH_BEFORE_THE_SETTING)
+    : resuming ? WEB_RESEARCH_BEFORE_THE_SETTING : machineResearch.service;
+  if (!runResearch && recorded.state !== "recorded" && !resuming && machineResearch.invalid)
+    throw new Error(`${WEB_RESEARCH_SETTING} names no web-research service — one of: own (the AI program's own web search) or perplexity; refusing rather than guess which one searches`);
   // A recorded engine whose program or sign-in this machine lacks parks the run too; a run with no record meets the
   // doors as before. Only a refusal is caught: a door that passes, or fails open on weather, runs on unchanged.
-  const parksIfRecorded = (kind) => (e) => { throw recorded.state === "recorded" ? park({ kind, recorded: recorded.engine, detail: e?.message ?? e }) : e; };
+  const parksIfRecorded = (kind) => (e) => { throw recorded.state === "recorded" ? park({ kind, recorded: recorded.engine, detail: e?.message ?? e }, e?.engineSaid ?? null) : e; };
   // The engine binary, first and UNCONDITIONALLY — before the register preflight, which two lanes skip.
   // Every lane spawns the engine: a knockout does, and so does a run with an injected recordFetcher. So
   // unlike the credential check below this one has no exemption, because there is no shape of run that
   // can proceed without it. It reads the filesystem and never spawns (driver.config.preflightEngineBinary).
-  try { preflightEngineBinary(engineEnv); } catch (e) { parksIfRecorded("engine-program")(e); }
+  let engineProgram = null;
+  try { engineProgram = preflightEngineBinary(engineEnv); } catch (e) { parksIfRecorded("engine-program")(e); }
   // — there is somewhere to write, checked the same way, at the same door and for the same reason.
   // UNCONDITIONAL like the binary check above and unlike the credential check below: every lane writes a
   // run directory, so there is no shape of run that is exempt. A full disk fails as "artifact absent" at
@@ -127,11 +141,9 @@ export async function openRun({ job, opts }) {
       throw park({ kind: "register", recorded: recorded.register, machine: REGISTER_PROVIDER ?? null, detail: e?.message ?? e });
     }
   }
-  // -6 — and the RESEARCH credential, for the products that cannot deliver their answer without it.
-  //
-  // NOT gated on `koSelector`, and that is not an oversight: the predicate inside is
-  // `components.commonLawGrid === true`, which no knockout row carries, so a second knockout test here
-  // would say the discriminator is insufficient when it is exactly sufficient. Gated on `recordFetcher`
+  // -6 — and the RESEARCH credential, for every product that searches the web, a Knockout's included (design,
+  // 2026-11-29: no search runs without its web research). A resumed Knockout keeps its register half and discloses
+  // the web half it could not run, as it always did (web-research.mjs, researchDoor). Gated on `recordFetcher`
   // like its two siblings, because that lane is the injected-fetcher lane and its exemption is the
   // established one — a fixture clearance holds no live credential of any kind.
   //
@@ -140,7 +152,20 @@ export async function openRun({ job, opts }) {
   // call — the shape named "degrades every mark per-call and the batch dies all-failed only AFTER
   // the paid frame turn" when it removed the knockout's refusal for the same reason in the other
   // direction. ADR-0003 carries the ruling for both lanes.
-  if (!opts.recordFetcher) preflightResearchCredential(jobPolicy);
+  // A RESUMED RUN WHOSE SERVICE THIS RUNNER CANNOT SERVE PARKS, by name, with its work kept: it never finishes on another
+  // service. Any other run meets the door as before.
+  // A KNOCKOUT WHOSE WEB SWEEP IS SERVED OFFLINE, by an injected executor or the sweep fixtures (pipeline-knockout.mjs,
+  // resolveSweepExecutor), asks no live research and owes no credential: the same exemption as the injected fetcher.
+  const sweepServedOffline = jobPolicy?.pipeline === "knockout" && (typeof opts.gridExecutor === "function"
+    || typeof opts.sweepExecutor === "function" || Boolean(process.env.CLEAROTRON_KNOCKOUT_SWEEP_FIXTURES));
+  if (!opts.recordFetcher && !sweepServedOffline) {
+    try { researchDoor(jobPolicy, engineEnv, { service: runResearch, engine: recorded.state === "recorded" ? recorded.engine : selectEngine().name,
+      resuming, engineVersion: engineProgram?.version ?? null }); }
+    catch (e) {
+      if (recorded.state !== "recorded") throw e;
+      throw park({ kind: "research", recorded: runResearch, machine: machineResearch.service ?? null, detail: e?.message ?? e });
+    }
+  }
   // — and the engine can COMPLETE A TURN, not merely be a file on disk. built the probe and
   // wired it to `npm run setup`; a box that passed setup on Monday and signed out on Tuesday still gets
   // caught at stage one, ninety minutes and a run directory later, wearing the shape of a model fault.
@@ -300,17 +325,27 @@ export async function openRun({ job, opts }) {
     // AN URGENT ORDER IS DECIDED HERE, ONCE (engine/speed.mjs): fast on this installation, or standard and why. A resume
     // keeps what its start recorded, so no retry or resumed stage changes speed.
     const urgent = !isResume && job?.urgent === true ? urgentDecision({ ordered: true, engine: machine.engine, auth: authOrNull(machine.engine) }) : null;
-    const held = isResume ? readRunChoices(run.runDir) : recordRunChoices(run.runDir, { ...machine, urgent });
+    const held = isResume ? readRunChoices(run.runDir) : recordRunChoices(run.runDir, { ...machine, urgent, research: runResearch });
     const registerDiffers = held.state === "recorded" && held.register !== machine.register;
     runLog(run.runDir, { event: "run-choices", state: held.state, written: held.written === true,
       engine: held.engine ?? null, register: held.register ?? null, machineEngine: machine.engine, machineRegister: machine.register,
       ...(held.urgent ? { urgent: held.urgent } : {}),
+      research: held.research ?? null, machineResearch: machineResearch.service ?? null, researchChosen: machineResearch.chosen,
       ...(registerDiffers ? { registerDiffers: true } : {}) });
     if (registerDiffers)
       note(`[run-choices] this run started on the ${held.register ?? "(none)"} register; this machine is set to ${machine.register ?? "(none)"}, and serves the run on the run's own`);
   } catch (e) {
     try { runLog(run.runDir, { event: "run-choices", state: "not-written", detail: String(e?.message ?? e).slice(0, 300) }); } catch { /* best-effort */ }
+    // EXCEPT FOR THE AI PROGRAM'S OWN SEARCH, which the research server and the sweep read from this record alone: a run
+    // without it would search with Perplexity instead, or refuse its grid after the register stages were paid. Nothing
+    // has been spent yet, so it stops here and says why.
+    if (!isResume && runResearch === "own")
+      throw new Error(`the run's record of its web-research service could not be written, so its own web search cannot be used: ${String(e?.message ?? e).slice(0, 300)}`);
   }
+  // A RUN WHOSE SEARCHES ARE ITS OWN AI PROGRAM'S has its stages' research questions answered by this process, with a
+  // session of its engine (own-search-questions.mjs), from here until the segment ends (pipeline.mjs). Nothing is asked
+  // until a stage asks.
+  serveOwnQuestions(run.runDir);
   // — WHICH ENGINE THIS RUN LOADED, beside the doctrine store whose commit sits one line up. Those
   // two `head`s are different repositories, which is the whole reason this event names its key
   // `engineHead`: reading the store's commit as the engine's is the mistake that produced two near-miss

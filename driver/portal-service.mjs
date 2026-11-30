@@ -134,9 +134,11 @@ import { readLocalCredential, establishCredential, checkPassphrase, mintSession,
   makeAttemptLimiter, credentialPathFor,
   localCredentialHandoff, firstRunCredentialLines, passphraseResetCommand, signInResetCommand } from "./portal-local-auth.mjs";   
 import { loadRecipes, PRODUCT_POLICIES, productAvailability, UNAVAILABLE_NOTE } from "./search-policy.mjs";
+import { WEB_RESEARCH_ADMIN_SENTENCE } from "./web-research-names.mjs";   // — his item 1375: the administrator's sentence for no web-research service
+import { withWebResearchFromFiles } from "./web-research-files.mjs";   // — the setting as the worker may have written it since this process started
 import { PLAN_MAX_NAME_LENGTH } from "./register-plan.mjs";   // — the budget the screen states
 import { productRows } from "./product-rows.mjs";
-import { readFlagSnapshot, builtFor, registerCanCountFor, registerTerritoriesFor, registerLabelFor, caseLawReadyFor } from "./flag-snapshot.mjs";
+import { readFlagSnapshot, builtFor, registerCanCountFor, registerTerritoriesFor, registerLabelFor, caseLawReadyFor, webResearchFor } from "./flag-snapshot.mjs";
 import { isDemo, demoPostureLine } from "./demo-posture.mjs";   
 import { orderTimeRefusal } from "./run-requirements.mjs";   // the runner's own test for "can this install run a search"
 import { runTables } from "./order-tables.mjs";               // …asked of the runner's own tables, so the two cannot disagree
@@ -588,6 +590,13 @@ export function makeConnectorKeyRevoker({ env = process.env, home = null } = {})
 // that sets it; everyone else is shown the client sentence, which names neither.
 const refusalFor = (principal, refusal) => (seesEverything(principal) && refusal.installer) || refusal.client;
 
+// WHICH SENTENCE A PRODUCT THAT CANNOT BE ORDERED CARRIES, by the same rule. With no web-research service, or a setting
+// that names none, the person who runs the install is told to choose one in setup and everyone else to ask whoever
+// administers it: both sentences are his item 1375 (2026-11-29). Every other cause has one sentence for every reader.
+const WEB_RESEARCH_CAUSES = new Set(["web-research-not-chosen", "web-research-invalid"]);
+export const unavailableNoteFor = (principal, cause) =>
+  (WEB_RESEARCH_CAUSES.has(cause) && seesEverything(principal) ? WEB_RESEARCH_ADMIN_SENTENCE : UNAVAILABLE_NOTE[cause]);
+
 /**
  * The portal's own question about an order: the runner's (`orderTimeRefusal`), with the remedy the person who runs
  * the install is shown read from how THIS portal runs (driver/how-it-runs.mjs): the configuration it actually uses,
@@ -595,7 +604,11 @@ const refusalFor = (principal, refusal) => (seesEverything(principal) && refusal
  * and a cgroup of its own; each one left out is this process's own.
  */
 export function portalOrderRefusal({ env = process.env, tables = {}, argv, home = homedir(), repoRoot = INSTALL_ROOT, cgroup, readFile, exists, read, template } = {}) {
-  return orderTimeRefusal(env, tables, {
+  // THE WEB-RESEARCH SETTING IS ALSO READ FROM THE SETTINGS FILES. The worker gives an upgraded installation its setting
+  // by writing it there at boot (web-research-upgrade.mjs), and this process's environment holds only what it started
+  // with, so without the files the portal would refuse an order the worker accepts, until the portal restarts.
+  const seen = withWebResearchFromFiles(env, { how: howItRuns({ env, argv, home, repoRoot, cgroup, readFile, exists, read, template }), ...(read ? { read } : {}) });
+  return orderTimeRefusal(seen, tables, {
     howFor: (missing) => howItRuns({ missing, env, argv, home, repoRoot, cgroup, readFile, exists, read, template }) });
 }
 
@@ -709,6 +722,9 @@ export function makePortalService({
   // injection and same snapshot as the two above, and the same tri-state: null is "the snapshot does not
   // say", which must not render as a warning on a working box.
   readCaseLaw = () => caseLawReadyFor(readFlagSnapshot(poolRoot)),
+  // — who runs the installation's web research, from the same snapshot: null when it does not say, which refuses
+  // nothing here; the order check and the run door still refuse before anything is spent.
+  readWebResearch = () => webResearchFor(readFlagSnapshot(poolRoot)),
   // The config surface (Profile, Projects). Injected so tests drive it offline; live it is a
   // profile-service constructed IN-PROCESS — see portal-upstream.mjs for why it is not an HTTP hop.
   // Null ⇒ the routes answer 404, which is the correct behaviour for an instance without it wired:
@@ -760,13 +776,14 @@ export function makePortalService({
     const territories = readTerritories();
     const registerLabel = readRegisterLabel();
     const caseLawReady = readCaseLaw();
+    const webResearch = readWebResearch();
     return {
       // Every product is LISTED whatever its state. A product that vanishes when unavailable leaves a
       // client with no way to know it exists and no reason to ask for it; one shown greyed WITH THE
       // REASON AT THE CONTROL is an invitation. The gate is the wall, not this list.
       products: registryProducts().map((l) => {
         const cause = productAvailability(PRODUCT_POLICIES[l.key], {
-          built, registerCanCount: canCount, registerTerritories: territories, geography: l.geography, demo,
+          built, registerCanCount: canCount, registerTerritories: territories, geography: l.geography, demo, webResearch,
         });
         // ── — COVERAGE RIDES BESIDE AVAILABILITY, NOT INSIDE IT ───────────
         //
@@ -812,7 +829,7 @@ export function makePortalService({
         // ONLY ON AN EXPLICIT `false`. A snapshot that does not say is not evidence of a dark lane, and
         // a warning on every deployment whose writer has not run since is worse than the silence it
         // replaces.
-        return { ...l, available: cause === null, unavailableNote: cause ? UNAVAILABLE_NOTE[cause] : null,
+        return { ...l, available: cause === null, unavailableNote: cause ? unavailableNoteFor(principal, cause) : null,
           coverageNote: null,
           capabilityNote: l.caseLaw && caseLawReady === false ? CASE_LAW_DARK_NOTE : null };
       }),
@@ -1027,7 +1044,7 @@ export function makePortalService({
   // groups in the order its routes have always been matched, so a request is answered by the route that answered it before.
   const svc = { poolRoot, workspaceRoot, secret, grants, localSignIn, writeGrants, revokeConnectorKeys, queueDirs, trigger,
     stopRun, stopControl, demo, orderRefusal, urgentAvailable, audit, auditPath, auditLog, feedbackCapture, readBuilt, readCanCount,
-    readTerritories, upstream, composeRead, readBudget, loadProfilesImpl, usedJtis, sweepJtis, searchesFor, jobFor, selectorOf,
+    readTerritories, readWebResearch, unavailableNoteFor, upstream, composeRead, readBudget, loadProfilesImpl, usedJtis, sweepJtis, searchesFor, jobFor, selectorOf,
     engineProgramDisputed, connectCaches, INSTALL_ROOT, INSTALL_CHANNEL, READ_OFF_NOTE, refusalFor, allowanceExhaustedLine };
 
   async function route(method, path, identity, body = {}, query = {}) {
@@ -2446,11 +2463,11 @@ const PORT = PORT_CHOICE.port;
   // drift. This asks the same function and prints what it says.
   if (laneWired) {
     try {
-      const { triggerLaneVerdict, HOSTED, BOOT_PROBE_HEADER } = await import("../shared/trigger-lane.mjs");
+      const { triggerLaneVerdict, laneProbeUrl, HOSTED, BOOT_PROBE_HEADER } = await import("../shared/trigger-lane.mjs");
       let probe = null;
       try {
         // NAMED AS THE PROBE, so the door does not log this expected 401 as a rejection on every start.
-        const res = await fetch(new URL("/mcp", MCP_URL), { method: "GET", redirect: "manual",
+        const res = await fetch(laneProbeUrl(MCP_URL), { method: "GET", redirect: "manual",
           headers: { [BOOT_PROBE_HEADER]: "1" }, signal: AbortSignal.timeout(2500) });
         // THE BODY IS READ BECAUSE THE HEADER DOES NOT SEPARATE THE TWO DOORS. A proxy-fronted door and
         // a key door both refuse with 401 and no `www-authenticate`; each names the credential it wants
@@ -2478,13 +2495,15 @@ const PORT = PORT_CHOICE.port;
       // So the two unambiguous states pass straight through, and the ambiguous one is REPORTED rather
       // than judged — with the mechanism, so a reader knows what to look at. Claiming more than was
       // measured is how a check starts refusing deployments that work.
-      if (lane.state === "fail") log(`WARNING: trigger lane — ${lane.message}`);
+      // The operator's own log keeps the connection's error beside the verdict, for diagnosing it on this box.
+      const laneDetail = lane.detail ? ` (${lane.detail})` : "";
+      if (lane.state === "fail") log(`WARNING: trigger lane — ${lane.message}${laneDetail}`);
       // NOT `WARNING:`. A connection nothing answered at boot is a startup race far
       // more often than an outage — the units carry no ordering, so the portal routinely binds first —
       // and the old text stated an outage in the present tense with a 502 attached to it. It printed on
       // every reboot, on boxes that were fine. Reserving `WARNING:` for what did answer wrongly is what
       // keeps the word meaning something on the day the lane is genuinely down.
-      else if (lane.state === "unsettled" || lane.state === "unprobed") log(`trigger lane: ${lane.message}`);
+      else if (lane.state === "unsettled" || lane.state === "unprobed") log(`trigger lane: ${lane.message}${laneDetail}`);
       else if (probe?.challenge && /bearer/i.test(probe.challenge)) {
         log(`trigger lane: the engine door answered ${probe.status} with an OAuth challenge, so an identity `
           + "proxy is in front of it. This portal presents an ACCESS KEY, not a proxy identity, and whether "

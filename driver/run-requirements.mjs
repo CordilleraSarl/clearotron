@@ -82,6 +82,8 @@
 // decides for itself which names are its own and a runner that decides separately are two opinions
 // about one list, and they drift in the direction where the second asks for less.
 
+import { RESEARCH_PROBLEM_REMEDY, RESEARCH_PROBLEM_WORDS, WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_SETTING, WEB_RESEARCH_SUBMITTER_SENTENCE } from "./web-research-names.mjs";   // — who runs the web research, carried beside its key, and the owner's words for none
+import { installWebResearch, webResearchCapability } from "./web-research-install.mjs";   // — the setting read as the run door reads it, and whether its route can run here
 import { BILLING_MODES, CLOUD_SWITCH, CLOUD_SETTINGS, CLOUD_CREDENTIAL_CHECK, billingMode, cloudsSwitchedOn, resolveAuthMode } from "./engine/auth.mjs";   // — the billing row asks the one resolver which ways an engine can be paid for, and the cloud rows read its own lists
 
 /** The pool a report is written into. Named once; the supervisor already writes it. */
@@ -304,7 +306,35 @@ export function runRequirements(env = {}, { registers = [], engines = {}, defaul
   }
 
   about = "research";
-  push(RESEARCH_ENV, false, "the three clearance searches carry the common-law grid and refuse at preflight without it; a Knockout search still runs and discloses the half it skipped");
+  // WHO RUNS THE WEB RESEARCH, BLOCKING AT ORDER TIME: no search runs without web research (owner, 2026-11-27; design,
+  // 2026-11-29), so every new order, a Knockout's included, is refused before anything is spent when no service is
+  // chosen, when the setting names none, or when the chosen one cannot run here. Never a reason to refuse a start,
+  // which is how an installation gets the choice set. Carried to the services' file.
+  //
+  // READ AS THE RUN DOOR READS IT (web-research-install.mjs): set is not enough, a service must resolve, so a value
+  // that names none refuses here too rather than at the door after the order is taken. Each row says which of the
+  // three it is (`cause`): the owner's two sentences answer the first two (orderTimeRefusal); a chosen service that
+  // cannot run keeps its choice and its own words, which name the problem.
+  const research = installWebResearch(env);
+  // The engine program's version as the run door reads it, from the copy's own files with nothing spawned, for own
+  // search's Codex check: unread, it is not refused here, as at the door.
+  // Asked only where it decides something: own search on Codex.
+  const engineVersion = research.service === "own" && engineId === "openai-agent" && typeof resolveEngine === "function"
+    ? (() => { try { return resolveEngine(engineId, { env })?.version ?? null; } catch { return null; } })() : null;
+  const own = research.service === "own" ? webResearchCapability({ service: "own", engine: engineId || null, env, engineVersion }) : null;
+  out.push({ name: WEB_RESEARCH_SETTING, blocking: true, at: ORDER, about,
+    present: Boolean(research.service) && (!own || own.ok),
+    cause: !research.service ? (research.invalid ? "invalid" : "not-chosen") : own && !own.ok ? (own.engineVersion ? "codex-model" : "own-unavailable") : null,
+    why: research.invalid ? "names no web-research service (own or perplexity), so every search is refused before anything is spent"
+      : own && !own.ok ? `names own search, which cannot run here: ${own.why}; every search is refused before anything is spent`
+        : "names who runs a search's web research (own or perplexity); without it every search is refused before anything is spent" });
+  // THE PERPLEXITY KEY BLOCKS AT ORDER TIME WHEREVER PERPLEXITY RUNS THE RESEARCH, a Knockout's included: a Knockout
+  // used to run its register half without it and disclose the half it skipped. Under own search it is not read.
+  const onPerplexity = research.service === "perplexity";
+  out.push({ name: RESEARCH_ENV, blocking: onPerplexity, at: ORDER, about, present: Boolean(val(env, RESEARCH_ENV)),
+    cause: onPerplexity ? "no-key" : null,
+    why: onPerplexity ? "the web research runs on Perplexity, and every search, a Knockout's included, is refused before anything is spent without its key"
+      : "read only when Perplexity runs the web research" });
 
   return out;
 }
@@ -365,7 +395,10 @@ const MISSING_WORDS = Object.freeze([
 export function whatIsMissing(rows = []) {
   const kinds = new Set(rows.map((r) => r.about));
   if (kinds.has("ai")) { kinds.delete("program"); kinds.delete("payment"); }
-  return MISSING_WORDS.filter(([k]) => kinds.has(k)).map(([, words]) => words).join(" and ");
+  // A chosen web-research service that cannot run says which way it cannot (the owner's words, in
+  // web-research-names.mjs); no service at all has the owner's own sentence instead (orderTimeRefusal).
+  const research = [...new Set(rows.filter((r) => r.about === "research" && RESEARCH_PROBLEM_WORDS[r.cause]).map((r) => RESEARCH_PROBLEM_WORDS[r.cause]))];
+  return [...MISSING_WORDS.filter(([k]) => kinds.has(k)).map(([, words]) => words), ...research].join(" and ");
 }
 
 /**
@@ -459,8 +492,18 @@ export function commandLineRefusal(env = {}, tables = {}, install = "clearotron 
 export function orderTimeRefusal(env = {}, tables = {}, { howFor = null } = {}) {
   const missing = missingRequirements(env, tables).atOrder;
   if (!missing.length) return null;
+  // NO SERVICE CHOSEN, OR NONE NAMED: the owner's two sentences (his item 1375), when that is the only gap. Beside other
+  // gaps, the person who runs the install is told those first and then this; the client keeps the one sentence.
+  const noService = missing.filter((r) => r.about === "research" && (r.cause === "not-chosen" || r.cause === "invalid"));
+  if (noService.length && noService.length === missing.length) {
+    return { names: missing.map((r) => r.name), missing: "", operator: `${WEB_RESEARCH_ADMIN_SENTENCE}\n`
+      + missing.map((r) => `    ${r.name} — ${r.why}`).join("\n") + "\n\n  Nothing has been searched and nothing has been spent.",
+    client: WEB_RESEARCH_REFUSAL.client, installer: WEB_RESEARCH_REFUSAL.installer };
+  }
   const names = missing.map((r) => r.name);
   const gap = whatIsMissing(missing);
+  // A route that cannot run, alone: setup is not the whole remedy for own search on a route with none, or an old Codex.
+  const routeOnly = missing.length === 1 && missing[0].about === "research" ? RESEARCH_PROBLEM_REMEDY[missing[0].cause] ?? null : null;
   const how = howFor ? howFor(missing) : null;
   const forOperator = remedyFor(how, { it: "this runner" })
     ?? "Run `clearotron install` in a terminal to configure them, or set them in the file this install's units read.";
@@ -477,12 +520,16 @@ export function orderTimeRefusal(env = {}, tables = {}, { howFor = null } = {}) 
     // this to a person who sees everything, the one its Installation settings page is for, and the client sentence
     // to everyone else. A gap with no phrase keeps the client sentence. The browser is never shown a setting's
     // name, so where the remedy has the reader set settings by hand, it points at doctor, which names them.
-    installer: gap
+    installer: (routeOnly ? `This install cannot run a search yet: ${gap}. ${routeOnly} Nothing has been searched and nothing has been charged.` : gap
       ? `${cannotSearchYet(gap, "clearotron install", how)}${setsByHand(how) ? " `clearotron doctor` names each setting." : ""} `
         + "Nothing has been searched and nothing has been charged."
-      : CLIENT_REFUSAL,
+      : CLIENT_REFUSAL) + (noService.length ? ` ${WEB_RESEARCH_REFUSAL.installer}` : ""),
   };
 }
+
+/** The owner's two sentences for an installation with no web-research service (his item 1375): one for whoever
+ *  administers it, one for whoever placed the order. Character for character, from web-research-names.mjs. */
+export const WEB_RESEARCH_REFUSAL = Object.freeze({ installer: WEB_RESEARCH_ADMIN_SENTENCE, client: WEB_RESEARCH_SUBMITTER_SENTENCE });
 
 const CLIENT_REFUSAL = "This installation is not configured to run searches yet. Nothing has been searched and "
   + "nothing has been charged. Please contact whoever administers it.";

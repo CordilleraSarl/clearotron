@@ -39,7 +39,9 @@ test("the runner's own question refuses an install with no AI and no register, i
   assert.doesNotMatch(refusal.client, /CLEAROTRON_|queued/i, "the client sentence names no setting and promises no queue");
   // The person who runs the install is told what is missing, in the owner's words, filled in.
   assert.equal(refusal.installer, "This install cannot run a search yet: no AI is chosen and no register is chosen. "
-    + "Run `clearotron install` in a terminal to set it up. Nothing has been searched and nothing has been charged.");
+    + "Run `clearotron install` in a terminal to set it up. Nothing has been searched and nothing has been charged. "
+    // It has chosen no web-research service either: the owner's sentence for whoever administers it (his item 1375).
+    + "Choose a web research service in Clearotron setup before starting a clearance.");
   assert.doesNotMatch(refusal.installer, /CLEAROTRON_|queued/i, "the installer's sentence names a setting or promises a queue");
 });
 
@@ -128,7 +130,9 @@ test("the portal and the runner read one set of order tables, and the running po
   const src = driverSource("portal-service.mjs");
   assert.match(src, /orderRefusal: async \(\) => portalOrderRefusal\(\{ tables: await runTables\(\) \}\)/,
     "the bootstrap no longer hands the running portal its own refusal path");
-  assert.match(src, /env = process\.env, tables = \{\}[\s\S]{0,300}return orderTimeRefusal\(env, tables, \{\s*howFor: \(missing\) => howItRuns\(/,
+  // The environment it runs with, with the web-research setting also read from its settings files (the worker writes it
+  // there at boot), and how it runs.
+  assert.match(src, /env = process\.env, tables = \{\}[\s\S]{0,800}const seen = withWebResearchFromFiles\(env, [\s\S]{0,200}return orderTimeRefusal\(seen, tables, \{\s*howFor: \(missing\) => howItRuns\(/,
     "the portal's refusal path no longer asks the runner's order-time question of the environment it runs with, and how it runs");
 });
 

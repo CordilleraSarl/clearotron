@@ -308,6 +308,7 @@
   .pic-set .rr-lg{width:auto;min-width:94px;max-width:150px;break-inside:avoid}
   .pic-set .rr-lg img{margin:0 auto}
   .pic-set .rr-lg figcaption{overflow-wrap:anywhere}
+  .pic-set .rr-web figcaption{overflow-wrap:break-word}
   .rn>summary .rr-sm{flex:0 0 100%;box-sizing:border-box;padding-left:14px;margin:2px 0 0}
   .rr-more{align-self:center;font-size:11px;color:var(--slate)}
   .rr-sm{max-width:none;justify-content:flex-start;gap:4px;margin-left:4px}
@@ -605,7 +606,7 @@
   .fourans ul.fa-obstacles li{margin:0 0 4px;font-size:13px}
   @media (max-width:640px){.fourans .fa-row{flex-direction:column;gap:2px}.fourans .fa-k{flex:auto}}
   @media (max-width:640px){.rr-row{grid-template-columns:1fr;gap:0}.rr-band .rr-lg,.rr-band .rr-lg img{width:72px}.rr-band .rr-lg img{height:56px}}
-  @media (max-width:640px){.pic-line{display:grid;grid-template-columns:fit-content(100%);width:auto}.pic-set{padding:8px 6px}.pic-set .rr-band{gap:8px}.pic-set .rr-lg{min-width:72px;max-width:116px}}
+  @media (max-width:640px){.pic-line{display:grid;grid-template-columns:fit-content(100%);width:auto}.pic-set{padding:8px 6px}.pic-set .rr-band{gap:8px}.pic-set .rr-lg{min-width:72px;max-width:116px}.pic-set .rr-lg.rr-web{width:auto}}
 
   /* ── the coverage ledger stops being the page's smallest print ─────────────────────────────
      `details.scope` had NO screen rule at all: its summary rendered at the browser default, in the

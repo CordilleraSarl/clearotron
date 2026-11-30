@@ -64,6 +64,7 @@ import { atomicWrite } from "../driver/run-record.mjs";
 import { SERVER_INSTALL_SET, unitHealthVerdict } from "../shared/server-units.mjs";
 import { checkoutMove, movePosture, describeMove, describeConflict } from "../shared/checkout-move.mjs";
 import { unitEnvironment, unitValue, couldNotDetermine } from "../driver/unit-environment.mjs";
+import { readDropIns } from "../driver/unit-drop-ins.mjs";
 import { isEntrypoint } from "../shared/is-entrypoint.mjs";
 import { looksLikeBusFailure, systemdSaid, userBusEnv, CAPTURE_STDERR,
   systemdFailure as sharedSystemdFailure } from "../shared/systemd-failure.mjs";   // `start` needed the same three answers
@@ -167,7 +168,8 @@ const say = (s = "") => console.log(s);
  */
 function runningEnv() {
   const units = [...SERVER_INSTALL_SET, CLIENT_DOOR_UNIT]
-    .map((u) => ({ name: u, text: existsSync(join(UNIT_DIR, u)) ? readFileSync(join(UNIT_DIR, u), "utf8") : null }));
+    .map((u) => ({ name: u, text: existsSync(join(UNIT_DIR, u)) ? readFileSync(join(UNIT_DIR, u), "utf8") : null,
+      dropIns: readDropIns(u, { home: homedir() }) }));
   if (!units.some((u) => u.text != null))
     // No units: `start` supervises and this shell's environment is the honest thing to read. Not a
     // could-not-look — there is genuinely no unit environment to be wrong about.

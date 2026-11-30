@@ -12,7 +12,7 @@ of its own and calls nothing on your behalf.
 |---|---|---|
 | A reasoning program | Every stage runs as a headless turn of it | [Claude Code](https://claude.com/claude-code) (`claude`) or the Codex CLI (`codex`). Setup installs it if the machine has none. Sign in with the program setup installed (doctor prints its path), or with `claude` or `codex login` if the machine has its own |
 | A register | Sets what the search reaches, and what it costs | [Signa](https://signa.so) — one key, self-serve, US + EU + WIPO and twelve more offices |
-| Web research | Covers the open web and the marketplaces. The three clearance searches need it; a Knockout search runs without it | [Perplexity](https://www.perplexity.ai) |
+| Web research | Covers the open web and the marketplaces. Every search needs it, unless the AI program's own web search runs the research (`CLEAROTRON_WEB_RESEARCH=own`) | [Perplexity](https://www.perplexity.ai) |
 
 Only the native-language investigation of China, Hong Kong, Taiwan or Macau uses a fourth,
 [SerpAPI](https://serpapi.com): it searches the Chinese marketplaces through Baidu. Without its key,
@@ -28,6 +28,11 @@ program you choose into your own user folder. On Windows and macOS Clearotron ru
 it from, and closing the window stops it.
 
 [INSTALL.md](INSTALL.md) §1 has the exact version floor and why it is one.
+
+## Trying the demo
+
+The demo needs Node.js 22.13 or newer and npm. You can check your Node version with `node --version`. If
+you need Node, [download it here](https://nodejs.org/en/download). Then run `npx clearotron demo`.
 
 ## Install
 

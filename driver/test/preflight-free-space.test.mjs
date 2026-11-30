@@ -199,7 +199,7 @@ test("a disk that cannot hold the run refuses BEFORE any run dir exists",
     CLEAROTRON_MIN_FREE_DISK_MB: "100000000",   // 100 TB — no filesystem on any box satisfies it
     CLEAROTRON_WORK_DIR: root, CLEAROTRON_REPORTS_DIR: join(root, "pool"), CLEAROTRON_OUTBOX_DIR: join(root, "outbox"),
     CLEAROTRON_MAX_RETRIES: "0", CLEAROTRON_RECOVERY_MAX: "0", CLEAROTRON_QUEUE_SCAN_MS: "100",
-    CORSEARCH_SESSION_KEY: "test-offline", CLEAROTRON_SATPROBE_CODESIDE: "0", CLEAROTRON_BAND_TRUTH_GATE: "0",
+    CORSEARCH_SESSION_KEY: "test-offline", PERPLEXITY_API_KEY: "placeholder-not-a-key", CLEAROTRON_SATPROBE_CODESIDE: "0", CLEAROTRON_BAND_TRUTH_GATE: "0",
   });
 
   assert.equal(code, 0, log);

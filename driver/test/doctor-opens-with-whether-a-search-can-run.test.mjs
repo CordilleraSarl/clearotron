@@ -48,7 +48,7 @@ const NODE_DIR = (() => {
 const REG = PROVIDERS.find((p) => (p.credentials ?? []).length);
 /** The settings of an install that can search: a register and its credentials, an AI, and its program. */
 const CAN_SEARCH = [`CLEAROTRON_DATABASE=${REG?.id}`, ...(REG?.credentials ?? []).map((k) => `${k}=x`),
-  "CLEAROTRON_AI=anthropic-agent", `CLEAROTRON_CLAUDE_PATH=${STAND_IN}`];
+  "CLEAROTRON_AI=anthropic-agent", `CLEAROTRON_CLAUDE_PATH=${STAND_IN}`, "CLEAROTRON_WEB_RESEARCH=perplexity", "PERPLEXITY_API_KEY=x"];
 
 /**
  * A scratch home. `file` is the install's own settings file, by its lines. `units` installs the background
@@ -206,7 +206,7 @@ test("\"Research provider\" is the second thing doctor says, whichever way it op
     // Opened by the refusal's sentence, which is not a section: Research provider is the first section.
     const a = doctor(refused);
     assert.equal(headings(a)[0], "Research provider", headings(a).join(" / "));
-    assert.match(sectionOf(a, "Research provider"), /PERPLEXITY_API_KEY is not set — the three clearance searches/, a);
+    assert.match(sectionOf(a, "Research provider"), /PERPLEXITY_API_KEY is not set — a search stops before it starts/, a);
     // Opened by "Will a search run?": Research provider follows it.
     const b = doctor(canSearch);
     assert.deepEqual(headings(b).slice(0, 2), ["Will a search run?", "Research provider"], headings(b).join(" / "));

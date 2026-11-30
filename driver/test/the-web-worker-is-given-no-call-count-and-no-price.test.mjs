@@ -29,5 +29,5 @@ test("the web manual asks one grid call per mark and a follow-up only where it c
 test("the web manual names no price, and calls a shortfall a coverage one", () => {
   for (const gone of ["Budget rationale", "≈ $0.06", "API-key billed", "the budget/coverage is merely incomplete"])
     assert.ok(!manual.includes(gone), `the web manual still says "${gone}"`);
-  assert.ok(manual.includes(COMMON_LAW_SENTENCES.perplexityWorkedForSomeCalls));
+  assert.ok(manual.includes(COMMON_LAW_SENTENCES.researchWorkedForSomeCalls));
 });

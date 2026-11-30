@@ -4,8 +4,8 @@
 
 Two documents in one file, and most readers need only the first. The engine needs no agent gateway — the
 reasoning stages' only external LLM dependency is a coding CLI: the Claude CLI or the codex
-CLI. Two other lanes call model APIs of their own: web research (`PERPLEXITY_API_KEY`, required for the
-three clearance searches — §1; a Knockout search runs without it and discloses the half it skipped).
+CLI. Two other lanes call model APIs of their own: web research (`PERPLEXITY_API_KEY`, required for every
+search unless the AI program's own web search runs it, `CLEAROTRON_WEB_RESEARCH=own` — §1).
 The native-script candidate lane no longer asks for a key of its own: it runs on
 whichever program the run already chose, so there is nothing extra to set up for it.
 
@@ -111,10 +111,10 @@ run is [mcp-server/CONNECT.md](mcp-server/CONNECT.md), and why something is the 
   `CLEAROTRON_CODEX_SANDBOX_BYPASS=1` in the environment file, or use `anthropic-agent`. The setting turns
   off codex's own sandbox, so its tool calls run with the permissions of the user Clearotron runs as, as
   the Anthropic engine's do; set it only where the check reports the refusal.
-- **A register credential**, and **`PERPLEXITY_API_KEY`**. Both are required for a real run and both
-  fail closed at preflight — before a stage has spent, never at the grid after. The one exception is a
-  Knockout search, which runs keyless: it returns register filing counts and states on the report that
-  the open-web half did not run. Only the native-language investigation of China, Hong Kong, Taiwan or
+- **A register credential**, and **a web research service**: `PERPLEXITY_API_KEY` with
+  `CLEAROTRON_WEB_RESEARCH=perplexity`, or the AI program's own web search with `CLEAROTRON_WEB_RESEARCH=own`.
+  Both are required for every search, a Knockout search included, and both fail closed at preflight —
+  before a stage has spent, never at the grid after. Only the native-language investigation of China, Hong Kong, Taiwan or
   Macau uses `SERPAPI_API_KEY`: it searches the Chinese marketplaces through Baidu. Without it, those
   marketplaces come back as a disclosed gap.
 
@@ -381,8 +381,10 @@ SIGNA_API_KEY=...                        # the credential for the provider named
                                           # deployments over different corpora. There is no default:
                                           # unset, the adapter refuses by name.
 
-# ── Web research — REQUIRED for the three clearance searches (see §1) ──
-#    A Knockout search runs without it and states on the report that the open-web half did not run.
+# ── Web research — REQUIRED for every search (see §1) ──
+#    Who runs it: perplexity, with the key below, or own, the AI program's own web search. Without a service that
+#    can run, every search, a Knockout search included, is refused before anything is spent.
+CLEAROTRON_WEB_RESEARCH=perplexity
 PERPLEXITY_API_KEY=...
 
 # ── Chinese marketplaces — only the native-language investigation of China, Hong Kong, Taiwan or Macau
@@ -930,6 +932,15 @@ That polls every 90 seconds for queued jobs and for parked runs whose window has
 them. It also notices when the machine has been asleep, so a cap that lifted overnight is picked up when
 you open the laptop rather than at the next scheduled poll. Leave it running alongside your work; `Ctrl-C`
 stops it, and anything still parked waits for the next time you start it.
+
+To stop a run yourself, give `cancel` its codename, the part of the run's name after the date, as
+`clearotron status` prints it:
+
+```
+clearotron cancel <codename>
+```
+
+It stops that one run. The rest of the product keeps running, and nothing resumes it.
 
 ## 7. Run the MCP interrogation server
 

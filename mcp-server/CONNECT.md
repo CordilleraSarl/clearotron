@@ -1,5 +1,17 @@
 # Connect this to your AI app
 
+## Connecting Claude or Codex
+
+Run `clearotron connect` and choose your assistant. If Claude Code or Codex runs on the same machine as
+Clearotron, choose the local connection. If Clearotron runs on a server, choose the remote connection.
+You’ll need its public HTTPS address. Clearotron gives you the steps for your assistant.
+
+For Claude Code on the same machine, you can also install the Clearotron plugin. In Claude Code, run
+`/plugin marketplace add CordilleraSarl/clearotron`, then `/plugin install clearotron@clearotron`. The
+plugin includes the connector and the instructions Claude uses to explore your searches.
+
+## Two ways in
+
 Ask questions about finished clearance runs from Claude Code, Claude Desktop, Codex, or any other
 MCP-capable app. Two ways in, and they are not variants of each other:
 
@@ -8,7 +20,7 @@ MCP-capable app. Two ways in, and they are not variants of each other:
 | What it is | your app spawns `serve.mjs` from your own clone | you were given a URL by whoever operates the engine |
 | Who it is for | anyone who cloned this repository | a customer or colleague reading someone else's runs |
 | Setup | copy-paste below, no account, no credential | paste the URL, sign in |
-| Reach | everything, including the write verbs | read-only, scoped to your own matters |
+| Reach | everything, including the write verbs | Your account’s matters, including clearance orders and what-if requests. |
 
 **Local is this section.** Hosted is at the bottom, and standing one up is
 [`docs/CLIENT-MCP.md`](../docs/CLIENT-MCP.md).
@@ -29,8 +41,8 @@ It reads run directories off your disk. So:
   `trademark-artifacts-demo`, beside any connection to a real install, and it stops working when that demo's
   folder is gone.
 - **Nothing here spends money on its own,** with two exceptions that are gated and named: `start_run`
-  enqueues a real clearance, and `what_if_run` re-runs one pipeline stage. Both are refused by default on
-  a sensible allowlist — see "Hold two tools back" below.
+  enqueues a real clearance, and `what_if_run` re-runs one pipeline stage. The server offers both to your
+  assistant, and only your assistant's allowlist holds them back — see "Hold two tools back" below.
 
 **Prove the server works before you wire anything up:**
 
@@ -173,11 +185,10 @@ operator enrolled.
 | **Perplexity** | Settings → Connectors → **+ Custom Connector** → paste the URL → accept the risk notice. |
 | **Claude Code, Cursor, Gemini CLI, …** | Point them at the same URL; they open a browser for you to sign in. |
 
-**A hosted connector is read-only and narrower than a local one.** It shows what searches found and how
-they were reached; it cannot spend money or change a report. A signed-in client reaches eighteen tools
-against their own matters — the report, the evidence under it, the audit chain behind that (the audit
-trail, the reasoning narrative, the step-by-step decision walk), and what-if: a single step re-run in a
-sandbox, queued on the server, with the original untouched. What it never shows is what the work cost or
+A hosted connector gives your assistant twenty tools for the matters your account can access. It can
+read reports and supporting evidence, place a clearance order, and run a what-if you have planned. A new
+clearance counts against your account’s searches. Running a clearance or a what-if can use model tokens
+and incur provider charges. What it never shows is what the work cost or
 which model did it. The exact list, and the reason for each withheld tool, is in
 [`docs/CLIENT-MCP.md`](../docs/CLIENT-MCP.md).
 

@@ -4,10 +4,12 @@
 // turn, joins the fan-out in code (the fan-in barrier), gates on the refutation
 // verdict, and never parks (there is no LLM continuation decision anywhere). CLI: `node pipeline.mjs --job <file.json>`.
 
+import { serveOwnQuestions, stopServingOwnQuestions } from "./own-search-questions.mjs";   // a run on its own search: its questions are answered while its segment runs
 import { writePark } from "./run-park.mjs";
 import { CLEARANCE_ENDING } from "./run-failed.mjs";
 import { runShell } from "./run-shell.mjs";
 import { deliveryEndState } from "./run-delivered.mjs";
+import { startPictureStep, clearancePages, CLEARANCE_PICTURE_SECONDS } from "./web-pictures.mjs";
 import { StageFailure, buildFailurePacket, isDesignedRefusal, stageWallFields, terminalReasonFields } from "./run-outcome.mjs";
 import { correctionReading, correctionRows, correctionsExtra, flagOrdinals, recordCorrectionsBasis, repairUnnamedRemovals, rollbackCorrectivePass } from "./steps/corrections.mjs";
 import { assembleReportMd, buildAskAnswersSection, buildOnlyYouSection, buildReasonedNegativesSection, buildReviewerOpenPointsSection, CODE_BUILT_SECTIONS, reassembleFromTheRecord, recordCorrectionsDelivered } from "./report-assembly.mjs";
@@ -43,6 +45,7 @@ import "../shared/env-local.mjs";   // side effect: apply <repo>/.env when THIS 
 import "./engine/mcp/http-dispatcher.mjs"; import { readFileSync, existsSync, mkdirSync, writeFileSync, copyFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, dirname, basename, resolve } from "node:path";   // resolve: the resume line must work from any cwd
+import { RUN_RECORD_LOG_FILE } from "../providers/_shared/ledger-path.mjs";   // the record log, which an archived run keeps as .gz
 import { driverDir, driverRel, ensureDriverDir } from "../shared/driver-dir.mjs";
 import { goodsOf } from "./queue-markers.mjs";   // — one reading of "does this job name goods", shared with the intake gate
 import { selectEngine } from "./gateway.mjs";
@@ -488,6 +491,7 @@ export async function pipeline(job, opts = {}) {
     if (isRunChoiceUnavailable(e)) return parkForRunChoice(e, { job, agent: opts.agent ?? config.defaultAgent });
     throw e;
   } finally {
+    stopServingOwnQuestions(opts.__runRef?.runDir);   // the segment's questions end with it (own-search-questions.mjs)
     reconcilePassStamps(opts.__runRef, opts.__ctx);
     releaseSlot(slot);
     liveRunSlot = null;
@@ -781,7 +785,7 @@ async function pipelineInner(job, opts = {}) {
   // frame validator compares against THIS file, never against the frame's own paraphrase) —
   // paraphrase drift between the request and the frame is a defect, not a style choice.
   try {
-    const scope = instructedScopeToWrite(job, { jobRebuiltFromStatus: opts.jobRebuiltFromStatus, scopeOnDisk: existsSync(P.instructedScope) }); if (scope) writeFileSync(P.instructedScope, JSON.stringify(scope, null, 2) + "\n");
+    const scope = instructedScopeToWrite(job, { jobRebuiltFromStatus: opts.jobRebuiltFromStatus, scopeOnDisk: existsSync(P.instructedScope) }); if (scope) { writeFileSync(P.instructedScope, JSON.stringify(scope, null, 2) + "\n"); writeStatedFacts(P, job); }   // what the order states, kept with its source (stated-facts.mjs)
   } catch (e) { note(`instructed-scope write failed (non-fatal): ${e.message}`); }
   // THE STORED DEFAULTS THE ENGINE CANNOT SEARCH — recorded by the run, not only by the plan preview.
   //
@@ -1012,6 +1016,13 @@ async function pipelineInner(job, opts = {}) {
         // point has report.md + senior-eye-review.md on disk too, so the single writer carries all three signals.
     } },
     { name: "overview-and-cards", run: async () => {
+        // THE WEB PICTURES, beside the writer's turns (web-pictures.mjs): from the cards as they stand now. Publication
+        // takes what is ready and waits for nothing; a resume in a new process has no step and records that it ran none.
+        try {
+          const now = JSON.parse(readFileSync(P.findings, "utf8"));
+          ctx.pictureStep = startPictureStep({ cards: clearancePages(now.findings ?? []), seconds: CLEARANCE_PICTURE_SECONDS, compareFrontPages: true,
+            ...(opts.pictureFetcher ? { fetcher: opts.pictureFetcher } : {}) });
+        } catch { ctx.pictureStep = null; }
         // The report's overview and its cards (steps/overview-and-cards.mjs).
         ({ applyRatedUnderFrontMatter, applyScopeFrontMatter, applyVerdictFrontMatter, assembledOrdinals, byRight, cardOrdinals, findingsForCards, groupedMembers, overviewOpen, rebuildTheDeliveredRecord, restoreTheBrokenRecord, rov, writeScopeFacts, writeUps } = await runOverviewAndCards({ P, applyCoverageFloor, clampOnTheWritersDuty, ctx, followTheRecordsActions, job, run, runState, saveTheLabel, writeVerdictSidecar }));
     } },
@@ -1355,6 +1366,7 @@ export async function runExperiment(job, opts) {   // @internal
   try {
     return await runExperimentInner(job, opts);
   } finally {
+    stopServingOwnQuestions(opts.__experimentDir);
     // Best-effort, like the run slot's own release: the lock reaper covers a process that dies here, and
     // a stale draw lock with a dead pid does not refuse a deploy — the guard tests liveness.
     try { releaseSlot(lock); } catch { /* the reaper covers what this misses */ }
@@ -1411,6 +1423,10 @@ async function runExperimentInner(job, opts) {
   const shadowDir = join(ctx.paths.runDir, "_experiments", `${ts}-${tag}`);
   mkdirSync(join(shadowDir, "register-units"), { recursive: true });
   ensureDriverDir(shadowDir);
+  // AN ARM OF A RUN ON ITS OWN SEARCH asks its questions into its shadow folder, where its tool server serves: they are
+  // answered from here, as the run's are (own-search-questions.mjs), until the experiment ends (runExperiment).
+  opts.__experimentDir = shadowDir;
+  serveOwnQuestions(shadowDir);
   // Any ctx field holding a PATH is dropped rather than inherited: reconstructCtx resolved them against
   // the canonical run, and a sandbox whose prompt names a canonical path is not a sandbox. The
   // derivations below re-set them against ctx.paths, which here is the shadow dir.
@@ -1436,10 +1452,14 @@ async function runExperimentInner(job, opts) {
     }
   };
   for (const e of manifest) {
-    if (!existsSync(e.path)) continue;   // not on the canonical run — step 3 decides whether that is honest
-    const dst = join(shadowDir, e.path.slice(ctx.paths.runDir.length + 1));
-    if (e.dir) { mkdirSync(dst, { recursive: true }); copyTree(e.path, dst); }
-    else { mkdirSync(dirname(dst), { recursive: true }); copyFileSync(e.path, dst); }
+    // A run's record log may be held only as its archived .gz (providers/_shared/record-log-file.mjs), and the sandbox
+    // takes it in that form: its readers read either, and a write there unpacks the sandbox's copy, never the run's.
+    const src = existsSync(e.path) ? e.path
+      : !e.dir && basename(e.path) === RUN_RECORD_LOG_FILE && existsSync(`${e.path}.gz`) ? `${e.path}.gz` : null;
+    if (!src) continue;   // not on the canonical run — step 3 decides whether that is honest
+    const dst = join(shadowDir, src.slice(ctx.paths.runDir.length + 1));
+    if (e.dir) { mkdirSync(dst, { recursive: true }); copyTree(src, dst); }
+    else { mkdirSync(dirname(dst), { recursive: true }); copyFileSync(src, dst); }
   }
   // ── 2. DERIVE — inside the sandbox, through the pipeline's own functions ──────────────────────────
   //
@@ -1774,6 +1794,11 @@ const RETIRED_ENV = {
   CLEAROTRON_NATIVE_LANGUAGE_JA: ["2026-11-11", "a native-language lane runs wherever the run's frozen lane decision carries it; there is no per-language off switch"],
   CLEAROTRON_NATIVE_LANGUAGE_KO: ["2026-11-11", "a native-language lane runs wherever the run's frozen lane decision carries it; there is no per-language off switch"],
   CLEAROTRON_RECIPES_MODE: ["2026-07-27", "a saved search is honoured wherever it resolves"],
+  // The two HTTP doors' session settings, deleted with their sessions.
+  TRADEMARK_MCP_SESSION_TTL_MS: ["2026-11-27", "the MCP doors keep no sessions: since the protocol's 2026-07-28 revision every request is authenticated, scoped and answered on its own, so there is no session lifetime or session cap to set, and the setting does nothing: delete the line"],
+  TRADEMARK_MCP_SESSION_MAX: ["2026-11-27", "the MCP doors keep no sessions: since the protocol's 2026-07-28 revision every request is authenticated, scoped and answered on its own, so there is no session lifetime or session cap to set, and the setting does nothing: delete the line"],
+  CLIENT_MCP_SESSION_TTL_MS: ["2026-11-27", "the MCP doors keep no sessions: since the protocol's 2026-07-28 revision every request is authenticated, scoped and answered on its own, so there is no session lifetime or session cap to set, and the setting does nothing: delete the line"],
+  CLIENT_MCP_SESSION_MAX: ["2026-11-27", "the MCP doors keep no sessions: since the protocol's 2026-07-28 revision every request is authenticated, scoped and answered on its own, so there is no session lifetime or session cap to set, and the setting does nothing: delete the line"],
 
   // ── ─────────────────────────────────────────────────────────────────────────────────────
   // THE DELIVERY ONE IS THE REASON THIS TABLE GREW, and it is the only entry here that a deployment
@@ -2175,3 +2200,4 @@ export function instructedScopeToWrite(job, { jobRebuiltFromStatus = false, scop
 // Hoisted, so placed last: an import at the top would move every line citation into this file.
 import { commandLineRefusal } from "./run-requirements.mjs";
 import { runTables } from "./order-tables.mjs";
+import { writeStatedFacts } from "./stated-facts.mjs";

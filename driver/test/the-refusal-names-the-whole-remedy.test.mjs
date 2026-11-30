@@ -49,7 +49,9 @@ const REQUESTER = "This installation is not configured to run searches yet. Noth
   + "charged. Please contact whoever administers it.";
 const MISSING = "no AI is chosen and no register is chosen";   // an install that has chosen neither, in the owner's phrases
 const HEAD = `This install cannot run a search yet: ${MISSING}.`;
-const CHARGED = "Nothing has been searched and nothing has been charged.";
+// An install that has chosen neither has chosen no web-research service either: the owner's sentence for whoever
+// administers it follows the composed one (his item 1375).
+const CHARGED = "Nothing has been searched and nothing has been charged. Choose a web research service in Clearotron setup before starting a clearance.";
 const DOCTOR = "`clearotron doctor` names each setting.";
 
 /** What `clearotron start --background` writes for each unit: the shipped template, which has no placeholder. */

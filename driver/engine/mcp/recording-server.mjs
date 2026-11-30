@@ -780,9 +780,9 @@ serve({
     name: "record_report_overview",
     description:
       "Hand back the report SHELL as VALUES. The driver renders report-overview.md — the front-matter it " +
-      "already holds, the # Actions section and the optional # Methodology note — so you never type a " +
-      "front-matter key, never lay out a section and never save a file. Send the caption, the checks and " +
-      "what they found, and the optional notes.",
+      "already holds and the # Actions section — so you never type a front-matter key, never lay out a " +
+      "section and never save a file. Send the caption, the checks and what they found, and the optional " +
+      "handling note.",
     inputSchema: {
       type: "object",
       required: ["overall_caption"],

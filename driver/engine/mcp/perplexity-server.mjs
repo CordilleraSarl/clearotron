@@ -29,6 +29,8 @@ import { parsePrRiskResults, connotationObligations, renderConnotationObligation
 // What stays is the GRID path's own need — the obligations sidecar written beside the grid's ledger.
 import { obligationsSidecarPath } from "../../disposition-tool.mjs";
 import { writeGridProvenance } from "./grid-provenance.mjs";   // — what served the grid, beside the ledger
+import { ownSearchOn } from "./own-search-setting.mjs";   // a run whose dictated searches are its own AI program's
+import { askTheDriver } from "./own-question-channel.mjs";   // — and whose questions the driver answers with its own engine
 import { insideRun } from "../../../shared/inside-run.mjs";   // a path a tool is handed is served only inside this run
 import { keepResearchAnswer, isResearchAnswer, replayAnswersFrom, researchReplayOn, savedResearchAnswer, researchRequestKey, heldAnswerToRequest } from "../../research-answers.mjs";   // each answer's text, kept for a later attempt of its stage, which is answered from it; a replay answers from them
 
@@ -224,16 +226,21 @@ function judgeBlock(cands, part, gridSpecPath, reserve = 0) {
     + JSON.stringify(parts[p - 1], null, 2) + `\n${tail}`;
 }
 
-async function research(params) {
+async function research(params, { preparing = false } = {}) {
   // A REPLAY SENDS NOTHING OUT, so it is answered before the key is asked for: an offline replay needs none.
   if (researchReplayOn(RUN_DIR)) return replayResearch(params);
   // A REFUSED QUESTION IS LOGGED as a failed one is. It left no line, so the run's record could not tell a question
   // refused for want of a credential from one never asked, and a writer whose every question was refused wrote
   // "no result" with nothing in the log to say otherwise. The reason names the refusal, never the key.
+  // A RUN WHOSE SEARCHES ARE ITS OWN AI PROGRAM'S (engine/mcp/own-search.mjs) needs no key: the driver has prepared its
+  // grid's ledger, which is served below as recorded, and answers its questions with the run's own engine.
+  const ownSearch = ownSearchOn(RUN_DIR);
   if (!API_KEY) {
-    logCall("perplexity_research", { task: params?.task ?? "", ...(params?.grid_spec_path ? { grid: true } : {}) },
-      { ok: false, error: "refused: no research credential" });
-    return "ERROR: PERPLEXITY_API_KEY not set — marketplace research unavailable.";
+    if (!ownSearch) {
+      logCall("perplexity_research", { task: params?.task ?? "", ...(params?.grid_spec_path ? { grid: true } : {}) },
+        { ok: false, error: "refused: no research credential" });
+      return "ERROR: PERPLEXITY_API_KEY not set — marketplace research unavailable.";
+    }
   }
   // THE STEP CHOOSES THE QUESTION AND ITS SEARCH CONTROLS, NEVER THE TIER, THE MODEL OR AN OUTPUT SCHEMA: the run's frozen
   // settings decide those. A depth, model or schema a step still sends (an older call shape) is read and ignored.
@@ -267,7 +274,9 @@ async function research(params) {
       if (Number(part) > 1) return judgeBlock(cands, part, grid_spec_path, obligationsReserve(spec, ledgerJson)).trimStart();
       let owed = "";
       try { owed = tellObligations(spec, ledgerJson); } catch { /* best-effort — see tellObligations */ }
-      writeGridProvenance(spec, { ran: false, present: already.present, requested: already.requested, model: modelOverride });
+      // A grid this run's own program searched keeps the record its search wrote beside it: this service bought
+      // nothing for it, and a record naming this service would say a search ran somewhere it never did.
+      if (!ownSearch) writeGridProvenance(spec, { ran: false, present: already.present, requested: already.requested, model: modelOverride });
       return `Grid ALREADY RECORDED for this spec (${already.present}/${already.requested} cells present) at ${spec.output_path} — every dictated cell is accounted and every dictated meaning query carries a receipt, so it was NOT run again. The sweep is a fact of this run, not of this attempt.\n` +
         `Do NOT write the grid ledger yourself — it is already saved. ${LEDGER_HOLDS_EVERY_CELL}` +
         judgeBlock(cands, 1, grid_spec_path, owed ? owed.length + 2 : 0) +
@@ -277,6 +286,15 @@ async function research(params) {
     // becomes a new search: that is the first page's call, made with the path alone.
     if (Number(part) > 1)
       return requiredLedgerRefusal(`ERROR: page ${Math.floor(Number(part))} of this grid cannot be served: no saved result was found at ${spec.output_path}. Call perplexity_research with grid_spec_path alone for the first page.`, { spec, gridSpecPath: grid_spec_path });
+    // A GRID THIS RUN'S OWN PROGRAM SEARCHES IS NEVER SENT HERE. The driver prepares it before the stage; one it did not
+    // prepare, a repair's supplementary grid among them, is handed to the driver to prepare now
+    // (engine/mcp/own-question-channel.mjs) and served as recorded once it is. One still not prepared is refused, and
+    // nothing is sent, so a run keeps one search service.
+    if (ownSearch) {
+      const prepared = preparing ? null : await askTheDriver(RUN_DIR, { grid: grid_spec_path }, { session: SESSION || null, agent: AGENT || null });
+      if (prepared?.ok && recordedLedgerFor(spec)) return research(params, { preparing: true });
+      return requiredLedgerRefusal(`ERROR: this run's searches are run by its own AI program, and the driver has not prepared the grid at ${spec.output_path}${prepared?.cause ? ` (${prepared.cause})` : ""}, so nothing was searched and nothing was sent elsewhere. Do not retry the call.`, { spec, gridSpecPath: grid_spec_path });
+    }
     const gridTask = buildGridProgramTask(spec);
     try {
       const data = await callAgentAPI(API_KEY, buildRequestBody({ task: gridTask, preset: "pro-search", modelOverride, enableSandbox: true }));
@@ -313,6 +331,7 @@ async function research(params) {
     logCall("perplexity_research", { task: "", depth: null }, { ok: false, error: "empty task" });
     return "ERROR: `task` is required for research. A grid call needs only `grid_spec_path`.";
   }
+  if (ownSearch) return askOwnSearch(task);
   const preset = questionPresetFor({ pinned: PINNED_QUESTION_PRESET, depth, task });
   // The resolved preset, not the requested one: `depth` is often absent and detectPreset decides, so
   // logging the request would record a null where the fact is what actually ran. `pinned` says the run's
@@ -349,6 +368,35 @@ async function research(params) {
   }
 }
 
+// ── A QUESTION ON A RUN WHOSE SEARCHES ARE ITS OWN AI PROGRAM'S ──────────────────────────────────────────
+//
+// Answered by the driver with a session of the run's engine (engine/mcp/own-question-channel.mjs): this server holds
+// none of the engine's settings, so it hands the question over and waits. A question this stage already got an answer
+// to is not asked again. Every call is logged as a lookup is, naming the service that answered, so the run's record
+// says who searched; one with no answer is logged as failed, with why, and the stage is told it did not complete.
+async function askOwnSearch(task) {
+  const request = researchRequestKey({ service: "own", task });
+  const held = heldAnswerToRequest(RUN_DIR, SESSION, request);
+  if (held) {
+    logCall("perplexity_research", { task, service: "own" }, { ok: true, bytes: held.text.length, reused: true, service: "own" });
+    return held.text;
+  }
+  const a = await askTheDriver(RUN_DIR, task, { session: SESSION || null, agent: AGENT || null });
+  const service = typeof a?.service === "string" ? a.service : "own";
+  // AN ANSWER IS ONLY ONE ITS PROGRAM'S SEARCHES SUPPORT (engine/mcp/own-search.mjs, questionAnswer): its text holds only
+  // the addresses those searches returned, and one that cites none of them is not an answer. Each call's outcome is logged.
+  const outcome = typeof a?.outcome === "string" ? { outcome: a.outcome } : {};
+  if (!a?.ok || !isResearchAnswer(a.text)) {
+    const cause = String(a?.cause ?? "own search gave no answer").slice(0, 200);
+    logCall("perplexity_research", { task, service: "own" }, { ok: false, error: cause, service, ...outcome });
+    return `ERROR: Research failed — ${cause}`;
+  }
+  logCall("perplexity_research", { task, service: "own" }, { ok: true, bytes: a.text.length, service, ...outcome,
+    ...(a.model ? { model: a.model } : {}), sources: Array.isArray(a.sources) ? a.sources.length : 0 });
+  keepResearchAnswer(RUN_DIR, { session: SESSION, agent: AGENT, task, preset: null, request, text: a.text });
+  return a.text;
+}
+
 // ── A REPLAY: THE RUN'S OWN ANSWER, OR NOTHING ─────────────────────────────────────────────────────────
 //
 // In the experiment sandbox under `--research replay` (research-answers.mjs), a question the run already asked
@@ -376,10 +424,11 @@ serve({
   tools: [{
     name: "perplexity_research",
     // On a run whose search sets the tier, the tool says so and offers no depth: a depth the model chose
-    // would be ignored, and a parameter that is ignored is one the model spends a thought on for nothing.
+    // would be ignored, and a parameter that is ignored is one the model spends a thought on for nothing. It names no
+    // service: the order's own selection answers (design's words, 2026-11-27), which on own search is the run's AI program.
     description: PINNED_QUESTION_PRESET
-      ? "Web/marketplace research via Perplexity's agent API, at the depth this search is set to. For deterministic marketplace grids, pass `grid_spec_path` (absolute, the driver writes it) — the tool runs every (term × platform) cell and saves the verbatim ledger to the spec's output_path; you get back only candidates needing judgment (never write the grid yourself)."
-      : "Web/marketplace research via Perplexity's agent API. For deterministic marketplace grids, pass `grid_spec_path` (absolute, the driver writes it) — the tool runs every (term × platform) cell and saves the verbatim ledger to the spec's output_path; you get back only candidates needing judgment (never write the grid yourself).",
+      ? "Research this question using the web research service selected for this order, at the depth this search is set to. Return the answer and its sources. For deterministic marketplace grids, pass `grid_spec_path` (absolute, the driver writes it) — the tool runs every (term × platform) cell and saves the verbatim ledger to the spec's output_path; you get back only candidates needing judgment (never write the grid yourself)."
+      : "Research this question using the web research service selected for this order. Return the answer and its sources. For deterministic marketplace grids, pass `grid_spec_path` (absolute, the driver writes it) — the tool runs every (term × platform) cell and saves the verbatim ledger to the spec's output_path; you get back only candidates needing judgment (never write the grid yourself).",
     // NO FIELD IS REQUIRED BY THE SCHEMA: a grid's first page takes `grid_spec_path`, a later page that and `part`, and
     // research a nonblank `task`. The handler checks the route before anything is sent.
     inputSchema: { type: "object", properties: {

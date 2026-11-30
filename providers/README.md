@@ -26,9 +26,9 @@ That returns nothing, and an empty result is the pass here — the one match in 
 citing a chunk bound, not an import.
 
 A vendor reaches the planner as **data**. `../driver/register-capabilities.mjs` resolves a provider id
-to the frozen `CAPABILITIES` object that `<id>/src/capabilities.js` declares, and passes it in. That
-resolver is the single module that names all six, and it has to: mapping ids to declarations is what
-it is for. An unknown id throws loudly with no fallback capability set, because planning against
+to the frozen `CAPABILITIES` object that `<id>/src/capabilities.js` declares, and passes it in. The ids
+themselves are named once, in [`registers.mjs`](registers.mjs): the capability map, the driver's adapter
+map, the register server's grants and the list an operator is shown are each built from it. An unknown id throws loudly with no fallback capability set, because planning against
 corsearch's abilities while a thinner provider executes is exactly the defect this contract prevents.
 
 Six adapters behind one contract. **Three cost nothing in vendor fees** — `euipo`, `uspto-local`, and
@@ -129,7 +129,7 @@ costs coverage and says so; over-claiming produces a thin answer that reads as c
 
 | Source | Needs | Used by | Without it |
 |---|---|---|---|
-| `perplexity` | `PERPLEXITY_API_KEY` — metered, prepaid credits, no free tier | The common-law and marketplace sweep, on the three clearance searches | A clearance refuses at preflight, before a stage has spent; a Knockout search runs, delivers its register half, and states on the report that the open-web half did not run |
+| `perplexity` | `PERPLEXITY_API_KEY` — metered, prepaid credits, no free tier | The common-law and marketplace sweep, on every search, where Perplexity runs the web research rather than the AI program's own web search | A search refuses at preflight, before a stage has spent, a Knockout search included |
 | `oauth-mcp-bridge` | A one-time OAuth login per source (CourtListener, LegalDataHunter) — **free, immediate access** | The case-law reading, on a Full country search only | The lane stays dark and the run's ledger records that it did not dispatch, so no report can claim "no adverse case law" |
 | `jx` | none of its own — runs on the program the run chose | Native-script (CJK) register candidates | The lane degrades and says so |
 | `serpapi` | `SERPAPI_API_KEY` — free tier available | Only the native-language investigation of China, Hong Kong, Taiwan or Macau: it searches the Chinese marketplaces through Baidu | Those marketplaces come back as a disclosed gap, with one named cause |

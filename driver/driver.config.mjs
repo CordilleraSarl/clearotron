@@ -17,13 +17,9 @@ import { invoke } from "../shared/invocation.mjs";   // — name a command the r
 import { sepClass, notSepClass, hasSep } from "../shared/path-seps.mjs";   // a Windows path is built with "\"
 import { envFileRead } from "../shared/env-local.mjs";   // — WHICH file to set it in, measured; null for a service that read none
 import { numericSetting, resolveNumericSetting } from "./numeric-setting.mjs"; import { STUDIO_SEGMENTS, STUDIO_SEGMENT_RE, studioSegmentFor } from "../shared/pre-rename-spellings.mjs"; export { STUDIO_SEGMENTS, STUDIO_SEGMENT_RE, studioSegmentFor };   // the studio segment an install keeps its runs under   // — a number, or a refusal that names the variable; never NaN
-import { adapter as corsearchAdapter } from "../providers/corsearch/src/adapter.js";
-import { adapter as clarivateAdapter } from "../providers/clarivate/src/adapter.js";
-import { adapter as signaAdapter } from "../providers/signa/src/adapter.js";
-import { adapter as euipoAdapter } from "../providers/euipo/src/adapter.js";
-import { adapter as usptoLocalAdapter } from "../providers/uspto-local/src/adapter.js";
-import { adapter as freeTierAdapter } from "../providers/free-tier/src/adapter.js";
+import { byRegister, registerLadder } from "../providers/registers.mjs";   // every register provider, named once
 import { readJson } from "./run-record.mjs";
+import { WEB_RESEARCH_SERVICES, WEB_RESEARCH_SETTING } from "./web-research-names.mjs";   // the services' names only: no tool server is handed the setting itself
 import { program as anthropicAgentProgram } from "./engine/anthropic-agent-program.mjs";   // each engine's program row, kept beside its adapter
 import { program as openaiAgentProgram } from "./engine/openai-agent-program.mjs";
 
@@ -884,7 +880,7 @@ export const REGISTER_PROVIDER = (() => {
 // item 11 — ADR-0001's ladder order: the recommended register first, then the free tier, then the
 // rest. This is what the preflight refusal PRINTS, so a reader who hits it is shown the same order the
 // wizard offers rather than a second, older opinion about which register to buy.
-export const KNOWN_REGISTER_PROVIDERS = ["signa", "free-tier", "euipo", "uspto-local", "corsearch", "clarivate"];
+export const KNOWN_REGISTER_PROVIDERS = registerLadder();   // providers/registers.mjs, each row's `ladder`
 
 /**
  * The provider id, or a loud refusal. Every consumer that needs a provider calls this rather than
@@ -941,14 +937,8 @@ export const UNREACHABLE_SENIOR_POLICY = (process.env.CLEAROTRON_UNREACHABLE_SEN
 // Omission is still CAUGHT rather than trusted: registry-fidelity's `fetchedWithoutRecord` compares the
 // run's record set against the record_fetch rows in the (still global) call ledger, so bodies that went
 // to the wrong address surface as a failure, not as a clean zero.
-export const PROVIDERS = {
-  corsearch: corsearchAdapter,
-  clarivate: clarivateAdapter,
-  signa: signaAdapter,
-  euipo: euipoAdapter,
-  "uspto-local": usptoLocalAdapter,
-  "free-tier": freeTierAdapter,
-};
+// The adapters are listed once, in providers/registers.mjs, and this map is built from that list in its order.
+export const PROVIDERS = byRegister("adapter");
 
 // — AN ENVIRONMENT MAY BE PASSED, AND THEN IT IS THE ONE THAT DECIDES.
 //
@@ -1016,7 +1006,9 @@ export const RESEARCH_PROVIDERS = {
     // and where a key comes from. Stated beside the credential like `label`, so setup and doctor can
     // DERIVE their prompts from this table instead of keeping a second hand list — the second list is
     // how SERPAPI_API_KEY went unprompted while the code said "required for live grid cells".
-    absentMeans: "the three clearance searches refuse before spending anything; a Knockout still runs and discloses the open-web half it skipped",
+    // Every search is refused without its web research, a Knockout's included (design, 2026-11-29), so this is doctor's
+    // own shipped line for a missing key, and doctor reads it from here: setup and doctor say the one thing.
+    absentMeans: "a search stops before it starts, and names the missing key",
     obtain: "https://www.perplexity.ai/settings/api — self-serve, the key is shown once",
     async research(task, { preset = "pro-search" } = {}) {
       if (!process.env.PERPLEXITY_API_KEY) return { ok: false, cause: "PERPLEXITY_API_KEY absent from driver env" };
@@ -1230,23 +1222,44 @@ export function preflightCredentials(env = process.env) {
  * knockout exemption from the same lookup), and passing the row keeps this file from importing the
  * product registry.
  *
- * @returns `{ checked: false }` when the product carries no common-law grid — a statement that the door
- *          did not apply, never a pass. An absence is a finding, so it is said rather than implied.
+ * THE SERVICE IT CHECKS is the one handed in (`service`, Perplexity when none is): the run door resolves it from the
+ * run's record or the installation's setting (web-research.mjs, researchDoor), which this file does not read, since
+ * every tool server imports it. Under the AI program's own search no key is owed, and `own` is what
+ * webResearchCapability found: that this installation's engine and route carry a web search. No search is placed.
+ *
+ * EVERY PRODUCT THAT SEARCHES THE WEB IS CHECKED, A KNOCKOUT INCLUDED: no search runs without its web research (owner,
+ * 2026-11-27; design, 2026-11-29). A Knockout used to run its register half without a key, or on a route with no web
+ * search of its own, and disclose the half it skipped; a new order is now refused here instead, before anything is spent.
+ * `webSearched` is search-policy.mjs's `hasWebResearch`, restated because this file imports no product registry; a
+ * test holds the two equal for every product.
+ *
+ * @returns `{ checked: false }` when the product searches no web at all — a statement that the door did not apply,
+ *          never a pass. An absence is a finding, so it is said rather than implied.
  */
-export function preflightResearchCredential(policy, env = process.env) {
-  if (policy?.components?.commonLawGrid !== true)
-    return { checked: false, component: "commonLawGrid", credEnv: null, missing: [] };
+const webSearched = (policy) => policy?.pipeline === "knockout" || policy?.components?.commonLawGrid === true;
+export function preflightResearchCredential(policy, env = process.env, { service = "perplexity", own = null } = {}) {
+  if (!webSearched(policy))
+    return { checked: false, component: "webResearch", credEnv: null, missing: [] };
+  if (!WEB_RESEARCH_SERVICES.includes(service))
+    throw new Error(`[preflight] "${service}" is not a web-research service (${WEB_RESEARCH_SERVICES.join(", ")})`);
+  if (service === "own") {
+    const can = own ?? { ok: false, why: "nothing checked whether this installation can run it" };
+    if (!can.ok)
+      throw new Error(`[preflight] the AI program's own web search cannot run here for the web research `
+        + `on product "${policy.product}": ${can.why}. Set ${WEB_RESEARCH_SETTING}=perplexity with a Perplexity key, `
+        + "or run on an engine and billing route that carries its own web search. Nothing has been searched or spent");
+    return { checked: true, component: "webResearch", service: "own", credEnv: null, missing: [] };
+  }
   const research = RESEARCH_PROVIDERS.perplexity;
   const missing = missingCredentials(research, env);
   if (missing.length) {
-    throw new Error(`[preflight] missing ${missing.join(" + ")} for the common-law / marketplace sweep `
-      + `on product "${policy.product}" — every clearance searches the unregistered-use half and it `
-      + `cannot be switched off, so this run would spend on its register stages and then fail at the `
-      + `grid with no answer for that half; set ${missing.length > 1 ? "them" : "it"} in ~/.env / the `
-      + "systemd EnvironmentFile and reload before running (a Knockout search needs no research "
-      + "credential — it discloses the half it skipped instead)");
+    throw new Error(`[preflight] missing ${missing.join(" + ")} for the web research `
+      + `on product "${policy.product}" — every search, a Knockout's included, searches the open web and it `
+      + `cannot be switched off, so this run would spend on its register stages and then have no answer for `
+      + `that half; set ${missing.length > 1 ? "them" : "it"} in ~/.env / the `
+      + "systemd EnvironmentFile and reload before running. Nothing has been searched or spent");
   }
-  return { checked: true, component: "commonLawGrid", credEnv: research.credEnv, missing: [] };
+  return { checked: true, component: "webResearch", service: "perplexity", credEnv: research.credEnv, missing: [] };
 }
 
 // ── The engine binary exists and can be executed — checked the same way, at the same door ────────────

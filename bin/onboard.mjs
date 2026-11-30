@@ -79,7 +79,7 @@ import { styleFor, banner } from "../shared/tty-style.mjs";   // — weight wher
 import { bracketAsciiCells, BRAND } from "../shared/brand.mjs";      // F18 — the mark, from the geometry the SVG already uses
 // THE REFUSALS ABOUT THE SIGN-IN ADDRESS ITSELF, shared with `bin/start.mjs`. Two copies would be a
 // wizard that accepts an address the launcher then sends back.
-import { join, dirname, isAbsolute, resolve } from "node:path";
+import { join, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { delimiter } from "node:path";
 import { Writable } from "node:stream";
@@ -171,6 +171,159 @@ export function menuScreen(question, options, def = 0, after = []) {
     ...options.map((o, i) => `    ${i + 1}) ${o.label}${i === def ? "   (default)" : ""}`),
     ...(after.length ? ["", ...after] : [])];
 }
+/**
+ * What a worker started now would run with, as far as the saved settings say: its unit's environment when its unit is
+ * installed (what the unit's `EnvironmentFile=` and `Environment=` lines give it), then the command line's settings
+ * file. Each name takes the first non-blank value in that order. The web-research choice is read by the worker's own
+ * reader (web-research-files.mjs), so this and the worker cannot disagree about what is saved. `home` and `cliFile` are
+ * named so a test drives a temporary install and never this machine's. IMPURE (reads).
+ */
+export function workerSettings({ home = homedir(), cliFile = READ_ENV_PATH(), unit = "clearotron-worker.service" } = {}) {
+  const unitText = readIfPresent(join(home, ".config", "systemd", "user", unit));
+  const dropIns = unitText == null ? [] : readDropIns(unit, { home });
+  const fromUnit = unitText == null ? {}
+    : unitEnvironment({ units: [{ name: unit, text: unitText, dropIns }], readEnvFile: readIfPresent, home }).env;
+  const files = unitText == null ? null : environmentFilesOf(unitText, home, dropIns);
+  const how = files?.length === 1 ? { kind: "units", file: files[0] } : { kind: "hand", file: cliFile };
+  const saved = { ...readEnvFile(cliFile, { home }) };
+  for (const [k, v] of Object.entries(fromUnit)) if (String(v ?? "").trim()) saved[k] = v;
+  const research = String(withWebResearchFromFiles(fromUnit, { how, cliFile })[WEB_RESEARCH_SETTING] ?? "").trim();
+  if (research) saved[WEB_RESEARCH_SETTING] = research;
+  else delete saved[WEB_RESEARCH_SETTING];
+  return saved;
+}
+
+/**
+ * Setup's web-research choice, carried into the settings files a units-run worker reads that already hold a line for
+ * it (design, 2026-11-29: one effective choice across worker, setup, doctor and portal, and one that can be changed
+ * later). Setup writes the command line's file (`written`), and a worker started by its units reads its units' file
+ * first, so a line there would outlive every later choice. Only that line is changed, in place, and only where it names
+ * something else, a blank line included; a file with no line is left alone, because the worker reads setup's file after
+ * it. Returns each file changed or refused, `{ file, ok, from, to, code? }`. `home` is named so a test drives a
+ * temporary install. IMPURE (reads, writes).
+ */
+export function carryResearchChoice(service, { home = homedir(), written = ENV_PATH, unit = "clearotron-worker.service",
+  read = (f) => readFileSync(f, "utf8"), write = writeSecretFile } = {}) {
+  const to = String(service ?? "").trim();
+  const unitText = readIfPresent(join(home, ".config", "systemd", "user", unit));
+  if (!to || unitText == null) return [];
+  const out = [];
+  for (const file of new Set(environmentFilesOf(unitText, home, readDropIns(unit, { home, read })) ?? [])) {
+    if (file === written) continue;
+    let from = null;
+    try {
+      from = settingIn(file, { read });
+      if (from === null || from === to) continue;
+      // `refresh` replaces the line where it stands. Its rule keeps it to values the code mints, so that a reader's
+      // own value is never overwritten; this one is the reader's own answer, given in this run, replacing their last.
+      write(file, mergeEnvFile(read(file), { [WEB_RESEARCH_SETTING]: to }, { by: "setup", refresh: [WEB_RESEARCH_SETTING] }).text);
+      out.push({ file, ok: true, from, to });
+    } catch (e) { out.push({ file, ok: false, from, to, code: e?.code ?? String(e?.message ?? e).slice(0, 80) }); }
+  }
+  return out;
+}
+
+/**
+ * A Perplexity key the reader gave in this run, carried to the worker that will use it (design, 2026-11-30). Setup writes
+ * the command line's file, and a units-run worker takes its key from its units: a file its units read overrides the
+ * unit's own `Environment=` lines, as systemd applies them (unit-environment.mjs). Without this, a worker that had no
+ * key refused every search on Perplexity after the restart, and one that had another key went on using that account.
+ *
+ * - A key line in a file the units read takes the new key, in place; nothing else in the file changes.
+ * - With no line anywhere, the one file the units read gains the line.
+ * - A key the units set themselves, in the unit's `Environment=` or in one of its drop-ins (where `systemctl --user edit`
+ *   puts the operator's own lines), is the operator's: it is not overwritten, and no line is added that would override it.
+ * - A drop-in that names a settings file of its own, or cannot be read, leaves what the units read unknown: nothing is
+ *   written, and the change is not reported ready.
+ *
+ * Then the units' key is read again as the worker will read it. Returns `{ files, units, differs }`: each file changed
+ * or refused (`{ file, ok, code? }`), the unit file, and whether the worker's key still differs from the one given.
+ * No value is ever returned or printed. `home` is named so a test drives a temporary install. IMPURE (reads, writes).
+ */
+export function carryResearchKey(key, { home = homedir(), written = ENV_PATH, unit = "clearotron-worker.service",
+  read = (f) => readFileSync(f, "utf8"), write = writeSecretFile,
+  dropInRoots = defaultDropInRoots(home) } = {}) {
+  const NAME = "PERPLEXITY_API_KEY";
+  const to = String(key ?? "").trim();
+  const unitFile = join(home, ".config", "systemd", "user", unit);
+  const own = readIfPresent(unitFile);
+  if (!to || own == null) return { files: [], units: unitFile, differs: false };
+  const readOr = (f) => { try { return read(f); } catch { return null; } };
+  // systemd reads `Environment = x` as `Environment=x`; the reader below takes the second form only.
+  const plain = (t) => String(t).replace(/^[ \t]*(Environment(?:File)?)[ \t]*=[ \t]*/gm, "$1=");
+  const dropIns = readDropIns(unit, { home, roots: dropInRoots, read }).map((d) => ({ f: d.path, text: d.text }));
+  const unknown = dropIns.find((d) => d.text == null || /^EnvironmentFile=/m.test(plain(d.text)));
+  if (unknown) return { files: [], units: unitFile, differs: true, where: unknown.f };
+  const unitText = [own, ...dropIns.map((d) => d.text)].map(plain).join("\n");
+  const keyOf = (texts) => unitEnvironment({ units: [{ name: unit, text: unitText }], home,
+    readEnvFile: (f) => (texts.has(f) ? texts.get(f) : readOr(f)) });
+  const files = environmentFilesOf(unitText, home);
+  if (files == null) return { files: [], units: unitFile, differs: true, where: unitFile };   // what the units read cannot be named
+  const inline = unitEnvironment({ units: [{ name: unit, text: unitText }], home, readEnvFile: () => "" }).env[NAME];
+  const changed = new Map();
+  const out = [];
+  const holding = files.filter((f) => parseEnvFile(readOr(f) ?? "")[NAME] != null);
+  const targets = holding.length ? holding : (String(inline ?? "").trim() || files.length !== 1 ? [] : files);
+  for (const file of targets) {
+    if (file === written) continue;   // setup has just written it
+    try {
+      const text = readOr(file) ?? "";
+      const had = parseEnvFile(text)[NAME];
+      if (had != null && String(had).trim() === to) continue;
+      // `refresh` is kept to values the code mints, so a reader's own value is never overwritten; this one is the
+      // reader's own, given in this run, replacing their last. A file with no line gains the bare line: the comment
+      // `mergeEnvFile` puts above an added line says it is generated afresh, which a key is not.
+      const next = had != null
+        ? mergeEnvFile(text, { [NAME]: to }, { by: "setup", refresh: [NAME] }).text
+        : `${text}${text && !text.endsWith("\n") ? "\n" : ""}${NAME}=${to}\n`;
+      write(file, next);
+      changed.set(file, next);
+      out.push({ file, ok: true });
+    } catch (e) { out.push({ file, ok: false, code: e?.code ?? String(e?.message ?? e).slice(0, 80) }); }
+  }
+  const after = keyOf(changed);
+  const differs = !after.known || String(after.env[NAME] ?? "").trim() !== to;
+  // The file to name when they differ: one setup could not write, else the drop-in or the unit holding the operator's key.
+  const setsKey = (t) => unitEnvironment({ units: [{ name: unit, text: plain(t) }], home, readEnvFile: () => "" }).env[NAME] != null;
+  const keyHome = [...dropIns].reverse().find((d) => setsKey(d.text))?.f ?? unitFile;
+  return { files: out, units: unitFile, differs, where: out.find((r) => !r.ok)?.file ?? keyHome };
+}
+
+/**
+ * Setup's web-research step, a confirmation, in the owner's words (approved 2026-11-30). The AI chosen in setup is the
+ * only one named. On a route where it has its own web search, that search is the default and one question offers Perplexity,
+ * default no; on a cloud route without one, Perplexity is the service, the route is named, and the same question asks
+ * whether to add its key now, default yes. Each setting is read from this run's answers first, then from what is saved
+ * (workerSettings), then from this command's environment, so a repeat setup that takes the default keeps the saved
+ * choice: with Perplexity saved, the question's default is yes. With no AI chosen nothing is asked or chosen. PURE.
+ * Returns `{ ask, lines, question, own, perplexityByDefault }`; `own` is whether the AI's own search is the other answer.
+ */
+export function webResearchStep({ answers = {}, saved = {}, env = {} } = {}) {
+  const value = (name) => [answers[name], saved[name], env[name]].map((v) => String(v ?? "").trim()).find(Boolean) ?? "";
+  const ai = value("CLEAROTRON_AI");
+  const eng = ENGINE_BINARIES[ai];
+  if (!eng) return { ask: false, lines: [] };
+  const own = webResearchCapability({ service: "own", engine: ai, env: { ...env, ...saved, ...answers } });
+  const program = own.search ?? (ai === "openai-agent" ? "Codex" : "Claude");
+  if (!own.ok) {
+    const route = SETUP_RESEARCH_ROUTES[own.cloud];
+    return { ask: true, own: false, perplexityByDefault: true, question: SETUP_RESEARCH_QUESTION,
+      lines: route ? SETUP_RESEARCH_NO_OWN(program, route) : [SETUP_NO_NATIVE_SEARCH] };
+  }
+  return { ask: true, own: true, lines: SETUP_RESEARCH_OWN(program), question: SETUP_RESEARCH_QUESTION,
+    perplexityByDefault: value(WEB_RESEARCH_SETTING).toLowerCase() === "perplexity" };
+}
+
+/**
+ * What setup's credentials step does with the Perplexity key after the web-research question: "ask" for it next (added
+ * now, none saved), "skip" it with the skip line or "keep" the saved one (declined on a route where Perplexity is the
+ * only service), or null to ask its own question (own search needs no key; a saved key may be replaced). PURE.
+ */
+export function researchKeyStep({ own, yes, keySaved }) {
+  if (yes) return keySaved ? null : "ask";
+  return own ? null : keySaved ? "keep" : "skip";
+}
+
 /** The pay question setup asks for an engine, and its answers; each answer's id is a billing word. */
 export function payQuestion({ engineId, eng, bin }) {
   if (engineId === "anthropic-agent") return { question: CLAUDE_PAY_QUESTION, answers: CLAUDE_PAY_ANSWERS };
@@ -234,9 +387,31 @@ export function cloudSettings(cloud, answers = {}) {
 /** A cloud setting as setup shows it after writing it: a secret (auth.mjs's CLOUD_SECRETS) as set, never its value. */
 export const shownSetting = (k, v) => `${k}=${CLOUD_SECRETS.includes(k) ? "…" : v}`;
 
+/** The billing check that could not resolve how the engine is paid for (design, 2026-11-27). */
+export const billingUnresolved = (prefix = invocationPrefix()) =>
+  `Clearotron couldn’t determine how this engine is paid for. Run ${prefix}clearotron install to check its billing settings.`;
+
 /** Whose bill a cloud billing mode charges, as doctor says it. */
 export const cloudAccount = (cloud) =>
   cloud === "gateway" ? "the gateway at ANTHROPIC_BASE_URL" : (CLOUD_CHOICES.find((c) => c.id === cloud)?.account ?? `the ${cloud} account`);
+
+/**
+ * The engine section's billing line, as `{kind, text}` with `kind` one of ok, info, problem. `resolve` is the run's
+ * own resolver; a test hands it one that throws.
+ */
+export function billingLine(eng, env, { resolve = resolveAuthMode } = {}) {
+  let auth;
+  try { auth = resolve({ engineName: eng, env }); }
+  // A word that is not a billing mode is quoted by the run door, and a key pasted there by mistake is
+  // that word: said by name here, as the order-time reason says it. Anything else the resolver threw is the
+  // machine's own words, so the check fails in the product's (design, 2026-11-27).
+  catch (e) { return { kind: "problem", text: e?.billingRefusal ? billingRefusalWords(String(e.message)) : billingUnresolved() }; }
+  // THE MODE RESOLVED, so the line says it even when what it is charged against cannot be named.
+  if (auth.mode === "unknown") return { kind: "info", text: `billing: no policy for ${eng} — this engine declares no sign-in modes` };
+  if (auth.mode === "cloud") return { kind: "ok", text: `billing: cloud — charged per use ${auth.cloud === "gateway" ? "through" : "to"} ${cloudAccount(auth.cloud)}` };
+  const keyName = ENGINE_BINARIES[eng]?.apiKeyEnv;
+  return { kind: "ok", text: `billing: ${auth.mode}${auth.apiBilled ? (keyName ? ` — charged per token against ${keyName}` : "") : " — charged to the signed-in subscription, not per token"}` };
+}
 
 /** What a completed probe turn says served it, as the program reported; null when it named nothing. */
 export const servedLine = (v) => (v?.served || v?.provider)
@@ -249,7 +424,9 @@ import { isEntrypoint } from "../shared/is-entrypoint.mjs";   // — one entry-p
 import { usageBlock } from "../shared/usage-block.mjs";
 import { invoke } from "../shared/invocation.mjs";   // — name a command the reader can actually type
 import { parseEnvFile } from "../shared/env-file-merge.mjs";   // — ONE KEY=value reader, taken from a leaf: the unit renderer re-exports this same function, and it is a COMMAND, so importing it from here would put a command in this binary's graph
-import { unitEnvironment, unitValue, couldNotDetermine } from "../driver/unit-environment.mjs";   // — F34: claim about the UNITS only from the units' own environment
+import { mergeEnvFile } from "../shared/env-file-merge.mjs";   // — the one in-place line writer, for the web-research line setup carries into the units' file
+import { unitEnvironment, unitValue, couldNotDetermine, environmentFilesOf } from "../driver/unit-environment.mjs";
+import { readDropIns, dropInRoots as defaultDropInRoots } from "../driver/unit-drop-ins.mjs";   // a unit's drop-ins are part of it   // — F34: claim about the UNITS only from the units' own environment
 import { DEPLOYMENT_BOXES } from "../shared/deployment-box.mjs";   // the allowlist, imported — never a second copy that drifts
 
 /**
@@ -352,6 +529,16 @@ const blocking = (s) => { blockers.push(s); say(`  ${style.warn("!")} ${s}`); };
 // contract.
 const inert = [];
 const inertSetting = (s) => { inert.push(s); say(`  ${style.warn("!")} ${s}`); };
+// A FAILED CHECK SAYS WHAT FAILED, NOT WHAT THE MACHINE SAID (design, 2026-11-27). Doctor's output is user-facing even in
+// the administrator's own terminal: a failed check names the file, setting or service and the next action, and never
+// prints an exception's message, an error code or a program's own output. Nothing turns that text back on: the file,
+// setting or service the line names is where a local diagnosis starts.
+// A FILE THE PERSON MUST EDIT, AS THEY WOULD TYPE IT (design, 2026-11-27): under their home, from `~`; anywhere else, as
+// it is, because they have to find it.
+const shownPath = (p, home = homedir()) => {
+  const r = p ? relative(home, p) : "";
+  return r && !r.startsWith("..") && !isAbsolute(r) ? `~${sep}${r}` : p;
+};
 // EXPLANATORY PROSE, WRAPPED AT THE INDENT IT IS PRINTED AT ( — F17). Owner:
 // "the formatting is still quite bad — line after line". The specific bug is the wrap: paragraphs were
 // hand-broken at a fixed width and handed to the terminal, so on anything narrower than the author's
@@ -778,6 +965,9 @@ export async function offerUsptoSync(dbPath, io, deps = {}) {
 // them rather than their owner. That module's header carries the reasoning.
 export { PROVIDERS } from "../shared/register-selection.mjs";
 import { PROVIDERS } from "../shared/register-selection.mjs";
+import { SETUP_NO_NATIVE_SEARCH, SETUP_RESEARCH_NO_OWN, SETUP_RESEARCH_OWN, SETUP_RESEARCH_QUESTION, SETUP_RESEARCH_ROUTES, WEB_RESEARCH_ADMIN_SENTENCE, WEB_RESEARCH_SERVICES, WEB_RESEARCH_SETTING } from "../driver/web-research-names.mjs";   // — who runs a search's web research, the owner's words for none, and setup's step
+import { settingIn, withWebResearchFromFiles } from "../driver/web-research-files.mjs";   // — the worker's own reader of a saved web-research choice
+import { webResearchCapability } from "../driver/web-research-install.mjs";   // — whether the chosen AI's route carries a web search of its own
 
 // Every credential this wizard may find lying around, so ambient detection knows what it is looking at.
 // EXPORTED since: it is also the answer to "which credential names does this product
@@ -915,22 +1105,6 @@ export { ON_A_WINDOWS_DRIVE };
 export { namingProgram };
 
 /**
- * What setup shows under a failed proof turn as its evidence: the engine's own last words, or that it said
- * none, and how the verdict was read. A turn refused before the program started (basis "config": a billing
- * setting, a missing sign-in file, an engine this driver does not ship) has no output to show and nothing
- * read from it, so it shows neither; the verdict above it names what is missing.
- */
-export function proofEvidence(v) {
-  if (v.basis === "config") return [];
-  return [
-    v.detail ? `engine said: ${v.detail}` : "engine said: nothing — it produced no output on either stream before it stopped.",
-    ...(v.basis ? [v.basis === "text-match"
-      ? "(setup's reading of the words above, not a status the program reported)"
-      : `(that reading is ${v.basis})`] : []),
-  ];
-}
-
-/**
  * A failed proof turn's first line, as setup prints it: the probe's verdict with the AI named the way setup's
  * own questions name it (`product`: "Claude" or "Codex"), not by its setting's value, `anthropic-agent` or
  * `openai-agent`. Only that word changes, whichever way the turn failed. The probe keeps its own words for
@@ -1052,6 +1226,12 @@ export function windowsShimNote(skipped, bin) {
 }
 const isExec = (p) => { try { accessSync(p, constants.X_OK); return statSync(p).isFile(); } catch { return false; } };
 
+/** That running services read what setup writes only when they start. One sentence, printed by doctor's demo advice and by setup when it changes the units' file. */
+const RESTART_AFTER_SETUP = "If Clearotron's services are already running, restart them afterwards: they read the settings setup writes "
+  + "when they start, and the portal reports what the engine saw when it last started.";
+/** Said under start's own two lines naming a key the units keep elsewhere (the owner's approval of 2026-11-30). */
+export const KEY_KEPT_ELSEWHERE = "To use the key you entered, change it in that file, then restart Clearotron's services.";
+
 /**
  * How to leave demo mode. The first line is the same everywhere; the second differs by whether the
  * machine has a background form. Windows has none, so there it names closing the window and starting
@@ -1081,13 +1261,13 @@ export function leaveDemoAdvice(engSpec, { platform = process.platform, command 
   if (platform === "win32") {
     return [first, "If Clearotron is already running, close its window and start it again: it reads the settings setup writes when it starts."];
   }
-  // BACKGROUND SERVICES ARE THE EXCEPTION to "restart them": they read `~/.env`, which setup does not write,
-  // and `start --background` only adds lines to it (see programDisagreement below, which says the same).
+  // BACKGROUND SERVICES ARE THE EXCEPTION to "restart them": they read `~/.env`, where setup changes only the web-research
+  // line it already holds (carryResearchChoice), and `start --background` only adds lines to it (see programDisagreement
+  // below, which says the same).
   return [
     first,
-    "If Clearotron's services are already running, restart them afterwards: they read the settings setup writes "
-      + "when they start, and the portal reports what the engine saw when it last started. Background services "
-      + `read \`~/.env\` instead, which setup does not write, and \`${startCommand} --background\` adds to it only the `
+    `${RESTART_AFTER_SETUP} Background services `
+      + `read \`~/.env\` instead, and \`${startCommand} --background\` adds to it only the `
       + "lines it lacks, so change there any setting it already has.",
   ];
 }
@@ -1359,7 +1539,15 @@ export function engineMenuState({ env = process.env, enginesDir = undefined, rea
  * reporting the old file's values as the new ones.
  */
 export function readEnvFile(path, { home = homedir() } = {}) {
-  if (!existsSync(path)) return {};
+  return readEnvFileAndVerdict(path, { home }).env;
+}
+
+/**
+ * readEnvFile, and whether the file is there and could not be read: the loader's own verdict on the same read, so
+ * doctor never asks a second reader whether the file it read was readable.
+ */
+function readEnvFileAndVerdict(path, { home = homedir() } = {}) {
+  if (!existsSync(path)) return { env: {}, unreadable: false };
   const env = {};
   // NAMED, NOT INFERRED. This passed `repoRoot: dirname(path)` and relied on the
   // loader's resolution happening to land back on the same directory. It did — through the LEGACY
@@ -1373,8 +1561,8 @@ export function readEnvFile(path, { home = homedir() } = {}) {
   // name promises something it does not reach. With `home` here, an arm can plant a home that HAS a
   // settings file, ask THIS function for a different one, and fail on any machine if the inference
   // returns. It is not a knob — no caller passes it.
-  loadEnvLocal({ env, file: path, home, note: () => {} });
-  return env;
+  const read = loadEnvLocal({ env, file: path, home, note: () => {} });
+  return { env, unreadable: read?.reason === "unreadable" };
 }
 
 /** preflightCredentials, made to actually check the provider the candidate names. See the header. */
@@ -1582,8 +1770,27 @@ export function programsOnAnOlderTree({ repo = REPO, pulledAt = null, readProcs 
   // apart: not supplied uses the real scan, and a scan that fails returns null and is reported as such.
   const found = (readProcs ?? readOwnProcesses)(repo);
   if (found === null) return { state: "unknown", detail: "could not read the process table", programs: [] };
-  const older = found.filter((p) => Number.isFinite(p.startedAt) && p.startedAt < movedAt);
+  const older = found.filter((p) => Number.isFinite(p.startedAt) && p.startedAt < movedAt)
+    .map((p) => ({ ...p, program: programIn(p.cmd, repo) }));
   return { state: older.length ? "older-tree" : "current", programs: older, movedAt };
+}
+
+/**
+ * The program a process runs from `repo`, as its path inside the checkout (`driver/portal-service.mjs`), or null where
+ * the command line names the checkout and no file in it. Its arguments are never part of it: a reader needs the
+ * program to restart, and a command line can carry anything its caller passed (design, 2026-11-27). PURE.
+ */
+export function programIn(cmd, repo) {
+  const line = String(cmd ?? "");
+  const root = String(repo ?? "").replace(/[\\/]+$/, "");
+  if (!root) return null;
+  for (let at = line.indexOf(root); at >= 0; at = line.indexOf(root, at + 1)) {
+    const rest = line.slice(at + root.length);
+    if (!/^[\\/]/.test(rest)) continue;
+    const path = rest.slice(1).match(/^[^\s"']*/)[0];
+    if (path) return path.replaceAll("\\", "/");
+  }
+  return null;
 }
 
 /**
@@ -1643,14 +1850,14 @@ export async function runCheck() {
   const ctx = await readCheckContext();
   const { leadIsTheRefusal, refusal, turnLeads } = await sayOpening(ctx);
 
-  // The path this command runs from, with the build it names below it.
-  say(`\n  repo: ${REPO}`);
+  // NO `repo:` LINE (design, 2026-11-27): the folder this command runs from is an incidental path, never a thing to act
+  // on. A path is printed where the reader edits, creates or fixes it.
 
   await sayDeployment(ctx);
   await sayNode();
   await sayEngine({ ...ctx, turnLeads });
   await sayHowToRun();
-  await sayEnvFile();
+  await sayEnvFile(ctx);
   await sayConfigurationStore(ctx);
   await sayCustomInstructions(ctx);
   await sayRegister(ctx);
@@ -1687,13 +1894,24 @@ async function readCheckContext() {
   // Deployment — can name the box from the file the units load. A box line sourced from this command's
   // own shell would be the defect it is there to catch: the shell and the units' file can disagree,
   // and it is the units' value that decides what the running service thinks it is.
-  const fileEnv = readEnvFile(READ_ENV_PATH());
+  // A SETTINGS FILE THAT IS THERE AND CANNOT BE READ IS A FAILED CHECK, NEVER A FILE OF UNSET SETTINGS (design,
+  // 2026-11-27). It was ticked, every setting in it then read as unset, and the install was told it had chosen nothing,
+  // exit 0. So the file that failed is named, nothing in it is reported absent, and a setting this command's own
+  // environment carries is still read: it never came from the file.
+  const settingsPath = READ_ENV_PATH();
+  const { env: fileEnv, unreadable: settingsFileUnread } = readEnvFileAndVerdict(settingsPath);
+  const settingsUnread = settingsFileUnread
+    ? `${shownPath(settingsPath)} could not be read, so none of its settings were read. Make it readable by the user `
+      + `the services run as, then run \`${invoke("doctor")}\` again.`
+    : null;
+  /** A setting this command cannot judge absent: the settings file was not read and the environment does not carry it. */
+  const unjudged = (k) => Boolean(settingsUnread) && !present(process.env[k]);
   const unitDir = join(homedir(), ".config", "systemd", "user");
   const { BACKGROUND_UNITS, startPaths } = await import(pathToFileURL(join(REPO, "bin", "start.mjs")).href);
   const hosted = BACKGROUND_UNITS.some((u) => existsSync(join(unitDir, u)));
   const unitEnv = hosted
     ? unitEnvironment({
-        units: BACKGROUND_UNITS.map((u) => ({ name: u, text: readIfPresent(join(unitDir, u)) })),
+        units: BACKGROUND_UNITS.map((u) => ({ name: u, text: readIfPresent(join(unitDir, u)), dropIns: readDropIns(u, { home: homedir() }) })),
         readEnvFile: readIfPresent,
         // These are USER units under ~/.config/systemd/user, so systemd's %h is this home.
         home: homedir() })
@@ -1783,8 +2001,10 @@ async function readCheckContext() {
   // A HOSTED BOX WHOSE UNIT ENVIRONMENT COULD NOT BE READ ANSWERS `null`, NEVER `fileEnv`. Falling back
   // to the CLI's file there would reproduce this defect exactly, and silently — `unitEnvironment`
   // already distinguishes a failure to look, and the door check below refuses to claim a lockout on one.
-  const serviceKnown = !hosted || unitEnv?.known === true;
-  const serviceFileEnv = hosted ? (unitEnv?.known === true ? unitEnv.env : null) : fileEnv;
+  // With no units the services are the children of `clearotron start` and read the same settings file, so a file that
+  // could not be read leaves what they read unknown, exactly as unreadable units do.
+  const serviceKnown = hosted ? unitEnv?.known === true : !settingsUnread;
+  const serviceFileEnv = hosted ? (unitEnv?.known === true ? unitEnv.env : null) : (settingsUnread ? null : fileEnv);
   const effectiveForService = (k, names = [k]) => {
     for (const name of names) {
       if (present(process.env[name])) return { v: process.env[name], from: "environment", name };
@@ -1801,6 +2021,16 @@ async function readCheckContext() {
   // effectiveForService is the true answer there.
   const servicesRead = (k) => (!hosted ? effectiveForService(k)
     : serviceFileEnv && present(serviceFileEnv[k]) ? { v: serviceFileEnv[k], from: serviceEnvLabel, name: k } : null);
+  // THE WEB-RESEARCH CHOICE AS THE WORKER READS IT. On a machine with units the worker takes it from the units' file,
+  // and from the command line's when the units' has none (web-research-files.mjs), so it is read here by the worker's
+  // own reader: read from the units' file alone, doctor reported a search refused for a choice the worker ran on.
+  const researchChoice = (() => {
+    const read = servicesRead(WEB_RESEARCH_SETTING);
+    if (read) return { v: String(read.v).trim(), from: read.from };
+    if (!hosted || !serviceFileEnv) return null;
+    const v = String(withWebResearchFromFiles({}, { how: { kind: "units", file: serviceEnvFile }, cliFile: settingsPath })[WEB_RESEARCH_SETTING] ?? "").trim();
+    return v ? { v, from: shownPath(settingsPath) } : null;
+  })();
 
   // ON A MACHINE WITH UNITS THIS SECTION DESCRIBES THE SERVICES: which AI, which program, how they pay. They read their
   // own file and search their own PATH (servicesRead, above), so a shell that chose another AI says nothing about them,
@@ -1889,7 +2119,6 @@ async function readCheckContext() {
     }
     else {
       problem(probeFailureText(v));
-      if (v.detail) info(`engine said: ${v.detail}`);
     }
   };
 
@@ -1919,6 +2148,7 @@ async function readCheckContext() {
     // Read as the services read it (servicesRead): a value in this shell never reaches a unit.
     const fill = (names) => { for (const n of names) { const e = servicesRead(n); if (e) view[n] = e.v; } };
     fill([REGISTER_ENV, ENGINE_ENV]);
+    if (researchChoice) view[WEB_RESEARCH_SETTING] = researchChoice.v;
     let before;
     do { before = Object.keys(view).length; fill(runRequiredNames(view, tables)); } while (Object.keys(view).length > before);
     // AND THE PATH THE SERVICES SEARCH, so the engine's program is looked for where a run looks for it.
@@ -1942,20 +2172,24 @@ async function readCheckContext() {
     } else ok(`nothing a search is refused for at order time is missing from ${serviceEnvLabel}`);
   };
   const sayResearch = () => {
+    if (!hosted && !serviceKnown) return;   // the settings file the services read could not be read; the opening says so
     say("\n  Research provider");
     // The same reader as the register, for the same reason: this is a key the services use.
     const px = serviceKnown ? serviceValue("PERPLEXITY_API_KEY") : null;
+    if (serviceKnown && researchChoice)
+      (WEB_RESEARCH_SERVICES.includes(researchChoice.v.toLowerCase()) ? ok : info)(`${WEB_RESEARCH_SETTING}=${researchChoice.v} (${researchChoice.from})`);
     if (!serviceKnown) info("the units' environment could not be read, so whether the services hold PERPLEXITY_API_KEY is not judged here — a failure to look, not a finding");
+    else if (!px && researchChoice?.v.toLowerCase() === "own") info("PERPLEXITY_API_KEY is not set — not needed while web research is the AI's own search");
     else if (px) ok(`PERPLEXITY_API_KEY present (${px.from}) — presence only; add --probe-providers to prove it answers`);
-    else info("PERPLEXITY_API_KEY is not set — the three clearance searches carry the common-law grid and cannot switch it off, so a clearance stops before it starts, and names the missing key; a Knockout search still runs and discloses the half it skipped");
+    else info(`PERPLEXITY_API_KEY is not set — ${RESEARCH_PROVIDERS.perplexity.absentMeans}`);
   };
-  return { fileEnv, unitDir, startPaths, hosted, unitEnv, effective, serviceEnvLabel, serviceEnvFile, serviceKnown,
+  return { fileEnv, settingsPath, settingsUnread, unjudged, unitDir, startPaths, hosted, unitEnv, effective, serviceEnvLabel, serviceEnvFile, serviceKnown,
     serviceFileEnv, effectiveForService, servicesRead, engineEnvOf, engSel, engineId, engSpec, serviceValue,
     engineChosen, binSet, binSetting, bin, invEnv, installMode, runTurn, sayTurn, atOrder,
     sayWillASearchRun, sayResearch, turnRan: () => probeTurnRan };
 }
 
-async function sayOpening({ hosted, serviceKnown, engineId, engineChosen, bin, runTurn, sayTurn, atOrder,
+async function sayOpening({ hosted, serviceKnown, settingsUnread, engineId, engineChosen, bin, runTurn, sayTurn, atOrder,
   sayWillASearchRun, sayResearch }) {
   // ── THE OPENING: WHETHER A SEARCH CAN RUN, WHAT STOPS IT, AND THE NEXT ACTION ─────────────────────
   //
@@ -1989,7 +2223,10 @@ async function sayOpening({ hosted, serviceKnown, engineId, engineChosen, bin, r
   // none, so setup does not reach either. The record is the one `clearotron status` reads; `start` writes `envFile`.
   const { readRunning } = await import(pathToFileURL(join(REPO, "shared", "running-start.mjs")).href);
   const startRunning = leadIsTheRefusal && readRunning().some((r) => !r.demo && typeof r.envFile === "string" && r.envFile !== "");
-  const refusal = leadIsTheRefusal ? cannotSearchYet(missingWords, invoke("install"), startRunning ? { kind: "start" } : null) : null;
+  // A SETTINGS FILE THE SERVICES READ AND THIS COMMAND COULD NOT is the opening, and the verdict's first line: until it
+  // is read, what a search needs is not known either way.
+  const refusal = !hosted && settingsUnread ? settingsUnread
+    : leadIsTheRefusal ? cannotSearchYet(missingWords, invoke("install"), startRunning ? { kind: "start" } : null) : null;
   if (refusal) say(`  ${refusal}`);
   else {
     let turn = null;
@@ -2030,7 +2267,7 @@ async function sayDeployment({ fileEnv, hosted, unitEnv }) {
       + "archive's own build-info.json rather than from a checkout — currency is not a question this can answer");
     else info("not a git checkout, so currency is not a question this can answer");
   }
-  else warn(`could not tell whether this deployment is current: ${cur.detail}`);
+  else warn("could not tell whether this deployment is current");
   if (cur.state !== "not-a-checkout" && cur.state !== "no-upstream" && cur.state !== "pinned") {
     info("this does not fetch — the count is against the last fetch, not against the remote right now");
   }
@@ -2118,7 +2355,8 @@ async function sayDeployment({ fileEnv, hosted, unitEnv }) {
   if (running.state === "older-tree") {
     warn(`${running.programs.length} running program(s) started before this checkout last moved — they are `
       + "executing the previous tree until restarted:");
-    for (const pr of running.programs.slice(0, 6)) say(`      pid ${pr.pid}  ${pr.cmd}`);
+    // The program to restart, never its arguments (design, 2026-11-27).
+    for (const pr of running.programs.slice(0, 6)) say(`      pid ${pr.pid}${pr.program ? `  ${pr.program}` : ""}`);
     if (running.programs.length > 6) say(`      … and ${running.programs.length - 6} more`);
     say("      Restart whatever supervises them; this command does not, because which supervisor owns");
     say("      them is a property of your deployment and not of this checkout.");
@@ -2126,7 +2364,7 @@ async function sayDeployment({ fileEnv, hosted, unitEnv }) {
     // A PACKAGED INSTALL HAS NO TREE TO BE BEHIND. npm replaces the whole package on an update, so this
     // question belongs to a checkout, and on a package it is a `!` nothing can ever clear.
     if (PACKAGED) info("running programs against a checkout's tree: not applicable to a packaged install");
-    else warn(`could not tell whether running programs are on the current tree: ${running.detail}`);
+    else warn("could not tell whether running programs are on the current tree");
   }
 
   // ── AND THE MORE DANGEROUS ANSWER: A DIFFERENT TREE, NOT AN OLDER ONE ──────────────────────────────
@@ -2177,6 +2415,17 @@ async function sayNode() {
 
 async function sayEngine({ hosted, serviceEnvFile, serviceKnown, servicesRead, engineEnvOf, engSel, engineId,
   engSpec, binSet, binSetting, bin, invEnv, installMode, runTurn, sayTurn, turnLeads }) {
+  // With no units, the services read the settings file this command could not, so only the AI this command's own
+  // environment chooses is known (it wins over the file); the rest is not, and the opening says why.
+  if (!hosted && !serviceKnown) {
+    if (!engSel) return;
+    say("\n  Engine");
+    if (!engSpec) problem(`CLEAROTRON_AI="${engSel.v}" (${engSel.from}) is not an engine this driver ships — one of: `
+      + `${Object.keys(ENGINE_BINARIES).join(", ")}. The run refuses on this by itself (gateway.selectEngine); `
+      + "nothing can be checked here until it names an adapter.");
+    else ok(`${engineId} (${engSel.from}) — ${engSpec.label}`);
+    return;
+  }
   say("\n  Engine");
   // This block used to read CLEAROTRON_CLAUDE_PATH unconditionally, under the heading "Engine binary", on a
   // box that may be running codex — so it reported the wrong variable and could pass for the wrong
@@ -2349,7 +2598,7 @@ async function sayEngine({ hosted, serviceEnvFile, serviceKnown, servicesRead, e
       // the check having stopped running. A doctor silent about its own failure is the defect the rest of
       // this change is about, an absence rendered as a clean bill, so it says so. A caution rather than a
       // problem: the engine may be perfectly fine and it is this check that is broken.
-      info(`Could not compare this machine against what the engine last recorded (${e?.message ?? e}). `
+      info(`Could not compare this machine against what the engine last recorded. `
         + `That comparison is what catches a settings page reading healthy while a search will not start, `
         + `so this run has not checked it either way.`);
     }
@@ -2369,17 +2618,8 @@ async function sayEngine({ hosted, serviceEnvFile, serviceKnown, servicesRead, e
       // are on it, because with the billing word read from the file and a cloud's switch left to the shell,
       // a cloud file that runs would read as refused.
       const envForResolve = engineEnvOf(engineEnvKeys());
-      const billingOf = (eng, env) => {
-        try {
-          const auth = resolveAuthMode({ engineName: eng, env });
-          if (auth.mode === "unknown") return { say: info, text: `billing: no policy for ${eng} — this engine declares no sign-in modes` };
-          if (auth.mode === "cloud") return { say: ok, text: `billing: cloud — charged per use ${auth.cloud === "gateway" ? "through" : "to"} ${cloudAccount(auth.cloud)}` };
-          return { say: ok, text: `billing: ${auth.mode}${auth.apiBilled ? ` — charged per token against ${ENGINE_BINARIES[eng]?.apiKeyEnv ?? engSpec.apiKeyEnv}` : " — charged to the signed-in subscription, not per token"}` };
-        // A word that is not a billing mode is quoted by the run door, and a key pasted there by mistake is
-        // that word: said by name here, as the order-time reason says it.
-        } catch (e) { return { say: problem, text: billingRefusalWords(String(e?.message ?? e)) }; }
-      };
-      const here = billingOf(engineId, envForResolve);
+      const line = billingLine(engineId, envForResolve);
+      const here = { say: { ok, info, problem }[line.kind], text: line.text };
       // A TICK IS A CLAIM ABOUT SOMETHING THAT RESOLVED. Measured on a clean container with no reasoning
       // CLI and no settings file: the Engine block said demo mode, no program on PATH, nothing to probe —
       // and this line still printed a green tick for a billing mode. `billingOf` answers from the default
@@ -2390,8 +2630,8 @@ async function sayEngine({ hosted, serviceEnvFile, serviceKnown, servicesRead, e
       // was the only line claiming a verdict it had not reached.
       const engineResolved = !!(bin?.path && bin.executable && !bin.relative);
       (engineResolved || here.say === problem ? here.say : info)(here.text);
-    } catch (e) {
-      problem(String(e?.message ?? e));
+    } catch {
+      problem(billingUnresolved());
     }
 
     // An executable file is not a working engine, and this command says so rather than implying
@@ -2452,8 +2692,9 @@ async function sayHowToRun() {
   }
 }
 
-async function sayEnvFile() {
+async function sayEnvFile({ settingsUnread }) {
   say("\n  .env");
+  if (settingsUnread) { problem(settingsUnread); return; }
   // ── THE FILE MOVED, SO ASK THE SAME QUESTION THE LOADER ASKS ─────────────────────────────────────
   //
   // `.env` now resolves to `~/.config/clearotron/.env`, and an install configured before that ruling has
@@ -2483,20 +2724,22 @@ async function sayEnvFile() {
         + "answers that name those directories are the paths above");
     } else info(`none at ${ENV_PATH} — run: ${invoke("install")}`);
   } else {
-    ok(`${ENV_PATH}`);
+    ok(`${shownPath(ENV_PATH)}`);
     const mode = statSync(ENV_PATH).mode & 0o777;
     if (mode & 0o077) warn(`mode ${mode.toString(8)} — it holds credentials; 600 is the mode for that`);
   }
 }
 
 async function sayConfigurationStore({ startPaths, hosted, unitEnv, effective, serviceEnvLabel, serviceEnvFile,
-  serviceKnown, serviceFileEnv, effectiveForService }) {
+  serviceKnown, serviceFileEnv, effectiveForService, unjudged }) {
   // — WHERE CONFIGURATION RESOLVES FROM, and whether that is inside the checkout.
   //
   // Unset is a REPORTABLE STATE, not silence: unset means this install is running our bundled demo
   // customers and our doctrine, which is a fine way to start and a bad thing to discover later from a
   // clearance that used a framework the reader did not choose. Inside-the-checkout is worse than unset
   // and is called a problem, because it is the state whose cost only arrives at the next `git pull`.
+  // Nothing in this section is known on a box with no units while every setting it reads sits in an unread file.
+  if (!hosted && ["CLEAROTRON_CUSTOMERS_DIR", "CLEAROTRON_INSTRUCTIONS_DIR", "PROFILE_REPO_ROOT", "CLEAROTRON_RECIPES_DIR"].every(unjudged)) return;
   say("\n  Configuration store");
   {
     const inCheckout = (p) => isInsideCheckout(p, REPO);
@@ -2517,7 +2760,7 @@ async function sayConfigurationStore({ startPaths, hosted, unitEnv, effective, s
       // told about the retired one goes looking for a variable they never touched. That second case is
       // the one measured, and it is why this is not a blanket rename.
       const e = effective(name);
-      if (!e) { info(`${name} is not set — ${what}`); continue; }
+      if (!e) { if (!unjudged(name)) info(`${name} is not set — ${what}`); continue; }
       if (!existsSync(e.v)) problem(`${e.name}=${e.v} (${e.from}) does not exist — this is a hard error at run time, not a fallback`);
       else if (inCheckout(e.v)) problem(`${e.name}=${e.v} (${e.from}) is INSIDE the checkout — edits here become local modifications to our files, and \`git pull\` will conflict`);
       else ok(`${e.name}=${e.v} (${e.from})`);
@@ -2537,10 +2780,13 @@ async function sayConfigurationStore({ startPaths, hosted, unitEnv, effective, s
     // none, every customer silently resolved to the bundled demo roster, and no operator running this
     // command by hand would have seen it. The authority for what a RUN used is that run's own
     // `profile-store` line, not this one.
-    try {
+    // With no units, where the store's setting is in a settings file that could not be read, which store this resolves
+    // is not known. With units, the services' answer comes from their own file and still stands.
+    if (hosted || !unjudged("CLEAROTRON_CUSTOMERS_DIR")) try {
       const mod = await import(`../driver/profiles.mjs?doctor=${Date.now()}`);
       const r = mod.profileStoreResolution();
-      const where = `profiles resolve from ${r.store}`;
+      // The bundled roster's folder is part of the product, not a place to act on, so it is named, not shown.
+      const where = r.situation === "bundled-fallback" ? "profiles resolve from THE BUNDLED DEMO ROSTER" : `profiles resolve from ${r.store}`;
       // ── ON A HOSTED BOX THE SERVICES' ANSWER COMES FIRST ────────────────────────────────────────────
       //
       // One run of this command reported the SAME variable as both set and unset, and concluded a
@@ -2585,7 +2831,7 @@ async function sayConfigurationStore({ startPaths, hosted, unitEnv, effective, s
           + `design and is not what \`${invoke("start")}\` hands the services`);
       } else {
         if (r.situation === "overlay" && !r.findings.length) ok(`${where} — the configured store`);
-        else if (r.situation === "bundled-fallback") info(`${where} — THE BUNDLED DEMO ROSTER, because CLEAROTRON_CUSTOMERS_DIR is unset. Legitimate on a generic-defaults install; a fallback either way, and it is what a misconfigured deployment also looks like`);
+        else if (r.situation === "bundled-fallback") info(`${where}, because CLEAROTRON_CUSTOMERS_DIR is unset. Legitimate on a generic-defaults install; a fallback either way, and it is what a misconfigured deployment also looks like`);
         else if (r.situation === "env-arrived-late") problem(`CLEAROTRON_CUSTOMERS_DIR is set in this environment but was not set when the profile module loaded, so it is NOT in force — ${where}. Export it before the process starts`);
         else problem(`${where} — ${r.detail}`);
       }
@@ -2655,11 +2901,11 @@ async function sayConfigurationStore({ startPaths, hosted, unitEnv, effective, s
           if (names.length) ok(`${names.length} project(s): ${names.join(", ")}`);
           else info("no projects resolve here — the store has no `projects/` tree, which is a complete install unless you added one");
         } catch (e) {
-          problem(`the project overlays did not load (${String(e?.message ?? e).slice(0, 160)}) — a project `
+          problem(`the project overlays did not load — a project `
             + `under an unknown brand owner stops the whole tree, so this is not "no projects"`);
         }
       } catch (e) {
-        problem(`the roster did not load (${String(e?.message ?? e).slice(0, 160)}) — this is a refusal to `
+        problem(`the roster did not load — this is a refusal to `
           + `load, not an empty store, and every customer resolution fails until it is fixed`);
       }
       // ── CRITERION 3 OF — DO THE TWO SURFACES SERVE ONE STORE? ────────────────
@@ -2716,10 +2962,10 @@ async function sayConfigurationStore({ startPaths, hosted, unitEnv, effective, s
             + "variable, so this catches a second store appearing in the code, not two environments disagreeing");
         }
       } catch (e) {
-        info(`could not compare the settings surface's store with the roster's (${String(e?.message ?? e).slice(0, 80)}) — a failure to look, not a finding`);
+        info("could not compare the settings surface's store with the roster's — a failure to look, not a finding");
       }
     } catch (e) {
-      info(`could not resolve the profile store from here (${String(e?.message ?? e).slice(0, 80)}) — read a run's \`profile-store\` line instead`);
+      info("could not resolve the profile store from here — read a run's `profile-store` line instead");
     }
 
     // ── AND WHERE A SAVE GOES ONCE IT IS COMMITTED ─────────────────────────────────────────────────────
@@ -2770,7 +3016,7 @@ async function sayConfigurationStore({ startPaths, hosted, unitEnv, effective, s
               + "recorded until it is");
           }
         } else {
-          info(`could not ask git where saves to ${storeDir} go (${w.why}) — a failure to look, not a finding`);
+          info(`could not ask git where saves to ${storeDir} go — a failure to look, not a finding`);
         }
       }
     }
@@ -2789,7 +3035,7 @@ async function sayConfigurationStore({ startPaths, hosted, unitEnv, effective, s
   // whether or not the env file names it. So "off" is only ever true of a hosted box. This read the env
   // file alone, and on a local install started before `start` wrote the store there, it told a portal
   // that was listing saved searches that they were off.
-  if (!hosted || serviceKnown) {
+  if (hosted ? serviceKnown : !unjudged("CLEAROTRON_RECIPES_DIR")) {
     // Layered as effectiveForService layers it — this command's environment over the services' file — so
     // the repository root is read from the same place the store directory is.
     let storeEnv = { ...(serviceFileEnv ?? {}), ...process.env };
@@ -2820,7 +3066,7 @@ async function sayConfigurationStore({ startPaths, hosted, unitEnv, effective, s
         let unreadable = null;
         try { loadRecipes({ dir: recipesDir, force: true }); } catch (e) { unreadable = String(e?.message ?? e).split("\n")[0]; }
         if (unreadable) {
-          warn(`saved searches cannot be read from ${recipesDir}: ${unreadable}. Every company's saved searches fail `
+          warn(`saved searches cannot be read from ${shownPath(recipesDir)}. Every company's saved searches fail `
             + "to load, in the portal and the connector, until it is fixed");
         } else ok(`saved searches are read from ${recipesDir}${handedBy}, and saves are committed in ${reach.repo}`);
       }
@@ -2828,7 +3074,7 @@ async function sayConfigurationStore({ startPaths, hosted, unitEnv, effective, s
   }
 }
 
-async function sayCustomInstructions({ hosted, unitEnv, serviceKnown, effectiveForService }) {
+async function sayCustomInstructions({ hosted, unitEnv, serviceKnown, effectiveForService, unjudged }) {
   // — WHICH DOCTRINE FILES THIS INSTALL OVERRIDES, AND WHETHER OURS HAVE MOVED UNDER THEM.
   //
   // The report itself shipped in and worked, reachable only as `npm run doctrine-report` — a name
@@ -2844,9 +3090,17 @@ async function sayCustomInstructions({ hosted, unitEnv, serviceKnown, effectiveF
   //
   // REPORTS, NEVER JUDGES: nothing here sets `problem()`. Drift is information for the reader, not a
   // fault in their install, and a doctor that called their own overrides broken would be wrong.
+  // With no units, whether this install overrides any instructions is not known while the file that would name the
+  // folder is unread. With units, the services' folder is read from their own file, below.
+  if (!hosted && unjudged("CLEAROTRON_INSTRUCTIONS_DIR")) return;
   say("\n  Custom instructions");
+  // WITH NO UNITS, THE FOLDER IS THE ONE `clearotron start` HANDS THE SERVICES: this command's environment over the
+  // settings file. This process does not load that file, so reading its own resolution reported a folder named there as
+  // "none configured", and a folder it could not read along with it (measured 2026-11-27). On a machine with units this
+  // process's own folder is reported, and the services' is the line below.
+  const overlayRoot = hosted ? config.skillsOverlayDir : (effectiveForService("CLEAROTRON_INSTRUCTIONS_DIR")?.v || null);
   try {
-    const report = overlayReport({ baseRoot: config.skillsBaseDir, overlayRoot: config.skillsOverlayDir });
+    const report = overlayReport({ baseRoot: config.skillsBaseDir, overlayRoot });
     for (const line of renderOverlayReport(report, { indent: "" })) say(`  ${line}`);
     // ── AND THE SERVICES MAY HAVE ONE THIS PROCESS CANNOT SEE ───────────────────────────────────────
     //
@@ -2873,11 +3127,20 @@ async function sayCustomInstructions({ hosted, unitEnv, serviceKnown, effectiveF
     // An unreadable overlay THROWS by design (config.resolveSkillPath refuses rather than falling back
     // to the product's copy). Surfaced here rather than allowed to abort the whole check: the doctor's
     // job is to report every section, and a section that kills the run tells the reader least.
-    problem(`the custom instructions could not be read — ${e.message}`);
+    problem("the custom instructions could not be read");
+    // A FOLDER THAT IS THERE AND CANNOT BE READ, said as what it is (design, 2026-11-27): the setting names it.
+    let folderUnreadable = false;
+    if (overlayRoot && existsSync(overlayRoot)) {
+      try { accessSync(overlayRoot, constants.R_OK | constants.X_OK); } catch { folderUnreadable = true; }
+    }
+    if (folderUnreadable) info("CLEAROTRON_INSTRUCTIONS_DIR names a folder this user cannot read.");
   }
 }
 
-async function sayRegister({ unitEnv, serviceKnown, serviceValue }) {
+async function sayRegister({ hosted, unitEnv, serviceKnown, serviceValue }) {
+  // With no units, the services read the settings file this command could not: nothing here is known, and the
+  // opening says why.
+  if (!hosted && !serviceKnown) return;
   say("\n  Register provider");
   // WHAT THE SERVICES WILL SEARCH, READ AS THE ORDER-TIME CHECK BELOW READS IT. This section asked the
   // shell and this command's .env, so in a fresh terminal on a hosted box it told a working install that
@@ -3038,12 +3301,12 @@ async function sayPortalBundle() {
       // A MISCONFIGURATION, NOT AN ABSENCE, and rc 1 for the same reason the .env branch above gives:
       // nothing is missing here. What is present is WRONG, the product will serve it without complaint,
       // and the reader has no other surface that would tell them — /portal/health reads "built".
-      problem(`the bundle at ${distDir} is OLDER than the sources it was built from (${srcDir})`);
+      problem("the bundle at portal-ui/dist is OLDER than the sources it was built from (portal-ui/src)");
       info("`git pull` cannot update it — the bundle is not tracked here, so an upgrade moves the sources "
         + "and leaves the build behind, and /portal serves the previous screen and reports itself healthy");
       info("rebuild it: `npm run build:ui`");
     } else if (verdict === "unbuilt") {
-      blocking(`no UI bundle at ${distDir} — /portal answers 503 until one is built. Build it: \`npm run build:ui\``);
+      blocking(`no UI bundle at portal-ui/dist — /portal answers 503 until one is built. Build it: \`npm run build:ui\``);
     } else if (verdict === "no-sources") {
       // The tarball. The bundle ships inside it and portal-ui/src does not, so there is nothing to be
       // stale against and an upgrade replaces both together. Said, rather than left as a silent pass.
@@ -3051,22 +3314,22 @@ async function sayPortalBundle() {
     } else if (verdict === "tracked-unguarded") {
       // Reported, rc 0: nothing is misconfigured and nothing is known to be stale. What is missing is the
       // check, and a reader who committed the bundle has every reason to believe committing was enough.
-      blocking(`portal-ui/dist is committed here, but nothing in this tree rebuilds it to check it still matches ${srcDir}`);
+      blocking(`portal-ui/dist is committed here, but nothing in this tree rebuilds it to check it still matches portal-ui/src`);
       info("a pull that changes the sources will not show up here — rebuild after one: `npm run build:ui`");
     } else if (verdict === "unmeasured") {
-      blocking(`portal-ui/dist is present, but its age could not be read against ${srcDir} — whether it is current is unknown`);
+      blocking(`portal-ui/dist is present, but its age could not be read against portal-ui/src — whether it is current is unknown`);
       info("if /portal is serving a screen you do not recognise, rebuild before looking further: `npm run build:ui`");
     } else if (verdict === "unversioned") {
       ok(`portal-ui/dist is present — this tree is not a git checkout, so no pull can have left it behind`);
     } else if (verdict === "guarded") {
-      ok(`portal-ui/dist is present and tracked here — CI rebuilds it and fails on any difference, so it matches ${srcDir}`);
+      ok(`portal-ui/dist is present and tracked here — CI rebuilds it and fails on any difference, so it matches portal-ui/src`);
     } else {
-      ok(`portal-ui/dist is present and newer than ${srcDir} — /portal has the current screen to serve`);
+      ok(`portal-ui/dist is present and newer than portal-ui/src — /portal has the current screen to serve`);
     }
   } catch (e) {
     // A could-not-look, and it is NOT a pass: the reader learns nothing about whether the portal can
     // render, which is the same position they were in before this section existed.
-    blocking(`the portal bundle could not be read — ${e.message} — so whether /portal can render is unknown`);
+    blocking("the portal bundle could not be read, so whether /portal can render is unknown");
   }
 }
 
@@ -3173,6 +3436,7 @@ async function sayPortalTriggerKey({ hosted, serviceKnown, effectiveForService }
 }
 
 async function sayPortalSignIn({ startPaths, hosted, unitEnv, serviceEnvFile, serviceKnown, effectiveForService }) {
+  if (!hosted && !serviceKnown) return;   // the settings file the services read could not be read; the opening says so
   say("\n  Portal sign-in");
   {
     const { authView } = await import("../driver/portal-config-view.mjs");
@@ -3289,7 +3553,7 @@ async function sayPortalSignIn({ startPaths, hosted, unitEnv, serviceEnvFile, se
         info("who may use this portal is not judged here: the units' environment could not be read, so a "
           + "grants file configured there would be invisible to this check");
       } else if (unreadable) {
-        problem(`the guest list at ${grantsFile} could not be read (${unreadable}) — the portal refuses `
+        problem(`the guest list at ${shownPath(grantsFile)} could not be read — the portal refuses `
           + `every request while that is true, and this is a failure to look rather than an empty list`);
       } else if (!admitted.length) {
         // PRESENT-AND-WRONG vs ABSENT. A configured portal that grants nobody is wrong: every page
@@ -3315,7 +3579,7 @@ async function sayPortalSignIn({ startPaths, hosted, unitEnv, serviceEnvFile, se
         }
       }
     } catch (e) {
-      info(`could not judge who may use the portal (${String(e?.message ?? e).slice(0, 80)}) — a failure to look, not a finding`);
+      info("could not judge who may use the portal — a failure to look, not a finding");
     }
   }
 }
@@ -3388,7 +3652,7 @@ async function sayProvenProviders({ effective }) {
       }
     } catch (e) {
       // A probe that could not run says so. It is not evidence about the credential either way.
-      info(`the register lane could not be probed: ${String(e?.message ?? e)}`);
+      info("the register lane could not be probed");
     } finally {
       // EVERY ONE PUT BACK, including those that were absent: the sections below read this process's
       // environment, and must not report a value from the file as though the shell had set it.
@@ -3401,12 +3665,15 @@ async function sayProvenProviders({ effective }) {
       say("  Spending one cheap search…");
       const v = await validatePerplexity(pxKey.v);
       if (v.ok) ok("PERPLEXITY_API_KEY ANSWERED a real request — the credential works");
-      else problem(`PERPLEXITY_API_KEY did not answer: ${v.error}`);
+      else problem("PERPLEXITY_API_KEY did not answer");
     }
   }
 }
 
-async function sayFileLocations({ effective }) {
+async function sayFileLocations({ hosted, effective, serviceValue, unjudged }) {
+  // On a box with no units, every setting this section reads may sit in a settings file that could not be read; when the
+  // environment carries none of them, nothing here is known. (Units name the notice route in their own file.)
+  if (!hosted && ["CLEAROTRON_REPORTS_DIR", "CLEAROTRON_WORK_DIR", "CLEAROTRON_QUEUE_DIR", "CLEAROTRON_NOTICE_URL"].every(unjudged)) return;
   say("\n  Where files are stored");
   // Each entry is a FUNCTION, called only on the branch that prints it, so a getter is read at access
   // time and never captured as a constant here. The reader of this command is deciding what to
@@ -3431,10 +3698,17 @@ async function sayFileLocations({ effective }) {
     // — the name in every one of these lines is the spelling that ANSWERED, or the current one
     // when nothing did. Naming `k` regardless would tell an operator to set a retired variable, and
     // would report a value found under the new name as though it had been found under the old.
-    if (!e) { info(describeUnset(k)); continue; }
+    if (!e) { if (!unjudged(k)) info(describeUnset(k)); continue; }
     if (!existsSync(e.v)) warn(`${e.name}=${e.v} (${e.from}) does not exist yet`);
     else ok(`${e.name}=${e.v} (${e.from})`);
   }
+  // Where failure notices go: the route the worker itself reads, in the words approved for doctor.
+  const { noticeRoute, noticeRouteLine } = await import(pathToFileURL(join(REPO, "driver", "notice-route.mjs")).href);
+  const read = serviceValue ?? effective;
+  const route = noticeRoute(Object.fromEntries(["CLEAROTRON_NOTICE_URL", "CLEAROTRON_NOTICE_AUDIENCES", "CLEAROTRON_NOTICE_DEDUPE"]
+    .map((k) => [k, read(k)?.v]).filter(([, v]) => v != null)));
+  const line = noticeRouteLine(route);
+  if (hosted || !unjudged("CLEAROTRON_NOTICE_URL")) ({ ok, info, warn })[line.level](line.text);
 }
 
 async function sayBackgroundUnits({ hosted }) {
@@ -3468,15 +3742,17 @@ async function sayBackgroundUnits({ hosted }) {
       blocking(`the background units are installed but lingering is OFF for ${who}. systemd tears this `
         + "account's user manager down at logout, so the units stop with nothing written anywhere — no "
         + `unit failure and no journal line. As root:  loginctl enable-linger ${who}`);
-    else warn(`could not tell whether lingering is on for ${who} — ${lingerWhy}. That is this command `
-      + "failing to look, not a report that it is off.");
+    else {
+      warn(`could not tell whether lingering is on for ${who}. That is this command `
+        + "failing to look, not a report that it is off.");
+    }
   }
 }
 
 async function sayStartButtonPath({ hosted, unitEnv }) {
   say("\n  Start-button path");
   try {
-    const { triggerLaneVerdict, HOSTED, SUPERVISED } = await import(pathToFileURL(join(REPO, "shared", "trigger-lane.mjs")).href);
+    const { triggerLaneVerdict, laneProbeUrl, HOSTED, SUPERVISED } = await import(pathToFileURL(join(REPO, "shared", "trigger-lane.mjs")).href);
     // POSTURE FROM THE BOX, NOT FROM A FLAG. Units installed means the units serve, and the units read
     // %h/.env — so an absent value there is the incident. No units means `start` supervises and derives
     // the value at runtime, where reading this process's environment says nothing either way.
@@ -3522,7 +3798,7 @@ async function sayStartButtonPath({ hosted, unitEnv }) {
     let probe = null;
     if (String(url ?? "").trim()) {
       try {
-        const res = await fetch(new URL("/mcp", url), { method: "GET", signal: AbortSignal.timeout(2500), redirect: "manual" });
+        const res = await fetch(laneProbeUrl(url), { method: "GET", signal: AbortSignal.timeout(2500), redirect: "manual" });
         // The door speaks MCP, not HTTP GET: a 4xx from it is a door answering. Only 5xx — or nothing
         // at all — is the state the 502 came from.
         // THE CHALLENGE FORM TRAVELS WITH THE STATUS ( — F57). `headers.get`
@@ -3555,11 +3831,14 @@ async function sayStartButtonPath({ hosted, unitEnv }) {
       else if (lane.state === "fail") problem(lane.message);
       else info(lane.message);
     }
-  } catch (e) { warn(`the submit lane could not be read: ${e.message}`); }
+  } catch { warn("the submit lane could not be read"); }
 }
 
 async function sayClientConnector({ unitDir, startPaths, hosted, unitEnv, effective, serviceFileEnv,
-  effectiveForService }) {
+  effectiveForService, serviceKnown }) {
+  // With no units, the door reads the settings file this command could not, so its port, lists, log and address are
+  // not known; the opening says why.
+  if (!hosted && !serviceKnown) return;
   say("\n  Client connector");
   // THE REVOCATION LIST, REPORTED (found in review). `isRevoked` used to read an unreadable denylist as
   // "not revoked", so a named-but-absent file made every revocation silently ineffective: measured on a
@@ -3588,7 +3867,7 @@ async function sayClientConnector({ unitDir, startPaths, hosted, unitEnv, effect
       } else {
         // NOT `warn`. The door refuses every key while its list cannot be read, so every assistant connected
         // to it stops, and this sentence is the door's own (mcp-server/lib/http-handler.mjs).
-        blocking(`the revocation list at ${dl} cannot be read (${e.code ?? e.message}) — this install cannot `
+        blocking(`the revocation list at ${shownPath(dl)} cannot be read — this install cannot `
           + "check whether keys have been revoked, so it is refusing all of them. "
           + `Run \`${invoke("start")}\` — it creates the list.`);
       }
@@ -3658,7 +3937,7 @@ async function sayClientConnector({ unitDir, startPaths, hosted, unitEnv, effect
       }
     }
   } catch (e) {
-    info(`could not check the client door's access log (${e?.code ?? e?.message ?? e}) — this is a report `
+    info("could not check the client door's access log — this is a report "
       + "that this command could not look, not that the log is missing.");
   }
 
@@ -3706,9 +3985,10 @@ async function sayClientConnector({ unitDir, startPaths, hosted, unitEnv, effect
     }
     // ONLY WHEN THE ANSWER WOULD HAVE MATTERED. If the unit is not installed, its activity is not a
     // question the reader has, and a could-not-look line about it would be noise on every fresh box.
-    if (doorAskFailed && existsSync(join(unitDir, doorUnit)))
-      warn(`could not ask systemd whether ${doorUnit} is running — ${doorAskFailed}. That is this command `
+    if (doorAskFailed && existsSync(join(unitDir, doorUnit))) {
+      warn(`could not ask systemd whether ${doorUnit} is running. That is this command `
         + "failing to look, not a report that the door is down.");
+    }
     // THE RESTART COUNT IS HISTORY, AND THIS IS WHERE IT IS WORTH READING. It
     // used to be printed by `start --background`, where it can only ever be zero: that path either
     // installs the units fresh or refreshes them, and an explicit `systemctl restart` sets the counter
@@ -3799,7 +4079,7 @@ async function sayClientConnector({ unitDir, startPaths, hosted, unitEnv, effect
     else if (said.level === "problem") problem(said.text);
     else info(said.text);
     let grantsForKeys = null;
-    try { grantsForKeys = readGrantsFile(); } catch (e) { warn(`issued-key records unreadable: ${e.message}`); }
+    try { grantsForKeys = readGrantsFile(); } catch { warn("issued-key records unreadable"); }
     const report = connectKeyReport(grantsForKeys ?? {}, { revoked: (jti) => revokedCheck(jti) });
     if (!report.rows.length) info("no issued connect key is on record (keys minted before records were kept do not appear here)");
     for (const r of report.rows) {
@@ -3813,7 +4093,7 @@ async function sayClientConnector({ unitDir, startPaths, hosted, unitEnv, effect
     // THE PUBLISHED ADDRESS, AND WHETHER IT ANSWERS (acceptance 2). Reported here
     // rather than beside the unit, because the unit running and the address being reachable are
     // different facts and the second is the one a client depends on.
-    const { clientDoorReachability } = await import(pathToFileURL(join(REPO, "shared", "client-door.mjs")).href);
+    const { clientDoorReachability, carriesUserOrPassword } = await import(pathToFileURL(join(REPO, "shared", "client-door.mjs")).href);
     // FROM THE FILE THE UNITS LOAD, NOT THE SHELL THIS COMMAND WAS TYPED IN (the same family,
     // met again here). On a hosted box the published address lives in the units' environment,
     // and reading `process.env` reported "no client connector address is published — that is correct
@@ -3823,8 +4103,10 @@ async function sayClientConnector({ unitDir, startPaths, hosted, unitEnv, effect
     // A SHORT, CHEAP ASK, and a failure to reach IS the finding rather than a failure to look — the
     // property under test is reachability itself. What would be dishonest is calling an address green
     // because nothing asked, which is why `probe` stays null when there is nothing to ask about.
+    // An address with a user or a password in it is not asked: an assistant's client refuses it before connecting, and
+    // the check below says so (design, 2026-11-27).
     let probe = null;
-    if (String(published ?? "").trim()) {
+    if (String(published ?? "").trim() && !carriesUserOrPassword(published)) {
       try {
         const ctl = AbortSignal.timeout(2500);
         const res = await fetch(published, { method: "GET", signal: ctl, redirect: "manual" });
@@ -3866,7 +4148,10 @@ async function sayClientConnector({ unitDir, startPaths, hosted, unitEnv, effect
       // NOTHING IS CLAIMED ABOUT A BOX THAT USES NO EDGE. With no audience configured AND no Access
       // challenge in front of the address, there is no question here — a local install is not a
       // misconfigured hosted one, and saying so every time is how a reader learns to skim this.
-      if (configuredAud || read.kind !== "not-fronted") {
+      // AN ADDRESS NOBODY ASKED IS NOT AN EDGE THAT COULD NOT BE REACHED: with nothing published, or an address the check
+      // above refused without asking, the stand-in read is "unreachable", and on a local install that said "the edge
+      // could not be reached" about an edge it does not have (measured on a stranger's install, 2026-11-28).
+      if (configuredAud || (probe && read.kind !== "not-fronted")) {
         const v = audienceVerdict({ configured: configuredAud, read });
         if (v.ok) ok(v.message);
         // A COULD-NOT-LOOK IS SAID, NOT RAISED. The line above has already reported the address as
@@ -3941,7 +4226,7 @@ async function sayClientConnector({ unitDir, startPaths, hosted, unitEnv, effect
         if (made) info(`${made} throwaway OAuth client(s) were created by this probe, including the control.`);
       }
     }
-  } catch (e) { warn(`the client-connector state could not be read: ${e.message}`); }
+  } catch { warn("the client-connector state could not be read"); }
 }
 
 function sayVerdict(probeTurnRan, refusal = null) {
@@ -4479,19 +4764,8 @@ try {
         break engine;
       }
       problem(proofFailureLine(v, eng.product));
-      // ── THE ENGINE'S OWN LAST LINES, UNDER EVERY VERDICT, ON BOTH LANES ──────────────────────────
-      //
-      // This used to be `if (v.detail)`, so a verdict carrying no detail printed a headline and nothing
-      // else — and the reader had a classification with no evidence to check it against. That is the
-      // worst shape for a heuristic: the signed-out test is a text match over the engine's output, it
-      // matches broadly on purpose, and a reader shown only its conclusion cannot tell a genuinely
-      // signed-out CLI from an unrelated failure whose words happened to match.
-      //
-      // SAY WHICH IT IS, INCLUDING WHEN THERE IS NOTHING. "The engine printed nothing" is itself the
-      // diagnosis on a binary that died before it opened its mouth, and printing no line at all leaves
-      // a reader unable to tell that from a wizard that decided not to show them. A program refused before it
-      // started said nothing because it never ran, so proofEvidence shows no line for it.
-      for (const line of proofEvidence(v)) info(line);
+      // THE ENGINE'S OWN OUTPUT IS NOT SHOWN (design, 2026-11-28). The verdict above names the outcome and its remedy in
+      // the product's words; the program's last lines are the machine's, and they no longer follow it here.
       // — THE HAND-OFF. Signing in is the one step of this sequence nobody here can perform for
       // someone, so the wizard names the command, waits, and re-probes rather than ending at a
       // description of what is wrong. The text comes from ENGINE_BINARIES so the two adapters cannot
@@ -4698,6 +4972,27 @@ try {
     info(`step, before anything is spent, and names ${spec.credentials.join(" and ")}. Nothing is delivered half-done.`);
   }
 
+  // 5b ── WHO RUNS THE WEB RESEARCH (design, 2026-11-29: setup establishes it; no search runs without it, and a key alone
+  // chooses nothing). A confirmation in the owner's words (webResearchStep): the chosen AI's own search unless the
+  // reader adds Perplexity, read from this run's answers, then what the worker would run with (workerSettings), then
+  // this command's environment, so a repeat setup that takes the default keeps the saved choice. On a cloud route
+  // without its own search, Perplexity is the service and the question is whether to add its key now.
+  // Step 6's Perplexity key: "ask" for it next; "skip" it, or "keep" the saved one, when declined here; null: its own question.
+  let researchKey = null;
+  {
+    const saved = workerSettings();
+    const step = webResearchStep({ answers: candidate, saved, env: process.env });
+    if (step.ask) {
+      say("");
+      for (const line of step.lines) say(`  ${line}`);
+      // A key pasted at the question is taken as the yes it means, and not shown, as at every question that leads to one.
+      const answer = await confirmOrKey(step.question, step.perplexityByDefault);
+      if (answer.value) candidate.PERPLEXITY_API_KEY = answer.value;
+      candidate[WEB_RESEARCH_SETTING] = answer.yes || !step.own ? "perplexity" : "own";
+      researchKey = researchKeyStep({ own: step.own, yes: answer.yes, keySaved: present(saved.PERPLEXITY_API_KEY) });
+    }
+  }
+
   // 6 ── research and web-search credentials, DERIVED from the driver's own tables
   //
   // The last hand-kept list here never mentioned SERPAPI_API_KEY, so a reader who completed setup
@@ -4710,6 +5005,7 @@ try {
   for (const [tableLabel, table] of [["research", RESEARCH_PROVIDERS], ["the Chinese marketplace search", SERP_PROVIDERS]]) {
     for (const adapter of Object.values(table)) {
       const name = adapter.credEnv;
+      if (table === RESEARCH_PROVIDERS && candidate[WEB_RESEARCH_SETTING] === "own") continue;   // own search needs no key
       say("");
       say(`  ${adapter.label} — used for ${tableLabel}.`);
       say(`  Without it: ${adapter.absentMeans ?? "that lane refuses or degrades, and the report says so"}.`);
@@ -4719,12 +5015,21 @@ try {
         // A KEY PASTED AT THE YES/NO IS THE ANSWER (confirmOrKey): taken, never shown, not asked for twice.
         // YES FOR RESEARCH, NO FOR THE CHINESE MARKETPLACE SEARCH: without the research key three clearance searches
         // refuse; the marketplace key serves only the China-region native-language lanes.
-        const answer = await confirmOrKey(`Enter a ${adapter.label} API key now?`, table !== SERP_PROVIDERS);
-        if (answer.value) candidate[name] = answer.value;
-        else if (answer.yes) {
+        if (name === "PERPLEXITY_API_KEY" && (researchKey === "skip" || researchKey === "keep")) {   // declined at step 5b
+          if (researchKey === "skip") info(skippedLine);
+        }
+        else if (!(name === "PERPLEXITY_API_KEY" && researchKey === "ask")) {
+          const answer = await confirmOrKey(`Enter a ${adapter.label} API key now?`, table !== SERP_PROVIDERS);
+          if (answer.value) candidate[name] = answer.value;
+          else if (answer.yes) {
+            const v = await askValue(`${adapter.label} key:`, { secret: true, skippable: true, skipped: skippedLine });
+            if (v !== null) candidate[name] = v;
+          } else info(skippedLine);
+        } else {
+          // Perplexity was added at step 5b's question and no key is saved: asked for once, now.
           const v = await askValue(`${adapter.label} key:`, { secret: true, skippable: true, skipped: skippedLine });
           if (v !== null) candidate[name] = v;
-        } else info(skippedLine);
+        }
       }
       const check = liveChecks[name];
       if (check && present(candidate[name])) {
@@ -5007,6 +5312,24 @@ try {
   // name, then rename over.
   writeSecretFile(ENV_PATH, body);
   ok(`${ENV_PATH} (mode 600)`);
+  // A units-run worker reads its units' file first: a choice changed here reaches it there too (carryResearchChoice).
+  // Every line here is one setup or the worker already prints: the file as setup names each it writes, a refusal as
+  // the worker's upgrade names one, and the restart sentence doctor gives.
+  // A Perplexity key given in this run reaches it too (carryResearchKey). Where the worker would still use another key,
+  // the change is not ready: start's own lines name the file and the setting, and setup says what to do there, in place
+  // of the restart sentence. No value is printed.
+  const carried = carryResearchChoice(candidate[WEB_RESEARCH_SETTING]);
+  const carriedKey = carryResearchKey(candidate.PERPLEXITY_API_KEY);
+  const shown = new Set();
+  for (const c of [...carried, ...carriedKey.files]) {
+    if (c.ok) { if (!shown.has(c.file)) ok(`${c.file} (mode 600)`); shown.add(c.file); }
+    else warn(`${c.file} (not written: ${c.code})`);
+  }
+  if (carriedKey.differs) {
+    const { keptSettingsNotice } = await import(pathToFileURL(join(REPO, "bin", "start.mjs")).href);
+    for (const line of keptSettingsNotice(["PERPLEXITY_API_KEY"], { homeEnv: carriedKey.where }).slice(0, 2)) say(line);
+    say(`    ${KEY_KEPT_ELSEWHERE}`);
+  } else if (shown.size) info(RESTART_AFTER_SETUP);
 
   for (const k of ["CLEAROTRON_REPORTS_DIR", "CLEAROTRON_WORK_DIR", "CLEAROTRON_QUEUE_DIR", "CLEAROTRON_OUTBOX_DIR", "CLEAROTRON_RUN_LOCK_DIR"]) mkdirSync(candidate[k], { recursive: true });
   ok(`data directories created under ${base}`);
@@ -5087,6 +5410,12 @@ try {
   // and asserts which command LEADS; a command named here would lead instead, and the guard that has
   // twice caught this screen regressing would start reporting the wrong thing.
   const stateLine = (label, value, absent) => `${value ? "set" : "not set"} — ${label}: ${value || absent}`;
+  // WHERE FAILURE NOTICES GO, as the worker will read it: the environment over the file setup has just written, in the
+  // words doctor uses. Setup asks nothing about a route; it only says which one the install has (design, 2026-11-29).
+  const { noticeRoute, noticeRouteSummary } = await import(pathToFileURL(join(REPO, "driver", "notice-route.mjs")).href);
+  const written = readEnvFile(ENV_PATH);
+  const notices = noticeRouteSummary(noticeRoute(Object.fromEntries(["CLEAROTRON_NOTICE_URL", "CLEAROTRON_NOTICE_AUDIENCES", "CLEAROTRON_NOTICE_DEDUPE"]
+    .map((k) => [k, present(process.env[k]) ? process.env[k] : written[k]]).filter(([, v]) => present(v)))));
   // The AI by the name the engine question gives it; none unless one passed its proof turn.
   const aiChosen = ENGINE_BINARIES[candidate.CLEAROTRON_AI]?.product ?? "";
   // "NOTHING HERE NEEDS RUNNING AGAIN" ONLY WITH AN AI AND A REGISTER CHOSEN. Without either, setup
@@ -5098,10 +5427,12 @@ try {
     stateLine("signs in as", candidate.PORTAL_LOCAL_USER, "the local account"),
     stateLine("AI", aiChosen, "none chosen; the demo works without one, and a real search needs one"),
     stateLine("register", candidate.CLEAROTRON_DATABASE, "no register, so every search refuses until one is chosen"),
-    stateLine("web research", present(candidate.PERPLEXITY_API_KEY) ? "a key" : "", "a clearance stops before it starts, and names the missing key; a knockout search runs and discloses the half it skipped"),
+    // Who runs it, and for Perplexity whether its key is here: a skipped key is an answer the reader cannot reconstruct.
+    stateLine("web research", ((svc) => svc === "perplexity" && present(candidate.PERPLEXITY_API_KEY) ? "perplexity, a key" : svc)(String(candidate[WEB_RESEARCH_SETTING] ?? "").trim()), WEB_RESEARCH_ADMIN_SENTENCE),
     stateLine("data directory", candidate.CLEAROTRON_REPORTS_DIR, "unset"),
     stateLine("configuration store", candidate.CLEAROTRON_CUSTOMERS_DIR, "the bundled demo roster"),
     stateLine("notification links", candidate.CLEAROTRON_REPORTS_URL, "notifications carry no link into the report"),
+    `${notices.set ? "set" : "not set"} — failure notices: ${notices.text}`,
     stateLine("client connector", candidate.CLEAROTRON_CLIENT_MCP_URL, "local install; the Connect your AI page shows its empty state"),
   ]) say(`    ${line}`);
 

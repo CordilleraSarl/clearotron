@@ -60,7 +60,7 @@ async function startedAndFailed() {
 test("a cold start records the run's engine and register, once", async () => {
   const { runDir } = await startedAndFailed();
   const rec = recordOf(runDir);
-  assert.deepEqual(Object.keys(rec).sort(), ["engine", "register", "schema"], "the record holds the two names and nothing else");
+  assert.deepEqual(Object.keys(rec).sort(), ["engine", "register", "research", "schema"], "the record holds the two names and the web-research service, nothing else");
   assert.equal(rec.engine, "anthropic-agent");
   const rows = choicesRows(runDir);
   assert.equal(rows.length, 1);
@@ -211,4 +211,22 @@ test("the run's register is decided once at its opening, from its record", async
   const { runDir } = await startedAndFailed();
   assert.equal(registerForRun(runDir), recordOf(runDir).register, "the run's register is the one it recorded");
   assert.deepEqual(registerCapabilities(recordOf(runDir).register), registerCapabilities(), "naming the machine's register changes nothing");
+});
+
+test("a resumed run its engine refuses is parked in the product's words, and the engine's own are kept in the run's log", async () => {
+  // A park's reason reaches the run response a person reads, so the engine's free text stays out of it and goes to the
+  // run's own log (design, 2026-11-27). The mock's failed write is refused at the door, and its last words are what the engine said.
+  const { root, runDir, codename } = await startedAndFailed();
+  const before = stateOf(runDir);
+  process.env.MOCK_CLAUDE_WRITE_FAILED = "1";
+  try {
+    const { parkedFor } = await resumeParked(root, codename, runDir);
+    assert.deepEqual({ kind: parkedFor.kind, recorded: parkedFor.recorded }, { kind: "engine-sign-in", recorded: "anthropic-agent" });
+    assert.match(String(parkedFor.detail), /^\[preflight\] /, "the door's own words do not ride with the park");
+    const logged = events(runDir).filter((e) => e.event === "run-choices-park").at(-1);
+    assert.ok(typeof logged?.engineSaid === "string" && logged.engineSaid.trim(), `the engine's words were not kept in the run's log: ${JSON.stringify(logged)}`);
+    assert.ok(!String(parkedFor.detail).includes(logged.engineSaid) && !/engine said/.test(String(parkedFor.detail)),
+      `the engine's words reached the park: ${parkedFor.detail}`);
+    unchanged(runDir, before);
+  } finally { delete process.env.MOCK_CLAUDE_WRITE_FAILED; }
 });

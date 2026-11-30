@@ -935,8 +935,10 @@ function RecentlyFinished({
         <span className="home2-band-label faint">Recently finished</span>
         <span className="home2-band-rule" />
       </div>
+      {/* A BUTTON, so a keyboard reaches each finished search: it was a clickable `div` with no tab stop, so only a
+          mouse could open one. It looks as it did; the focus ring is the one every control has. */}
       {rows.map((row) => (
-        <div key={row.runId} className="home2-done" onClick={() => ctx.go(`/portal/result/${encodeURIComponent(row.runId)}`)}>
+        <button type="button" key={row.runId} className="home2-done" onClick={() => ctx.go(`/portal/result/${encodeURIComponent(row.runId)}`)}>
           <span className="home2-done-dot" style={row.tone ? { background: toneColor(row.tone) } : undefined} />
           <span className="home2-done-mark" data-anon="mark">
             {row.name}
@@ -946,7 +948,7 @@ function RecentlyFinished({
             · {ctx.ownerName(runKey(row))}
             {row.date ? ` · ${row.date}` : ''}
           </span>
-        </div>
+        </button>
       ))}
       {/* A LINE, NOT A SECOND BUTTON. The one button belongs at the top beside New clearance; this says
           how much more there is, which is the question a tail leaves a reader with. */}

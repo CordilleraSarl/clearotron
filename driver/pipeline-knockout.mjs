@@ -30,6 +30,9 @@ import { fileURLToPath } from "node:url";
 
 import { keepPriorOutput, runLaneStage } from "./stage-runner.mjs";   // the one stage skeleton both lanes run through
 import { config, RESEARCH_PROVIDERS, REGISTER_PROVIDER, missingCredentials } from "./driver.config.mjs";
+import { ownSearchOn, ownSearchKnockoutGrid, ownSearchQuestioner, QUESTION_TIERS } from "./engine/mcp/own-search.mjs";   // a run whose searches are its own AI program's
+import { webResearchCapability } from "./web-research.mjs";
+import { readRunChoices } from "./engine/run-choices.mjs";
 import { registerAdapter as adapterForRegister } from "./engine/run-choices.mjs";   // the run's register adapter, from ctx.register
 import { StageFailure } from "./run-outcome.mjs";
 import { endTheDeliveredRun, runShell } from "./run-shell.mjs";   // — the runner and the delivered ending both products share
@@ -47,10 +50,13 @@ import { countPreflight, countRegisterHits, countedMarks, resolveCountExecutor }
 import { recordsPreflight, listedMarks } from "./register-records.mjs";
 import { knockoutQuestionPlan, knockoutBandPath, knockoutBandBlocks, knockoutProposals, knockoutRecordsDoc, knockoutAxis, questionPlanPath,
   readingTableLines, appendQuestionReceipts, resolveQuestionExecutor, writeFixtureMarker, addedClassQuestions, formsOfName, formQid, countRowsOf, foldFormCounts, unfoldFormCounts, withCitedFilings, withHeldGoods } from "./knockout-register-read.mjs";
+import { KNOCKOUT_PREVIEW_CHARS } from "./filing-goods.mjs";
 import { capabilitiesFor } from "./register-capabilities.mjs";
 // — the ONE binding of the office split to this box's env, shared with the plan lane.
 import { registerUnavailableOffices } from "./register-unreachable.mjs";
 import { runRecordLogPath } from "../providers/_shared/ledger-path.mjs";   // — this run's record log
+import { archiveRunRecordLog } from "../providers/_shared/ledger.mjs";   // — an archived run's record log, compressed under its write lock
+import { archiveNote } from "./run-end-state.mjs";   // — the archive log's line for the record log, one wording for both products
 import { beginAnswerMemory } from "../providers/_shared/answer-memory.mjs";
 import { validateMergedFindings, worstBand, registerSurfacedFilings, raterCaveats, SURVIVOR_BOUNDARY_RE, REGISTER_LANE_FILE, PERMITTED_SOURCES } from "./verify-knockout.mjs";
 import { KNOCKOUT_CARD_ORDER } from "./findings-model.mjs";
@@ -63,6 +69,7 @@ import { knockoutRegisterChunkFile, knockoutRegisterChunksFile, settledKnockoutR
 import { stripNextStepSections } from "./knockout-next-step.mjs";
 import { publishKnockout, composeKnockoutCoverNote, knockoutName } from "./publish/knockout.mjs";
 import { markLogos, logosStep, writeRecordImages } from "./mark-logos.mjs";
+import { startPictureStep, freezePictures, knockoutPages, KNOCKOUT_PICTURE_SECONDS } from "./web-pictures.mjs";
 import { writeRunStatus, readRunStatus, rollupStatus, identitySeed, resumeRecord } from "./progress.mjs";   // — the identity seed is shared; the stepper is not
 import { batchMarkName } from "./mark-name.mjs";
 import { runLog, note } from "./log.mjs";
@@ -82,9 +89,13 @@ export const TRIAGE_FRAMEWORK = "skills/clearance-search/risk-framework-triage.m
 // sentinel and archive are this lane's own. The clearance's archive (run-end-state.mjs) also settles any pending what-if
 // before it moves the run; this one does not.
 const sentinel = (runDir, name, obj) => atomicWrite(join(runDir, name), JSON.stringify({ ts: new Date().toISOString(), ...obj }, null, 2) + "\n");
-function archive(run) {
-  try { mkdirSync(dirname(run.archiveDir), { recursive: true }); renameSync(run.runDir, run.archiveDir); return run.archiveDir; }
-  catch (e) { note(`archive failed (non-fatal): ${e.message}`); return null; }
+export function archive(run) {   // @internal: exported so a test drives the Knockout's own archive step
+  try {
+    mkdirSync(dirname(run.archiveDir), { recursive: true }); renameSync(run.runDir, run.archiveDir);
+    // The record log compressed as a clearance's is (run-end-state.mjs `archive`).
+    archiveNote(archiveRunRecordLog(run.archiveDir));
+    return run.archiveDir;
+  } catch (e) { note(`archive failed (non-fatal): ${e.message}`); return null; }
 }
 // Steps are addressed BY LABEL: Depth 2 inserts a step, so every index after the frame shifts. The
 // run's own step list is frozen on ctx at dispatch (ctx.koSteps).
@@ -717,7 +728,8 @@ async function readTheRegister({ ctx, job, K, run, agent, markRows, plan, counts
     reading = settledKnockoutReading(run.runDir);
   }
   try {
-    const doc = withHeldGoods(build(reading), run.runDir, { runPrefix: `clearance-${run.slug}-${run.codename}` });
+    // The filings the assessment reads whole on every group carry the shorter preview (filing-goods.mjs KNOCKOUT_PREVIEW_CHARS).
+    const doc = withHeldGoods(build(reading), run.runDir, { runPrefix: `clearance-${run.slug}-${run.codename}`, limit: KNOCKOUT_PREVIEW_CHARS });
     atomicWrite(K.registerRecords, JSON.stringify(doc, null, 2) + "\n");
     writeRecordImages(run.runDir, images);
     appendQuestionReceipts(K.countLedger, doc, { provider: register });
@@ -740,7 +752,9 @@ async function readTheRegister({ ctx, job, K, run, agent, markRows, plan, counts
 //         one question, which the owner lookups ask.
 // The fixtures dir holds <mark-kebab>.grid.json, the grid program's printed ledger for a mark, and
 // <mark-kebab>.md, the answer to a question asked about that mark.
-export function resolveSweepExecutor(opts) {   // exported for its test, like readBackLadder above
+/** The engine a run recorded, or null: own search is judged on the engine the run uses, never the environment's. */
+const engineOfRun = (runDir) => { const r = readRunChoices(runDir); return r.state === "recorded" ? r.engine : null; };
+export function resolveSweepExecutor(opts, { runDir = null } = {}) {   // exported for its test, like readBackLadder above
   if (typeof opts?.gridExecutor === "function" || typeof opts?.sweepExecutor === "function")
     return { grid: opts.gridExecutor ?? null, exec: opts.sweepExecutor ?? null, source: "injected" };
   const fixDir = process.env.CLEAROTRON_KNOCKOUT_SWEEP_FIXTURES;
@@ -781,6 +795,16 @@ export function resolveSweepExecutor(opts) {   // exported for its test, like re
   // per mark, the cred-guard would degrade each one, and the batch would die at the all-failed branch
   // AFTER the paid frame turn — worse than the refusal, and it costs money to reach. Not-attempted and
   // attempted-and-failed are different runs; this is the first.
+  // A RUN WHOSE SEARCHES ARE ITS OWN AI PROGRAM'S sweeps through that program (engine/mcp/own-search.mjs), never through
+  // Perplexity, and asks its owner lookups of it too: each is one question at the Knockout's light depth, on the tier
+  // ruled for it, so a Knockout on own search needs no Perplexity key. A route that carries no web search of its own
+  // skips the web half, as a missing key does, under its own cause.
+  if (ownSearchOn(runDir)) {
+    const can = webResearchCapability({ service: "own", engine: engineOfRun(runDir), stillPerplexity: [] });
+    if (!can.ok) return { source: "own", grid: null, exec: null, skipped: "own-search-unavailable", why: can.why };
+    const source = `own:${can.search.toLowerCase()}`;
+    return { source, grid: ownSearchKnockoutGrid(runDir), exec: ownSearchQuestioner(runDir, { tier: QUESTION_TIERS["knockout-search"] }), ownerChecksBy: source };
+  }
   if (!process.env.PERPLEXITY_API_KEY) return { source: "perplexity", grid: null, exec: null, skipped: "common-law-no-credential" };
   return {
     source: "perplexity",
@@ -835,15 +859,6 @@ async function runBatched(items, limit, fn, { stop = null } = {}) {
  * The boundary of the screen is stated by the ENGINE rather than left to the assessing model, which is
  * the one party that cannot see it: a screen cannot know what it did not look for.
  *
- * The PRODUCT comes off the frozen policy through the registry join — the same name the masthead prints,
- * so the page cannot say one thing in the header and something else in the caveat.
- *
- * `.identity`, NOT `.banner`. Banner leads with the stage label, so on the two retired knockout
- * rows this caveat read "at the configured depth (Depth 1 — Knockout review)": a rung on a ladder the
- * offering no longer has, printed in client-facing prose, on the same page whose masthead had just
- * stopped printing one. The phrase "the configured depth" went with it — the screen is named by the
- * product it IS. A policy that resolves to no name says "a knockout screen" rather than asserting one.
- *
  * EXTRACTED FROM knockoutInner, WITH ITS GUARD, because the two must not drift. The idempotence check
  * used to be a regex literal written out beside the sentence, and rewording the sentence left the guard
  * matching the OLD phrase — so a re-merge would have appended a SECOND copy of the boundary to the
@@ -855,10 +870,14 @@ async function runBatched(items, limit, fn, { stop = null } = {}) {
 // direction is producer -> verifier; it cannot be the other way without a cycle.
 export { SURVIVOR_BOUNDARY_RE };
 
+// THE SCOPE NOTE IS DESIGN'S THREE SENTENCES (approved 2026-11-22, ruled 2026-11-29 on 1384). The sentence before them
+// called the screen "not a clearance", which the owner's ruling that a Knockout is a level of clearance contradicts. The
+// current product reads the approved words exactly; a run on a historical product row names its own masthead product in
+// the first sentence, so the masthead and the note agree. A policy that resolves to no product takes the current one's.
+const CURRENT_KNOCKOUT = reportIdentityFor("knockout-search").identity;
 export function survivorBoundaryNote(policy) {
-  const product = reportIdentityFor(policy ?? null).identity;
-  const screenName = product ? `a ${product}` : "a knockout screen";
-  return `This is ${screenName}, not a clearance. A mark not knocked out here is not clear — it is not knocked out at this screen's depth, and proceeds to clearance. Nothing above is a finding of availability.`;
+  const product = reportIdentityFor(policy ?? null).identity ?? CURRENT_KNOCKOUT;
+  return `This ${product} screens for obvious conflicts. A name that passes this screen proceeds to fuller clearance. Its availability remains unconfirmed.`;
 }
 
 // ── a next-step section the model wrote comes off, in code ──────────────────────────────────────────
@@ -955,7 +974,11 @@ export async function knockoutInner(ctx, job, opts = {}) {
         // "the cred-guard degrades every mark per-call and the batch dies all-failed only AFTER the paid
         // frame turn" is exactly what a skip prevents, and prevents earlier than a throw did.
         // (pipelineInner's register preflight is skipped for this lane — knockout has no register machinery.)
-        sweep = resolveSweepExecutor(opts);
+        sweep = resolveSweepExecutor(opts, { runDir: run.runDir });
+        // A SKIPPED HALF THAT NO SENTENCE DISCLOSES would deliver a screen silent about what it did not search, so a cause
+        // with no sentence of its own stops here, before anything is spent: the sentence is the owner's, never improvised.
+        if (sweep.skipped && !CAPABILITY_SKIPPED_NOTE[sweep.skipped])
+          throw new Error(`the open-web half would be skipped (${sweep.skipped}${sweep.why ? `: ${sweep.why}` : ""}) and no approved sentence discloses that cause, so the screen is not run silent about it`);
         // Every paid call the lane makes itself reads the stop first (cancel.mjs stopsWithTheRun): the web grid, the owner
         // checks that share its executor, and below, the register counts and listings.
         sweep = { ...sweep, grid: stopsWithTheRun(run.runDir, "knockout-sweep", sweep.grid), exec: stopsWithTheRun(run.runDir, "knockout-owner-checks", sweep.exec) };
@@ -1076,7 +1099,7 @@ export async function knockoutInner(ctx, job, opts = {}) {
             // per-mark detail (classes/ref from the request, e.g. the cockpit's "NAME [9, 42]" rows) — the
             // frame reads THIS file, so without it those classes silently vanished (review 2026-07-17)
             marksDetailed: markRows.map((m) => ({ name: String(m.name), ...(Array.isArray(m.classes) && m.classes.length ? { classes: m.classes } : {}), ...(m.ref ? { ref: m.ref } : {}) })),
-          }, null, 2) + "\n");
+          }, null, 2) + "\n"); writeStatedFacts(paths(run.runDir), job);   // what the order states, kept with its source (stated-facts.mjs)
         } catch (e) { note(`instructed-scope write failed (non-fatal): ${e.message}`); }
         // The stored defaults the engine cannot search — the clearance lane's record, on this lane too. A
         // knockout reads the same account profile and dropped the same entries in the same silence.
@@ -1324,6 +1347,7 @@ export async function knockoutInner(ctx, job, opts = {}) {
                   owners: ask, exec: sweep.exec, runDir: run.runDir, ledgerPath: K.ownerCheckLedger,
                   rawDir: paths(run.runDir).webResults, preset: KNOCKOUT_WEB.questionPreset,
                   concurrency: 3,   // step 3 — the same constant as the sibling calls above
+                  service: sweep.ownerChecksBy ?? sweep.source ?? null,   // which service the lookups were asked of
                 }) : [];
                 const answers = new Map(ask.map((o, j) => [o, asked[j]]));
                 const checks = owed.map((o, i) => held.get(i) ?? answers.get(o));
@@ -1593,6 +1617,13 @@ export async function knockoutInner(ctx, job, opts = {}) {
         // Reassigned by the reviewing pass, which returns a REWRITTEN record rather than editing this one:
         // the original has to survive intact as the thing that ships if the pass cannot finish cleanly.
         merged = composeRecord();
+        // THE WEB PICTURES, beside the reviewing pass (web-pictures.mjs): from the finding cards as the rating wrote them.
+        // Publication takes what is ready and waits for nothing; a resume in a new process has no step and records that it
+        // ran none. A Knockout fetches no front page to compare with: a site's repeated preview is its general card.
+        try {
+          ctx.pictureStep = startPictureStep({ cards: knockoutPages(merged), seconds: KNOCKOUT_PICTURE_SECONDS, compareFrontPages: false, repeatedOnSite: true,
+            ...(opts.pictureFetcher ? { fetcher: opts.pictureFetcher } : {}) });
+        } catch { ctx.pictureStep = null; }
     } },
     { name: "review", run: async () => {
         // ── THE REVIEWING PASS, AFTER THE RECORD IS ON DISK AND BEFORE ANYTHING READS IT ─────────────────
@@ -1645,6 +1676,12 @@ export async function knockoutInner(ctx, job, opts = {}) {
           // THE LOGOS of the listed filings, as the clearance's are fetched (mark-logos.mjs), before the page is built.
           logosStep(run.runDir, await markLogos(run.runDir, { registerRecordsPath: K.registerRecords, knockoutFindingsPath: K.findings, provider: (() => { try { return adapterForRegister(ctx.register ?? null); } catch { return null; } })(),
             injectedFetcher: Boolean(opts.recordFetcher), agentId: ctx.agent ?? null }));
+          // THE WEB PICTURES the step beside the reviewing pass has finished, for the cards as published (web-pictures.mjs).
+          // It waits for nothing: what is not ready now is not in the report, and nothing republishes it later.
+          try {
+            const { counts } = freezePictures(run.runDir, ctx.pictureStep ?? null, knockoutPages(merged));
+            runLog(run.runDir, { event: "web-pictures", ...(counts ?? {}) });
+          } catch (e) { runLog(run.runDir, { event: "web-pictures-failed", cause: String(e?.message ?? e).slice(0, 200) }); }
           published = await publishKnockout({
             runId, codename: run.codename, runDir: run.runDir,
             findings: merged, plan, framework: ctx.framework, overall,
@@ -1747,3 +1784,4 @@ export async function knockoutInner(ctx, job, opts = {}) {
     } },
   ] });
 }
+import { writeStatedFacts } from "./stated-facts.mjs";

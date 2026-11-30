@@ -35,7 +35,8 @@
 // `pipeline()` would not have handed it either, and its absence in the sandbox is faithful.
 
 import { existsSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { RUN_RECORD_LOG_FILE } from "../providers/_shared/ledger-path.mjs";   // the record log, which an archived run keeps as .gz
+import { basename, join } from "node:path";
 import { REVIEW_EXCLUSIONS_FILE } from "./narrative-refutation-record.mjs";   // the exclusions the last review was shown   //
 
 import { STAGES, stageInputs, REGISTER_AXES } from "./stages.mjs";
@@ -228,6 +229,10 @@ const UNDECLARED = {
   "matter-frame": (P) => [
     { path: P.inboundRequest, kind: "conditional",
       why: "the prompt names it only when job.rawRequest exists; undeclared because matter-frame has no upstream to go stale against" },
+    // An order that names no goods of its own has its goods and use lines, and the frame's instructed scope, filled from
+    // what its request states. Without it an arm frames such an order as if its request stated nothing.
+    { path: paths(P.runDir).statedFacts, kind: "driver-side",
+      why: "statedSlot and the frame record fill a goods-less order's goods and use from it (stated-facts.mjs); written at intake" },
   ],
   // The half-grid spec sidecar the message hands the plugin as grid_spec_path. Undeclared, derived in
   // pipeline() — which is precisely why `--experiment common-law-half` could not run at all.
@@ -645,8 +650,10 @@ export function derivationsFor(name, P, opts = {}) {
   return CONTEXT_DERIVATIONS.filter((d) => d.writes(P).some((w) => want.has(w))).map((d) => d.id);
 }
 
+// A run's record log is held in either form: plain while the run is live, `.gz` once its archive is compressed
+// (providers/_shared/record-log-file.mjs).
 const holds = (path, dir) => {
-  if (!existsSync(path)) return false;
+  if (!existsSync(path)) return !dir && basename(path) === RUN_RECORD_LOG_FILE && existsSync(`${path}.gz`);
   if (!dir) return true;
   try { return readdirSync(path).length > 0; } catch { return false; }
 };

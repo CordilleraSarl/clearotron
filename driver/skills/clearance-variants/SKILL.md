@@ -186,7 +186,7 @@ Every row of category transliteration needs human confirmation on a hit; there i
 - **Major brand owners:** Veltrona, Aureon, Pinecrest, Brightwick, Halloway, Duomark, Skyvault
 - **Competitors:** Epic Games, Valve, Unity, Riot Games
 
-### Famous-mark Perplexity calls needed
+### Famous-mark web research calls needed
 
 None for this mark.
 
@@ -451,10 +451,10 @@ Used by `clearance-search` to flag cross-mark risks in synthesis.
 | exact-phrase | quoted search string | `match_mode: exact` |
 | exact-element | quoted search string | `match_mode: default` |
 | plural-root | element search | `match_mode: default` on root form |
-| phonetic | Perplexity sound-alike search | `match_mode: phonetic` (+ the provider's phoneme expansion if available) |
+| phonetic | Web sound-alike search | `match_mode: phonetic` (+ the provider's phoneme expansion if available) |
 | numeric-substitution | direct platform search for substituted form | `match_mode: default` on substituted form |
 | visual-substitution (typographic neighbour) | direct platform search for the neighbour string | `match_mode: default` on the neighbour string |
-| foreign-transliteration | Perplexity search on transliterated form (platforms supporting non-Latin) | `match_mode: default` on transliterated form |
+| foreign-transliteration | Web search on transliterated form (platforms supporting non-Latin) | `match_mode: default` on transliterated form |
 | compound | direct search variations | `match_mode: default` |
 | family-pattern wildcard | not used | Lucene wildcards inside backticks |
 | phrase-substitution | direct search of substituted phrase | `match_mode: default` (NOT `exact`) |

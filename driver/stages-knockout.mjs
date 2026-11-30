@@ -16,6 +16,12 @@ import { kebab, PRODUCT_POLICIES } from "./search-policy.mjs";
 import { requestNamesClasses } from "./enqueue-schema.mjs";
 import { knockoutAssessChunkFile } from "./knockout-assess-record.mjs";
 import { chunkScope, knockoutCorrectionFile, sameFinding, validateKnockoutCorrectionFile } from "./knockout-correction-record.mjs";
+import { longSentencesInScope } from "./knockout-plain-language.mjs";   // the long sentences a correction of its names may rewrite
+import { lengthRepairSay } from "./plain-register.mjs";   // the lint's own repair line
+
+// The block's header and its instruction are design's words (approved 2026-11-29). The line after each sentence is the lint's own.
+const LONG_SENTENCES_HEAD = "THE VISIBLE SENTENCES OVER THE LIMIT in these names, as rated. Shorten each in the same hand-back, in the field it sits in, keeping its evidence, qualification, reason and band:";
+const firstWords = (s, n = 12) => { const w = String(s).split(/\s+/).filter(Boolean); return w.slice(0, n).join(" ") + (w.length > n ? " …" : ""); };
 import { FROZEN_METHOD_FILE, methodDictation, inputsShape } from "./framework-method.mjs";
 import { knockoutReviewFile, validateKnockoutReviewFile } from "./knockout-review-record.mjs";
 import { knockoutRegisterChunkFile, knockoutRegisterFile, validateKnockoutRegisterFile } from "./knockout-register-record.mjs";
@@ -771,6 +777,8 @@ export const KO_STAGES = {
         `THE DEFECTS.`,
         ...scope.defects.map((d) => `${d.n}. [${d.kind}] "${d.mark}"${d.names ? `, finding ${ordinalOf(d) ?? "?"} (${d.names.name})` : ""}: ${d.problem}${d.rests_on?.length ? ` Rests on: ${d.rests_on.join(", ")}.` : ""}`),
         restsOn.sources.length ? [`WHAT YOUR DEFECTS REST ON, as this run holds it: each source a defect names, and each source the finding it names cites.`, ...restsOn.sources].join("\n") : "",
+        // The flagged fields this correction may rewrite, handed to it with its defects: no turn is added for them (design, 2026-11-29).
+        ((long) => long.length ? [LONG_SENTENCES_HEAD, ...long.map((l) => `- "${l.mark}", ${l.field}${l.ordinal != null ? `, finding ${l.ordinal}` : ""}: "${firstWords(l.sentence)}" — ${lengthRepairSay(l.words)}`)].join("\n") : "")(longSentencesInScope(asRated, scope)),
         restsOn.ownerChecks.length ? [`THE OWNER CHECKS behind these names' filings, each with its answer:`, ...restsOn.ownerChecks].join("\n") : "",
         `A held source is one call away when the evidence above is not enough to decide a point: \`read_register_list\` by qid and record_id reads a filing's whole wording, and the research payloads are under ${K.researchDir}.`,
         `A DEFECT IS ANOTHER READER'S FINDING, NOT AN ORDER. Check it against the evidence. Where it holds, repair the finding or the rating. Where it does not, leave the record and say why.`,

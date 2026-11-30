@@ -21,6 +21,7 @@ import { pinEnv } from "../../shared/env-aliases.mjs";   // — a fixture pins E
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLAUDE = join(HERE, "mock-claude.mjs");
 process.env.CORSEARCH_SESSION_KEY ||= "test-offline"; // offline mock: no /mark/ citations ⇒ no record fetch
+process.env.PERPLEXITY_API_KEY ||= "placeholder-not-a-key";   // a configured box names its research key: no order is taken without it
 // code-side saturation-probe (2026-07-14): OFF in this legacy harness — its scenarios script the AGENT
 // member; the dedicated satprobe-codeside tests exercise the code-side path with an injected executor.
 import { requiresTheSuiteRunner, refuseOnPreRunFailure } from "./precondition-refusal.mjs";
@@ -213,7 +214,8 @@ pinEnv(process.env, "CLEAROTRON_CUSTOMERS_DIR", customersDir);
   for (const base of ["nosubject", "brokenman"]) {
     const packet = JSON.parse(readFileSync(join(outbox, `intake-${base}.failed.pending`), "utf8"));
     assert.equal(packet.kind, "intake-rejected");
-    assert.match(packet.text, /Nothing has been searched or delivered/);
+    assert.match(packet.text, /was not started, and nothing was delivered/);
+    assert.deepEqual(packet.errors, [], "the check's own words stay in the queue's .failed.reason");
   }
   for (const base of ["tonica", "legacy", "partial"]) {
     assert.ok(!existsSync(join(outbox, `intake-${base}.failed.pending`)), `${base} ran — no intake packet`);

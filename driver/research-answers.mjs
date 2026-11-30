@@ -78,8 +78,17 @@ export function keepResearchAnswer(runDir, { session = null, agent = null, task,
 // answer. ONLY AN ANSWER: a failed call or an unreadable reply was never kept, so it is asked again. An answer kept
 // before the fingerprint existed carries none, and is asked again.
 
-/** The fingerprint of one research request: the body the service would be sent. PURE. */
-export const researchRequestKey = (body) => createHash("sha256").update(JSON.stringify(body ?? null)).digest("hex").slice(0, 24);
+/**
+ * THE LEVEL UNDER ITS OLD FIELD NAME, for the fingerprint alone: Perplexity renamed `preset` to `effort` as "a naming change
+ * only" (providers/perplexity/src/core.js, levelField), so a request sent with `effort` is the same question it was as
+ * `preset`, and an answer a stage holds from before the rename still answers it. The field keeps its place in the body,
+ * so the fingerprint is the one it had. PURE.
+ */
+const levelAsPreset = (body) => (body && typeof body === "object" && Object.hasOwn(body, "effort") && !Object.hasOwn(body, "preset")
+  ? Object.fromEntries(Object.entries(body).map(([k, v]) => (k === "effort" ? ["preset", v] : [k, v]))) : body);
+
+/** The fingerprint of one research request: the body the service would be sent, its level named as before the rename. PURE. */
+export const researchRequestKey = (body) => createHash("sha256").update(JSON.stringify(levelAsPreset(body) ?? null)).digest("hex").slice(0, 24);
 
 /**
  * The latest answer this stage already holds to exactly this request, or null. `sessionKey` is the asking session; every

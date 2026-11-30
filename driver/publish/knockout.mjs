@@ -105,7 +105,7 @@ export const knockoutStatement = (framework, marks) =>
 // What a Knockout left open is drawn by the page (render-knockout.mjs), which reads it from the run's report document.
 export { knockoutLeftOpen } from './knockout-left-open.mjs';
 
-export async function buildKnockoutWorkbook(findings, receipts, outPath, registerCounts = null, qcFlags = [], framework = null, registerRecords = null, frameworkMethod = null, ownerChecks = [], degraded = {}) {
+export async function buildKnockoutWorkbook(findings, receipts, outPath, registerCounts = null, qcFlags = [], framework = null, registerRecords = null, frameworkMethod = null, ownerChecks = [], degraded = {}, researchService = null) {
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
   const findingRows = [];
@@ -137,12 +137,18 @@ export async function buildKnockoutWorkbook(findings, receipts, outPath, registe
     const use = typeof r.use === 'string' ? r.use.trim() : '';
     return (use ? spellings.map((s) => `${s} ${use}`) : spellings).join(', ');
   };
+  // WHICH SERVICE SEARCHED EACH ROW (1521): the one its own record names, else the one the run recorded, else Perplexity,
+  // which is where every run before the choice searched. A row is never credited to a service that did not search it.
+  const searchedBy = (own) => {
+    const id = typeof own === 'string' && own.trim() ? own.trim() : researchService ?? WEB_RESEARCH_BEFORE_THE_SETTING;
+    return Object.hasOwn(KW.searchService, id) ? KW.searchService[id] : id;
+  };
   const trailRows = (receipts ?? []).map((r) => ({
     // A grid call's row names what it searched: the spellings with their kind of use, and the places each
     // was searched on. An archived run's rows print as they were delivered: the mark as the term, and on
     // its second web question the kinds of use it asked about, in the frame's words.
     'Mark': r.mark, 'Search Term': searchedTerms(r),
-    'Source / Context': `${r.executor ?? 'perplexity'} (${r.preset ?? ''})${Array.isArray(r.places) && r.places.length ? ` — ${r.places.join(', ')}` : r.question && r.inUseAs ? KW.inUseAs(r.inUseAs) : ''}`,
+    'Source / Context': `${searchedBy(r.executor)} (${r.preset ?? ''})${Array.isArray(r.places) && r.places.length ? ` — ${r.places.join(', ')}` : r.question && r.inUseAs ? KW.inUseAs(r.inUseAs) : ''}`,
     'Result Summary': r.ok ? KW.callOk(r.bytes ?? 0) : KW.failed(plainCause(r.cause)),
     'Finding Reference': r.ok && refByMark.has(r.mark) ? refByMark.get(r.mark) : '',
   }));
@@ -153,7 +159,7 @@ export async function buildKnockoutWorkbook(findings, receipts, outPath, registe
   for (const c of ownerChecks ?? []) {
     if (!c || c.ok) continue;
     trailRows.push({
-      'Mark': c.mark, 'Search Term': c.query ?? '', 'Source / Context': `perplexity (${c.preset ?? ''})`,
+      'Mark': c.mark, 'Search Term': c.query ?? '', 'Source / Context': `${searchedBy(c.service)} (${c.preset ?? ''})`,
       'Result Summary': KW.failed(plainCause(c.cause)),
       'Finding Reference': '',
     });
@@ -170,7 +176,7 @@ export async function buildKnockoutWorkbook(findings, receipts, outPath, registe
   // A search that ran and whose trail entry was never written. Its answer reached the report, so the row
   // says the record was not kept, and never that the search failed.
   for (const r of degraded.recordsNotKept ?? []) {
-    trailRows.push({ 'Mark': r.mark, 'Search Term': '—', 'Source / Context': `perplexity (${r.preset ?? ''})`,
+    trailRows.push({ 'Mark': r.mark, 'Search Term': '—', 'Source / Context': `${searchedBy(null)} (${r.preset ?? ''})`,
       'Result Summary': RULED_WORDS.recordNotKept, 'Finding Reference': '—' });
   }
   // WHAT THE SEARCH RETURNED AND THE RATING DID NOT CARRY, each with the ground the rater wrote (ruled
@@ -524,7 +530,20 @@ function readWhenSearched({ dates }) {
   return { searched };
 }
 
-/** The sweep ledger, for the audit trail. */
+// THE SERVICE THE RUN SEARCHED WITH, as the run recorded it: "perplexity", or the run's own AI program's search, named
+// as the Knockout's sweep names it ("own:claude", "own:codex"). A run with no record of the choice predates it and ran on
+// Perplexity, as a resume treats it. It is the trail's fallback for a row whose own record names no service. The program
+// is the run's own engine record, under web-research-install.mjs's names, lowercased; a test holds the two together.
+export const OWN_SEARCH_PROGRAM = Object.freeze({ 'anthropic-agent': 'claude', 'openai-agent': 'codex' });
+export function runResearchService(runDir) {
+  const chosen = researchForRun(runDir) ?? WEB_RESEARCH_BEFORE_THE_SETTING;
+  if (chosen !== 'own') return chosen;
+  const rec = readRunChoices(runDir);
+  const program = rec.state === 'recorded' ? OWN_SEARCH_PROGRAM[rec.engine] : null;
+  return program ? `own:${program}` : 'own';
+}
+
+/** The sweep ledger, for the audit trail, and the service the run searched with. */
 function readTheSweep({ runDir }) {
   // the SWEEP ledger → the audit trail. Named apart from the URL-receipts check above on purpose: one
   // is the record of what the driver called, the other is the check that the findings cite what it held.
@@ -533,7 +552,7 @@ function readTheSweep({ runDir }) {
     sweepReceipts = readFileSync(paths(runDir).knockoutSweep, 'utf8').split('\n').filter(Boolean)
       .map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
   } catch { /* fixture/degenerate runs may have none */ }
-  return { sweepReceipts };
+  return { sweepReceipts, researchService: runResearchService(runDir) };
 }
 
 /** What the register returned: its counts, its listed filings and their saved records, and the owner lookups. */
@@ -882,7 +901,7 @@ const KNOCKOUT_SHAPE = {
   // A workbook that cannot be built no longer stops the batch: every name's report ships, and nothing names the workbook.
   workbook: ({ buildWorkbook }, reportDocument, { codename, runId }) => buildWorkbook(`knockout-audit-${codename ?? runId}.xlsx`, (at) => {
     const w = knockoutWorkbookOf(reportDocument);
-    return buildKnockoutWorkbook(w.findings, w.sweepReceipts, at, w.registerCounts, w.qcFlags, w.framework, w.registerRecords, w.frameworkMethod, w.ownerChecks, w.parts);
+    return buildKnockoutWorkbook(w.findings, w.sweepReceipts, at, w.registerCounts, w.qcFlags, w.framework, w.registerRecords, w.frameworkMethod, w.ownerChecks, w.parts, w.researchService);
   }),
   surfaces({ writeRO, writeDataFile }, reportDocument, { doc: { markRows, single, reportUrlFor, filingRecords, logos, webPictures, demoData, origin, overallBadge }, named, runId, findings, overall, searchPolicy, delivery }, _kept, { auditFile }) {
     const reports = markRows.map((m, at) => {
@@ -1005,6 +1024,8 @@ import { addressListedFilings, reasonCellFor } from './office-record-links.mjs';
 import { zurichStamp } from './report-dates.mjs';   // the dates a report prints, from its record
 import { declaredRecordOrigins } from '../record-origins.mjs';
 import { driverDir, ensureDriverDir, paths, readJson } from "../run-record.mjs";
+import { researchForRun, readRunChoices } from '../engine/run-choices.mjs';   // the web-research service and engine the run recorded
+import { WEB_RESEARCH_BEFORE_THE_SETTING } from '../web-research-names.mjs';
 import { readRecordArtifacts, normalizeRecordUri } from "../registry-fidelity.mjs";
 import { recordBodyFromLog } from "../../providers/_shared/ledger.mjs";   // the run record log's own index
 

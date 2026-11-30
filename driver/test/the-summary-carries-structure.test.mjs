@@ -209,9 +209,11 @@ test("NO HEADING DEPTH RENDERS AS A LITERAL HASH — the renderer never prints p
   // permission to write one.
   for (const depth of [1, 2, 3, 4, 5, 6]) {
     const html = mdParagraphs(`${"#".repeat(depth)} A heading`);
-    assert.match(html, /^<h[3-6] class="ko-sumh">A heading<\/h[3-6]>$/,
+    assert.match(html, /^<h[2-6] class="ko-sumh">A heading<\/h[2-6]>$/,
       `depth ${depth} did not render as a heading: ${html}`);
     assert.doesNotMatch(html, /#/, `depth ${depth} leaked a literal hash to the page: ${html}`);
+    // One level at a time under the page's <h1> (design, 1384 L-17), and never an <h1> of its own.
+    assert.equal(Number(html.match(/^<h(\d)/)[1]), Math.min(6, Math.max(2, depth)), `depth ${depth} skipped a level: ${html}`);
   }
   // …and a bullet list, for the same reason: hyphens must not reach a reader as hyphens.
   assert.match(mdParagraphs("- one\n- two"), /^<ul[^>]*><li>one<\/li><li>two<\/li><\/ul>$/);
