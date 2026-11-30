@@ -7,5 +7,5 @@
 export const COMMON_LAW_SENTENCES = Object.freeze({
   thisWorkflowSearchesArePre: "This workflow's searches are pre-approved at workflow trigger time, when the requesting lawyer or a "
     + "staff lawyer forwards the request email.",
-  perplexityWorkedForSomeCalls: "3. If Perplexity worked for some calls and coverage is merely incomplete: that is NOT a failure",
+  researchWorkedForSomeCalls: "3. If web research worked for some calls and coverage is merely incomplete: that is NOT a failure",
 });

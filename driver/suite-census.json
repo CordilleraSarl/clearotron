@@ -1307,7 +1307,7 @@
         },
         "a-knockout-card-shows-the-web-page-s-own-picture.test.mjs": {
           "tests": 2,
-          "asserts": 11,
+          "asserts": 12,
           "skips": 0,
           "todos": 0
         },
@@ -1324,8 +1324,8 @@
           "todos": 0
         },
         "a-knockout-defect-reaches-the-step-that-can-repair-it.test.mjs": {
-          "tests": 31,
-          "asserts": 176,
+          "tests": 33,
+          "asserts": 183,
           "skips": 0,
           "todos": 0
         },
@@ -7769,7 +7769,7 @@
         },
         "the-advice-fits-the-machine-it-is-printed-on.test.mjs": {
           "tests": 15,
-          "asserts": 65,
+          "asserts": 66,
           "skips": 0,
           "todos": 0
         },

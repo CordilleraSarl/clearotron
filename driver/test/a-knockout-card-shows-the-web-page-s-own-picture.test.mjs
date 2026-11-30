@@ -6,7 +6,7 @@
 // is on disk the picture step starts on them, beside the reviewing pass, and publication takes what is ready and waits for
 // nothing. These arms hand the lane its fetcher through the same interface a run is given, so no live page is asked: one
 // answers with a picture, one with a page that declares none. Invented names and addresses only.
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,8 +38,8 @@ const { answeredGrid } = await import("./knockout-grid-fixture.mjs");
 
 const PICTURE = (() => { const p = new pngjs.PNG({ width: 60, height: 40 }); p.data = Buffer.alloc(60 * 40 * 4, 150); return pngjs.PNG.sync.write(p); })();
 
-/** One knockout through the lane, its web pages answered by `pictureFetcher`. */
-async function knockout(codename, pictureFetcher) {
+/** One knockout through the lane, its web pages answered by `pictureFetcher`; `seen` is handed the lane's context. */
+async function knockout(codename, pictureFetcher, seen = () => {}) {
   const id = `ko-${codename}`;
   const studioRoot = join(ROOT, "studio", id);
   const dir = join(studioRoot, "clearance-search", "runs", "fernquill", `2026-11-28-${codename}`);
@@ -49,6 +49,7 @@ async function knockout(codename, pictureFetcher) {
     forwarder: "jordan", msgId: `<${id}@x>`, ref: `E2E-${codename}` };
   const ctx = { run, job, agent: "mailagent", paths: { runDir: dir }, profile: {},
     searchPolicy: { level: "knockout-register", stageLabel: "Knockout + register", components: { registerProbe: true } } };
+  seen(ctx);
   const res = await knockoutInner(ctx, job, {
     recordLister: async () => ({ ok: true, total: null, records: [] }),
     countExecutor: async () => ({ ok: true, total: 0 }),
@@ -73,8 +74,25 @@ test("a picture the cited page declares is drawn on exactly the cards the record
     if (u.pathname.endsWith("/preview.png")) return { ok: true, status: 200, url: u.href, contentType: "image/png", bytes: PICTURE };
     return { ok: true, status: 200, url: u.href, contentType: "text/html", bytes: Buffer.from('<meta property="og:image" content="/preview.png">') };
   };
-  const res = await knockout("with-picture", local);
+  // THE PICTURE STEP ENDS BEFORE PUBLICATION, ON ANY MACHINE. It runs beside the reviewing pass, and publication takes
+  // what it has finished. On a slow runner the review ended before the picture was shrunk, so this arm drew none. The
+  // reviewing turn is held until the step has ended, then let go.
+  const barrier = join(ROOT, "review-barrier-with-picture");
+  process.env.MOCK_REVIEW_BARRIER_FILE = barrier;
+  let ctx = null;
+  let res;
+  try {
+    const running = knockout("with-picture", local, (c) => { ctx = c; });
+    const stepOrEnd = await Promise.race([running.then(() => null), (async () => {
+      for (const t0 = Date.now(); Date.now() - t0 < 30000; await new Promise((ok) => setTimeout(ok, 50))) if (ctx?.pictureStep) return ctx.pictureStep;
+      return null;
+    })()]);
+    if (stepOrEnd) await stepOrEnd.done;
+    writeFileSync(barrier, "");
+    res = await running;
+  } finally { delete process.env.MOCK_REVIEW_BARRIER_FILE; }
   const r = row(res.runDir);
+  assert.equal(r.stepEndedBeforePublication, true, "the picture step had not ended when publication took it, so this arm still races");
   assert.ok(r, "the publication logged no web-pictures row");
   const html = pages("with-picture");
   assert.ok(html.length > 0, "premise: the knockout published a page");

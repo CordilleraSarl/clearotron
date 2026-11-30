@@ -67,7 +67,7 @@ not need to match the template's wording, and you will not be failed for choosin
 
 ## Summary
 
-- Perplexity calls executed: 3 (1 grid + 2 follow-ups)
+- Web research calls executed: 3 (1 grid + 2 follow-ups)
 - Mandatory platforms covered: [N]/[N] (every dictated platform)
 - Findings surfaced: 12 risk-relevant + 3 competitor intel + 1 PR risk
 - Open verification flags: 2
@@ -77,7 +77,7 @@ not need to match the template's wording, and you will not be failed for choosin
 
 ### Consumer-confusion risks (gaming-industry overlap)
 
-For game-title rows, the `developer_of_record` and `publisher_of_record` columns are MANDATORY (see Step 5b below). Use `not extracted` when the attribution cannot be confirmed from the Perplexity result or the platform metadata — never confabulate.
+For game-title rows, the `developer_of_record` and `publisher_of_record` columns are MANDATORY (see Step 5b below). Use `not extracted` when the attribution cannot be confirmed from the web research result or the platform metadata — never confabulate.
 
 | Finding | Source / Platform | URL | developer_of_record | publisher_of_record | Type | Notes |
 |---|---|---|---|---|---|---|
@@ -157,7 +157,7 @@ The steps below per mark.
 
 Open the variant manifest at the path your task message names. Parse:
 - Read the matter frame for the request context.
-- Per-mark variant tables — these become the search terms in the Perplexity prompt
+- Per-mark variant tables — these become the search terms in the web research prompt
 - Watchlists — used for competitor intelligence framing
 - The Elements table's `Famous-mark check` column — the elements Step 3 judges
 
@@ -221,7 +221,7 @@ common word) does not. Then categorise each finding into one of:
 For every Consumer-confusion-risks row that is a **game title** (Steam game, Microsoft Store game, App Store game, Google Play game, itch.io title, etc.), the row MUST include two extracted attribution fields: **`developer_of_record`** (the studio that built the game) and **`publisher_of_record`** (the entity that publishes / distributes it under its banner). Both fields are required columns in the Consumer-confusion-risks table.
 
 **Extraction sources, in priority order:**
-1. The Perplexity result's explicit "developed by X" / "published by Y" statement, when present
+1. The web research result's explicit "developed by X" / "published by Y" statement, when present
 2. **The platform's own record of the thing** — whatever that platform publishes about who made it, when it appeared and how large it is. A store's developer / publisher metadata is the familiar case (Steam, Microsoft Store and the app stores expose these as structured fields), and it is an EXAMPLE rather than the set: a platform that is not a store still keeps a record, in page metadata or on a public endpoint of its own, and it is read the same way. Open it before writing that the owner is unknown.
 3. The game's Wikipedia article's infobox developer / publisher row, when the platform page is ambiguous
 
@@ -248,7 +248,7 @@ Assemble common-law-findings.md at the path your task message names, per the for
 6. **Negative results** — one row per grid cell
 7. **Coverage ledger** — one row per planned coverage unit (`confirmed-clean`/`coverage-limited`/`deferred`); the structured form of the open-verification prose, consumed by synthesis + the skeptic
 8. **Register checks requested** — Record the register checks this search calls for, in the format above.
-9. **Audit trail** — Perplexity call log
+9. **Audit trail** — Web research call log
 10. **Open verification flags** — URL-404s, thin-coverage regions, transliteration confirmations needed
 
 ## Checklist before handing off
@@ -269,4 +269,4 @@ Assemble common-law-findings.md at the path your task message names, per the for
 - [ ] Register checks requested section populated
 - [ ] Open verification flags listed (URL-404s, thin coverage, transliteration confirmations)
 - [ ] Common-law findings file written at the path your task message names
-- [ ] No client identity, reference numbers, or contact names in any submitted Perplexity prompt
+- [ ] No client identity, reference numbers, or contact names in any submitted web research prompt

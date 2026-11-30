@@ -15,6 +15,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { knockoutVisibleProse } from "./predelivery-lint.mjs";
 import { PLAIN_FORMS, SENTENCE_WORD_LIMIT, termMatcher } from "./plain-register.mjs";
+import { sameFinding, summaryBlock } from "./knockout-correction-record.mjs";
 import { knockoutAssessChunkFile } from "./knockout-assess-record.mjs";
 import { paths } from "./run-record.mjs";
 import { readRunChoices } from "./engine/run-choices.mjs";
@@ -23,6 +24,40 @@ import { runLog } from "./log.mjs";
 /** A visible field's short name: the summary, a conflict sentence, the basis line, a factor, or the field itself. */
 const FIELD = { "batch.executiveSummary": "summary", "findings.net": "conflict", basis: "basis", factors: "factors", counterFactors: "factors" };
 const fieldOf = (at) => FIELD[at?.field] ?? String(at?.field ?? "other");
+
+const sentencesOf = (text) => String(text ?? "").split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
+const wordsIn = (s) => s.split(/\s+/).filter(Boolean).length;
+
+/**
+ * THE SENTENCES OVER THE LIMIT THAT A CORRECTION OF THESE NAMES MAY REWRITE (design, 2026-11-29: the existing correction step is
+ * given the flagged fields, and no turn is added). `scope` is the correction's own (knockout-correction-record.mjs `chunkScope`):
+ * the names its defects concern, each name's own fields, the findings its defects name, and each name's block of the group
+ * summary. A finding no defect names is left out, because a correction answers for every finding it changes, and so is the
+ * engine's own caveat. Each is `{ mark, field, ordinal, sentence, words }`, read by the lint's own walk and limit. PURE.
+ */
+export function longSentencesInScope(asRated, scope) {
+  const key = (s) => String(s ?? "").trim().toLowerCase();
+  const inScope = (name) => scope?.byMark?.has(key(name)) === true;
+  const named = scope?.namedFindings ?? [];
+  const out = [];
+  const take = (mark, field, ordinal, text) => {
+    for (const sentence of sentencesOf(text)) { const n = wordsIn(sentence); if (n > SENTENCE_WORD_LIMIT) out.push({ mark, field, ordinal, sentence, words: n }); }
+  };
+  for (const { text, at } of knockoutVisibleProse(asRated)) {
+    if (at?.engineOwned || !at?.mark || !inScope(at.mark)) continue;
+    if (at.field === "findings.net") {
+      const finding = (asRated?.marks ?? []).find((m) => key(m?.name) === key(at.mark))?.findings?.find((f) => f?.ordinal === at.ordinal);
+      if (!finding || !named.some((n) => sameFinding(finding, n))) continue;
+    }
+    take(at.mark, fieldOf(at), at.ordinal ?? null, text);
+  }
+  for (const m of asRated?.marks ?? []) {
+    if (!inScope(m?.name)) continue;
+    const block = summaryBlock(asRated?.chunkSummary, m.name);
+    if (block) take(m.name, "summary", null, block.split("\n").slice(1).join("\n"));
+  }
+  return out;
+}
 
 /**
  * Counts over one record, field by field: `{ long: { <field>: n }, words: { <field>: n } }`. `long` counts sentences over

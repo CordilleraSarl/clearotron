@@ -245,7 +245,7 @@ read from those facts — do **not** apply a fixed "drop one band." Document the
 
 - **No dramatic language.** No "extremely difficult", "most dangerous", "massive", "enormous". The band
   communicates urgency — analysis text stays calm, precise, professional.
-- **No specific quantitative claims from Perplexity.** No stream counts, sales figures, or volume metrics.
+- **No specific quantitative claims from web research.** No stream counts, sales figures, or volume metrics.
   Describe nature and reach instead: "major streaming hit" not "294M streams".
 - **Flag institutional knowledge gaps.** Purple note: "Staff lawyer — please check for firm-specific history on
   [MARK]" when complex enforcement history or settlement patterns may exist.
