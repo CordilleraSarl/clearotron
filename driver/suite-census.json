@@ -3455,7 +3455,7 @@
         },
         "action-fits-bound-line.test.mjs": {
           "tests": 7,
-          "asserts": 35,
+          "asserts": 36,
           "skips": 0,
           "todos": 0
         },

@@ -3080,7 +3080,7 @@ const DELIVERY_LINES = {
   "prescription-prose": "The report instructs the reader where it should state a fact.",
   // actions / verdict
   "actions-reachability": "An action asks the reader to commission work this search itself covers.",
-  "action-fits-bound-line": "An action is longer than the line it renders on, so the reader is shown a sentence that stops mid-clause.",
+  "action-fits-bound-line": "An action is longer than the verdict line can carry, so the verdict line stops mid-clause whenever that action leads it.",
   "actions-register-present": "The report's actions are not carried on the run's action register.",
   "only-you-register": "An item presented as one only the client can close is not recorded as one.",
   "verdict-actions-coherence": "The delivered outcome and the open actions do not agree.",
