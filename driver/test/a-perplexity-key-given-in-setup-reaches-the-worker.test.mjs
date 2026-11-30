@@ -15,7 +15,7 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { carryResearchKey, KEY_KEPT_ELSEWHERE } from "../../bin/onboard.mjs";
 import { unitDropIns, readDropIns } from "../unit-drop-ins.mjs";
@@ -59,6 +59,9 @@ function workerKey(i) {
   assert.equal(r.known, true, r.why);
   return r.env.PERPLEXITY_API_KEY ?? null;
 }
+// The units' files are named as systemd expands `%h/.env`, with a forward slash. A unit never runs on Windows, where that
+// spelling and the test's own differ only in the separator, so the paths are compared as the file system reads them.
+const files = (r) => r.files.map((f) => ({ ...f, file: normalize(f.file) }));
 const withoutKey = (text) => { const e = parseEnvFile(text); delete e.PERPLEXITY_API_KEY; return e; };
 
 test("a worker that had no key takes the one given, and nothing else in its file changes", () => {
@@ -66,7 +69,7 @@ test("a worker that had no key takes the one given, and nothing else in its file
   const i = install(before);
   assert.equal(workerKey(i), null, "premise: the worker had no key");
   const r = carryResearchKey(NEW, { home: i.home, written: i.cliFile });
-  assert.deepEqual(r.files, [{ file: i.unitsPath, ok: true }]);
+  assert.deepEqual(files(r), [{ file: i.unitsPath, ok: true }]);
   assert.equal(r.differs, false);
   assert.equal(workerKey(i), NEW, "after a restart the worker still has no key");
   const after = readFileSync(i.unitsPath, "utf8");
@@ -79,7 +82,7 @@ test("a worker that had another key takes the one given, in place, and keeps no 
   const i = install(before);
   assert.equal(workerKey(i), OLD, "premise: the worker used another key");
   const r = carryResearchKey(NEW, { home: i.home, written: i.cliFile });
-  assert.deepEqual(r.files, [{ file: i.unitsPath, ok: true }]);
+  assert.deepEqual(files(r), [{ file: i.unitsPath, ok: true }]);
   assert.equal(r.differs, false);
   assert.equal(workerKey(i), NEW, "after a restart the worker still uses the other account's key");
   const after = readFileSync(i.unitsPath, "utf8");
@@ -159,7 +162,7 @@ test("a drop-in that names a settings file of its own leaves the worker's key un
 test("a drop-in that does not touch the key leaves the carry as it was", () => {
   const i = install(`PERPLEXITY_API_KEY=${OLD}\n`, { dropInText: "[Service]\nRestart=always\nEnvironment=CLEAROTRON_EXAMPLE=1\n" });
   const r = carryResearchKey(NEW, { home: i.home, written: i.cliFile });
-  assert.deepEqual(r.files, [{ file: i.unitsPath, ok: true }]);
+  assert.deepEqual(files(r), [{ file: i.unitsPath, ok: true }]);
   assert.equal(r.differs, false);
   assert.equal(workerKey(i), NEW);
 });
@@ -187,9 +190,9 @@ test("a unit's drop-ins come in systemd's order: by file name across its own, pr
 test("a file setup cannot write is named, and the change is not reported ready", () => {
   const i = install(`PERPLEXITY_API_KEY=${OLD}\n`);
   const r = carryResearchKey(NEW, { home: i.home, written: i.cliFile, write: () => { throw Object.assign(new Error("denied"), { code: "EACCES" }); } });
-  assert.deepEqual(r.files, [{ file: i.unitsPath, ok: false, code: "EACCES" }]);
+  assert.deepEqual(files(r), [{ file: i.unitsPath, ok: false, code: "EACCES" }]);
   assert.equal(r.differs, true);
-  assert.equal(r.where, i.unitsPath);
+  assert.equal(normalize(r.where), i.unitsPath);
   assert.equal(workerKey(i), OLD);
 });
 
