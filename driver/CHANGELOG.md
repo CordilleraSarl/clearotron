@@ -1,5 +1,21 @@
 # clearotron-driver
 
+## 0.8.0-beta.2
+
+### Minor Changes
+
+- Fixed: Clearotron quotes a clearance at about an hour and a Knockout search at about 20 minutes, from the searches measured on this version. New clearance, a running search's card, the connector and the guides all say so. A running search says it is taking longer than usual only well past that. An Urgent order's quote is unchanged.
+
+### Patch Changes
+
+- Fixed: The install no longer carries a version of cross-spawn with a published advisory (GHSA-ghv9-86vm-4v8m: command injection on Windows when a batch file is started). It now uses 7.1.2.
+- Fixed: On a phone, a web picture's site name no longer breaks inside a word: it breaks after a dot, and a name too long for its frame ends in an ellipsis. A register logo keeps its full size at every width, on a clearance card and in a Knockout's filings table. A conflict set apart prints with its register record open.
+- Fixed: On Windows, a finished search's register records are now kept compressed as on other systems; before, the compression always failed there and left them uncompressed. A what-if experiment on Windows now follows its search's own choice of web research.
+- Fixed: When an action is too long for the verdict line, the delivery now says the verdict line stops mid-clause only while that action leads it.
+- Fixed: A worldwide search on Clarivate that narrows by goods no longer pays for the same refused requests in every search. Clarivate refuses a goods-narrowed request when one office in it has no goods field; the offices that refuse are now remembered for the installation and left out of the next search's requests, as the search already did once it had learned them. Each is asked again after 30 days, in case Clarivate has added the field. On a measured worldwide Knockout this saves 15 of its register requests, with the same answers.
+- For operators: When a web search grid run on the AI program's own search answers too few of its searches, the run log now says which program searched it and what became of the unanswered searches, instead of advice meant for Perplexity.
+- Fixed: The install guide says how long a search takes, from the searches measured on this version: "A clearance takes about an hour. A Knockout search takes about 20 minutes."
+
 ## 0.8.0-beta.1
 
 ### Minor Changes
