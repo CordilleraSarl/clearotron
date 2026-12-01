@@ -1544,7 +1544,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## cross-spawn@7.0.6
+## cross-spawn@7.1.2
 
 - **Licence declared:** `MIT`
 - **Repository:** git@github.com:moxystudio/node-cross-spawn
