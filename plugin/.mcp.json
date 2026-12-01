@@ -5,7 +5,7 @@
       "args": [
         "${CLAUDE_PLUGIN_ROOT}/scripts/npx.mjs",
         "-y",
-        "clearotron@0.7.0",
+        "clearotron@0.8.0",
         "mcp"
       ]
     }

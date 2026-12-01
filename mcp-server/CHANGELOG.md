@@ -1,5 +1,34 @@
 # trademark-artifacts-mcp
 
+## 0.8.0
+
+### Minor Changes
+
+- New: The connector's six actions now declare the shape of their answer: starting, stopping or adding context to a search, running a what-if, marking a delivery sent and acknowledging an event. Each answer says in a field whether the action happened, or why it was refused, so a program built on the connector reads the outcome without parsing a sentence. The text an assistant reads is unchanged.
+- New: The connector's tools that list searches and read a search's record now declare the shape of their answer too, and return it as structured data beside the same text as before. That covers the run list, a run's steps, its timeline, its changes, its telemetry, its coverage, the search tools, an order's free preview and the list of searches that can be ordered. A program built on the connector can rely on the fields each answer carries.
+- New: The connector's tools that answer from a delivered report (the brief, the findings, a single finding, the evidence, the searches and the coverage) now declare the shape of their answer. Each answer names the version of the report record it was read from. Where a field means what the published report data means, it is declared the same way.
+- New: An assistant connected to the connector can order a search Urgent. Before it orders, it can see whether this installation can run Urgent, and both options' turnaround and count of searches. Where the installation cannot run Urgent, the search starts at Standard, counts as one search, and the reply says so.
+- New: An assistant connected to the connector now lists a search a company has just ordered, as queued, before a worker starts it. The portal already showed it this way, in the same words, "Waiting to start". Another company's order stays out of the list.
+- New: When a request's deadline is tight, or it says urgent, today or ASAP, an assistant connected to the connector offers Urgent. It gives Urgent's turnaround, its cost of 2 searches and what is left today, then asks Urgent or Standard, and orders Urgent only when you say so. Where Urgent cannot run or does not fit today's searches, it says so and offers Standard.
+- New: An assistant connected to the connector can ask what became of an order with the new `order_status` tool, by the reference `start_run` returned or by the one it sent. The answer gives the order's state (waiting, being checked, running, parked to resume by itself, refused, failed, delivered or cancelled), its run id once it has one, and, for an order refused before it ran, why. A company is answered only about its own orders: another company's order gets the same answer as a reference nobody holds.
+  
+  New: When a company sends `start_run` the reference of an order it already placed, the reply is now that order and its state, not a refusal. Nothing is queued a second time and nothing is spent.
+  
+  For operators: the `enqueue` command can now print what became of an order, given its reference, without queuing anything. It exits 4 when no order answers to the reference. The intake guide shows how.
+- New: After Start, the portal shows the order's receipt and follows it while it waits, when its search starts and if it is refused before any search runs. A refused order says why in one sentence, such as "Your company has reached its search limit.", and shows its order reference to give to an administrator. The receipt opens again from the order's row in Clearances.
+  
+  New: An order that is still being checked, or was refused before any search ran, has its own row in Clearances. It sits among the names by date and reads "Waiting to start" or "Order did not start".
+  
+  New: `order_status` now says which check refused an order before it started, as `reasonKind`: run-cap, details, policy, setup, duplicate or other.
+
+### Patch Changes
+
+- Fixed: An order a company sends through the connector under its own reference is now filed under that reference with a mark of the company added, and the reply gives the reference it is filed under. Two companies that choose the same reference no longer meet. A company that sends its reference again is told its own order is already filed, and nothing is spent. It is never told anything of another company's order.
+- Fixed: A search retired from the portal's list no longer appears in the run list an assistant reads through the connector. It can still be read by name, so a link already sent keeps working, and it comes back when it is restored.
+- Fixed: A person taken off an installation's guest list is told, in their assistant, that their access has been withdrawn and to ask the administrator to restore it, then try again. It no longer tells them to start a new session, which the connector no longer keeps.
+- New: On an installation with no web research service chosen, an assistant's list of searches and its free preview say the search cannot run, in the words the portal shows, before anything is ordered.
+- Fixed: The connector guide no longer says a hosted connector is read-only and cannot spend money. It says that an assistant on a hosted connector can place a clearance order and run a planned what-if, that a new clearance counts against the account's searches, and that both can incur charges. For a local connector, it says that only the assistant's own allowlist holds back the two tools that start work.
+
 ## 0.8.0-beta.2
 
 No changes in this release.
