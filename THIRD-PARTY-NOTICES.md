@@ -76,7 +76,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @isaacs/nonrecursive-glob-match@1.0.3
+## @isaacs/nonrecursive-glob-match@1.1.0
 
 - **Licence declared:** `BlueOak-1.0.0`
 - **Licence file:** `LICENSE.md`
@@ -3514,10 +3514,10 @@ licenses; we recommend you read them, as their terms may differ from the
 terms above.
 ```
 
-## minimatch@11.0.3
+## minimatch@11.0.8
 
 - **Licence declared:** `BlueOak-1.0.0`
-- **Repository:** git@github.com:isaacs/minimatch
+- **Repository:** ssh://git@github.com/isaacs/minimatch
 - **Licence file:** `LICENSE.md`
 
 ```
