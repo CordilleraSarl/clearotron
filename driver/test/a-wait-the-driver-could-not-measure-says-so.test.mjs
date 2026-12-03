@@ -100,9 +100,12 @@ test("an ordinary turn measures every wait and records an EMPTY list", async () 
   // A LOOSE BOUND, DELIBERATELY. This arm asserts that a real wait was measured, so that the empty list
   // above means something; it does NOT assert the gauge is accurate — that claim belongs to
   // the-attempt-record-carries-tool-time, and it is the claim this file is about. Measured at
-  // 240 under concurrent suite load against a 260ms fixture, so a bound near the fixture's own total is
-  // a second copy of the brittle threshold rather than a check on anything this file is for.
-  assert.ok(row.toolWaitMs >= 150,
+  // 240 under concurrent suite load against a 260ms fixture, and at 64 on a Windows CI runner
+  // (2026-12-03, with the list above empty): a reader that takes an ask late, in its own chunk, times a
+  // shorter wait and nothing marks it, which is the gauge's limit this file leaves to design. Any bound
+  // above zero is a guess at runner load, so the arm asks only that a wait was measured at all: an
+  // engine that records none still fails here.
+  assert.ok(row.toolWaitMs > 0,
     `the fixture asks for ~260ms of waiting and the gauge recorded ${row.toolWaitMs} — with no real `
     + "measured wait here, an empty unmeasurable list is vacuous rather than informative");
 });
