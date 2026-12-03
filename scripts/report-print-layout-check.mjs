@@ -153,12 +153,12 @@ export function verdict(measured, located, pageHeight) {
   return { rows, splits, stranded, missing, measuredBoxes: measured.boxes.length };
 }
 
-async function browser(env, profile) {
+async function browser(chromeEnv, profile) {
   const chrome = spawn("google-chrome", [
     "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
     "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
     `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank",
-  ], { stdio: ["ignore", "pipe", "pipe"], env });
+  ], { stdio: ["ignore", "pipe", "pipe"], env: chromeEnv });
   let stderr = "";
   const wsUrl = await new Promise((res, rej) => {
     const t = setTimeout(() => rej(new Error(`chrome reported no devtools endpoint in 60s: ${stderr.slice(-400) || "(nothing)"}`)), 60000);
@@ -279,7 +279,9 @@ export async function main() {
     return 2;
   } finally {
     await b?.close();
-    if (keep) { keepRoot(); console.log(`  kept: ${work} (and the fixture pool at ${pool})`); }
+    // Out of the exit sweep first, or --keep promises a directory that goes at exit anyway.
+    if (keep) keepRoot();
+    if (keep) console.log(`  kept: ${work} (and the fixture pool at ${pool})`);
     else { rmSync(pool, { recursive: true, force: true }); rmSync(work, { recursive: true, force: true }); }
   }
 }
