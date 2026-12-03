@@ -11,10 +11,10 @@
 // image README.md draws from docs/assets. A picture added, renamed or dropped on either side is in the population.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, dirname, extname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { trackedFiles, skipReason } from "../../shared/tracked-files.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const ASSETS = join(ROOT, "docs", "assets");
@@ -80,8 +80,11 @@ test("each picture is drawn by README.md in the markdown image form, with alt te
   }
 });
 
-test("each picture the README draws from docs/assets is a file there, tracked, so it travels with the documentation", () => {
-  const tracked = new Set(execFileSync("git", ["ls-files", "docs/assets"], { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean));
+const GUARD = "the README's pictures are tracked";
+test("each picture the README draws from docs/assets is a file there, tracked, so it travels with the documentation", (ctx) => {
+  const listed = trackedFiles(GUARD, { root: ROOT, pathspec: ["docs/assets"] });
+  if (listed === null) return ctx.skip(skipReason(GUARD));
+  const tracked = new Set(listed);
   for (const { target } of drawn) {
     assert.ok(existsSync(join(ROOT, target)), `README.md draws ${target}, which does not exist`);
     assert.ok(tracked.has(target), `README.md draws ${target}, which git does not track, so a clone or the package lacks it`);

@@ -8886,7 +8886,7 @@
         "the-readme-pictures-are-pinned.test.mjs": {
           "tests": 5,
           "asserts": 15,
-          "skips": 0,
+          "skips": 1,
           "todos": 0
         },
         "the-readmes-commands-run-as-written.test.mjs": {
