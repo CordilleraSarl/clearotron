@@ -65,7 +65,7 @@ const codexBin = () => { const r = resolveEngineProgram("openai-agent"); return 
 // THE CODEX FLOOR MOVES WITH THE JUDGMENT TIER. On ChatGPT-account sign-in (subscription billing) codex
 // 0.162.0, 0.162.1, 0.163.0, 0.164.0 and 0.165.0 refuse `gpt-6.2-sol` with a 400 — "not supported when
 // using Codex with a ChatGPT account" — and 0.166.0, 0.167.0 and 0.172.0 accept it; 0.166.0 also served
-// `gpt-6.1-terra` and `gpt-6-luna`. Measured 2026-12-03 with one-word turns on the test box. Below 0.166.0
+// `gpt-6.1-terra` and `gpt-6-luna`. Measured 2026-12-03 with one-word turns, in testing. Below 0.166.0
 // the judgment tier stops at its first stage, so the floor in engine/openai-agent-program.mjs is 0.166.0.
 // The floor before was 0.159.0, the oldest release that accepted `gpt-6.1-sol` (0.156.1 to 0.158.0 refused
 // it, measured 2026-10-09); `gpt-6.1-terra` needs 0.159.0 or later by the vendor's Codex model page.

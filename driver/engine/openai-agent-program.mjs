@@ -11,8 +11,8 @@ export const program = {
   product: "Codex",
   env: "CLEAROTRON_CODEX_PATH", fallback: "codex",
   // THE FLOOR IS THE OLDEST RELEASE THAT ACCEPTS THE JUDGMENT TIER'S MODEL on a ChatGPT sign-in, which
-  // is how a subscription bills. Measured 2026-12-03 with a one-word `codex exec` turn per version on the
-  // test box: `gpt-6.2-sol` is refused with a 400 on 0.162.0, 0.162.1, 0.163.0, 0.164.0 and 0.165.0
+  // is how a subscription bills. Measured 2026-12-03 with a one-word `codex exec` turn per version, in
+  // testing: `gpt-6.2-sol` is refused with a 400 on 0.162.0, 0.162.1, 0.163.0, 0.164.0 and 0.165.0
   // ("not supported when using Codex with a ChatGPT account") and accepted on 0.166.0, 0.167.0 and
   // 0.172.0; 0.166.0 also served the sweep and cheap tiers' models. Below the floor every clearance stops
   // at its first judgment-tier stage (the tiers are in engine/openai-agent.mjs). The floor before, 0.159.0,
