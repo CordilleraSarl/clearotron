@@ -10743,7 +10743,7 @@
         },
         "measure.test.ts": {
           "tests": 25,
-          "asserts": 95,
+          "asserts": 96,
           "skips": 0,
           "todos": 0
         },

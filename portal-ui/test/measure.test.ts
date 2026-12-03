@@ -87,7 +87,9 @@ test('the thread is not rendered inside a spanning cell any more', () => {
   // grid, so any alignment it showed was coincidental and drifted the moment a title changed length.
   // From the JSX, not the comment above it — that comment DESCRIBES the spanning cell this replaced,
   // so including it would make the assertion fail on its own explanation.
-  const thread = CLEARANCES.slice(CLEARANCES.indexOf('{open ? mark.reads.map'), CLEARANCES.indexOf('run.marks.length > 1'))
+  // The thread starts at its screen-reader group ("Search history for {name}"), which draws no box of its own.
+  const thread = CLEARANCES.slice(CLEARANCES.indexOf('aria-label={`Search history for'), CLEARANCES.indexOf('run.marks.length > 1'))
+  assert.ok(thread.length > 0, 'the thread was not found in Clearances.tsx, so nothing below measures it')
   assert.doesNotMatch(thread, /colSpan/, 'the reads no longer live in a spanning cell')
   assert.match(thread, /mark\.reads\.map/)
   assert.match(thread, /<ReadRow/)
