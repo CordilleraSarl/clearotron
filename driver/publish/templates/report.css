@@ -70,7 +70,7 @@
   details.sub-more .sub{margin:10px 0 0}
   .sub.sub-lead{margin-bottom:10px}
   .heroGrid{display:grid;grid-template-columns:1.32fr 1fr;gap:22px;margin-top:6px}
-  @media(max-width:780px){.heroGrid{grid-template-columns:1fr}h1.mark{font-size:42px}}
+  @media screen and (max-width:780px){.heroGrid{grid-template-columns:1fr}h1.mark{font-size:42px}}
 
   .panel{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
   .gauge{padding:22px 24px}
@@ -185,7 +185,7 @@
   .sec .note{margin-left:auto;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--slate);text-transform:uppercase;align-self:flex-end}
 
   .landwrap{display:grid;grid-template-columns:1.5fr 1fr;gap:18px;align-items:start}
-  @media(max-width:820px){.landwrap{grid-template-columns:1fr}}
+  @media screen and (max-width:820px){.landwrap{grid-template-columns:1fr}}
   .land{padding:14px 14px 6px}
   .land svg{width:100%;height:auto;display:block}
   .land svg a{cursor:pointer}
@@ -246,7 +246,7 @@
   .tier.med .lv{background:var(--med);color:var(--med-on)} .tier.low .lv{background:var(--low);color:var(--low-on)} .tier.off .lv{background:var(--taupe)}
   .oneline{font-size:14.5px;color:var(--ink);margin:9px 0 16px;line-height:1.5}
   .meters{display:grid;grid-template-columns:repeat(4,1fr);gap:15px}
-  @media(max-width:640px){.meters{grid-template-columns:repeat(2,1fr)}}
+  @media screen and (max-width:640px){.meters{grid-template-columns:repeat(2,1fr)}}
   .meter .ml{font-size:9.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--slate);margin-bottom:7px}
   .pips{display:flex;gap:4px}
   .pips i{width:100%;height:5px;border-radius:3px;background:#E9E0D1}
@@ -324,7 +324,7 @@
   .card.compact .oneline{margin:7px 0 0}
 
   .cov{display:grid;grid-template-columns:1fr 1fr;gap:11px}
-  @media(max-width:640px){.cov{grid-template-columns:1fr}}
+  @media screen and (max-width:640px){.cov{grid-template-columns:1fr}}
   .covcell{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:13px;padding:14px 16px}
   .covcell .ck{flex:none;width:23px;height:23px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff;margin-top:1px}
   .covcell.ok .ck{background:var(--clear)} .covcell.warn .ck{background:var(--med)}
@@ -372,9 +372,9 @@
   .tb-row{display:flex;gap:7px;margin-bottom:7px}.tb-row .util{flex:1;margin:0}
   .tb-sep{height:1px;background:var(--line);margin:2px 0 9px}
   .tb-hint{font-size:11px;color:var(--slate);line-height:1.4;margin:2px 2px 0}
-  @media(max-width:860px){.tb-matter{display:none}}
-  @media(max-width:640px){.tb-issued{display:none}}
-  @media(max-width:560px){.wm small{display:none}.tb-back-lbl{display:none}.tb-lbl{display:none}
+  @media screen and (max-width:860px){.tb-matter{display:none}}
+  @media screen and (max-width:640px){.tb-issued{display:none}}
+  @media screen and (max-width:560px){.wm small{display:none}.tb-back-lbl{display:none}.tb-lbl{display:none}
     /* THE SAME ROW, CLOSER TOGETHER — the ladder above already collapses this bar's LABELS at these
        widths, and it was still 35 to 51px wider than a phone screen, so the whole document scrolled
        sideways: the reader dragged the page left and right to read a paragraph. Nothing is hidden and
@@ -386,7 +386,7 @@
      a reader keeps rather than a number to tune. Ruled: the back arrow. The product's name and the risk
      label stay, because they say where the reader is and what the answer was; the arrow is a route back
      to a list, and a reader on a phone has the browser's own. (owner, 2026-09-17) */
-  @media(max-width:375px){.topbar .tb-back{display:none}}
+  @media screen and (max-width:375px){.topbar .tb-back{display:none}}
 
   /* hero: conclusion card (dial + verdict) + scope card jurisdiction chips */
   .heroGrid .gauge{display:flex;flex-direction:column;justify-content:flex-start}
@@ -486,13 +486,24 @@
   .rn-mark{font-weight:900;font-size:14px;letter-spacing:-.01em}
   .rn-who{font-size:12px;color:var(--slate)}
   .rn-facts{font-size:11px;font-weight:700;color:var(--slate);white-space:nowrap}
-  .rn-why{flex:1 1 100%;font-size:12.5px;line-height:1.45}
-  @media (min-width:760px){.rn-why{flex:1 1 46%;min-width:280px}}
+  /* Wide is the default and narrow is screen-only, like every width rule here: paper is laid out at the desktop width. */
+  .rn-why{flex:1 1 46%;min-width:280px;font-size:12.5px;line-height:1.45}
+  @media screen and (max-width:759px){.rn-why{flex:1 1 100%;min-width:auto}}
 
   @media print{
     .topbar,.no-print,.review,.int-note{display:none!important}
-    body{background:#fff}
-    .panel,.card,.land,.firstUp,.method{box-shadow:none}
+    /* PAPER SHOWS THE SCREEN'S DESKTOP LAYOUT, SCALED TO THE PAGE (owner, 2026-12-01: "as i see it in the UI"). An A4
+       page at the browser's default margins is about 718 CSS px wide, so the page took the narrow layout a phone gets:
+       panels stacked, the conflict chart above its key, goods lists in a narrow column. Every width rule in these
+       sheets is screen-only, so paper meets none of them, and the zoom lays the page out at about 1,120 px (718 / 0.64),
+       the width of the desktop column, whatever scale the reader leaves in the print dialog. The owner approved a
+       reference made at this scale. Colours and shadows print as the screen shows them, as in that reference; print
+       stays light in either theme (page-shell.mjs). */
+    html{zoom:.64;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    /* A box that fits on a page is not split across two: a panel, the chart beside its key, a card, or a part of a card.
+       A box taller than a page still breaks, because no page can hold it. scripts/report-print-layout-check.mjs prints
+       every demo report and reads where each of these landed. */
+    .panel,.landwrap,.card>*{break-inside:avoid}
     /* Only PURE TOGGLES hide their summary line in print — the drill toggles ("The read" / "Full detail
        & provenance"), the method note, and the hero caption's fold. Summaries that CARRY content — region
        rows (.rrow), secondary groups (.rgroup), the scope section title (details.scope) — print as static
@@ -605,9 +616,9 @@
   .fourans .fa-ords a{font-size:12px;margin-left:2px}
   .fourans ul.fa-obstacles{margin:6px 0 0;padding-left:18px}
   .fourans ul.fa-obstacles li{margin:0 0 4px;font-size:13px}
-  @media (max-width:640px){.fourans .fa-row{flex-direction:column;gap:2px}.fourans .fa-k{flex:auto}}
-  @media (max-width:640px){.rr-row{grid-template-columns:1fr;gap:0}}
-  @media (max-width:640px){.pic-line{display:grid;grid-template-columns:fit-content(100%);width:auto}.pic-set{padding:8px 6px}.pic-set .rr-band{gap:8px}.pic-set .rr-lg{min-width:72px;max-width:116px}.pic-set .rr-lg.rr-web{width:auto}}
+  @media screen and (max-width:640px){.fourans .fa-row{flex-direction:column;gap:2px}.fourans .fa-k{flex:auto}}
+  @media screen and (max-width:640px){.rr-row{grid-template-columns:1fr;gap:0}}
+  @media screen and (max-width:640px){.pic-line{display:grid;grid-template-columns:fit-content(100%);width:auto}.pic-set{padding:8px 6px}.pic-set .rr-band{gap:8px}.pic-set .rr-lg{min-width:72px;max-width:116px}.pic-set .rr-lg.rr-web{width:auto}}
 
   /* ── the coverage ledger stops being the page's smallest print ─────────────────────────────
      `details.scope` had NO screen rule at all: its summary rendered at the browser default, in the
@@ -647,7 +658,7 @@
   .record .row{display:grid;grid-template-columns:150px 1fr;gap:12px;padding:4px 0;border-top:1px solid var(--line);font-size:13px;line-height:1.5}
   .record .k{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--slate);padding-top:3px}
   .record .v{overflow-wrap:anywhere;word-break:break-word}
-  @media(max-width:700px){.record .row{grid-template-columns:1fr;gap:2px}}
+  @media screen and (max-width:700px){.record .row{grid-template-columns:1fr;gap:2px}}
   .panel.about .row:first-of-type{border-top:0}
   .panel.about .k{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--slate);padding-top:3px}
   .panel.about .v{color:var(--ink)}
@@ -740,4 +751,4 @@
      the same weight, so the later one wins and a phone rule written earlier in this file did nothing at
      all — measured, not assumed. The margin separates the wordmark from the tagline, and the tagline is
      already hidden at this width. */
-  @media(max-width:560px){.topbar .tb-lockup{margin-right:0}}
+  @media screen and (max-width:560px){.topbar .tb-lockup{margin-right:0}}

@@ -139,6 +139,16 @@
      via exportPDF(), so print is the whole export path and this rule is the whole strip. Without it
      a knockout PDF forwarded to a client carries the reviewing lawyer's notes. */
   @media print{.internal{display:none !important}}
+  /* A GOODS LIST PRINTS AS THE SCREEN SHOWS IT, as on a clearance (owner, 2026-12-01: "only expand the cards, not … Show
+     all 260 terms"; a Knockout is a level of clearance, so it behaves the same). Every other fold prints open. Folded, a
+     list prints its short preview and "… Show all N terms" on one line; opened by the reader, the whole list. */
+  @media print{
+    details.rr-all:not([open])>*:not(summary){display:none!important}
+    span.rr-txt:has(+ .rr-all:not([open])){display:inline}
+    details.rr-all{border-top:0}
+    details.rr-all:not([open])>summary{display:inline!important}
+    details.rr-all:not([open])>summary::before{content:""!important}
+  }
   .ko-reg{margin:11px 0 0;padding:8px 0 0;border-top:1px solid var(--line);
     font-family:var(--mono);font-size:12px;color:var(--slate);line-height:1.5}
   .ko-filings{padding:14px 0 2px;border-bottom:1px solid var(--line)}
@@ -179,7 +189,7 @@
      leaves the minimum where it was, which is why the blocks beside this one that already set
      word-break were never the cause. Phone widths only: nothing at or above 700px changes.
      NO BACKTICK IN THIS COMMENT -- it sits inside the stylesheet's own template literal. */
-  @media(max-width:700px){.ko-row{grid-template-columns:1fr;gap:10px}
+  @media screen and (max-width:700px){.ko-row{grid-template-columns:1fr;gap:10px}
     .ko-bul{overflow-wrap:anywhere}}
 
   /* The band ladder, the territories fold and the run's own caveats (the 2026-09-16 report redesign). Ported from

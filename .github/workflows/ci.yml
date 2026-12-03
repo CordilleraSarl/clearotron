@@ -507,6 +507,12 @@ jobs:
       # disclosure fails until somebody rules it. It needs the browser this job already has.
       - run: node scripts/report-print-check.mjs
 
+      # WHERE THE EXPORTED PDF PUTS THINGS. Each demo report is printed to A4 as its Export button prints it, and the
+      # PDF's own page anchors say which page each panel started and ended on: a panel, a card or a part of a card that
+      # fits on a page must not be split, the conflict chart must sit beside its key, and no heading may end a page.
+      # It prints each report again with the page-break rules switched off and must see a split there, or it refuses.
+      - run: node scripts/report-print-layout-check.mjs
+
       # OPENING A REPORT CONTACTS NO ONE. Every demo report, from disk and served under the portal's report
       # policy, and every pool index, with each request the page makes recorded: one to another machine
       # fails, and so does an embedded face that did not load. It proves it can see both first, on a report
