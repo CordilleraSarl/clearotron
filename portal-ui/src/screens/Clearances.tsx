@@ -767,7 +767,7 @@ export function Clearances({ ctx }: { readonly ctx: ShellContext }) {
                 </td>
               </tr>
             ) : null}
-            {/* COMPANIES COMBINED, THE LIST IS ONE NAMED SECTION, "All matching names" (board Clearances, screen reader
+            {/* COMPANIES COMBINED, THE LIST IS ONE NAMED GROUP, "All matching names" (board Clearances, screen reader
                 only). It draws no box (.clr-sr-group), so the rows keep their place in the table's columns. */}
             <CombinedList combined={showOwnerColumn && visible.length > 0}>
             {visible.map((e, i) => {
@@ -1122,9 +1122,14 @@ function RowActions({ open, ask, menu }: {
   )
 }
 
-/** The list's rows, inside one section named "All matching names" when companies are combined (board Clearances). */
+/**
+ * The list's rows, inside one group named "All matching names" when companies are combined (board Clearances).
+ * A GROUP, NOT A SECTION. A <section> wrapping the rows took them out of the table for a screen reader: Chrome exposed
+ * a region of generic children, and the combined list read as 1 row and 0 cells where main had 11 and 60 (measured on
+ * the test box, 2026-12-03). The group keeps them as rows, as the family's and the thread's groups do.
+ */
 function CombinedList({ combined, children }: { readonly combined: boolean; readonly children: ReactNode }) {
-  return combined ? <section aria-label="All matching names" className="clr-sr-group">{children}</section> : <>{children}</>
+  return combined ? <div role="group" aria-label="All matching names" className="clr-sr-group">{children}</div> : <>{children}</>
 }
 
 function FamilyRows({

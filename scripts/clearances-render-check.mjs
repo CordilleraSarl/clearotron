@@ -756,9 +756,24 @@ const axCount = async (role, name) => {
   const r = (await cmd('Accessibility.queryAXTree', { nodeId: doc, accessibleName: name, role })).result
   return r?.nodes ? r.nodes.filter((n) => !n.ignored).length : -1
 }
-const SR_NAMES = [['group', `Names in ${FAMILY_NAME}`], ['group', 'Search history for AQUAPLUS'], ['region', 'All matching names'], ['button', 'Open report for AQUAMAX']]
+const SR_NAMES = [['group', `Names in ${FAMILY_NAME}`], ['group', 'Search history for AQUAPLUS'], ['group', 'All matching names'], ['button', 'Open report for AQUAMAX']]
 const srNames = {}
 for (const [role, name] of SR_NAMES) srNames[name] = await axCount(role, name)
+// AND THE ROWS STAY ROWS. A wrapper that names a group can also take its rows out of the table for a screen reader: a
+// <section> did, and the combined list read as 1 row and 0 cells (measured on the test box, 2026-12-03). So the rows
+// and cells the browser exposes inside the names table are counted against the rows the table draws.
+const axInTable = async (role) => {
+  const doc = (await cmd('DOM.getDocument', { depth: 0 })).result?.root?.nodeId
+  const table = (await cmd('DOM.querySelector', { nodeId: doc, selector: 'table.data.fixed' })).result?.nodeId
+  if (!table) return -1
+  const r = (await cmd('Accessibility.queryAXTree', { nodeId: table, role })).result
+  return r?.nodes ? r.nodes.filter((n) => !n.ignored).length : -1
+}
+const srTable = {
+  rows: await axInTable('row'),
+  cells: await axInTable('cell'),
+  drawn: await value(`[...document.querySelectorAll('table.data.fixed tr')].filter((tr) => tr.getClientRects().length > 0).length`),
+}
 const srInside = await value(`(() => {
   const g = (label) => [...document.querySelectorAll('[aria-label]')].find((e) => e.getAttribute('aria-label') === label)
   const fam = g(${JSON.stringify(`Names in ${FAMILY_NAME}`)}), hist = g('Search history for AQUAPLUS'), all = g('All matching names')
@@ -1213,6 +1228,9 @@ ok(JSON.stringify(srInside?.family) === JSON.stringify(['AQUAPLUS', 'AQUAMAX']),
 ok(srInside?.history === 3, `"Search history for AQUAPLUS" holds ${srInside?.history} search row(s), not its 3`)
 ok(srInside?.all > 0 && srInside.all === srInside.rows, `"All matching names" holds ${srInside?.all} of the ${srInside?.rows} name rows`)
 ok(JSON.stringify(srInside?.boxes) === JSON.stringify(['contents', 'contents', 'contents']), `a screen-reader group draws a box: ${JSON.stringify(srInside?.boxes)}`)
+console.log(`screen-reader groups: the table exposes ${srTable.rows} row(s) and ${srTable.cells} cell(s) for the ${srTable.drawn} rows it draws`)
+ok(srTable.drawn > 1 && srTable.rows === srTable.drawn && srTable.cells > 0,
+  `inside the screen-reader groups the table exposes ${srTable.rows} row(s) and ${srTable.cells} cell(s) for the ${srTable.drawn} rows it draws`)
 ok(srOpened === '/portal/result/aq-max-1', `Enter on the name AQUAMAX, which has one report, went to ${srOpened}`)
 
 // — the date fits, and the table does not overflow.
