@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { compareRecords, executedLines, owner, SCENARIO_GAPS } from "./snapshot/behaviour-snapshot.mjs";
+import { compareRecords, executedLines, owner, SCENARIO_GAPS, stageInputText } from "./snapshot/behaviour-snapshot.mjs";
 
 const RECORD = {
   id: "knockout.claude", terminal: { ok: true },
@@ -58,4 +58,18 @@ test("every area label is neutral, and an unlisted file says so", () => {
   assert.equal(owner("driver/some-new-module.mjs"), "unassigned");
   assert.ok(Array.isArray(SCENARIO_GAPS) && SCENARIO_GAPS.every((g) => typeof g === "string" && g.length > 0),
     "a scenario not driven is named on the list a comparison prints");
+});
+
+test("a stage's input record compares by the inputs it declares, whatever folder ordered their paths", () => {
+  // Recorded from two folders of one commit, a Knockout stamp listed a manual inside the checkout before the run's own
+  // files in one and after them in the other, because the engine sorts by absolute path (measured 2026-12-03).
+  const stamp = (inputs) => JSON.stringify({ label: "knockout-assess#0", ts: "<TS>", inputs }, null, 2);
+  const manual = { name: "triage.md", path: "<REPO>/driver/skills/triage.md", sha: "a685d0ac24e9" };
+  const plan = { name: "knockout-plan.json", path: "<ROOT>/run/knockout-plan.json", sha: "d1d9eebafd06", proj: "517858e2a928" };
+  assert.equal(stageInputText(stamp([manual, plan])), stageInputText(stamp([plan, manual])), "the folder's sort order is a difference");
+  assert.equal(stageInputText(stamp([manual, plan])), stageInputText(stamp([{ ...manual, sha: "000000000000" }, plan])), "a raw-byte hash is a difference");
+  // A STAMP THAT DECLARES A DIFFERENT INPUT STILL DIFFERS: one input more, or one renamed.
+  assert.notEqual(stageInputText(stamp([manual, plan])), stageInputText(stamp([plan])), "a dropped input is not a difference");
+  assert.notEqual(stageInputText(stamp([manual, plan])), stageInputText(stamp([manual, { ...plan, path: "<ROOT>/run/other-plan.json" }])), "a renamed input is not a difference");
+  assert.equal(stageInputText("not json"), "not json");
 });

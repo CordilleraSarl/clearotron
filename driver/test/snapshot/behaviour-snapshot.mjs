@@ -140,6 +140,8 @@ function normaliser(root, result) {
       .replace(/"ms":\s*\d+/g, '"ms":"<MS>"')
       // And a register answer's own duration, which the report document carries.
       .replace(/"took_ms":\s*\d+/g, '"took_ms":"<MS>"')
+      // And the web-picture step's own timings, which the wall clock decides: they moved between two runs of one commit.
+      .replace(/"(stepMsAtPublication|freezeMs|shrinkMs)":\s*\d+/g, '"$1":"<MS>"')
       .replace(/mock-sess-[a-z0-9]+/g, "<SESSION>")
       .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g, "<UUID>");
   };
@@ -200,11 +202,24 @@ function fileHash(f, norm) {
   // compared in its record, so the list's order carries nothing the comparison needs.
   if (/\.(png|jpg|pdf|zip|gz)$/.test(f)) return "binary";
   let text = norm(buf.toString("utf8")).replace(/\b(?:claude|gpt)-[a-z0-9.-]+/g, "<MODEL>");
-  // A stage's input record holds a hash of each input file's raw bytes, which name the run's folder and codename, so
-  // it moved on every run. Each of those files is an output here, hashed after normalising, so the record's own hashes
-  // add nothing and are masked.
-  if (/[\\/]_driver[\\/]stage-inputs[\\/]/.test(f)) text = text.replace(/"(sha|proj)":\s*"[0-9a-f]+"/g, '"$1":"<SHA>"');
+  if (/[\\/]_driver[\\/]stage-inputs[\\/]/.test(f)) text = stageInputText(text);
   return sha(text);
+}
+/**
+ * PURE. A stage's input record, normalised, as text to hash. It holds a hash of each input file's raw bytes, which name
+ * the run's folder and codename, so it moved on every run; each of those files is an output here, hashed after
+ * normalising, so the record's own hashes add nothing and are masked. And it lists its inputs in the order of their
+ * ABSOLUTE paths, so an input inside the checkout (a manual the stage reads) sorted before the run's files from one
+ * folder and after them from another: the same commit recorded from two folders differed on every Knockout stamp. The
+ * inputs are put in the order of their normalised paths. Which inputs a stamp declares still decides its hash.
+ */
+export function stageInputText(text) {
+  const masked = String(text).replace(/"(sha|proj)":\s*"[0-9a-f]+"/g, '"$1":"<SHA>"');
+  let record;
+  try { record = JSON.parse(masked); } catch { return masked; }   // not a record this can read: hashed as it is
+  if (!record || !Array.isArray(record.inputs)) return masked;
+  const byPath = (a, b) => (String(a?.path) < String(b?.path) ? -1 : String(a?.path) > String(b?.path) ? 1 : 0);
+  return JSON.stringify({ ...record, inputs: [...record.inputs].sort(byPath) }, null, 2);
 }
 const VOLATILE = /(^|[\\/])(streams|[^\\/]*\.jsonl|economics\.json|[^\\/]*\.attempt\d+[^\\/]*\.stdout)($|[\\/])/;
 const stableOutput = (f) => !VOLATILE.test(f);
