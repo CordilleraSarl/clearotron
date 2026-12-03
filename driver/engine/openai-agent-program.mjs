@@ -11,14 +11,15 @@ export const program = {
   product: "Codex",
   env: "CLEAROTRON_CODEX_PATH", fallback: "codex",
   // THE FLOOR IS THE OLDEST RELEASE THAT ACCEPTS THE JUDGMENT TIER'S MODEL on a ChatGPT sign-in, which
-  // is how a subscription bills. Measured 2026-10-09 with a one-word `codex exec` turn per version on the
-  // test box: `gpt-6.1-sol` is refused with a 400 on 0.156.1, 0.157.0 and 0.158.0 ("not supported when
-  // using Codex with a ChatGPT account") and accepted on 0.159.0, 0.160.0, 0.161.0 and 0.162.0;
-  // `gpt-6-luna` is accepted from 0.156.1. Below the floor every clearance stops at its first
-  // judgment-tier stage (the tiers are in engine/openai-agent.mjs). The old floor, 0.154.0, was the
+  // is how a subscription bills. Measured 2026-12-03 with a one-word `codex exec` turn per version on the
+  // test box: `gpt-6.2-sol` is refused with a 400 on 0.162.0, 0.162.1, 0.163.0, 0.164.0 and 0.165.0
+  // ("not supported when using Codex with a ChatGPT account") and accepted on 0.166.0, 0.167.0 and
+  // 0.172.0; 0.166.0 also served the sweep and cheap tiers' models. Below the floor every clearance stops
+  // at its first judgment-tier stage (the tiers are in engine/openai-agent.mjs). The floor before, 0.159.0,
+  // was the oldest release that accepted `gpt-6.1-sol` (measured 2026-10-09); before that, 0.154.0 was the
   // permissions feature's (engine/mcp/codex-config.mjs).
-  package: "@openai/codex", floor: "0.159.0",
-  installMB: 436,   // measured the same way as Claude's (anthropic-agent-program.mjs): setup's command fetched 0.166.0, 2026-11-05; 0.159.0 alone is 424
+  package: "@openai/codex", floor: "0.166.0",
+  installMB: 436,   // measured the same way as Claude's (anthropic-agent-program.mjs): setup's command fetched 0.166.0, 2026-11-05; the floor alone is the same 436 (2026-12-03)
   licence: "third-party software under the Apache-2.0 licence",   // the package's own "license" field
   label: "OpenAI — each stage runs as a headless `codex exec` turn",
   module: "engine/openai-agent.mjs", adapter: "openaiAgentEngine",

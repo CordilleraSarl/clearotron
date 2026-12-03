@@ -40,14 +40,14 @@ import { resolveEngineProgram } from "../driver.config.mjs";   // — the one pl
 const codexBin = () => { const r = resolveEngineProgram("openai-agent"); return r.resolved ?? r.bin; };
 
 // tier/alias → codex `-m` model id. opus/sonnet/haiku are the driver's abstract tiers (CONTRACT §3). The
-// GPT ids are ENV-OVERRIDABLE and default to the vendor's current models — `gpt-6.1-sol` for the judgment
+// GPT ids are ENV-OVERRIDABLE and default to the vendor's current models — `gpt-6.2-sol` for the judgment
 // tier, `gpt-6.1-terra` for the sweep tier and `gpt-6-luna` for the cheap tier (the GPT-6 ladder, below) —
 // so an out-of-the-box run uses REAL, current ids rather than invented guesses, and a stage's declared tier
 // means the same thing on both engines. Until 2026-10-09 they were `gpt-5.6-sol`, `gpt-5.6-terra` and
 // `gpt-5.6-luna`; `sol` was what codex itself reported as its own default (live-probed 2026-07-27:
 // `model: gpt-5.6-sol, provider: openai`), which is why the judgment tier kept it.
 //
-// ── THE GPT-6 LADDER (2026-10-09; the sweep tier moved 2026-10-28) ──────────────────────────────────────
+// ── THE GPT-6 LADDER (2026-10-09; the sweep tier moved 2026-10-28, the judgment tier 2026-12-03) ───────
 //
 // The owner asked for the latest models on both engines, cheaper and faster. The vendor's price list,
 // read 2026-10-09 (standard tier, per million tokens in / out): `gpt-6.1-sol` $2 / $10, `gpt-6-luna`
@@ -56,13 +56,19 @@ const codexBin = () => { const r = resolveEngineProgram("openai-agent"); return 
 // ($1 / $5, released 2026-10-26) is that middle model, and the owner asked again for the latest models,
 // so the sweep tier takes it. Astra is the premium model, neither cheaper nor faster, and is not a rung.
 //
-// THE CODEX FLOOR MOVED WITH IT. On ChatGPT-account sign-in (subscription billing) codex 0.156.1, 0.157.0
-// and 0.158.0 refuse `gpt-6.1-sol` with a 400 — "not supported when using Codex with a ChatGPT account" —
-// and 0.159.0 to 0.162.0 accept it; `gpt-6-luna` is accepted from 0.156.1. Measured 2026-10-09 with
-// one-word turns on the test box. Below 0.159.0 the judgment tier stops at its first stage, so the floor
-// in engine/openai-agent-program.mjs is 0.159.0. `gpt-6.1-terra` needs 0.159.0 or later by the
-// vendor's Codex model page, and 0.162.0 served it on a ChatGPT sign-in (measured 2026-10-28), so the
-// floor did not move for it.
+// THE JUDGMENT TIER MOVED TO GPT-6.2 SOL on 2026-12-03, on the owner's ruling to use the 6.2 family. The
+// vendor's models page and its GPT-6.2 announcement (2026-11-17), read 2026-12-03, name two 6.2 models,
+// `gpt-6.2-sol` and `gpt-6.2-astra`, and no 6.2 Terra or Luna, so the sweep and cheap tiers keep the newest
+// models in theirs. They name no rolling alias for Codex, so the id is pinned here. The price list, read the
+// same day: `gpt-6.2-sol` $2 / $10, as `gpt-6.1-sol` was.
+//
+// THE CODEX FLOOR MOVES WITH THE JUDGMENT TIER. On ChatGPT-account sign-in (subscription billing) codex
+// 0.162.0, 0.162.1, 0.163.0, 0.164.0 and 0.165.0 refuse `gpt-6.2-sol` with a 400 — "not supported when
+// using Codex with a ChatGPT account" — and 0.166.0, 0.167.0 and 0.172.0 accept it; 0.166.0 also served
+// `gpt-6.1-terra` and `gpt-6-luna`. Measured 2026-12-03 with one-word turns on the test box. Below 0.166.0
+// the judgment tier stops at its first stage, so the floor in engine/openai-agent-program.mjs is 0.166.0.
+// The floor before was 0.159.0, the oldest release that accepted `gpt-6.1-sol` (0.156.1 to 0.158.0 refused
+// it, measured 2026-10-09); `gpt-6.1-terra` needs 0.159.0 or later by the vendor's Codex model page.
 //
 // The August measurement below still names the symptom to watch for when a tier moves to a cheaper model.
 //
@@ -112,7 +118,7 @@ const codexBin = () => { const r = resolveEngineProgram("openai-agent"); return 
 // runs SOMETHING is worse than one that refuses: the arm still produces a number and the number is a
 // story. They fall through to the throw below, which is where they always should have been. Concrete
 // gpt-*/o* ids still pass through.
-const JUDGMENT = process.env.CLEAROTRON_OPENAI_MODEL_JUDGMENT || "gpt-6.1-sol";   // opus   — was gpt-5.6-sol
+const JUDGMENT = process.env.CLEAROTRON_OPENAI_MODEL_JUDGMENT || "gpt-6.2-sol";   // opus   — was gpt-6.1-sol, and gpt-5.6-sol before 2026-10-09
 const SWEEP    = process.env.CLEAROTRON_OPENAI_MODEL_SWEEP    || "gpt-6.1-terra"; // sonnet — was gpt-6.1-sol, and gpt-5.6-terra before 2026-10-09
 const CHEAP    = process.env.CLEAROTRON_OPENAI_MODEL_CHEAP    || "gpt-6-luna";    // haiku  — was gpt-5.6-luna
 const OPENAI_MODEL = { opus: JUDGMENT, sonnet: SWEEP, haiku: CHEAP };
