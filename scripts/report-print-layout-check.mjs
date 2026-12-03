@@ -20,6 +20,7 @@
 // 2. A PANEL THAT FITS ON A PAGE IS NOT SPLIT. Every panel, the chart-and-key row, every card and every part of a card
 //    whose height is less than a page's starts and ends on the same page.
 // 3. NO SECTION HEADING SITS ALONE AT A PAGE FOOT. Each heading row is on the same page as what follows it.
+// 4. NO PAGE HOLDS ONLY THE FOOTER. The footer ends on the page where the report above it ends.
 //
 // ── HOW IT ASKS ─────────────────────────────────────────────────────────────────────────────────────
 //
@@ -31,7 +32,8 @@
 // extraction: the destinations are plain objects in the file.
 //
 // IT PROVES IT CAN SEE. Every report is printed a second time with the print sheet's page-break rules switched off, and
-// across the reports that print must show at least one split. A detector that never fires is not a pass.
+// across the reports that print must show at least one split. A detector that never fires is not a pass. That second
+// print also starts the footer on a page of its own, and question 4 must see it on every report.
 //
 // Needs `google-chrome`, which CI's checks job has. MUST NOT run under a virtual-memory ulimit: Chrome dies under one.
 import { spawn } from "node:child_process";
@@ -88,12 +90,19 @@ export const PROBE = `(function (boxesSel) {
     if (!next) return;
     heads.push({ what: h.textContent.replace(/\\s+/g, ' ').trim().slice(0, 40), head: mark(h), next: mark(next) });
   });
+  // The footer, and the last element shown before it in the page's order: the end of the report above it.
+  var foot = null, f = document.querySelector('.wrap > footer');
+  if (f && shown(f)) {
+    var before = null, all = document.querySelectorAll('.wrap *');
+    for (var i = 0; i < all.length && all[i] !== f; i++) if (shown(all[i])) before = all[i];
+    if (before) foot = { before: mark(before), end: mark(lastShown(f) || f) };
+  }
   var list = document.createElement('div');
   list.id = 'pl-probe-links';
   list.style.cssText = 'display:block;break-before:page;font-size:8px';
   links.forEach(function (id) { var a = document.createElement('a'); a.href = '#' + id; a.textContent = id + ' '; list.appendChild(a); });
   document.body.appendChild(list);
-  return JSON.stringify({ boxes: boxes, rows: rows, heads: heads, links: links.length });
+  return JSON.stringify({ boxes: boxes, rows: rows, heads: heads, foot: foot, links: links.length });
 })`;
 
 /**
@@ -133,7 +142,10 @@ export function pageHeightPx(pdf) {
   return box ? (Number(box[2]) / 72 - 2 * MARGIN_IN) * 96 : null;
 }
 
-/** PURE. What the measurements and the PDF say together: the rows not side by side, the splits, the stranded headings. */
+/**
+ * PURE. What the measurements and the PDF say together: the rows not side by side, the splits, the stranded headings,
+ * and a footer that ends on a later page than the report above it, which leaves a page holding only the footer.
+ */
 export function verdict(measured, located, pageHeight) {
   const at = (id) => located.pages.get(id);
   const missing = [];
@@ -150,7 +162,14 @@ export function verdict(measured, located, pageHeight) {
     if (s !== n) stranded.push(`heading "${h.what}" ends page ${s}; what follows it starts page ${n}`);
   }
   const rows = measured.rows.filter((r) => !r.beside).map((r) => `the conflict chart and its key are not side by side (${r.why})`);
-  return { rows, splits, stranded, missing, measuredBoxes: measured.boxes.length };
+  let footerAlone = null;
+  if (!measured.foot) missing.push("the footer");
+  else {
+    const b = at(measured.foot.before), e = at(measured.foot.end);
+    if (b === undefined || e === undefined) missing.push("the footer");
+    else if (e > b) footerAlone = `page ${e} holds only the footer; the report above it ends on page ${b}`;
+  }
+  return { rows, splits, stranded, footerAlone, missing, measuredBoxes: measured.boxes.length };
 }
 
 async function browser(chromeEnv, profile) {
@@ -205,7 +224,8 @@ async function printReport(b, file, { breaksOff = false } = {}) {
     if (!(await ev("!!document.querySelector('.wrap header.hero')"))) throw new Error(`${file} opened as something other than a report`);
     await ev("document.fonts.ready.then(function(){return 1})");
     if (breaksOff) {
-      await ev(`(function(){var s=document.createElement('style');s.textContent='@media print{*{break-inside:auto!important;break-after:auto!important;break-before:auto!important}}';document.head.appendChild(s);return 1})()`);
+      // The footer starts a page of its own here, so question 4 has a page that holds only the footer to find.
+      await ev(`(function(){var s=document.createElement('style');s.textContent='@media print{*{break-inside:auto!important;break-after:auto!important;break-before:auto!important}.wrap>footer{break-before:page!important}}';document.head.appendChild(s);return 1})()`);
     }
     // THE EXPORT BUTTON'S OWN PATH. exportPDF() hides unticked cards and calls print; print is held so its preparation
     // can be measured, and the page's beforeprint handlers open what print opens. The real print below fires them again.
@@ -238,7 +258,7 @@ export async function main() {
     const reports = readdirSync(pool).map((run) => [run, join(pool, run, "report.html")]).filter(([, f]) => existsSync(f));
     if (!reports.length) { console.error("report-print-layout-check: the fixture pool published no report — nothing was measured."); return 2; }
     b = await browser(env, profile);
-    let rowsSeen = 0, boxesSeen = 0, controlSplits = 0;
+    let rowsSeen = 0, boxesSeen = 0, controlSplits = 0, controlFooters = 0;
     for (const [run, file] of reports) {
       const name = run.replace(/^tmpdemo\d+/, "").replace(/-venqori-.*$/, "");
       const real = await printReport(b, file);
@@ -252,13 +272,16 @@ export async function main() {
       for (const r of v.rows) fail(`${name}: ${r}`);
       for (const s of v.splits) fail(`${name}: ${s}`);
       for (const s of v.stranded) fail(`${name}: ${s}`);
+      if (v.footerAlone) fail(`${name}: ${v.footerAlone}`);
       rowsSeen += real.measured.rows.length;
       boxesSeen += v.measuredBoxes;
       console.log(`${name}: ${v.measuredBoxes} box(es) and ${real.measured.heads.length} heading(s) located; `
         + `${real.measured.rows.length} chart-and-key row(s)`);
       const control = await printReport(b, file, { breaksOff: true });
       const cl = destinationPages(control.pdf);
-      if (cl) controlSplits += verdict(control.measured, cl, pageHeightPx(control.pdf) ?? height).splits.length;
+      const cv = cl ? verdict(control.measured, cl, pageHeightPx(control.pdf) ?? height) : null;
+      if (cv) controlSplits += cv.splits.length;
+      if (cv?.footerAlone) controlFooters += 1;
     }
     // THE FLOORS. A pool with no conflict landscape asks nothing of question 1, and a detector that sees no split with
     // the page-break rules switched off would also see none with them on.
@@ -269,10 +292,15 @@ export async function main() {
         + "The detector cannot see what it exists to catch, so its silence above proves nothing.");
       return 2;
     }
+    if (controlFooters < reports.length) {
+      console.error(`report-print-layout-check: the footer was started on a page of its own in every report's second print, and `
+        + `only ${controlFooters} of ${reports.length} showed a page holding only the footer. Question 4 cannot see what it exists to catch.`);
+      return 2;
+    }
     if (failures) { console.error(`\nreport-print-layout-check: ${failures} problem(s) in the exported PDFs.`); return 1; }
     console.log(`report-print-layout-check: ${boxesSeen} panel(s) and card part(s) across ${reports.length} report(s) each print on one page `
-      + `where a page can hold them, ${rowsSeen} chart(s) sit beside their key, and no heading ends a page. `
-      + `Control: ${controlSplits} split(s) seen with the page-break rules off.`);
+      + `where a page can hold them, ${rowsSeen} chart(s) sit beside their key, no heading ends a page, and no page holds only the footer. `
+      + `Control: ${controlSplits} split(s) seen with the page-break rules off, and a footer alone seen in ${controlFooters} of ${reports.length} report(s).`);
     return 0;
   } catch (e) {
     console.error(`report-print-layout-check: could not measure — ${e.message}`);

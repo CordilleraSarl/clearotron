@@ -504,6 +504,12 @@
        A box taller than a page still breaks, because no page can hold it. scripts/report-print-layout-check.mjs prints
        every demo report and reads where each of these landed. */
     .panel,.landwrap,.card>*{break-inside:avoid}
+    /* NO PAGE HOLDS ONLY THE FOOTER. The column's bottom padding is scroll room on screen. On paper the browser will not
+       end a page between the last box and its container's closing padding, so the padding pulled the footer onto a page
+       of its own (the global search demo, 2026-12-03). The same check reads it. break-before:avoid on the footer was
+       tried and is ignored by Chrome here, so a report that ends within the footer's height of a page foot still
+       prints it alone. */
+    .wrap{padding-bottom:0}
     /* Only PURE TOGGLES hide their summary line in print — the drill toggles ("The read" / "Full detail
        & provenance"), the method note, and the hero caption's fold. Summaries that CARRY content — region
        rows (.rrow), secondary groups (.rgroup), the scope section title (details.scope) — print as static
