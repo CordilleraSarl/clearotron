@@ -37,7 +37,7 @@ import { recordBlindFrame } from "../blind-frame-record.mjs";
 import { recordKnockoutAssess } from "../knockout-assess-record.mjs";
 import { recordKnockoutFrame, requestText } from "../knockout-frame-record.mjs";
 import { recordKnockoutReview } from "../knockout-review-record.mjs";
-import { recordKnockoutRegisterRead } from "../knockout-register-record.mjs";
+import { knockoutRegisterChunksFile, recordKnockoutRegisterRead } from "../knockout-register-record.mjs";
 import { recordKnockoutCorrection } from "../knockout-correction-record.mjs";
 import { addedClassQuestions, knockoutAxis, knockoutBandBlocks, knockoutBandPath, knockoutProposals, questionsOwed } from "../knockout-register-read.mjs";
 import { fixtureRecordsDir } from "../register-fixture-marker.mjs";
@@ -2799,8 +2799,17 @@ export function applyStageWrites(msg, argv) {
     const scope = JSON.parse(readFileSync(driverDir(runDir, "instructed-scope.json"), "utf8"));
     const counts = JSON.parse(readFileSync(driverDir(runDir, "register-counts.json"), "utf8"));
     const fixtures = fixtureRecordsDir(runDir);
+    // ONE READER PER FAMILY, AS THE DRIVER BINDS IT: a reader answers for its own family's names and saves under its own
+    // ordinal. Answering every name and saving unbound left each reader without its file, and when two readers passed the
+    // check below before either wrote, both saved, so a scenario recorded one save or two from one commit.
+    const bound = recordAxisFromWiring(argv);
+    let family = null;
+    if (bound != null && bound !== "") {
+      try { family = JSON.parse(readFileSync(knockoutRegisterChunksFile(runDir), "utf8"))?.chunks?.[Number(bound)] ?? null; } catch { family = null; }
+      if (!Array.isArray(family)) return `mock knockout-register-read: reader ${bound} has no family in the driver's assignment`;
+    }
     const marks = [];
-    for (const name of scope.marks ?? []) {
+    for (const name of family ?? scope.marks ?? []) {
       const countsEntry = (counts.marks ?? []).find((m) => m.name === name) ?? null;
       if (knockoutBandBlocks(runDir, name).size) return `mock knockout-register-read: a list of ${name} was read before this step asked for it`;
       // THE NAME'S OWN QUESTION, AS THE STEP ASKS IT. Minted by the real mint; answered from the run's fixtures, or as a
@@ -2825,7 +2834,7 @@ export function applyStageWrites(msg, argv) {
       marks.push({ name, carried: held.length ? [{ records: held, why: "mock reading: the name's own filings", ...(process.env.MOCK_KO_CHECK_OWNERS ? { check_owner: true } : {}) }] : [],
         set_aside: owed.map((o) => ({ question: o.question, why: "mock reading: reading it would not change the advice" })), not_asked: [] });
     }
-    const verdict = recordKnockoutRegisterRead(runDir, { marks });
+    const verdict = recordKnockoutRegisterRead(runDir, { marks }, { boundOrdinal: family ? bound : null });
     if (!verdict.written) return `mock knockout-register-read: the transport refused the composed call — ${verdict.refused ?? verdict.write_failed}`;
     return "mock knockout register reading ok";
   }
