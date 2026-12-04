@@ -117,15 +117,20 @@ Cross-pollination rows (Source Layer = "Cross-pollination") follow special rules
 > own this word?*), never only of the words below.
 
 Before rating individual findings, **rank and select them by the consumer-confusion gate** (see *The consumer confusion test — the governing gate* in `firm-wide-reasoning.md`), centred on the proposed mark's
-**dominant element** (from the variant manifest). This is what turns a pile of hits into the reviewing lawyer's analysis:
+**dominant element**. The variant manifest proposes that element before the register is read. **Reconsider the
+proposed lead when live rights for the ordered goods challenge it.** Compare each complete ordered title, in its word
+order, with the goods and the earlier mark. A single right can be decisive, and several unrelated owners can indicate a
+crowded field. Rank by the element the evidence supports, and say in the narrative which element leads and why. This
+is what turns a pile of hits into the reviewing lawyer's analysis:
 
 1. **Centre on the dominant element.** Rank by: shares the dominant element (no distinguishing affix) ×
    same/related G&S. Bare-dominant-element-in-field = top; dominant-element-plus-distinctive-matter
    (a third-party house mark in front of the shared element) = lower; unrelated-G&S = excluded as a legal
    finding (commercial awareness only).
 2. **Never drop an on-point identical or near-identical mark in the relevant class, even if it looks revocable or
-   shelved.** A position placement put on sheet 2 is written up when it changes the advice, and otherwise declined
-   with its ground. The staff lawyer: *"until it has actually been revoked it remains a live legal
+   shelved.** A position placement put on sheet 2 is written up in full when it changes the advice.
+   Otherwise it stays a finding marked `"write_up": "grouped"`, or is declined with its ground where a declination is
+   open to it. The staff lawyer: *"until it has actually been revoked it remains a live legal
    risk."* Surface it, rank it high, flag the non-use vulnerability as a Stage-2 mitigation. **Non-use is
    a revocation DEFENCE, never an injunction shield (spec-48 C5): a registered right can support an
    injunction without the owner's own use (country-dependent; grace periods run ~5 years). Never reason
@@ -153,6 +158,13 @@ Before rating individual findings, **rank and select them by the consumer-confus
    registration covering the matter goods.
 3. **Headline the right finding.** Overall risk is driven by the highest-ranked on-point conflicts — not
    by a high-visibility-but-distinguished mark (a house-mark-prefixed incumbent) or by volume of unrelated-field noise.
+4. **Write up what changes the advice, and group the rest.** Look at how many conflicts you hold before you write.
+   Write up in full each right that changes the advice: the overall risk, the filing advice, or a decision the client
+   now has to make. Keep every other live right as a finding, rated as it stands, and mark it `"write_up": "grouped"`.
+   On a worldwide or multi-country search, a grouped finding keeps its rating and uses the short entry without a
+   separate card-writing session. A one-country search writes every finding in full. Set aside, with its
+   ground, only what a declination allows. There is no fixed number of full write-ups:
+   write up every right that changes the advice, however many there are.
 
 The [`worked-examples.md`](worked-examples.md) deliverables demonstrate this ranking and the per-finding
 reasoning depth — read them as the standard before writing the synthesis.
@@ -224,8 +236,9 @@ rules govern it:
 - **`manageable` — category + reason on every notable-but-manageable finding** (dispositions
   `coexistence-partner` / `distinguished`): `{"category": large-competitor | commercial-partner |
   troll | well-known-enforcer, "reason": "<why manageable for THIS client>"}`. **Promote-or-omit**: a
-  finding that fits none of the four categories is either relevant enough to drive the read (make it
-  `adversarial`) or not worth the lawyer's line (omit it) — there is no category-less parking spot.
+  finding that fits none of the four categories is either `adversarial` or not worth the lawyer's line (omit it) —
+  there is no category-less parking spot. An `adversarial` finding that does not change the advice is marked
+  `"write_up": "grouped"` (item 4 under *Conflict ranking & selection*).
 - **Commercial awareness is majors only** (`off-field` items): a major brand, an active dispute or
   proceeding, or a well-known enforcer — an off-field name that is none of these is omitted, never
   listed for completeness.

@@ -17,7 +17,7 @@ import { deferralCoverageRow, plainDeferralReason, plainDirective } from "./defe
 import { NOT_COMPLETED, PART_NAMES } from "./degraded-parts.mjs";
 import { readPartNotCompleted } from "./parts-not-completed.mjs";
 import { clientMarkets, orderTerritories } from "./effective-scope.mjs";
-import { parseFindingsJson } from "./findings-model.mjs";
+import { isGroupedWriteUp, parseFindingsJson } from "./findings-model.mjs";
 import { loadScreenGateUnresolved } from "./floor-and-gap-checks.mjs";
 import { axisTwin, followUpKinds, kindsForFollowUp } from "./follow-up-twins.mjs";
 import { JURISDICTION_ADAPTERS, scopeJurisdictions as jxScopeJurisdictions, LANGUAGE_LANES } from "./jx-lanes.mjs";
@@ -767,6 +767,39 @@ export function injectUncoveredMarketCoverage(P, runDir, note, ctx = {}) {   // 
 // the reviewer, the cards and the delivery read stays folded (record-fold.mjs, design 2026-10-03). doc 50 —
 // on a v4 record the merge base is the WORST BAND by the frozen manifest's order. No duplicates leave the
 // file byte-identical; a folded shape that does not validate keeps the record as written.
+/**
+ * AN IDENTICAL-TIER FLOOR IS A FULL WRITE-UP ON EVERY SURFACE. The write-up plan already gives it a full card whatever the
+ * writer called it, but the card sort on the page and in the markdown reads `write_up` from the record: a floor the
+ * writer marked `grouped` kept its card and sorted below the grouped entries. This writes the plan's decision back into
+ * findings.json at the seam as `full`, so every reader sorts it as the full write-up it is. Only `grouped` is replaced,
+ * only on a floor of tier `identical`; an unreadable record or band shape is left as it was. Returns the ordinals
+ * changed. Never throws.
+ */
+export function keepFloorsWrittenUpInFull(P, runDir, note = () => {}) {
+  try {
+    let shape = null;
+    try { shape = JSON.parse(readFileSync(P.bandShape, "utf8")); } catch { shape = null; }
+    const floors = floorTierByMark(shape);
+    if (!floors.size || !existsSync(P.findings)) return [];
+    const doc = JSON.parse(readFileSync(P.findings, "utf8"));
+    const cleared = [];
+    for (const f of Array.isArray(doc?.findings) ? doc.findings : []) {
+      if (!isGroupedWriteUp(f) || floors.get(floorMarkKey(f?.mark)) !== "identical") continue;
+      f.write_up = "full";
+      cleared.push(f.ordinal);
+    }
+    if (!cleared.length) return [];
+    // No re-validation: one valid value of an optional key replaced by the other cannot make a record invalid, and a record the strict parser already
+    // refuses (a lenient delivery) still needs its floor sorted with the full cards.
+    writeFindings(runDir, doc, { why: "identical-floor-written-up-in-full", settles: [] });
+    note(`[write-up] identical-tier floor(s) ${cleared.join(", ")} marked grouped by the writer: written up in full, as the floor requires`);
+    return cleared;
+  } catch (e) {
+    note(`[write-up] the floor check left findings.json as written (${String(e?.message ?? e).slice(0, 100)})`);
+    return [];
+  }
+}
+
 export function consolidateFindingsFile(P, note, manifest = null) {
   const { merges, error } = foldFindingsFile(P.runDir, P.findings, manifest, { seam: true });
   for (const m of merges)
