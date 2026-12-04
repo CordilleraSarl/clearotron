@@ -689,7 +689,7 @@
         },
         "a-decision-the-repeated-placement-pass-changes-is-the-one-delivered.pipeline.test.mjs": {
           "tests": 3,
-          "asserts": 48,
+          "asserts": 50,
           "skips": 0,
           "todos": 0
         },
@@ -2459,7 +2459,7 @@
         },
         "a-repair-may-narrow-a-claim-and-never-broaden-it.test.mjs": {
           "tests": 5,
-          "asserts": 17,
+          "asserts": 23,
           "skips": 0,
           "todos": 0
         },
@@ -2605,6 +2605,18 @@
           "tests": 19,
           "asserts": 76,
           "skips": 1,
+          "todos": 0
+        },
+        "a-review-may-name-a-record-placement-set-aside.test.mjs": {
+          "tests": 6,
+          "asserts": 38,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-review-may-name-a-web-only-position.test.mjs": {
+          "tests": 7,
+          "asserts": 36,
+          "skips": 0,
           "todos": 0
         },
         "a-review-saved-as-a-file-meets-the-rules-the-typed-route-keeps.pipeline.test.mjs": {
@@ -3330,6 +3342,12 @@
         "a-web-picture-is-embedded-at-the-size-of-its-box.test.mjs": {
           "tests": 10,
           "asserts": 44,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-web-right-is-carried-only-under-its-own-owner.test.mjs": {
+          "tests": 9,
+          "asserts": 36,
           "skips": 0,
           "todos": 0
         },
