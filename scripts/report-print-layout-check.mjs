@@ -32,8 +32,9 @@
 // extraction: the destinations are plain objects in the file.
 //
 // IT PROVES IT CAN SEE. Every report is printed a second time with the print sheet's page-break rules switched off, and
-// across the reports that print must show at least one split. A detector that never fires is not a pass. That second
-// print also starts the footer on a page of its own, and question 4 must see it on every report.
+// across the reports that print must show at least one split, and at least one heading alone at a page foot. A detector
+// that never fires is not a pass. That second print also starts the footer on a page of its own, and question 4 must
+// see it on every report.
 //
 // Needs `google-chrome`, which CI's checks job has. MUST NOT run under a virtual-memory ulimit: Chrome dies under one.
 import { spawn } from "node:child_process";
@@ -258,7 +259,7 @@ export async function main() {
     const reports = readdirSync(pool).map((run) => [run, join(pool, run, "report.html")]).filter(([, f]) => existsSync(f));
     if (!reports.length) { console.error("report-print-layout-check: the fixture pool published no report — nothing was measured."); return 2; }
     b = await browser(env, profile);
-    let rowsSeen = 0, boxesSeen = 0, controlSplits = 0, controlFooters = 0;
+    let rowsSeen = 0, boxesSeen = 0, controlSplits = 0, controlStranded = 0, controlFooters = 0;
     for (const [run, file] of reports) {
       const name = run.replace(/^tmpdemo\d+/, "").replace(/-venqori-.*$/, "");
       const real = await printReport(b, file);
@@ -281,6 +282,7 @@ export async function main() {
       const cl = destinationPages(control.pdf);
       const cv = cl ? verdict(control.measured, cl, pageHeightPx(control.pdf) ?? height) : null;
       if (cv) controlSplits += cv.splits.length;
+      if (cv) controlStranded += cv.stranded.length;
       if (cv?.footerAlone) controlFooters += 1;
     }
     // THE FLOORS. A pool with no conflict landscape asks nothing of question 1, and a detector that sees no split with
@@ -292,6 +294,11 @@ export async function main() {
         + "The detector cannot see what it exists to catch, so its silence above proves nothing.");
       return 2;
     }
+    if (!controlStranded) {
+      console.error("report-print-layout-check: with the page-break rules switched off, no report left a heading alone at a page foot. "
+        + "Question 3 cannot see what it exists to catch, so its silence above proves nothing.");
+      return 2;
+    }
     if (controlFooters < reports.length) {
       console.error(`report-print-layout-check: the footer was started on a page of its own in every report's second print, and `
         + `only ${controlFooters} of ${reports.length} showed a page holding only the footer. Question 4 cannot see what it exists to catch.`);
@@ -300,7 +307,8 @@ export async function main() {
     if (failures) { console.error(`\nreport-print-layout-check: ${failures} problem(s) in the exported PDFs.`); return 1; }
     console.log(`report-print-layout-check: ${boxesSeen} panel(s) and card part(s) across ${reports.length} report(s) each print on one page `
       + `where a page can hold them, ${rowsSeen} chart(s) sit beside their key, no heading ends a page, and no page holds only the footer. `
-      + `Control: ${controlSplits} split(s) seen with the page-break rules off, and a footer alone seen in ${controlFooters} of ${reports.length} report(s).`);
+      + `Control: ${controlSplits} split(s) and ${controlStranded} heading(s) alone at a page foot seen with the page-break rules off, `
+      + `and a footer alone seen in ${controlFooters} of ${reports.length} report(s).`);
     return 0;
   } catch (e) {
     console.error(`report-print-layout-check: could not measure — ${e.message}`);
