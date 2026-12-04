@@ -255,7 +255,7 @@ export function acceptRefutation(params, { receiptPresent = false, positionsList
     }
     if (f?.positions != null) {
       if (!Array.isArray(f.positions) || !f.positions.length || f.positions.some((p) => typeof p !== "string" || !p.trim())) {
-        return { ok: false, reason: `refutation_flag_positions_invalid:${i} — \`positions\` is an array of record ids, each from the writer's exclusions list or of a record placement set aside, or omit it` };
+        return { ok: false, reason: `refutation_flag_positions_invalid:${i} — Supply \`positions\` as an array of record IDs from the writer’s exclusions or from records set aside at placement. You may omit \`positions\`.` };
       }
       const { unknown } = onDeliveredFindings(f, "on", positionsListed, withdrawnListed, setAsideListed);
       if (unknown != null) {

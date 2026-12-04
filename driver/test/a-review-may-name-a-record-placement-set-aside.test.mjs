@@ -92,7 +92,7 @@ test("the review may name a record placement set aside in a flag's positions, an
   assert.equal(placed.reason, "refutation_flag_position_unlisted:0:/mark/eu/a1 — name a position by a record id the writer's exclusions list gives for it, or by the id of a record placement set aside");
   assert.equal(acceptRefutation(flag(["/mark/eu/a2"]), { ...rules, setAsideListed: null }).ok, false, "without the driver's read, a set-aside record was taken");
   assert.equal(acceptRefutation(flag([""]), rules).reason,
-    "refutation_flag_positions_invalid:0 — `positions` is an array of record ids, each from the writer's exclusions list or of a record placement set aside, or omit it");
+    "refutation_flag_positions_invalid:0 — Supply `positions` as an array of record IDs from the writer’s exclusions or from records set aside at placement. You may omit `positions`.");
 });
 
 test("a named set-aside record is a position of its own for the correction's save; an unnamed or placed one is not", (t) => {
