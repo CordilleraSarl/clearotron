@@ -25,7 +25,7 @@ import { setAsideKeysOf, renderPlacementsJson } from "../placement-form.mjs";
 import { unionPlacementForm } from "../placement-union.mjs";
 import { writePlacementForm } from "../placement-form-io.mjs";
 import { goodsWordCounter, goodsWordsMatched } from "../record-goods.mjs";
-import { setAsideRecordOf } from "../placement-decisions.mjs";
+import { setAsideRecordOf, placementAuditRows } from "../placement-decisions.mjs";
 import { acceptRefutation } from "../narrative-refutation-record.mjs";
 import { correctionPositions, recordSynthesis, FINDINGS_FILE } from "../synthesis-record.mjs";
 import { synthesisFindings } from "./mock-stage-fixtures.mjs";
@@ -152,4 +152,25 @@ test("the correction is told how a set-aside record is answered, and a writer's 
     scope: { scoped: false, ordinals: [], positions: ["/mark/eu/d1", "/mark/eu/d2"], setAsidePositions: 1,
       positionLabels: ["QZORVEX — Delta AG (/mark/eu/d1), row 2", "VELSTRO — Delta AG (/mark/eu/d2), set aside at placement"] } });
   assert.ok(both.includes(`${CORRECTION_POSITION_ANSWERS} ${CORRECTION_SET_ASIDE_ANSWERS}`), "a pass naming both is not told both answers, in order");
+});
+
+// ── THE DELIVERED AUDIT TRAIL, ONCE THE RECORD IS RESTORED ───────────────────────────────────────────
+// A record set aside by name that a live finding now delivers is a reversed decision: its row is left out of the
+// delivered Audit Trail, so counsel does not read it as set aside beside its card (ruled 2026-12-04). Placement's form
+// keeps the decision; a group's row, and a record still set aside, keep theirs.
+test("the Audit Trail leaves out a by-name set-aside a live finding delivers, and keeps every other row", (t) => {
+  const dir = seedRun(t);
+  const P = paths(dir);
+  const queries = () => placementAuditRows(P).map((r) => r.query);
+  const before = queries();
+  assert.deepEqual(before, ["Plimbo — Alpha Ltd (/mark/eu/a2)", "group (rest)"], "guard: the set-aside rows are not as seeded");
+  const base = JSON.parse(synthesisFindings(null));
+  const finding = (uri, extra = {}) => { const f = structuredClone(base.findings[0]); f.ordinal = 1; f.owner.registrations[0].uri = uri; return { ...f, ...extra }; };
+  writeFileSync(P.findings, JSON.stringify({ ...base, findings: [finding("/mark/eu/a2", { disposition: "withdrawn" })] }));
+  assert.deepEqual(queries(), before, "a withdrawn finding reversed the decision");
+  writeFileSync(P.findings, JSON.stringify({ ...base, findings: [finding("/MARK/EU/A2")] }));
+  assert.deepEqual(queries(), ["group (rest)"], "the restored record's row was kept, or the group's row was dropped");
+  assert.equal(setAsideRecordOf(dir)("/mark/eu/a2")?.ground, "a different product, sold only to farmers", "placement's decision itself changed");
+  writeFileSync(P.findings, JSON.stringify({ ...base, findings: [finding("/mark/eu/r1")] }));
+  assert.deepEqual(queries(), before, "a finding under the group's row removed a row");
 });

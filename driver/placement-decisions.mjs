@@ -260,8 +260,14 @@ export function placementAuditRows(P) {   // @internal — driven by its test wi
     if (!form.set_aside?.length) return [];
     const input = readPlacementFormInput(P.runDir);
     const index = buildSelectionIndex(input);
+    const delivered = deliveredRecords(P);
     return standingSetAside(form.set_aside, input, { placedUris: placedUriRows(P).map((r) => r.uri), rows: form.rows }).flatMap((e) => {
       if (!e?.ground) return [];
+      // A RECORD SET ASIDE BY NAME THAT A LIVE FINDING NOW DELIVERS is a reversed decision (ruled 2026-12-04): a review
+      // flagged it and its correction restored it as a finding. Its row would tell counsel the record was set aside beside
+      // the card that delivers it, so it is left out of the delivered list, as a reversed decision is. Placement's form,
+      // the run's history of that decision, is unchanged, and a group's row and every record still set aside keep theirs.
+      if (!isSetAsideGroupRow(e) && delivered.has(normalizeRecordUri(e.set_aside))) return [];
       if (isSetAsideGroupRow(e)) return [{ source_layer: "Register", step: "placement", query: `group (${groupName(e.set_aside_group)})`,
         rationale: e.ground, result_summary: `${Number(e.count ?? 0).toLocaleString("en-US")} records` }];
       const c = index.resolve(e.set_aside);
@@ -269,6 +275,16 @@ export function placementAuditRows(P) {   // @internal — driven by its test wi
         query: `${c?.mark ?? e.set_aside}${c?.owner ? ` — ${c.owner}` : ""} (${e.set_aside})`, rationale: e.ground }];
     });
   } catch { return []; }
+}
+
+/** The register records the run's live findings deliver, as normalised record ids; empty where the record cannot be read. */
+function deliveredRecords(P) {
+  try {
+    const doc = JSON.parse(readFileSync(P.findings, "utf8"));
+    return new Set((Array.isArray(doc?.findings) ? doc.findings : []).filter((f) => f?.disposition !== "withdrawn")
+      .flatMap((f) => (Array.isArray(f?.owner?.registrations) ? f.owner.registrations : []).map((r) => normalizeRecordUri(r?.uri ?? r)))
+      .filter(Boolean));
+  } catch { return new Set(); }
 }
 
 /**
