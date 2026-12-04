@@ -3795,6 +3795,12 @@
           "skips": 0,
           "todos": 0
         },
+        "an-owners-name-is-read-past-placements-note.test.mjs": {
+          "tests": 4,
+          "asserts": 13,
+          "skips": 0,
+          "todos": 0
+        },
         "an-owners-set-leaves-the-picking-step-with-one-ground.test.mjs": {
           "tests": 4,
           "asserts": 25,
