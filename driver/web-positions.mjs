@@ -25,7 +25,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { parsePlacementsJson } from "./placement-model.mjs";
-import { normalizeJoinText } from "./doubt-ledger.mjs";
+import { findingHolder, normalizeJoinText } from "./doubt-ledger.mjs";
 import { paths } from "./run-record.mjs";
 
 /** Every id a web-only position is given starts so, and no record id does. */
@@ -72,8 +72,7 @@ export function deliversWebPosition(finding, position) {
   if (!finding || finding.disposition === "withdrawn" || !position || position.ambiguous) return false;
   const regs = Array.isArray(finding?.owner?.registrations) ? finding.owner.registrations : [];
   if (regs.some((r) => String(r?.uri ?? r ?? "").trim())) return false;
-  const holder = finding?.owner?.name ?? (typeof finding?.owner === "string" ? finding.owner : finding?.owner_name);
-  return text(finding.mark) === text(position.mark) && text(holder) === text(position.owner);
+  return text(finding.mark) === text(position.mark) && text(findingHolder(finding)) === text(position.owner);
 }
 
 /** The run's web-only positions no current finding delivers, in placement's order. PURE. */

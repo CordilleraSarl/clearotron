@@ -391,8 +391,10 @@ const isWebCarryDoubt = (d) => d?.birth?.place === "placement-carry" && !(Array.
 const namesOwnRight = (d, text) => Boolean(norm(d?.subject?.mark) && norm(d?.subject?.owner)
   && hasToken(text, d.subject.mark) && hasToken(text, d.subject.owner)
   && (!d.subject.ambiguous || (norm(d.subject.jurisdiction) && hasToken(text, d.subject.jurisdiction))));
+/** A finding's holder, in whichever shape the finding carries it. One reader, here and in web-positions.mjs. PURE. */
+export const findingHolder = (f) => (typeof f?.owner === "string" ? f.owner : (f?.owner?.name ?? f?.owner_name ?? ""));
 const isOwnRight = (d, f) => !d?.subject?.ambiguous && Boolean(norm(d?.subject?.owner))
-  && norm(f?.mark) === norm(d?.subject?.mark) && norm(f?.owner?.name) === norm(d.subject.owner);
+  && norm(f?.mark) === norm(d?.subject?.mark) && norm(findingHolder(f)) === norm(d.subject.owner);
 
 export function stitchDoubts(doubts, { findings = null, coverageRows = null, registerFindingsText = "" } = {}) {
   const findingRecs = Array.isArray(findings) ? findings : (findings?.findings ?? []);
