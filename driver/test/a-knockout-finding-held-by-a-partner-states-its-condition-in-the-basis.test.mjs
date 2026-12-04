@@ -5,10 +5,10 @@
 // A KNOCKOUT FINDING HELD BY THE CLIENT'S PARTNER STATES ITS CONDITION IN ITS BASIS.
 //
 // A clearance now treats an apparent partner's open authority as a condition on the conflict, never as coexistence with
-// it. A Knockout rated a partner-held right like any other holder's. The Knockout's rating manual now tells the rater
-// to explain, in the finding's existing `basis`, what such a right means for the proposed use, and to say that use
-// depends on confirming the agreement covers it while the evidence leaves permission open. The relationship alone
-// lowers no rating. No field is added and no model call: the rule rides the basis the page already prints.
+// it. A Knockout rated a partner-held right like any other holder's. The Knockout's rating manual now has a rule for it,
+// held word for word in ruled-sentences-knockout-assess.mjs (`partnerRightInTheFindingsBasis`): the rater states the
+// condition in the finding's existing `basis`. No field is added and no model call: the rule rides the basis the page
+// already prints.
 //
 // These arms hold the three links a reader depends on. The manual carries the rule word for word. The rating step is
 // sent to that manual. A finding whose basis states the condition is accepted as it stands and reaches the page's
@@ -35,8 +35,10 @@ const MANIFEST = parseFrameworkManifest({
   structure: { kind: "bands" },
 });
 const EVIDENCE = "https://store.example.test/tarnwick-tales";
-const BASIS = "Tarnwick Tales is published by Harrowgate Studios, the client's distribution partner, for the same games; the "
-  + "agreement on file does not say it covers this title, so use depends on confirming the agreement covers it.";
+// The fixture's own wording, never the manual's: a test that wrote the manual's sentence out would pass on a reworded manual.
+const CONDITION = "so use of this title waits on the partner confirming the licence reaches it";
+const BASIS = `Tarnwick Tales is published by Harrowgate Studios, the distribution partner of the client, for the same games; the `
+  + `licence on file does not name this title, ${CONDITION}.`;
 const FINDING = {
   ordinal: 1, name: "TARNWICK TALES", owner: "Harrowgate Studios Ltd", band: "Serious", type: "Active Business",
   net: "Harrowgate Studios sells Tarnwick Tales in the client's own store category.",
@@ -72,8 +74,8 @@ test("a finding whose basis states the partner condition is accepted as it stand
 test("the basis reaches the page's Why-this-band fold and the report data", () => {
   const html = renderKnockoutHtml(DOC, MANIFEST, { runId: "r1", overall: "Serious" });
   const fold = html.match(/<p class="ko-findbasis">([\s\S]*?)<\/p>/)?.[1] ?? "";
-  assert.ok(flat(fold).includes("use depends on confirming the agreement covers it"), `the page does not print the basis: ${fold.slice(0, 200)}`);
+  assert.ok(flat(fold).includes(CONDITION), `the page does not print the basis: ${fold.slice(0, 200)}`);
   const data = knockoutReportData(DOC, MANIFEST, { runId: "r1", overall: "Serious" });
   const rows = JSON.stringify(data);
-  assert.ok(rows.includes("use depends on confirming the agreement covers it"), "the report data drops the basis");
+  assert.ok(rows.includes(CONDITION), "the report data drops the basis");
 });
