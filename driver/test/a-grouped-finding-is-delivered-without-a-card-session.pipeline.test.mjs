@@ -72,6 +72,8 @@ for (const engine of Object.keys(ENGINES)) {
     test(`${engine}, review ${verdict}: the grouped findings get no card session, keep their short entries, and reach the page`, async () => {
       const { res, events, root } = await runPipeline(engine, { MOCK_VERDICT: verdict, MOCK_WRITE_UP: "2:grouped,3:grouped" });
       assert.equal(res.ok, true, `the run did not deliver: ${JSON.stringify(res).slice(0, 300)}`);
+      assert.equal(JSON.parse(readFileSync(driverDir(res.runDir, "run-choices.json"), "utf8")).engine, ENGINES[engine].CLEAROTRON_AI,
+        "the run did not run on the engine this arm names");
       // CONTROL — the scenario is the one described: three live findings, the last two grouped, on the worldwide rung.
       const delivered = JSON.parse(readFileSync(join(res.runDir, "findings.json"), "utf8")).findings.filter((f) => f.disposition !== "withdrawn");
       assert.deepEqual(delivered.map((f) => [f.ordinal, f.disposition, f.write_up ?? null]),

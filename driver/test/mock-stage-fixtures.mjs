@@ -1087,6 +1087,19 @@ export function frameDiffModel() {
         severity: "material", remedy: { terms: ["PROJECT NOVAPULSE"], nice_classes: ["9", "41"] } }],
       dominant_element_gap: false,
     });
+  // Another title of the same order, read off the whole request as if this run had missed it, beside an ordinary
+  // request about this run's own name. The other title has a job of its own when the scenario queues one.
+  if (process.env.MOCK_FRAME_DIFF === "sibling-title")
+    return JSON.stringify({
+      schema_version: 1,
+      directives: [
+        { layer: "variant", item: "NOVAPULSE ZENITH CLASH", observation: "an additional requested title is absent from the manifest",
+          severity: "material", remedy: { terms: ["NOVAPULSE ZENITH CLASH", "NOVA PULSE ZENITH CLASH"], nice_classes: ["9", "41"] } },
+        { layer: "variant", item: "the mark as ordered", observation: "the identical search should be confirmed",
+          severity: "material", remedy: { terms: ["NOVAPULSE"], nice_classes: ["9", "41"] } },
+      ],
+      dominant_element_gap: false,
+    });
   // Two class-gap directives, so a re-attempt can be seen to re-send only the one that failed.
   if (process.env.MOCK_FRAME_DIFF === "field-classgap-two")
     return JSON.stringify({

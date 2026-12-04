@@ -44,4 +44,7 @@ export const REFUTATION_SENTENCES = Object.freeze({
   doesTheReportAnswerThe: "Does the report answer the client's question: who could object, how strong they are, what the client "
     + "should do? Are the marks a lawyer would list present, and is each position written from the record that "
     + "matters? Answer that before any check on wording.",
+  // A partner's open authority is a condition, never coexistence (design, 2026-12-04).
+  flagPartnerCondition: "Flag instead a partner conflict placed among the marks that can coexist while that authority\n  is open → "
+    + "**FLAG (partner-condition)**.",
 });
