@@ -25,8 +25,9 @@ const FINDINGS = [
 ].join("\n");
 
 test("the name is read out of a note of doubt, before or after it", () => {
-  for (const raw of ["Corvane Holdings (activity unverified)", "Corvane Holdings (legal owner unverified)", "Unconfirmed — Corvane Holdings",
-    "Unverified: Corvane Holdings", "Unverified (Corvane Holdings)", "Unconfirmed — Corvane Holdings (likely)"])
+  for (const raw of ["Corvane Holdings (activity unverified)", "Corvane Holdings (legal owner unverified)", "Corvane Holdings (ownership to verify)", "Unconfirmed — Corvane Holdings",
+    "Unverified: Corvane Holdings", "Unverified (Corvane Holdings)", "Unconfirmed — Corvane Holdings (likely)",
+    "Corvane Holdings (current legal proprietor unverified)", "Corvane Holdings (TBC)"])
     assert.equal(ownerNameInNote(raw), "Corvane Holdings", raw);
   assert.deepEqual(ownerNames("Corvane Holdings (activity unverified)"), ["Corvane Holdings (activity unverified)", "Corvane Holdings"]);
   assert.deepEqual(ownerNames("Corvane Holdings"), ["Corvane Holdings"]);
@@ -36,7 +37,10 @@ test("nothing is read out where the field names no single owner", () => {
   for (const raw of ["Corvane Holdings / Ostwind Trading GmbH (ownership to verify)", "Corvane (half-A) vs Ostwind (half-B); not confirmed",
     "attribution disputed — Corvane vs Ostwind", "not extracted — creator account unidentified (game ID 123)",
     "not extracted — author unidentified on Quarry, Lantern", "unconfirmed owner-of-record", "Unverified legal owner",
-    "Corvane Holdings (game ID 12345)", "Unconfirmed — Corvane / Ostwind"])
+    "Corvane Holdings (game ID 12345)", "Unconfirmed — Corvane / Ostwind",
+    // A note naming another party is no note of doubt: the field names no single owner.
+    "Corvane Holdings (probably Ostwind Trading GmbH)", "Corvane Holdings (unverified; may be Ostwind)",
+    "Corvane Holdings (likely a reseller for Ostwind Trading GmbH)", "Unconfirmed — Corvane Holdings (probably Ostwind)"])
     assert.equal(ownerNameInNote(raw), null, raw);
 });
 
