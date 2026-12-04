@@ -85,7 +85,7 @@ test("the review may name a record placement set aside in a flag's positions, an
   for (const ids of [["/mark/eu/a2"], ["/mark/eu/r1"], ["/mark/eu/a2", "/mark/eu/r2"]]) {
     const r = acceptRefutation(flag(ids), rules);
     assert.equal(r.ok, true, `${ids.join(", ")}: ${r.reason}`);
-    assert.match(r.content, new RegExp(`\\[positions: ${ids.join(", ").replace(/\//g, "\\/")}\\]`), "the review renders the named records as its positions");
+    assert.ok(r.content.includes(`[positions: ${ids.join(", ")}]`), `the review does not render the named records as its positions: ${r.content}`);
   }
   const placed = acceptRefutation(flag(["/mark/eu/a1"]), rules);
   assert.equal(placed.ok, false, "a placed record was taken as a position");
