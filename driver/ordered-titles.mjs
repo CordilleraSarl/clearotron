@@ -88,7 +88,7 @@ function markRuns(marks) {
  * the text's own spelling, each once. `titles` is `orderedTitles(...)`; `marks` the conflicting marks the record names.
  */
 export function unorderedTitleForms(text, { titles = [], marks = [] } = {}) {
-  // A phrase never runs across the end of a sentence or a clause: "… the plural. Bedwars …" is not a reordered title.
+  // A phrase never runs across the end of a sentence or a clause: "… the plural. Harbors Quillfern …" is not a reordered title.
   // A colon is left alone, because a title can carry one.
   const segments = clean(text).split(/[.;,!?]+(?=\s|$)|[()[\]{}"“”«»—–]/u).map(wordsOf).filter((w) => w.length);
   const ordered = new Set(titles.map(compactOf).filter(Boolean));
