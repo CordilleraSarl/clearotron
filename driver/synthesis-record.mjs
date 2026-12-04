@@ -60,8 +60,8 @@ import { runLog } from "./log.mjs";   // what the transport read a call as goes 
 import { pageNameLines, stepPartyNames, textNamesParty } from "./predelivery-lint.mjs";   // a step's parties, read as the reference check reads them
 import { recordOriginsOr, blankOnRepeat, recordBlanking, FOREIGN_HOST_TOKEN } from "./foreign-record-links.mjs";   // a foreign record link: refused once, then blanked
 import { driverDir, paths, readJson } from "./run-record.mjs";
-import { followUpKindsOf } from "./follow-up-twins.mjs";
-import { partnerConditionFaults, partnerConditionRefusal, PARTNER_CONDITION_TOKEN } from "./partner-condition.mjs";   // a partner's open authority is a condition, never coexistence   // the search each deferred directive recorded
+import { followUpKindsOf } from "./follow-up-twins.mjs";   // the search each deferred directive recorded
+import { partnerConditionFaults, partnerConditionRefusal, PARTNER_CONDITION_TOKEN } from "./partner-condition.mjs";   // a partner's open authority is a condition, never coexistence
 export const NARRATIVE_FILE = "narrative.md";
 export const FINDINGS_FILE = "findings.json";
 
