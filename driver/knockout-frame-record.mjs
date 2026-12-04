@@ -305,7 +305,7 @@ export function acceptKnockoutFrame(params, { saved = false, meaningLanguages = 
  */
 export function meaningChecksDefect(name, checks, plan) {
   const rows = Array.isArray(checks) ? checks : [];
-  if (checks != null && !Array.isArray(checks)) return `knockoutframe_meaning_checks:${name} — meaningChecks must be a list of {languages, query}`;
+  if (checks != null && !Array.isArray(checks)) return `knockoutframe_meaning_checks:${name} — meaningChecks must be a list of {languages, query, markets (optional)}`;
   const bad = rows.filter((c) => {
     const q = str(c?.query);
     const langs = Array.isArray(c?.languages) ? c.languages.map(str).filter(Boolean) : [];

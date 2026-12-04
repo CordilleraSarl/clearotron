@@ -14,7 +14,8 @@ import { join } from "node:path";
 import { acceptKnockoutFrame, recordKnockoutFrame, meaningChecksDefect } from "../knockout-frame-record.mjs";
 import { knockoutGridSpec, meaningChecksLine, MEANING_CHECKS_READ, meaningQueriesOf } from "../stages-knockout.mjs";
 import { meaningLanguagePlan } from "../meaning-language-plan.mjs";
-import { validateGridSpec } from "../../providers/perplexity/src/core.js";
+import { validateGridSpec, connotationQueriesOf } from "../../providers/perplexity/src/core.js";
+import { dictatedSearches } from "../engine/mcp/own-search.mjs";
 import { driverDir } from "../../shared/driver-dir.mjs";
 import { paths } from "../run-record.mjs";
 
@@ -48,6 +49,7 @@ test("a saved answer, or a run with no frozen list, frames as it ran", () => {
 });
 
 test("a check that is not one short query with its languages is refused, list or none", () => {
+  assert.match(String(meaningChecksDefect("VELTRIN", "German", null)), /must be a list of \{languages, query, markets \(optional\)\}$/);
   for (const bad of [{ languages: ["German"], query: "" }, { languages: [], query: "veltrin Bedeutung" }, { languages: ["German"], query: "x".repeat(91) }])
     assert.match(String(meaningChecksDefect("VELTRIN", [bad], null)), /^knockoutframe_meaning_checks:VELTRIN — 1 meaning check is not one short web query/);
   assert.equal(meaningChecksDefect("VELTRIN", undefined, null), null);
@@ -58,6 +60,10 @@ test("the name's grid runs its meaning checks in the same call, once each, and a
   const spec = knockoutGridSpec({ ...MARK({ meaningChecks: [...CHECKS, { languages: ["Polish"], query: "Veltrin  MEANING german polish" }] }), spellings: ["VELTRIN"] }, {}, { outputPath: out });
   assert.deepEqual(spec.connotation, { queries: ["veltrin meaning German Polish"] });
   assert.doesNotThrow(() => validateGridSpec(spec), "the grid refuses a spec carrying meaning queries beside its cells");
+  // BOTH WEB-RESEARCH SERVICES run them: the research service reads the spec's meaning queries, and the run's own AI
+  // program dictates each as a general-web search beside the name's cells.
+  assert.deepEqual(connotationQueriesOf(spec), ["veltrin meaning German Polish"]);
+  assert.deepEqual(dictatedSearches(spec).filter((s) => s.meaning).map((s) => [s.query, s.site]), [["veltrin meaning German Polish", null]]);
   const legacy = knockoutGridSpec({ ...MARK(), spellings: ["VELTRIN"] }, {}, { outputPath: out });
   assert.equal("connotation" in legacy, false);
   assert.deepEqual(meaningQueriesOf({}), []);
