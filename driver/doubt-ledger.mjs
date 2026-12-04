@@ -48,6 +48,8 @@
 // audit-from-spine imports normalizeJoinText FROM here, so both sides of every doubt join and the
 // audit-side matchers normalize through ONE function and can never drift.
 
+import { ownerNames } from "./placement-owner.mjs";   // the owner's name, placement's own note set aside
+
 /** NFKD + strip combining marks: "Mięsko" → "Miesko". Fold, never transliterate. PURE. */
 const foldMarks = (s) => String(s ?? "").normalize("NFKD").replace(/\p{M}+/gu, "");
 
@@ -389,12 +391,12 @@ const isWebCarryDoubt = (d) => d?.birth?.place === "placement-carry" && !(Array.
 // One of several positions of a mark and owner (`subject.ambiguous`) is told apart only by its jurisdiction, which a
 // common-law finding does not carry: only a row, line or quote naming that jurisdiction too settles it.
 const namesOwnRight = (d, text) => Boolean(norm(d?.subject?.mark) && norm(d?.subject?.owner)
-  && hasToken(text, d.subject.mark) && hasToken(text, d.subject.owner)
+  && hasToken(text, d.subject.mark) && ownerNames(d.subject.owner).some((n) => hasToken(text, n))
   && (!d.subject.ambiguous || (norm(d.subject.jurisdiction) && hasToken(text, d.subject.jurisdiction))));
 /** A finding's holder, in whichever shape the finding carries it. One reader, here and in web-positions.mjs. PURE. */
 export const findingHolder = (f) => (typeof f?.owner === "string" ? f.owner : (f?.owner?.name ?? f?.owner_name ?? ""));
 const isOwnRight = (d, f) => !d?.subject?.ambiguous && Boolean(norm(d?.subject?.owner))
-  && norm(f?.mark) === norm(d?.subject?.mark) && norm(findingHolder(f)) === norm(d.subject.owner);
+  && norm(f?.mark) === norm(d?.subject?.mark) && ownerNames(d.subject.owner).some((n) => norm(n) === norm(findingHolder(f)));
 
 export function stitchDoubts(doubts, { findings = null, coverageRows = null, registerFindingsText = "" } = {}) {
   const findingRecs = Array.isArray(findings) ? findings : (findings?.findings ?? []);

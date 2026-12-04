@@ -47,6 +47,7 @@
 import { urisIn } from "./presence-reconciliation.mjs";
 import { normalizeJoinText, hasToken, distinct } from "./doubt-ledger.mjs";
 import { normalizeRecordUri } from "./registry-fidelity.mjs";
+import { ownerNames, ownerIdentity } from "./placement-owner.mjs";   // the owner's name, placement's own note set aside
 
 export const PLACEMENT_CARRY_SCHEMA_VERSION = 1;
 
@@ -201,7 +202,9 @@ export function classifyPlacement(entry, surfaces, { ambiguous = false } = {}) {
   for (const cls of ENDED_ORDER) {
     for (const r of surfaces.lines[cls]) {
       if (!hasToken(r.line, mark)) continue;
-      const ownerConfirmed = !!owner && distinct(normalizeJoinText(owner)) ? hasToken(r.line, owner) : null;
+      // The owner as written, or its name with placement's note of doubt set aside (placement-owner.mjs): still in full.
+      const names = ownerNames(owner).filter((n) => distinct(normalizeJoinText(n)));
+      const ownerConfirmed = names.length ? names.some((n) => hasToken(r.line, n)) : null;
       const placeConfirmed = !ambiguous || (!!jurisdiction && hasToken(r.line, jurisdiction));
       if (ownerConfirmed === true && placeConfirmed) return { class: cls, section: r.section, ended_by: r.line, basis: "mark-token", owner_confirmed: true };
       markOnly ??= { class: cls, section: r.section, line: r.line, ownerConfirmed };
@@ -266,7 +269,7 @@ export function adjudicationOf(entry, surfaces, { sharedMark = false } = {}) {
   const owner = String(entry?.owner ?? "").trim();
   if (mark) {
     for (const r of surfaces.lines.adjudicated) {
-      if (hasToken(r.line, mark) && (!sharedMark || (!!owner && hasToken(r.line, owner)))) return { adjudicated: true, by: r.line, basis: "mark-token" };
+      if (hasToken(r.line, mark) && (!sharedMark || ownerNames(owner).some((n) => hasToken(r.line, n)))) return { adjudicated: true, by: r.line, basis: "mark-token" };
     }
   }
   // NO JOIN KEY IS NOT AN ANSWER. An entry naming no URI and no distinctive term cannot be looked for,
@@ -306,7 +309,7 @@ const emptyTotals = () => {
  * The web-only entries whose mark and owner are placed in more than one jurisdiction, by `webSiblingKey`: each is
  * one position per jurisdiction, so a line naming the mark and owner alone cannot tell which it ends. PURE.
  */
-const webSiblingKey = (e) => `${normalizeJoinText(String(e?.mark ?? ""))}|${normalizeJoinText(String(e?.owner ?? ""))}`;
+const webSiblingKey = (e) => `${normalizeJoinText(String(e?.mark ?? ""))}|${normalizeJoinText(ownerIdentity(e?.owner))}`;
 export function webSiblings(placements) {
   const places = new Map();
   for (const e of Array.isArray(placements) ? placements : []) {
@@ -324,7 +327,7 @@ export function sharedMarks(placements) {
     const m = entryTerms(e)[0];
     if (!m) continue;
     const k = normalizeJoinText(m);
-    (owners.get(k) ?? owners.set(k, new Set()).get(k)).add(normalizeJoinText(String(e?.owner ?? "")));
+    (owners.get(k) ?? owners.set(k, new Set()).get(k)).add(normalizeJoinText(ownerIdentity(e?.owner)));
   }
   return new Set([...owners].filter(([, os]) => os.size > 1).map(([k]) => k));
 }

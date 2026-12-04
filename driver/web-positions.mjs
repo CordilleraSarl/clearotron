@@ -27,6 +27,7 @@ import { readFileSync } from "node:fs";
 import { parsePlacementsJson } from "./placement-model.mjs";
 import { findingHolder, normalizeJoinText } from "./doubt-ledger.mjs";
 import { paths } from "./run-record.mjs";
+import { ownerNames, ownerIdentity } from "./placement-owner.mjs";   // the owner's name, placement's own note set aside
 
 /** Every id a web-only position is given starts so, and no record id does. */
 export const WEB_POSITION_PREFIX = "placement-web:";
@@ -36,7 +37,7 @@ const hasRecords = (e) => Array.isArray(e?.records) && e.records.some((r) => Str
 
 /** The id of a web-only placement entry: its mark, holder and jurisdiction, as text is compared here. PURE. */
 export function webPositionId(entry) {
-  const key = [entry?.mark, entry?.owner, entry?.jurisdiction].map(text).join("|");
+  const key = [entry?.mark, ownerIdentity(entry?.owner), entry?.jurisdiction].map(text).join("|");
   return `${WEB_POSITION_PREFIX}${createHash("sha256").update(key).digest("hex").slice(0, 12)}`;
 }
 
@@ -57,7 +58,7 @@ export function webPositions(placements) {
       tier: e?.tier ?? null, reason: e?.reason ?? null, ambiguous: false });
   }
   // A mark and holder in more than one jurisdiction: each of those positions is ambiguous to a finding.
-  const right = (p) => `${text(p.mark)}|${text(p.owner)}`;
+  const right = (p) => `${text(p.mark)}|${text(ownerIdentity(p.owner))}`;
   const count = new Map();
   for (const p of out.values()) count.set(right(p), (count.get(right(p)) ?? 0) + 1);
   for (const p of out.values()) p.ambiguous = count.get(right(p)) > 1;
@@ -72,7 +73,7 @@ export function deliversWebPosition(finding, position) {
   if (!finding || finding.disposition === "withdrawn" || !position || position.ambiguous) return false;
   const regs = Array.isArray(finding?.owner?.registrations) ? finding.owner.registrations : [];
   if (regs.some((r) => String(r?.uri ?? r ?? "").trim())) return false;
-  return text(finding.mark) === text(position.mark) && text(findingHolder(finding)) === text(position.owner);
+  return text(finding.mark) === text(position.mark) && ownerNames(position.owner).some((n) => text(n) === text(findingHolder(finding)));
 }
 
 /** The run's web-only positions no current finding delivers, in placement's order. PURE. */
