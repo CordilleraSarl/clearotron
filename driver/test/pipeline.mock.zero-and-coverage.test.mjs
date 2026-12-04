@@ -226,8 +226,9 @@ test("B5: the canonical grid-spec.json lands complete (atomic temp+rename) with 
 
 // THE FRAME'S MEANING QUESTIONS ARE THE WHOLE MEANING SWEEP (ruled 2026-09-25): dictated VERBATIM in the
 // spec with no fixed shape beside them, executed and receipted into extras.pr_risk (the identity gate's join
-// surface), and count-ASSERTED in the grid-spec event. A frame that asserts none gets no meaning search, and
-// the run still delivers.
+// surface), and count-ASSERTED in the grid-spec event. The frame's questions are its own angles and its questions
+// in the order's languages, which a fresh run froze at intake (scope-languages.mjs). A coined mark asserts none for
+// its own angles and still owes the language questions, so the sweep carries only those, and the run delivers.
 test("the frame's meaning questions are the whole dictated sweep — spec, receipts, asserted count; none still delivers", async () => {
   const { res, events } = await runPipeline({ MOCK_VERDICT: "CLEAR", MOCK_SKEPTIC: "no flags surfaced",
     MOCK_MEANING_ANGLES: "novapulse gaming backlash; novapulse political meaning" });
@@ -236,30 +237,31 @@ test("the frame's meaning questions are the whole dictated sweep — spec, recei
   const q = spec.connotation.queries;
   assert.equal(spec.connotation.disposition_required, true,
     "every fresh spec carries the receipts-disposition stamp (leg 2's receipt-presence key — archived specs lack it)");
-  assert.deepEqual(q, ["novapulse gaming backlash", "novapulse political meaning"],
+  const LANGUAGE_QUESTION = "novapulse meaning in the order's languages";   // the mock frame's answer to the frozen language list
+  assert.deepEqual(q, ["novapulse gaming backlash", "novapulse political meaning", LANGUAGE_QUESTION],
     "the dictated sweep is exactly the frame's questions, with no fixed shape beside them");
   // the plugin's ledger records each dictated query — derived ones included (the per-query identity join surface)
   const grid = JSON.parse(readFileSync(join(res.runDir, "common-law-grid.json"), "utf8"));
   const recorded = new Set((grid.extras?.pr_risk ?? []).map((e) => e.query));
-  for (const a of ["novapulse gaming backlash", "novapulse political meaning"])
+  for (const a of ["novapulse gaming backlash", "novapulse political meaning", LANGUAGE_QUESTION])
     assert.ok(recorded.has(a), `derived angle receipted: ${a}`);
   const gs = events.find((e) => e.event === "grid-spec");
-  assert.equal(gs.connotation_derived, 2, "the derived count is asserted in the grid-spec event");
+  assert.equal(gs.connotation_derived, 3, "the derived count is asserted in the grid-spec event");
   assert.equal(gs.connotation, q.length, "the total dictated count includes the derived pair");
   // review round 2026-07-31: the meaning-angles line requirement is gated on the matter-frame
   // STAGE-CONTRACT marker (recordStageContract at dispatch), NEVER the instructed-scope sentinel —
   // assert the dispatch actually wrote it, so the validator's arm and the pipeline can't drift apart.
   const contracts = JSON.parse(readFileSync(driverDir(res.runDir, "stage-contracts.json"), "utf8"));
   assert.equal(contracts["matter-frame"]?.meaningAngles, 1, "the matter-frame contract marker is recorded at dispatch");
-  // …and the asserted zero: a frame that names no meaning question gets no meaning search, the driver stamps
-  // the empty list as the frame's decision and writes the meaning seat's empty ledger, and the run DELIVERS.
+  // …and a coined mark: the frame asserts none for its own angles, still asks the order's languages, the sweep runs
+  // exactly those, and the run DELIVERS. The asserted zero of a frame with no question at all is now only a run minted
+  // before the language list, which matter-frame-record.test.mjs and the-frame-decides-the-web-grid.test.mjs hold.
   const { res: noneRes, events: noneEvents } = await runPipeline({ MOCK_VERDICT: "CLEAR", MOCK_SKEPTIC: "no flags surfaced", MOCK_MEANING_ANGLES: "none" });
-  assert.equal(noneRes.ok, true, `a frame that named no meaning question failed the run: ${JSON.stringify(noneRes)}`);
+  assert.equal(noneRes.ok, true, `a frame that named no meaning question of its own failed the run: ${JSON.stringify(noneRes)}`);
   const noneSpec = JSON.parse(readFileSync(driverDir(noneRes.runDir, "grid-spec.json"), "utf8"));
-  assert.deepEqual(noneSpec.connotation.queries, []);
-  assert.equal(noneSpec.connotation.none_named, true, "the empty list is not stamped as the frame's decision");
-  assert.equal(noneEvents.find((e) => e.event === "grid-spec").connotation, 0,
-    "'Meaning angles: none' is an asserted zero, never an absence");
+  assert.deepEqual(noneSpec.connotation.queries, [LANGUAGE_QUESTION], "a coined mark's language questions did not reach the sweep");
+  assert.equal(noneEvents.find((e) => e.event === "grid-spec").connotation, 1,
+    "the coined mark's language question is the asserted count");
 });
 
 // blind-frame's prose twin is retired and the structured model is the stage's ONLY output. The
