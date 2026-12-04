@@ -164,6 +164,7 @@ test("the Audit Trail leaves out a by-name set-aside a live finding delivers, an
   const queries = () => placementAuditRows(P).map((r) => r.query);
   const before = queries();
   assert.deepEqual(before, ["Plimbo — Alpha Ltd (/mark/eu/a2)", "group (rest)"], "guard: the set-aside rows are not as seeded");
+  assert.equal(placementAuditRows(P)[0].rationale, "a different product, sold only to farmers", "a record still set aside does not state the ground that stands");
   const base = JSON.parse(synthesisFindings(null));
   const finding = (uri, extra = {}) => { const f = structuredClone(base.findings[0]); f.ordinal = 1; f.owner.registrations[0].uri = uri; return { ...f, ...extra }; };
   writeFileSync(P.findings, JSON.stringify({ ...base, findings: [finding("/mark/eu/a2", { disposition: "withdrawn" })] }));
