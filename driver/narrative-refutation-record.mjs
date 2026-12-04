@@ -257,7 +257,7 @@ export function acceptRefutation(params, { receiptPresent = false, positionsList
     }
     if (f?.positions != null) {
       if (!Array.isArray(f.positions) || !f.positions.length || f.positions.some((p) => typeof p !== "string" || !p.trim())) {
-        return { ok: false, reason: `refutation_flag_positions_invalid:${i} — Supply \`positions\` as an array of record IDs from the writer’s exclusions or from records set aside at placement, or of the IDs web-only positions are listed under. You may omit \`positions\`.` };
+        return { ok: false, reason: `refutation_flag_positions_invalid:${i} — Supply \`positions\` as an array. Use the record ID for a writer’s exclusion or a record set aside at placement, or use the position ID shown for a web-only right. You may omit \`positions\`.` };
       }
       const { unknown } = onDeliveredFindings(f, "on", positionsListed, withdrawnListed, setAsideListed, webListed);
       if (unknown != null) {

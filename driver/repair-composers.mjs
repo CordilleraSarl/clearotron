@@ -109,7 +109,7 @@ export const NO_FINDING_NAMED = "(no existing finding is named)";
 export const CORRECTION_POSITION_ANSWERS = "For each, either record it as a finding, or keep its exclusion by calling `record_declination` again for its row with a ground that answers the flag.";
 export const CORRECTION_SET_ASIDE_ANSWERS = "For a record set aside at placement, either record it as a finding, or leave it set aside and say in the corrections note why the flag does not change placement's ground.";
 // A web-only position has no record, so its finding is known by its mark and holder, written exactly as listed.
-export const CORRECTION_WEB_POSITION_ANSWERS = "For a web-only position, either record it as a finding that cites no register record and carries its mark and holder exactly as listed, or say in the corrections note why the flag does not change placement's call.";
+export const CORRECTION_WEB_POSITION_ANSWERS = "For a flagged web-only position, record a finding for that mark and holder in the named market using the saved web evidence, or give the evidence for leaving placement’s decision in place.";
 const KNOCK_ON = `If applying a flag genuinely REQUIRES changing a finding outside that list — a knock-on the reviewer did not see — make the change and say which one and why in the "corrections" note. A silent edit outside the scope is the one thing this instruction forbids; a reasoned one is not.`;
 // ── THE REVIEW AFTER A REPAIR: HOW ITS LIST IS RENDERED FROM VALUES ─────────────────────────────────────
 //

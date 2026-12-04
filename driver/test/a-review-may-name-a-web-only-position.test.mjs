@@ -132,3 +132,21 @@ test("the correction is told how a web-only position is answered", () => {
   assert.ok(text.includes(CORRECTION_WEB_POSITION_ANSWERS), "the pass is not told how a web-only position is answered");
   assert.ok(!text.includes(CORRECTION_POSITION_ANSWERS), "a pass naming only a web-only position was told to decline it again for its row");
 });
+
+test("one holder's mark in two markets is two ambiguous positions: listed, delivered by no finding, and not added by a correction", (t) => {
+  const two = [web("VELMARRO", "Pellucid Wares Ltd", "EU"), web("VELMARRO", "Pellucid Wares Ltd", "CH")];
+  const ps = webPositions(two);
+  assert.deepEqual(ps.map((p) => [p.jurisdiction, p.ambiguous]), [["EU", true], ["CH", true]]);
+  assert.equal(deliversWebPosition(commonLaw(5, "VELMARRO", "Pellucid Wares Ltd"), ps[0]), false, "a finding that names no market delivered one of two");
+  assert.equal(webPositions([two[0]])[0].ambiguous, false, "control: one market's position is not ambiguous");
+  const dir = mkdtempSync(join(tmpdir(), "web-position-ambiguous-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(driverDir(dir), { recursive: true });
+  writeFileSync(paths(dir).placementModel, JSON.stringify({ schema_version: 1, placements: [PLACEMENTS[0], ...two] }) + "\n");
+  assert.equal(recordSynthesis(dir, { narrative: NARRATIVE, findings: { ...base, findings: [registered(1, "/mark/eu/a1", "QZORVAK", "Alpha Ltd"), commonLaw(2, "VELMARRO", "Pellucid Wares Ltd")] } }).refused, null);
+  const P = paths(dir);
+  assert.equal(writerExclusionBlock(P, { review: "full" }).web.length, 2, "a finding naming no market took an ambiguous position off the review's list");
+  const call = { findings: { corrections: { applied: true, note: "VELMARRO: recorded as a finding" } }, findings_patch: [commonLaw(3, "VELMARRO", "Pellucid Wares Ltd")] };
+  assert.match(String(recordSynthesis(dir, call, { correction: [ps[0].id] }).refused), /^synthesis_patch_ordinal_unknown:3 — /,
+    "a correction added a finding no reader could tell from its sibling's");
+});

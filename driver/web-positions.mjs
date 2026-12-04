@@ -16,6 +16,12 @@
 // shared mark, or one word of the holder's name, is not identity, and an entry with no holder cannot be identified, so it
 // is never listed and stays with the existing review. An alias would need the run's saved evidence to show it, and the
 // run holds none for a web-only holder.
+//
+// ONE HOLDER'S MARK IN TWO MARKETS IS TWO POSITIONS, AND A FINDING CANNOT TELL THEM APART. A common-law finding carries no
+// jurisdiction, so a finding with the mark and holder could be the right in either market: read as delivering both, one
+// market's finding would hide the other's right. Such a position is AMBIGUOUS. No finding delivers it on mark and holder
+// alone, so it stays listed, and a correction cannot add a finding for it that nothing could tell from its sibling's. It
+// stays open for the review (ruled 2026-12-04). Over 34 saved test runs, none of 507 web-only entries had such a sibling.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { parsePlacementsJson } from "./placement-model.mjs";
@@ -48,14 +54,22 @@ export function webPositions(placements) {
     if (hasRecords(e) || !text(e?.mark) || !text(e?.owner)) continue;
     const id = webPositionId(e);
     if (!out.has(id)) out.set(id, { id, mark: String(e.mark).trim(), owner: String(e.owner).trim(), jurisdiction: String(e?.jurisdiction ?? "").trim(),
-      tier: e?.tier ?? null, reason: e?.reason ?? null });
+      tier: e?.tier ?? null, reason: e?.reason ?? null, ambiguous: false });
   }
+  // A mark and holder in more than one jurisdiction: each of those positions is ambiguous to a finding.
+  const right = (p) => `${text(p.mark)}|${text(p.owner)}`;
+  const count = new Map();
+  for (const p of out.values()) count.set(right(p), (count.get(right(p)) ?? 0) + 1);
+  for (const p of out.values()) p.ambiguous = count.get(right(p)) > 1;
   return [...out.values()];
 }
 
-/** Whether a finding delivers a web-only position: live, citing no register record, with its exact mark and holder. PURE. */
+/**
+ * Whether a finding delivers a web-only position: live, citing no register record, with its exact mark and holder. An
+ * ambiguous position is delivered by none, since no finding says which market it is about. PURE.
+ */
 export function deliversWebPosition(finding, position) {
-  if (!finding || finding.disposition === "withdrawn" || !position) return false;
+  if (!finding || finding.disposition === "withdrawn" || !position || position.ambiguous) return false;
   const regs = Array.isArray(finding?.owner?.registrations) ? finding.owner.registrations : [];
   if (regs.some((r) => String(r?.uri ?? r ?? "").trim())) return false;
   const holder = finding?.owner?.name ?? (typeof finding?.owner === "string" ? finding.owner : finding?.owner_name);

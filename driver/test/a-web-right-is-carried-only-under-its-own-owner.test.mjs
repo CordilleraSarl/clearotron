@@ -116,3 +116,40 @@ test("a web-only right's doubt is settled by its own finding or line, never by a
   assert.equal(stitchDoubts(reg, { findings: { findings: [] }, registerFindingsText: WATCH })[0].status, "checked-and-settled",
     "control: a register entry's doubt is no longer settled by a watchlist line as before");
 });
+
+// ── ONE HOLDER'S MARK IN TWO MARKETS, AND ONE MARK HELD BY TWO OWNERS ─────────────────────────────────
+// Placed in two jurisdictions, one holder's mark is two positions, and a line naming the mark and holder alone cannot
+// say which it ends: it ends one only when it names that jurisdiction too. A resolution row naming a mark two owners'
+// entries share settles an entry only when it names that entry's owner. The ambiguous one stays open.
+test("a line naming a holder's mark ends one of its two markets' positions only when it names that market", () => {
+  const two = ["EU", "CH"].map((jurisdiction) => ({ ...web("VELMARRO", "Quintor Retail Oy"), jurisdiction }));
+  const plain = reconcilePlacementCarry({ placements: two, registerFindingsText: FINDINGS });
+  assert.deepEqual(plain.rows.map((r) => [r.jurisdiction, r.class, r.ambiguous]), [["EU", "uncarried", true], ["CH", "uncarried", true]],
+    "a line naming neither market ended a position");
+  const named = reconcilePlacementCarry({ placements: two, registerFindingsText: `${FINDINGS}\n### Sheet 1 addendum\n| VELMARRO, EU | Quintor Retail Oy | marketplace |` });
+  assert.deepEqual(named.rows.map((r) => [r.jurisdiction, r.class]), [["EU", "carried"], ["CH", "uncarried"]]);
+  const [doubt] = mintPlacementCarryDoubts(named);
+  assert.deepEqual([doubt.subject.jurisdiction, doubt.subject.ambiguous], ["CH", true], "the open position's doubt does not say which market it is");
+  // A single market's entry is read as before.
+  assert.equal(reconcilePlacementCarry({ placements: [two[0]], registerFindingsText: FINDINGS }).rows[0].class, "carried");
+});
+
+test("an ambiguous position's doubt settles only on evidence naming its market, never on a finding", async () => {
+  const { stitchDoubts } = await import("../doubt-ledger.mjs");
+  const two = ["EU", "CH"].map((jurisdiction) => ({ ...web("VELMARRO", "Quintor Retail Oy"), jurisdiction }));
+  const doubts = mintPlacementCarryDoubts(reconcilePlacementCarry({ placements: two, registerFindingsText: "" }));
+  const finding = { ordinal: 4, mark: "VELMARRO", owner: { name: "Quintor Retail Oy", registrations: [] }, disposition: "conflict" };
+  const watch = `### Watchlist\n| VELMARRO, CH | Quintor Retail Oy | marketplace |`;
+  const out = stitchDoubts(doubts, { findings: { findings: [finding] }, registerFindingsText: watch });
+  assert.deepEqual(out.map((d) => [d.subject.jurisdiction, d.status]), [["EU", "open"], ["CH", "checked-and-settled"]],
+    "a finding settled a position it cannot tell from its sibling, or a line named for one market settled the other");
+});
+
+test("a resolution naming a mark two owners share settles only the owner it names", () => {
+  const entries = [{ ...web("TOLVENIX", "Arnavel Studio"), borderline: true }, { ...web("TOLVENIX", "Brisk Kites AB"), borderline: true }];
+  const out = reconcilePlacementCarry({ placements: entries, registerFindingsText: FINDINGS });
+  assert.deepEqual(out.rows.map((r) => [r.owner, r.adjudicated]), [["Arnavel Studio", true], ["Brisk Kites AB", false]]);
+  const alone = reconcilePlacementCarry({ placements: [{ ...web("TOLVENIX", "Brisk Kites AB"), borderline: true }],
+    registerFindingsText: FINDINGS.replace("| Arnavel Studio |", "| (no owner named) |") });
+  assert.equal(alone.rows[0].adjudicated, true, "control: a mark one owner holds is still resolved by a row naming the mark");
+});

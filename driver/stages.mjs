@@ -4637,7 +4637,7 @@ export const researchAfterReviewLine = (n) => `RESEARCH THIS RUN OBTAINED AFTER 
 // THE WEB-ONLY POSITIONS PLACEMENT KEPT THAT NO FINDING DELIVERS (ruled 2026-12-04). A common-law candidate names no register
 // record, so the driver lists each under an id minted from its mark, holder and jurisdiction (web-positions.mjs), and a
 // flag names it by that id. Listed after the writer's exclusions, to every review, and only where there is one.
-export const WEB_POSITIONS_INTRO = "Web-only positions placement kept that no finding delivers are listed below with placement's tier and reason. Each has no register record: to flag one, name it in `positions` by its id, which follows its holder.";
+export const WEB_POSITIONS_INTRO = "These web-only positions were recorded at placement and have no corresponding finding. Each line gives the holder, jurisdiction, position ID, tier and reason. To flag a position, supply its ID in `positions`.";
 const webPositionLines = (block) => (Array.isArray(block?.web) && block.web.length ? [WEB_POSITIONS_INTRO, ...block.web] : []);
 export const writerExclusionLines = (block) => {
   if (!block) return [];

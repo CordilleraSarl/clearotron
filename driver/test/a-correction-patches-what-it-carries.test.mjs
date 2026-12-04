@@ -595,7 +595,7 @@ for (const [what, call, re] of [
 // with or without a narrative or a top-level row beside it: a string, null or an array with the shape refusal, and a
 // row with no ordinal, or one whose ordinal is text, a fraction, zero or below zero, in the parser's words for that
 // ordinal.
-const UNKNOWN = (o) => new RegExp(`^synthesis_patch_ordinal_unknown:${o} — this row neither updates an existing finding nor adds a finding allowed by this correction\\. Use the existing finding's ordinal for an update\\. Add a new finding only for an excluded position named in this correction's flags that no current finding delivers\\. The added finding must not be withdrawn and must cite a record from that position; for a web-only position, it cites no register record and carries the position's mark and holder exactly as listed\\.$`);
+const UNKNOWN = (o) => new RegExp(`^synthesis_patch_ordinal_unknown:${o} — this row neither updates an existing finding nor adds a finding allowed by this correction\\. Use the existing finding's ordinal for an update\\. Add a new finding only for an excluded position named in this correction's flags that no current finding delivers\\. The added finding must be live\\. For a registered position, cite its record\\. For a web-only position, use the listed mark and holder and identify the same right in the named market\\.$`);
 // The parser's words for an ordinal that is missing, not a whole number, or below 1, with the transport's prefix.
 const ORDINAL_INVALID = (v) => new RegExp(`^synthesis_findings_invalid: finding_ordinal_invalid:${v} \\(ordinal must be an integer >= 1\\)$`);
 // The shape refusal, for a row list that is not a list and a row that is not a finding object.

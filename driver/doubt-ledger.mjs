@@ -386,9 +386,13 @@ export function citesOwnSource(doubt, file) {
 // owner, or on a coverage row or a register-findings line that names both; the closure stage only on a quote that names
 // both. Every other family is read as before.
 const isWebCarryDoubt = (d) => d?.birth?.place === "placement-carry" && !(Array.isArray(d?.subject?.uris) && d.subject.uris.length);
+// One of several positions of a mark and owner (`subject.ambiguous`) is told apart only by its jurisdiction, which a
+// common-law finding does not carry: only a row, line or quote naming that jurisdiction too settles it.
 const namesOwnRight = (d, text) => Boolean(norm(d?.subject?.mark) && norm(d?.subject?.owner)
-  && hasToken(text, d.subject.mark) && hasToken(text, d.subject.owner));
-const isOwnRight = (d, f) => Boolean(norm(d?.subject?.owner)) && norm(f?.mark) === norm(d?.subject?.mark) && norm(f?.owner?.name) === norm(d.subject.owner);
+  && hasToken(text, d.subject.mark) && hasToken(text, d.subject.owner)
+  && (!d.subject.ambiguous || (norm(d.subject.jurisdiction) && hasToken(text, d.subject.jurisdiction))));
+const isOwnRight = (d, f) => !d?.subject?.ambiguous && Boolean(norm(d?.subject?.owner))
+  && norm(f?.mark) === norm(d?.subject?.mark) && norm(f?.owner?.name) === norm(d.subject.owner);
 
 export function stitchDoubts(doubts, { findings = null, coverageRows = null, registerFindingsText = "" } = {}) {
   const findingRecs = Array.isArray(findings) ? findings : (findings?.findings ?? []);

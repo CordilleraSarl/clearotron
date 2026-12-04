@@ -49,7 +49,7 @@ test("the five declared shapes really are different dispatches — the control f
   assert.notEqual(c.text, d.text);
   // The fourth names a web-only position, which has no record: answered by its mark and holder.
   assert.doesNotMatch(w.text, /SCOPE — THE REVIEWER DECLARED/);
-  assert.match(w.text, /THE EXCLUDED POSITIONS THE REVIEWER'S FLAGS ARE ABOUT: .*, web-only at placement\. For a web-only position, /);
+  assert.match(w.text, /THE EXCLUDED POSITIONS THE REVIEWER'S FLAGS ARE ABOUT: .*, web-only at placement\. For a flagged web-only position, /);
   assert.notEqual(w.text, d.text);
 });
 
