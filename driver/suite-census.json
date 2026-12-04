@@ -2817,6 +2817,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-script-the-searches-reached-is-reported-partly-searched.test.mjs": {
+          "tests": 5,
+          "asserts": 19,
+          "skips": 0,
+          "todos": 0
+        },
         "a-search-a-check-cannot-prove-is-delivered-as-not-searched.pipeline.test.mjs": {
           "tests": 11,
           "asserts": 66,
