@@ -50,7 +50,8 @@ export function partnerConditionRefusal(token, faults) {
   const at = faults.map((x) => x.ordinal).join(",");
   const each = faults.map((x) => `finding ${x.ordinal} is placed as coexistence-partner while condition action ${x.action} (${x.kind}) is open on it`).join("; ");
   return `${token}:${at} — ${each}, and its own meters record confirmed use for high-proximity goods. `
-    + "The market overlap is evidenced and the authority is not on the record. Place and rate it on that evidence, and keep "
-    + "the condition action naming it. If coexistence or authority does stand on the record, take the finding off that "
-    + "action and say in the finding where the record shows it.";
+    + "The market overlap is evidenced and the client's authority for this use is not on the record. Place and rate it on "
+    + "that evidence, and keep the condition action linked to it while the condition is genuinely open. If documented "
+    + "coexistence or the client's documented authority stands on the record, cite it in the finding, and take the finding "
+    + "off a condition that is no longer open.";
 }

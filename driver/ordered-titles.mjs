@@ -10,9 +10,11 @@
 // So the writer and the overview are handed the ordered titles as data, and the overview's caption is read for a near
 // form of one that is neither ordered nor a conflicting mark in the record.
 //
-// WHERE THE ORDERED TITLES COME FROM. The matter frame's ratified forms, when it froze more than one: the client
-// ordered the name in two forms, and the frame recorded them as typed data rather than prose. Otherwise the order's
-// own names: each entry of `job.marks`, else `job.markName`, else `job.name`. A name is never split on its own
+// WHERE THE ORDERED TITLES COME FROM. The matter frame's ratified forms, when it froze more than one that the request
+// supports: the client ordered the name in two forms, and the frame recorded them as typed data rather than prose. A
+// form counts only where its words stand, whole and in order, in the order's names or in the request as it arrived; a
+// form the frame derived on its own is not commissioned. Otherwise the order's own names: each entry of `job.marks`, else
+// `job.markName`, else `job.name`. A name is never split on its own
 // punctuation: a slash or colon inside an order's name is the client's own text, and only the frame says it is two forms.
 //
 // WHAT COUNTS AS A NEAR FORM. A phrase of the text whose letters and digits, lower-cased, are one edit away from an
@@ -44,11 +46,19 @@ export function wordsOf(text) {
  * holds more than one form.
  */
 export function orderedTitles({ job = null, ratifiedForms = [] } = {}) {
-  const forms = (Array.isArray(ratifiedForms) ? ratifiedForms : []).map(clean).filter(Boolean);
-  const names = forms.length > 1 ? forms
-    : Array.isArray(job?.marks) && job.marks.some((m) => clean(typeof m === "string" ? m : m?.name))
-      ? job.marks.map((m) => clean(typeof m === "string" ? m : m?.name)).filter(Boolean)
-      : [clean(job?.markName), clean(job?.name)].filter(Boolean).slice(0, 1);
+  const orderNames = Array.isArray(job?.marks) && job.marks.some((m) => clean(typeof m === "string" ? m : m?.name))
+    ? job.marks.map((m) => clean(typeof m === "string" ? m : m?.name)).filter(Boolean)
+    : [clean(job?.markName), clean(job?.name)].filter(Boolean).slice(0, 1);
+  // A form the frame ratified is a title only where the request supports it: its words stand, in order and whole, in the
+  // order's own names or in the request as it arrived. A form the frame derived and the request does not carry is not
+  // commissioned, and a singular is not carried by its plural.
+  const asked = wordsOf([...orderNames, job?.markName, job?.name, job?.rawRequest].filter(Boolean).join(" \n ")).map(compactOf);
+  const carried = (f) => {
+    const w = wordsOf(f).map(compactOf);
+    return w.length > 0 && asked.some((_, i) => w.every((x, j) => asked[i + j] === x));
+  };
+  const forms = (Array.isArray(ratifiedForms) ? ratifiedForms : []).map(clean).filter((f) => f && carried(f));
+  const names = forms.length > 1 ? forms : orderNames;
   const seen = new Set();
   return names.filter((n) => { const k = compactOf(n); if (!k || seen.has(k)) return false; seen.add(k); return true; });
 }
