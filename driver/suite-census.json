@@ -1941,6 +1941,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-partner-whose-authority-is-open-is-not-placed-as-coexistence.test.mjs": {
+          "tests": 6,
+          "asserts": 17,
+          "skips": 0,
+          "todos": 0
+        },
         "a-party-the-page-shows-is-introduced-to-the-reader.test.mjs": {
           "tests": 6,
           "asserts": 20,
@@ -8382,6 +8388,12 @@
         "the-groups-fates-are-placements-and-the-groups-stay-every-stages.test.mjs": {
           "tests": 3,
           "asserts": 15,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-headline-assesses-only-the-titles-the-client-ordered.test.mjs": {
+          "tests": 6,
+          "asserts": 38,
           "skips": 0,
           "todos": 0
         },
