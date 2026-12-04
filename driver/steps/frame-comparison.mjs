@@ -25,6 +25,9 @@ import { parseScopeLedgerJson, scopeJurisdictions } from "../scope-ledger.mjs";
 import { forceFromActive, stage } from "../stage-dispatch.mjs";
 import { settleOneShotStamp } from "../stage-freshness.mjs";
 import { lines } from "../stages.mjs";
+import { readOrderSiblings, splitSiblingDirectives } from "../order-siblings.mjs";
+import { runOrderedTitles } from "../report-overview-record.mjs";
+import { config } from "../driver.config.mjs";
 import { readWithheldFamilies, releasedFamilyQids } from "../withheld-families.mjs";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -178,9 +181,17 @@ export async function runFrameComparison({ P, axes, ctx, dispatchPlanQids, flush
       // Dropped at the source so the receipt, the coverage rows and the clamp all agree; the absence is
       // carried by the risk statement's basis clause and the coverage section instead.
       const firingAll = firingDirectives(directives);
-      const firing = runCommonLaw ? firingAll : firingAll.filter((d) => d.layer !== "source");
-      if (firingAll.length !== firing.length)
-        runLog(run.runDir, { event: "frame-diff-source-directives-dropped", reason: "register-only", dropped: firingAll.length - firing.length });
+      const firingHere = runCommonLaw ? firingAll : firingAll.filter((d) => d.layer !== "source");
+      if (firingAll.length !== firingHere.length)
+        runLog(run.runDir, { event: "frame-diff-source-directives-dropped", reason: "register-only", dropped: firingAll.length - firingHere.length });
+      // THE ORDER'S OTHER TITLES ARE SEARCHED IN THEIR OWN JOBS (order-siblings.mjs). A variant directive about another
+      // title of the same order, whose job is queued, running or done, is that job's to answer; one whose job does not
+      // exist stays here, as before. Each one set aside is kept on the receipt with the job that answers it.
+      const bySibling = splitSiblingDirectives(firingHere, { ownTitles: runOrderedTitles(run.runDir, { job }),
+        siblings: ctx.orderSiblings ?? readOrderSiblings(job, ctx.queueDirs ?? config.queueDirs) });
+      const firing = bySibling.kept;
+      const coveredByOrderJob = bySibling.covered.map(({ directive, sibling }) => ({ directive: reopenKey(directive), job: sibling.id, titles: sibling.titles }));
+      if (coveredByOrderJob.length) runLog(run.runDir, { event: "frame-diff-covered-by-order-job", covered: coveredByOrderJob });
       // judgment-relocation (2026-06-23): the auto-forced "bare-exact-anchor enumeration invariant" was REMOVED.
       // It re-parsed the prose Coverage ledger (findFloorShapeGaps (d)) to FORCE a match_mode:exact reopen when
       // the dominant element's name-list looked "open" — a sufficiency call the driver made from a label. Under
@@ -300,6 +311,8 @@ export async function runFrameComparison({ P, axes, ctx, dispatchPlanQids, flush
             // a closed directive with a slice settled by the reading turn's judgment: the slice and the family
             // it repeats, and nothing else. The reason stays on the turn's own record.
             ...(withheld.length ? { withheld_by_judgment: withheld } : {}),
+            // a directive about another title of the same order, answered by that title's own job
+            ...(coveredByOrderJob.length ? { covered_by_order_job: coveredByOrderJob } : {}),
             dominant_element_gap, domClosed: dom,
             directive_qids: reopenQids, born: reopenBorn,
             remedy_terms: accounting?.computable === true ? accounting.rows : null,

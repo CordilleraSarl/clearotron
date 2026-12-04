@@ -4995,6 +4995,12 @@
           "skips": 0,
           "todos": 0
         },
+        "each-ordered-title-is-searched-in-its-own-job.test.mjs": {
+          "tests": 6,
+          "asserts": 27,
+          "skips": 0,
+          "todos": 0
+        },
         "each-organisations-generic-carries-the-daily-cap.test.mjs": {
           "tests": 7,
           "asserts": 14,

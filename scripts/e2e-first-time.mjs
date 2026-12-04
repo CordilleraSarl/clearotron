@@ -202,7 +202,7 @@ export const NOT_COUNTED_EVENTS = {
     "economics", "engine-build", "envelope-closed", "envelope-decision", "envelope-decision-early",
     "escalation-skipped", "experiment", "experiment-refused", "four-answers-handed", "goods-held-whole-handed", "logos", "web-pictures", 
     "form-neighbourhood-derived", "frame-diff", 
-    "frame-diff-source-directives-dropped", "frame-reopen-reconcile-not-needed", "frame-reopen-skipped", "frame-web-grid",
+    "frame-diff-covered-by-order-job", "frame-diff-source-directives-dropped", "frame-reopen-reconcile-not-needed", "frame-reopen-skipped", "frame-web-grid",
     "framework", "goods-evidence", "grid-ledger-saved", "grid-spec", "grid-split", "hit-list-minted",
     "house-element-ownership", "intake-artifacts", "intake-asks", "jurisdiction-scope", "jurisdiction-scope-register-deferred",
     "jx-aim-consumed", "jx-candidate-fold", "jx-nativeread", 
