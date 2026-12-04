@@ -65,7 +65,7 @@ const RECORD = [
   finding(6, "EMBERLOCK ARENA", "Doskel Entertainment", "Moderate", { write_up: "full", jx: ["US"] }),
   ...RIFT_OWNERS.slice(3).map((o, i) => finding(7 + i, `RIFT ${["WARDENS", "SAGA", "PATROL", "FORGE", "TACTICS", "ODYSSEY", "LINE", "CALL", "STORM", "HOLD", "GATE", "QUEST"][i]}`, o, "Manageable", { write_up: "grouped" })),
   finding(19, "EMBERLOCK RIFT", "Nolvane Ltd", "Manageable", { write_up: "grouped", jx: ["DE"] }),
-  { ...finding(20, "RIFTWALKER", "Arden Peel", "Manageable"), disposition: "withdrawn", withdrawn_reason: "the review rejected it" },
+  { ...finding(20, "RIFTWALKER", "Halloway Peel", "Manageable"), disposition: "withdrawn", withdrawn_reason: "the review rejected it" },
 ];
 const LIVE = RECORD.filter((f) => f.disposition !== "withdrawn");
 const FULL = [3, 4, 5, 6, 19];   // the writer's full write-ups, plus the identical-tier floor
