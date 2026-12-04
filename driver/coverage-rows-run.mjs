@@ -17,7 +17,7 @@ import { deferralCoverageRow, plainDeferralReason, plainDirective } from "./defe
 import { NOT_COMPLETED, PART_NAMES } from "./degraded-parts.mjs";
 import { readPartNotCompleted } from "./parts-not-completed.mjs";
 import { clientMarkets, orderTerritories } from "./effective-scope.mjs";
-import { parseFindingsJson } from "./findings-model.mjs";
+import { isGroupedWriteUp, parseFindingsJson } from "./findings-model.mjs";
 import { loadScreenGateUnresolved } from "./floor-and-gap-checks.mjs";
 import { axisTwin, followUpKinds, kindsForFollowUp } from "./follow-up-twins.mjs";
 import { JURISDICTION_ADAPTERS, scopeJurisdictions as jxScopeJurisdictions, LANGUAGE_LANES } from "./jx-lanes.mjs";
@@ -395,20 +395,42 @@ export function scriptScopeDisclosure(lane) {   // @internal
   return {
     area: `${prefix} register equivalents (${territories.join(" / ")})`,
     note: `${prefix} same-meaning/phonetic register equivalents not searched on this search — ${NATIVE_LANGUAGE_REMEDY}`,
+    partNote: scriptSearchedInPartNote(prefix),
     territories, marker: prefix.toLowerCase(),
   };
 }
 
+/** THE ROW FOR A SCRIPT THE REGISTER SEARCHES DID REACH (owner's words, 2026-12-04). The register plan asks a market's
+ *  script form whether or not the native-language investigation runs, and a later search can ask more. A row that said
+ *  "not searched" there told the client something false; this says the search was partial, which it was. */
+export function scriptSearchedInPartNote(prefix) {   // @internal
+  return `${prefix} register equivalents were only partly searched on this search — ${NATIVE_LANGUAGE_REMEDY}`;
+}
+
+/** DID A COMPLETED REGISTER SEARCH ASK A FORM IN THIS LANE'S SCRIPT, IN ITS MARKETS? The plan holds the first questions and
+ *  the later ones alike, and the execution receipt says which finished. Only `enumerated` counts: a planned, deferred or
+ *  incomplete question is not a search the report may call made. A question with no regions went to every office, so it
+ *  reached the lane's markets too. The lane's own term test decides the script, so a Latin echo never counts. PURE. */
+export function laneScriptSearched(lane, plan, execution) {   // @internal
+  const spec = LANGUAGE_LANES[lane];
+  if (!spec?.termRe) return false;
+  const markets = new Set(Object.entries(JURISDICTION_ADAPTERS).filter(([, v]) => v?.lane === lane).map(([k]) => k));
+  const done = new Set((execution?.executed ?? []).filter((x) => x?.state === "enumerated").map((x) => x?.qid).filter(Boolean));
+  return (plan?.entries ?? []).some((e) => done.has(e?.qid) && spec.termRe.test(String(e?.term ?? "").trim())
+    && (!(e?.regions ?? []).length || e.regions.some((r) => markets.has(String(r ?? "").trim().toUpperCase()))));
+}
+
 /** Several script lanes' rows as one, in the approved words: the lanes' names and their territories joined, the
  *  sentence and the offer once. PURE. */
-export function mergedScriptScopeRow(lanes, state = "coverage-limited") {   // @internal
+export function mergedScriptScopeRow(lanes, state = "coverage-limited", { inPart = false } = {}) {   // @internal
   const parts = lanes.map((lane) => scriptScopeDisclosure(lane)).filter(Boolean);
   const names = parts.map((d) => d.area.replace(/\s*register equivalents\s*\(.*\)$/, ""));
   const joined = names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
   return {
     area: `${joined} register equivalents (${parts.flatMap((d) => d.territories).join(" / ")})`,
     state,
-    note: `${joined} same-meaning/phonetic register equivalents not searched on this search — ${NATIVE_LANGUAGE_REMEDY}`,
+    note: inPart ? scriptSearchedInPartNote(joined)
+      : `${joined} same-meaning/phonetic register equivalents not searched on this search — ${NATIVE_LANGUAGE_REMEDY}`,
   };
 }
 
@@ -504,6 +526,11 @@ export function injectScriptScopeCoverage(P, runDir, note, { searchPolicy = null
     if (ordered && localLanguage === "not-run") {
       pending.push({ lane: "native-language", row: deferralCoverageRow(PART_NAMES.localLanguage, NOT_COMPLETED), marker: null });
     }
+    // WHAT THE REGISTER SEARCHES REACHED, read once. The plan and its receipt sit beside the findings; a run without them
+    // has no completed search to show, so its row says what it always said.
+    const readJson = (f) => { try { return f && existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null; } catch { return null; } };
+    const runPaths = paths(runDir);
+    const plan = readJson(runPaths.registerPlan), execution = readJson(runPaths.planExecution);
     for (const lane of ordered ? [] : lanes) {
       const d = scriptScopeDisclosure(lane);
       const row = d && decideScriptScopeHonesty({
@@ -511,13 +538,26 @@ export function injectScriptScopeCoverage(P, runDir, note, { searchPolicy = null
         laneRan: scriptLaneRanOnRun(runDir, lane, { searchPolicy, env }),
         laneDepthOff: profile?.jxPolicy?.laneDepth?.[lane] === "off",
       });
-      if (row) pending.push({ lane, row, marker: d.marker });
+      if (!row) continue;
+      const inPart = laneScriptSearched(lane, plan, execution);
+      pending.push({ lane, row: inPart ? { ...row, note: d.partNote } : row, marker: d.marker, inPart });
     }
     if (!pending.length) return;
     const doc = JSON.parse(readFileSync(P.findings, "utf8"));
     if (!Array.isArray(doc.coverage)) doc.coverage = [];   // T1 (G8) posture: never silently lose the disclosure
     const rowText = (c) => `${c?.area ?? ""} ${c?.note ?? ""}`.toLowerCase();
-    const added = [], owed = [];
+    const added = [], owed = [], updated = [];
+    // A SEARCH MADE AFTER THE ROW WAS WRITTEN REBUILDS IT. A resumed run can search a script after its row first said
+    // "not searched", and the deference below would keep that row, its own or a row merged with other scripts. So a row
+    // this function wrote saying "not searched" for a lane now searched in part is removed, and every lane it spoke for
+    // is owed again, regrouped below by what each now is.
+    const speaksFor = (c, p) => { const t = rowText(c); return t.includes(p.row.area.toLowerCase())
+      || (p.marker != null && t.includes(p.marker) && SCRIPT_SCOPE_RECOMMENDATION_TOKENS.some((tok) => t.includes(tok))); };
+    const stale = doc.coverage.filter((c) => /not searched on this search/i.test(String(c?.note ?? "")) && pending.some((p) => p.inPart && speaksFor(c, p)));
+    if (stale.length) {
+      doc.coverage = doc.coverage.filter((c) => !stale.includes(c));
+      updated.push(...pending.filter((p) => stale.some((c) => speaksFor(c, p))).map((p) => p.lane));
+    }
     for (const p of pending) {
       // Suppression is PER LANE. The old check treated any coverage row mentioning "clearance-jx" as
       // covering the disclosure, which was harmless while zh was the only lane and is a silent row-
@@ -542,15 +582,18 @@ export function injectScriptScopeCoverage(P, runDir, note, { searchPolicy = null
     // names and territories joined, the same approved sentence once. One lane writes the row it always wrote.
     // The merged row carries every lane's marker and the offer's own words, so the per-lane check above finds
     // it on a second pass and writes nothing more.
+    // A script the searches reached in part and one they never reached are different facts, so they stay two rows.
     const scriptRows = owed.filter((p) => p.marker != null);
+    const mergeOf = (group, inPart) => (group.length > 1 ? [mergedScriptScopeRow(group.map((p) => p.lane), group[0].row.state, { inPart })] : group.map((p) => p.row));
     const rows = [...owed.filter((p) => p.marker == null).map((p) => p.row),
-      ...(scriptRows.length > 1 ? [mergedScriptScopeRow(scriptRows.map((p) => p.lane), scriptRows[0].row.state)] : scriptRows.map((p) => p.row))];
+      ...mergeOf(scriptRows.filter((p) => !p.inPart), false), ...mergeOf(scriptRows.filter((p) => p.inPart), true)];
     doc.coverage.push(...rows);
     added.push(...owed.map((p) => p.lane));
-    if (!added.length) return;
+    if (!added.length && !updated.length) return;
     parseFindingsJson(JSON.stringify(doc));                    // re-validate the shape (throws → catch keeps original)
     writeFindings(runDir, doc, { why: "script-scope-coverage-row", settles: [] });   // B5 — never a truncated findings.json
-    note(`[script-scope] injected the Stage-1.5 honesty coverage row for ${added.join(", ")} — in-scope territory on a run whose ${added.length === 1 ? "lane" : "lanes"} did not run (coverage-limited: a disclosed limit, never a verdict clamp)`);
+    if (added.length) note(`[script-scope] injected the Stage-1.5 honesty coverage row for ${added.join(", ")} — in-scope territory on a run whose ${added.length === 1 ? "lane" : "lanes"} did not run (coverage-limited: a disclosed limit, never a verdict clamp)`);
+    if (updated.length) note(`[script-scope] brought the script row for ${[...new Set(updated)].join(", ")} up to date: searched in part since it was written`);
   } catch (e) {
     note(`[script-scope] coverage injection skipped: ${String(e?.message || e).replace(/\s+/g, " ").slice(0, 100)}`);
     coverageRowNotAdded(runDir, "script-scope", e);
@@ -724,6 +767,39 @@ export function injectUncoveredMarketCoverage(P, runDir, note, ctx = {}) {   // 
 // the reviewer, the cards and the delivery read stays folded (record-fold.mjs, design 2026-10-03). doc 50 —
 // on a v4 record the merge base is the WORST BAND by the frozen manifest's order. No duplicates leave the
 // file byte-identical; a folded shape that does not validate keeps the record as written.
+/**
+ * AN IDENTICAL-TIER FLOOR IS A FULL WRITE-UP ON EVERY SURFACE. The write-up plan already gives it a full card whatever the
+ * writer called it, but the card sort on the page and in the markdown reads `write_up` from the record: a floor the
+ * writer marked `grouped` kept its card and sorted below the grouped entries. This writes the plan's decision back into
+ * findings.json at the seam as `full`, so every reader sorts it as the full write-up it is. Only `grouped` is replaced,
+ * only on a floor of tier `identical`; an unreadable record or band shape is left as it was. Returns the ordinals
+ * changed. Never throws.
+ */
+export function keepFloorsWrittenUpInFull(P, runDir, note = () => {}) {
+  try {
+    let shape = null;
+    try { shape = JSON.parse(readFileSync(P.bandShape, "utf8")); } catch { shape = null; }
+    const floors = floorTierByMark(shape);
+    if (!floors.size || !existsSync(P.findings)) return [];
+    const doc = JSON.parse(readFileSync(P.findings, "utf8"));
+    const cleared = [];
+    for (const f of Array.isArray(doc?.findings) ? doc.findings : []) {
+      if (!isGroupedWriteUp(f) || floors.get(floorMarkKey(f?.mark)) !== "identical") continue;
+      f.write_up = "full";
+      cleared.push(f.ordinal);
+    }
+    if (!cleared.length) return [];
+    // No re-validation: one valid value of an optional key replaced by the other cannot make a record invalid, and a record the strict parser already
+    // refuses (a lenient delivery) still needs its floor sorted with the full cards.
+    writeFindings(runDir, doc, { why: "identical-floor-written-up-in-full", settles: [] });
+    note(`[write-up] identical-tier floor(s) ${cleared.join(", ")} marked grouped by the writer: written up in full, as the floor requires`);
+    return cleared;
+  } catch (e) {
+    note(`[write-up] the floor check left findings.json as written (${String(e?.message ?? e).slice(0, 100)})`);
+    return [];
+  }
+}
+
 export function consolidateFindingsFile(P, note, manifest = null) {
   const { merges, error } = foldFindingsFile(P.runDir, P.findings, manifest, { seam: true });
   for (const m of merges)
