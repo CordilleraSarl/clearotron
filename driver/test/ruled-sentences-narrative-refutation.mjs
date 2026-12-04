@@ -27,11 +27,12 @@ export const REFUTATION_SENTENCES = Object.freeze({
     + "complete worldwide answer, or inside the count of a crowd the identical mark's narrowing left — or "
     + "honestly deferred it.",
   andOptionallyPositionsTheRecord: "and optionally `positions` (the record ids of the writer's excluded positions it is about, as their "
-    + "list names them), and optionally `lines` (the addresses of the parts of the report it is about that are "
+    + "list names them, or of records placement set aside, or the ids of web-only positions as their list gives them), and optionally `lines` (the addresses of the parts of the report it is about that are "
     + "not findings, copied from the dispatch's address list).",
   identifyWhatEachFlagAbout: "**Identify what each flag is about** — the `on` field",
-  meansExistingFindingNamedFor: "`[on: -]` means no existing finding is named. For an excluded position, supply its record id in "
-    + "`positions`. For a coverage line, an action, a mark assessment read or a narrative section with a "
+  meansExistingFindingNamedFor: "`[on: -]` means no existing finding is named. For an excluded position, or a record placement set "
+    + "aside, supply its record id in "
+    + "`positions`; for a web-only position, supply the id its list gives it. For a coverage line, an action, a mark assessment read or a narrative section with a "
     + "listed address, supply that address in `lines`. Name any passage without a listed address in `text`. "
     + "Omit all three fields only when none applies to the flag. A flag may carry `on`, `positions` and "
     + "`lines` together.",
