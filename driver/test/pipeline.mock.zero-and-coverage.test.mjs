@@ -260,6 +260,7 @@ test("the frame's meaning questions are the whole dictated sweep — spec, recei
   assert.equal(noneRes.ok, true, `a frame that named no meaning question of its own failed the run: ${JSON.stringify(noneRes)}`);
   const noneSpec = JSON.parse(readFileSync(driverDir(noneRes.runDir, "grid-spec.json"), "utf8"));
   assert.deepEqual(noneSpec.connotation.queries, [LANGUAGE_QUESTION], "a coined mark's language questions did not reach the sweep");
+  assert.notEqual(noneSpec.connotation.none_named, true, "a coined mark that still asks its languages was stamped as asking nothing");
   assert.equal(noneEvents.find((e) => e.event === "grid-spec").connotation, 1,
     "the coined mark's language question is the asserted count");
 });
