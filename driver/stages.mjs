@@ -1132,7 +1132,7 @@ export const STAGES = {
         why: "CONVERTED (conversion 2). It read `mechanical:pre-bound` — 'the driver named the path in the dispatch' — which was true and is now beside the point: there is no path in the dispatch. The seat sends VALUES and the driver renders matter-context.md, so nothing is pre-bound because nothing is handed over to be filled in",
       },
     },
-    message: ({ paths: P, job, customerUnknown, profile, exclusionSeed, searchPolicy }) => lines(
+    message: ({ paths: P, job, customerUnknown, profile, exclusionSeed, searchPolicy, languagePlan = readMeaningLanguagePlan(P?.meaningLanguages) }) => lines(
       reads(["skills/matter-frame/SKILL.md"]),
       `Build the strategic matter frame for this trademark search request${productName(searchPolicy?.level) ? `: a ${productName(searchPolicy.level)}` : ""}.`,   // the product the run resolved, never "preliminary" for every clearance (design, 2026-11-24)
       `Request: ${JSON.stringify(job.marks ?? job.markName ?? job.name)}; classes ${JSON.stringify(job.classes ?? "")}.`,
@@ -1187,7 +1187,7 @@ export const STAGES = {
       // every query must be a real, runnable web search. REQUIRED on every frame this prompt mints (the
       // stage-contract marker above arms the validator; legacy/archived frames stay under their own rules)
       // — never a hardcoded sensitivities checklist, always reasoned from THIS mark.
-      `Send \`meaning_angles\` — an array of the per-matter meaning/connotation angles a reputational reader would probe, derived from the mark's OWN semantic field and this matter's market/industry (NOT a fixed sensitivities list): the cultural origin and communities the word evokes (appropriation/criticism debates), charged historical or political associations of the term or its imagery, and category-specific controversy for these goods. Short queries, each anchored on the mark's element(s) (e.g. a Polynesian-derived element → "<element> cultural appropriation"; "<element> bar criticism"). They are the whole meaning sweep, run as written: a word's meaning in another language is asked only where the frame says that market matters and buyers would read the word as the mark, one query for each such language; and where the mark, or a form a buyer could confuse, could read as slang, a gang name or an offensive word in a market the matter names, a query asks that. Send \`meaning_angles_none: true\` INSTEAD, with an empty array, only when the mark is a coined term with no real-word semantic field to probe — that is an asserted zero and the driver records it as one. Sending neither is not an answer, and sending both is refused.`,
+      `Send \`meaning_angles\` — an array of the per-matter meaning/connotation angles a reputational reader would probe, derived from the mark's OWN semantic field and this matter's market/industry (NOT a fixed sensitivities list): the cultural origin and communities the word evokes (appropriation/criticism debates), charged historical or political associations of the term or its imagery, and category-specific controversy for these goods. Short queries, each anchored on the mark's element(s) (e.g. a Polynesian-derived element → "<element> cultural appropriation"; "<element> bar criticism"). ${languagePlan ? "With `language_angles` they are the whole meaning sweep, run as written: where the mark, or a form a buyer could confuse, could read as slang, a gang name or an offensive word in a market the matter names, a query asks that." : "They are the whole meaning sweep, run as written: a word's meaning in another language is asked only where the frame says that market matters and buyers would read the word as the mark, one query for each such language; and where the mark, or a form a buyer could confuse, could read as slang, a gang name or an offensive word in a market the matter names, a query asks that."} Send \`meaning_angles_none: true\` INSTEAD, with an empty array, only when the mark is a coined term with no real-word semantic field to probe — that is an asserted zero and the driver records it as one.${languagePlan ? " A coined name still owes `language_angles`: it can carry a local meaning or spelling." : ""} Sending neither is not an answer, and sending both is refused.`, languagePlan ? languageAnglesLine(languagePlan) : "",   // the meaning in the order's languages: languageAnglesLine, at the end of this file
       // A6 — the intake-ask register: every EXPLICIT customer instruction becomes a machine
       // row the driver freezes (_driver/intake-asks.json) and every later surface must answer as a
       // LABELLED response. An ask can never evaporate between intake and output (the VENZY
@@ -4703,6 +4703,28 @@ export const USE_CHECK_ANSWERS_HELD = "Apply the existing triggers for actual-us
 // a part of the findings before the whole document exists.
 export const WRITER_RECORDS_AS_IT_GOES = "Record completed findings (`record_synthesis`) and exclusions (`record_declination`) as you complete them, individually or in small groups; do not wait for the whole report. On a resumed attempt, continue from this run's accepted work and complete what remains. Revise accepted work only for identified contrary evidence, a reasoning error, or an applicable change in the instructions. Finish the overall conclusions against the complete set before declaring the assessment complete.";
 import { statedSlot } from "./stated-facts.mjs";   // last, so no line citation into this file moves
+import { readMeaningLanguagePlan, languageListText, unlistedMarkets, listSourceClause } from "./scope-languages.mjs";   // after the line above, for the same reason
+
+// THE LINE THAT ASKS FOR THE MEANING IN THE ORDER'S LANGUAGES, composed from the plan the driver froze at intake
+// (scope-languages.mjs): the order's markets, the languages their buyers read, and the depth the report type sets.
+// The frame writes the questions and judges the meanings; the model's sentences are here and the lists inside them
+// are the driver's. A run with no frozen list (minted before it) is dispatched exactly as before. Composed down here,
+// in one line of the matter frame's message, so no line citation into this file moves.
+const LANGUAGE_DEPTH_SENTENCE = Object.freeze({
+  direct: "This report checks direct or near-direct meanings, and follows up a meaning that bears on these goods.",
+  deep: "This report checks each language in depth: what the name means to a buyer who reads it (`meaning`), how that buyer would spell its sound (`spelling`), and whether an established local name exists for this product or concept (`local_name`). Follow credible variants, compound forms and alternate spellings where language and goods support them; mechanical permutations add noise.",
+});
+export function languageAnglesLine(plan) {
+  const deep = (plan?.asks ?? []).length > 1;
+  const unlisted = unlistedMarkets(plan);
+  return [
+    `Send \`language_angles\` — the mark's meaning in the languages of this order's markets. ${listSourceClause(plan)}: ${languageListText(plan)}.`,
+    unlisted ? `The order also names ${unlisted}, for which the driver has no language: name the language its buyers read.` : "",
+    LANGUAGE_DEPTH_SENTENCE[plan?.depth] ?? "",
+    `Each entry is \`{languages, ask, query}\`: the listed languages it answers for, an \`ask\` of ${deep ? "\`meaning\`, \`spelling\` or \`local_name\`" : "\`meaning\`"}, and one short web query anchored on the mark. One query may answer for several languages when one search can. Every listed language needs ${deep ? "an entry for each ask" : "an entry"}. For a market the driver lists without a language, send its code in \`markets\` and the language you name in \`languages\`. The list says where to look; you judge what the name means to buyers of these goods and which meanings to follow.`,
+  ].filter(Boolean).join(" ");
+}
+
 // The titles the client ordered, handed to the writer and the overview as data (ordered-titles.mjs): a search variant is
 // evidence for one of them, never a title of its own. Empty when the run holds no name, and then no line is sent.
 export const orderedTitlesLine = (titles, scope, rule) =>

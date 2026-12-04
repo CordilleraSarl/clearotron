@@ -54,6 +54,9 @@ import { placesDefect, spellingsDefect, useKindDefect, alternativesDefect, marke
   FAMILIES_RULE, familiesMissingDefect, FRAME_REPAIR_RULE } from "./verify-knockout.mjs";
 import { readAcceptedOrder } from "./accepted-order.mjs";
 import { paths as runPaths } from "./run-record.mjs";
+import { languageCoverageGaps, openMarkets, readMeaningLanguagePlan } from "./scope-languages.mjs";
+import { runLog } from "./log.mjs";
+import { MEANING_ANGLE_MAX_CHARS } from "./matter-frame-record.mjs";
 
 const SCHEMA_VERSION = 1;
 
@@ -88,7 +91,8 @@ export function knockoutFrameCallPaths(runDir) {
 const DECLARED = Object.freeze({
   "": ["schema", "batch", "marks", "scope_note"],
   batch: ["productContext", "inUseAs", "useKind", "places", "umbrellaBrandNote", "executionOrder", "families"],
-  marks: ["ref", "name", "classes", "beltAndBraces", "classesPlain", "contextFraming", "useKind", "places", "spellings", "alternatives", "priorKnowledge", "priority"],
+  marks: ["ref", "name", "classes", "beltAndBraces", "classesPlain", "contextFraming", "useKind", "places", "spellings", "alternatives", "priorKnowledge", "priority", "meaningChecks"],
+  "marks.meaningChecks": ["languages", "query", "markets"],
 });
 
 /**
@@ -169,7 +173,7 @@ export function mergeKnockoutFrameCall(stored, received) {
  * driver state, so it stays in `knockoutPlan` where the file is in reach. A seat cannot satisfy it by
  * restating anything, which is exactly why it is not a call-time question.
  */
-export function acceptKnockoutFrame(params, { saved = false } = {}) {
+export function acceptKnockoutFrame(params, { saved = false, meaningLanguages = null } = {}) {
   // ── EVERY DEFECT IN ONE REFUSAL (ruling 592, 2026-09-27) ──────────────────────────────────────────
   //
   // This returned on the FIRST defect, so a frame with four faults was refused four times and each
@@ -245,6 +249,11 @@ export function acceptKnockoutFrame(params, { saved = false } = {}) {
       if (spellingsRefused) defects.push(`knockoutframe_spellings:${name} — ${spellingsRefused}`);
       const alternativesRefused = alternativesDefect(name, m?.alternatives);
       if (alternativesRefused) defects.push(`knockoutframe_alternatives:${name} — ${alternativesRefused}`);
+      // THE NAME'S MEANING IN THE ORDER'S LANGUAGES (scope-languages.mjs): a quick screen, its questions run inside
+      // this name's own web search. Checked against the list the driver froze at intake, and only on a fresh call:
+      // a saved answer, or a run that froze no list, frames as it ran.
+      const meaningRefused = meaningChecksDefect(name, m?.meaningChecks, saved ? null : meaningLanguages);
+      if (meaningRefused) defects.push(meaningRefused);
       for (const ck of ["classes", "beltAndBraces"]) {
         if (m?.[ck] != null && !isClassArray(m[ck]))
           defects.push(`knockoutframe_classes:${name}.${ck} must be Nice-class integers 1–45 — these interpolate into report and email HTML, so a free string is both a contract break and an injection surface`);
@@ -287,6 +296,27 @@ export function acceptKnockoutFrame(params, { saved = false } = {}) {
   // The plan carries the spellings the driver built, over any the call sent, so every reader of the plan reads the forms searched.
   const planned = built ? marks.map((m) => ({ ...m, spellings: marketSpellings(m.name, m.alternatives) })) : marks;
   return { ok: true, model: { schema: SCHEMA_VERSION, batch: params.batch, marks: planned, scope_note: scopeNote } };
+}
+
+/**
+ * One name's meaning checks against the frozen language list: the refusal, or null. Each check is one short web
+ * query with the languages (or, for a market the table has no row for, the markets) it answers for; one may answer
+ * for several, and every listed language needs one. With no list, a check is still held to its shape. PURE.
+ */
+export function meaningChecksDefect(name, checks, plan) {
+  const rows = Array.isArray(checks) ? checks : [];
+  if (checks != null && !Array.isArray(checks)) return `knockoutframe_meaning_checks:${name} — meaningChecks must be a list of {languages, query, markets (optional)}`;
+  const bad = rows.filter((c) => {
+    const q = str(c?.query);
+    const langs = Array.isArray(c?.languages) ? c.languages.map(str).filter(Boolean) : [];
+    const mkts = Array.isArray(c?.markets) ? c.markets.map(str).filter(Boolean) : [];
+    return !q || q.length > MEANING_ANGLE_MAX_CHARS || !/[\p{L}\p{N}]/u.test(q) || !(langs.length || mkts.length);
+  });
+  if (bad.length) return `knockoutframe_meaning_checks:${name} — ${bad.length} meaning ${bad.length === 1 ? "check is" : "checks are"} not one short web query with its languages: each carries a query of at most ${MEANING_ANGLE_MAX_CHARS} characters with a word in it, and at least one language or market`;
+  const gaps = languageCoverageGaps(plan, rows);
+  if (!gaps.length) return null;
+  const named = gaps.map((g) => g.language);
+  return `knockoutframe_meaning_checks_missing:${name} — no meaning check for ${named.join(", ")}. Every language the dispatch lists needs one, and one query may answer for several.`;
 }
 
 /**
@@ -375,7 +405,13 @@ export function recordKnockoutFrame(runDir, received, { now = () => new Date().t
   }
 
   const call = mergeKnockoutFrameCall(lastAcceptedFrame(dir), received);
-  const verdict = acceptKnockoutFrame(call, { saved });
+  const meaningLanguages = readMeaningLanguagePlan(runPaths(dir).meaningLanguages);
+  const verdict = acceptKnockoutFrame(call, { saved, meaningLanguages });
+  // A market the table has no row for and the frame named no language for stays an open coverage gap, per name.
+  if (verdict.ok && meaningLanguages && !saved) {
+    const open = (verdict.model.marks ?? []).map((m) => ({ name: m.name, markets: openMarkets(meaningLanguages, m.meaningChecks) })).filter((r) => r.markets.length);
+    if (open.length) try { runLog(dir, { event: "meaning-language-gap", lane: "knockout", names: open }); } catch { /* the plan is written either way */ }
+  }
   const notInRequest = verdict.ok ? useNotInRequest(verdict.model, requestText(dir)) : [];
   if (notInRequest.length) verdict.ok = false, verdict.reason = notInRequest.length === 1 ? notInRequest[0] : frameRefusal(notInRequest);
   if (!verdict.ok) {

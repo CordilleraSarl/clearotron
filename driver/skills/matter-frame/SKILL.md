@@ -114,20 +114,20 @@ Two scopes live here, and the doctrine is **narrow at citation, never silently a
 
 The machine-readable parts of the frame are TYPED FIELDS on the `record_matter_frame` call, not line
 shapes for you to hit: `scope_jurisdictions`, `excluded_jurisdictions`, `scope_basis`, `search_channels`,
-`meaning_angles` (or `meaning_angles_none`), and `intake_asks`. The driver renders every one of them into
+`meaning_angles` (or `meaning_angles_none`), `language_angles`, and `intake_asks`. The driver renders every one of them into
 the file, and the `## Instructed scope` section is stamped by the driver from its own intake record — you
-are not asked to quote the request back. Three rules for `meaning_angles` specifically — it IS the meaning/connotation web sweep, run
+are not asked to quote the request back. Three rules for `meaning_angles` and `language_angles` — together they ARE the meaning/connotation web sweep, run
 VERBATIM; nothing else asks what the name means:
 
 - Derive the angles from THIS mark's semantic field × THIS matter's market/industry — the cultural origin
   and communities the word evokes (appropriation/criticism debates), charged historical or political
   associations of the term or its imagery, category-specific controversy for these goods. Never reproduce a
   generic sensitivities checklist; an angle that could be written for any mark is not an angle.
-- A word's meaning in another language is asked only where the frame says that market matters and buyers would read the word as the mark: for each such language, one angle asking what the mark means in it. Where the mark, or a
+- The order decides the languages: the dispatch lists the languages of its markets and the depth the report type sets, and `language_angles` covers every one. You write the questions and judge what the name means to buyers of these goods. Where the mark, or a
   form a buyer could confuse, could read as slang, a gang name or an offensive word in a market the matter
-  names, one angle asks that too.
+  names, one `meaning_angles` entry asks that too.
 - Every entry must be a real, runnable web-search query (each is executed and receipted — an unrunnable
-  entry burns a dictated query). Send `meaning_angles_none: true` with an empty list, for a coined term only.
+  entry burns a dictated query). Send `meaning_angles_none: true` with an empty list, for a coined term only; its `language_angles` are still owed.
 
 `search_channels`, `confusable_forms` and `set_aside` decide the web grid before the web sweep runs it:
 

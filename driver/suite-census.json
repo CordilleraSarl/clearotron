@@ -1527,6 +1527,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-knockout-screens-each-name-s-meaning-in-the-order-s-languages.test.mjs": {
+          "tests": 7,
+          "asserts": 27,
+          "skips": 0,
+          "todos": 0
+        },
         "a-knockout-searches-each-name-as-written-joined-and-hyphenated.test.mjs": {
           "tests": 8,
           "asserts": 42,
@@ -7247,7 +7253,7 @@
         },
         "runner.knockout-e2e.test.mjs": {
           "tests": 3,
-          "asserts": 128,
+          "asserts": 129,
           "skips": 0,
           "todos": 0
         },
@@ -8634,6 +8640,12 @@
         "the-marketplace-rule-is-the-same-on-both-sides.test.mjs": {
           "tests": 2,
           "asserts": 5,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-meaning-check-looks-in-the-order-s-languages-at-the-report-s-depth.test.mjs": {
+          "tests": 17,
+          "asserts": 74,
           "skips": 0,
           "todos": 0
         },

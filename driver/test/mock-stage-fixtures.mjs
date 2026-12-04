@@ -49,6 +49,8 @@ import { recordSynthesis, uncarriedCoverageLimits, lastAcceptedCall, synthesisCa
 import { repairBasePath } from "../repair-scope.mjs";
 import { recordFrameDiff } from "../frame-diff-record.mjs";   //, third conversion — same rule again
 import { recordMatterFrame } from "../matter-frame-record.mjs";   // conversion 2 — same rule again
+import { readMeaningLanguagePlan } from "../scope-languages.mjs";   // the languages the driver froze, which a frame answers
+import { paths as runPathsForMock } from "../run-record.mjs";
 import { recordClearanceVariants } from "../clearance-variants-record.mjs";   // conversion 3 — same rule again
 import { recordReportOverview } from "../report-overview-record.mjs";  // conversion 4 — the client-read shell
 import { recordReportCard } from "../report-card-record.mjs";          // conversion 5 — the fan-out transport
@@ -2584,6 +2586,9 @@ export function applyStageWrites(msg, argv) {
         search_channels: [],
         meaning_angles: none ? [] : anglesRaw.split(";").map((x) => x.trim()).filter(Boolean),
         meaning_angles_none: none,
+        // THE MEANING IN THE ORDER'S LANGUAGES (scope-languages.mjs): where the driver froze a list, the frame answers
+        // every listed language for each ask its depth sets, one question per ask, as a real seat may.
+        ...mockLanguageAngles(runDir),
         intake_asks,
       });
       // A REFUSED CALL MUST NOT READ AS A CLEAN TURN — the same rule as the two branches below.
@@ -2663,7 +2668,9 @@ export function applyStageWrites(msg, argv) {
             ? ["web", "shop.example.com"]
             : ["web", "shop.example.com", "wiki.example.com"],
         // NO SPELLINGS: the driver builds them from the name (task 2e).
-        priorKnowledge: null, priority: i + 1 })),
+        priorKnowledge: null, priority: i + 1,
+        // THE NAME'S MEANING SCREEN (scope-languages.mjs): one check answering every language the driver froze.
+        ...mockMeaningChecks(runDir, n) })),
     };
     // THE NOTE'S BYTES ARE UNCHANGED, deliberately. This conversion moves who writes the file and not
     // what it says, so the mock sends the exact string it used to write — trailing newline included,
@@ -3251,4 +3258,20 @@ export function beforeForcedFailure(argv, msg) {
   if (!rows.some((r) => r?.uri === "/mark/us/90000099"))
     rows.push({ uri: "/mark/us/90000099", mark: "NOVAPULSE", owner: "Owed Later LLC", tier: "high", classes: [9], status: "Registered" });
   writeFileSync(at, JSON.stringify({ ...(spec ?? {}), rows }, null, 2) + "\n");
+}
+
+// A FRAME'S ANSWER TO THE LANGUAGES THE DRIVER FROZE (scope-languages.mjs), as a seat that covers them all would send it.
+// Nothing when the run froze no list, so a run minted before it is framed as it was.
+function mockLanguageAngles(runDir) {
+  const plan = readMeaningLanguagePlan(runPathsForMock(runDir).meaningLanguages);
+  if (!plan) return {};
+  const languages = plan.languages.map((l) => l.language);
+  return { language_angles: plan.asks.map((ask) => ({ languages, ...(plan.unlisted.length ? { markets: plan.unlisted } : {}), ask,
+    query: `novapulse ${ask.replace("_", " ")} in the order's languages` })) };
+}
+function mockMeaningChecks(runDir, name) {
+  const plan = readMeaningLanguagePlan(runPathsForMock(runDir).meaningLanguages);
+  if (!plan) return {};
+  return { meaningChecks: [{ languages: plan.languages.map((l) => l.language), ...(plan.unlisted.length ? { markets: plan.unlisted } : {}),
+    query: `${name} meaning`.slice(0, 90) }] };
 }
