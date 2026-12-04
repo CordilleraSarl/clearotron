@@ -192,6 +192,10 @@
 //                               WORDING: the refusal composer reads it in the same call to choose between two remedies, and
 //                               nothing keeps it. The background start the first remedy sends the reader to reads the file
 //                               again for itself. (CITED BY SYMBOL AND NO LINE, per CONTRIBUTING.md.)
+//   · `recordSynthesis` in synthesis-record.mjs computes `partnerRefused` from the run's refusals log and hands it to
+//                               `acceptSynthesis` in the next statement, which reads it before it returns; the run-log row after
+//                               it reads the same local. Nothing keeps it: the next save reads the refusals log again for itself.
+//                               (CITED BY SYMBOL AND NO LINE, per CONTRIBUTING.md.)
 //
 //  DISAGREE (1), fixed here:
 //   · the stage ladder (ladder/attempt-record.mjs, ladder/form-repair.mjs)   TWO PRODUCERS OF ONE FIELD, TWO UNITS FOR THE EMPTY CASE. The attempt row
@@ -283,6 +287,7 @@ const RULED = new Map([
   ["knockout-register-read.mjs", 4],
   ["knockout-assess-record.mjs", 2],
   ["how-it-runs.mjs", 1],
+  ["synthesis-record.mjs", 1],
 ]);
 
 const shortName = (f) => f.replace(/^driver\//, "");
