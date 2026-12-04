@@ -547,6 +547,17 @@ export function injectScriptScopeCoverage(P, runDir, note, { searchPolicy = null
     if (!Array.isArray(doc.coverage)) doc.coverage = [];   // T1 (G8) posture: never silently lose the disclosure
     const rowText = (c) => `${c?.area ?? ""} ${c?.note ?? ""}`.toLowerCase();
     const added = [], owed = [], updated = [];
+    // A SEARCH MADE AFTER THE ROW WAS WRITTEN REBUILDS IT. A resumed run can search a script after its row first said
+    // "not searched", and the deference below would keep that row, its own or a row merged with other scripts. So a row
+    // this function wrote saying "not searched" for a lane now searched in part is removed, and every lane it spoke for
+    // is owed again, regrouped below by what each now is.
+    const speaksFor = (c, p) => { const t = rowText(c); return t.includes(p.row.area.toLowerCase())
+      || (p.marker != null && t.includes(p.marker) && SCRIPT_SCOPE_RECOMMENDATION_TOKENS.some((tok) => t.includes(tok))); };
+    const stale = doc.coverage.filter((c) => /not searched on this search/i.test(String(c?.note ?? "")) && pending.some((p) => p.inPart && speaksFor(c, p)));
+    if (stale.length) {
+      doc.coverage = doc.coverage.filter((c) => !stale.includes(c));
+      updated.push(...pending.filter((p) => stale.some((c) => speaksFor(c, p))).map((p) => p.lane));
+    }
     for (const p of pending) {
       // Suppression is PER LANE. The old check treated any coverage row mentioning "clearance-jx" as
       // covering the disclosure, which was harmless while zh was the only lane and is a silent row-
@@ -563,13 +574,6 @@ export function injectScriptScopeCoverage(P, runDir, note, { searchPolicy = null
         return t.includes(p.row.area.toLowerCase())
           || (p.marker != null && t.includes(p.marker) && SCRIPT_SCOPE_RECOMMENDATION_TOKENS.some((tok) => t.includes(tok)));
       });
-      // A SEARCH MADE AFTER THE ROW WAS WRITTEN UPDATES IT. A resumed run can search again after this row was first
-      // written; the row it wrote then said "not searched", and the check above would keep it. Where this lane's
-      // script has now been searched in part, that row's note is brought up to date in place.
-      if (already && p.inPart) {
-        const stale = doc.coverage.filter((c) => rowText(c).includes(p.row.area.toLowerCase()) && /not searched on this search/i.test(String(c?.note ?? "")));
-        for (const c of stale) { c.note = p.row.note; updated.push(p.lane); }
-      }
       if (already) continue;
       owed.push(p);
     }

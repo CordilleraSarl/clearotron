@@ -99,3 +99,17 @@ test("a search made after the row was written brings it up to date, once", () =>
   assert.equal(rows.length, 1, "the update wrote a second row");
   assert.equal(rows[0].note, PARTLY, "the stale row still says not searched");
 });
+
+test("a merged row written before a later search is rebuilt into what each script now is", () => {
+  const r = run();
+  const first = coverageAfter(r, ["CN", "JP"]);
+  assert.ok(first.some((c) => c.area === mergedScriptScopeRow(["zh", "ja"]).area), "the two scripts did not start as one row");
+  // A resumed run searched the Chinese script afterwards, and not the Japanese.
+  writeFileSync(driverDir(r.dir, "register-plan.json"), JSON.stringify({ entries: [entry("supp:1", HAN, ["CN"])] }));
+  writeFileSync(driverDir(r.dir, "plan-execution.json"), JSON.stringify(executed(["supp:1", "enumerated"])));
+  const cov = coverageAfter(r, ["CN", "JP"]);
+  assert.equal(cov.some((c) => c.area === mergedScriptScopeRow(["zh", "ja"]).area), false, "the stale merged row survived");
+  assert.equal(cov.find((c) => c.area === scriptScopeDisclosure("zh").area)?.note, PARTLY, "the Chinese script was not rebuilt as partly searched");
+  assert.match(cov.find((c) => c.area === scriptScopeDisclosure("ja").area)?.note ?? "", /not searched on this search/, "the Japanese script lost its row");
+  assert.equal(coverageAfter(r, ["CN", "JP"]).length, cov.length, "a third pass changed the rows again");
+});
