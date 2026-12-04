@@ -83,7 +83,7 @@ is not a reason to skip it, and "the rule said so" is not an answer.
   flag only when the applicant's own / affiliate / partner mark is presented as an adversarial conflict or
   headline.)
 - **Dominant-element spine / calibration:** is each finding ranked by the *dominant element* + whole-mark confusion
-  test? Is a distinguished mark (house-mark-prefixed) **over-rated**, or a
+  test, and was the manifest's proposed lead reconsidered where live rights for the ordered goods challenge it? Is a distinguished mark (house-mark-prefixed) **over-rated**, or a
   bare-dominant-element-in-field conflict **under-rated or dropped**? Did an **on-point identical or
   near-identical mark in the class** fall out of the report? It must not, even if revocable and whatever its
   owner's size. Is any escalation of a distinguished mark resting on optics/PR/partner rather than a
