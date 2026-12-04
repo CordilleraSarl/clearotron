@@ -689,7 +689,7 @@
         },
         "a-decision-the-repeated-placement-pass-changes-is-the-one-delivered.pipeline.test.mjs": {
           "tests": 3,
-          "asserts": 48,
+          "asserts": 50,
           "skips": 0,
           "todos": 0
         },
@@ -1194,6 +1194,12 @@
         "a-group-row-gives-every-owner-in-it-a-fate.test.mjs": {
           "tests": 7,
           "asserts": 37,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-grouped-finding-is-delivered-without-a-card-session.pipeline.test.mjs": {
+          "tests": 1,
+          "asserts": 8,
           "skips": 0,
           "todos": 0
         },
@@ -2459,7 +2465,7 @@
         },
         "a-repair-may-narrow-a-claim-and-never-broaden-it.test.mjs": {
           "tests": 5,
-          "asserts": 17,
+          "asserts": 23,
           "skips": 0,
           "todos": 0
         },
@@ -2605,6 +2611,18 @@
           "tests": 19,
           "asserts": 76,
           "skips": 1,
+          "todos": 0
+        },
+        "a-review-may-name-a-record-placement-set-aside.test.mjs": {
+          "tests": 6,
+          "asserts": 38,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-review-may-name-a-web-only-position.test.mjs": {
+          "tests": 7,
+          "asserts": 36,
+          "skips": 0,
           "todos": 0
         },
         "a-review-saved-as-a-file-meets-the-rules-the-typed-route-keeps.pipeline.test.mjs": {
@@ -2814,6 +2832,12 @@
         "a-script-question-shows-the-latin-question-it-repeats.test.mjs": {
           "tests": 3,
           "asserts": 16,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-script-the-searches-reached-is-reported-partly-searched.test.mjs": {
+          "tests": 7,
+          "asserts": 27,
           "skips": 0,
           "todos": 0
         },
@@ -3327,6 +3351,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-web-right-is-carried-only-under-its-own-owner.test.mjs": {
+          "tests": 9,
+          "asserts": 36,
+          "skips": 0,
+          "todos": 0
+        },
         "a-what-if-claims-only-what-the-manifest-shows.test.mjs": {
           "tests": 4,
           "asserts": 14,
@@ -3588,6 +3618,12 @@
         "an-escape-is-read-the-way-a-lexer-reads-it.test.mjs": {
           "tests": 5,
           "asserts": 25,
+          "skips": 0,
+          "todos": 0
+        },
+        "an-established-local-name-takes-the-script-slot.test.mjs": {
+          "tests": 9,
+          "asserts": 37,
           "skips": 0,
           "todos": 0
         },
@@ -9564,6 +9600,12 @@
         "the-writer-writes-from-the-work-it-is-handed.test.mjs": {
           "tests": 8,
           "asserts": 35,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-writer-writes-up-what-changes-the-advice-and-groups-the-rest.test.mjs": {
+          "tests": 13,
+          "asserts": 43,
           "skips": 0,
           "todos": 0
         },

@@ -128,7 +128,7 @@ test("an identical, live, in-class mark cannot be declined on a discretionary gr
   const r = acceptDeclinationCall(spec("/nowhere"), { declinations: [
     { row_index: 1, reason: "not-worth-the-line", grounds: ground("a small filer with no visible trade") },
   ] });
-  assert.equal(r.accepted.length, 0, "synthesis-rules.md:167 — an on-point identical mark in the relevant class is never dropped, regardless of filer profile");
+  assert.equal(r.accepted.length, 0, "synthesis-rules.md:141 — an on-point identical mark in the relevant class is never dropped, regardless of filer profile");
   assert.match(r.refused[0].why, /IDENTICAL/);
   assert.match(r.refused[0].why, /own-right|duplicate-of-delivered/, "the refusal must name the routes that ARE open, or it reads as 'you may never decline this'");
 });

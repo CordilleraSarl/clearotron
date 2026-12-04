@@ -181,7 +181,7 @@ export function renderClearanceVariants(model, scopeRows) {
 const DECLARED = Object.freeze({
   "": ["mark", "dominant_element", "elements", "variants", "incumbent_classes", "search_floor", "watchlist_owners", "goods_words", "product_words", "scope_ledger"],
   elements: ["value", "kind", "famous_mark_flag"],
-  variants: ["value", "category", "rationale", "romanization"],
+  variants: ["value", "category", "rationale", "romanization", "established_in"],
   scope_ledger: ["layer", "item", "status", "reason", "reopen_trigger"],
 });
 
