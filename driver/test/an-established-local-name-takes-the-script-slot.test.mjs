@@ -110,3 +110,37 @@ test("an established form must be written in the script its question was asked i
   assert.deepEqual(r.asked.map((q) => q.value), [MIXED], "a kanji-only name took Japan's katakana question");
   assert.deepEqual(r.asked[0].keys, ["JP:katakana"]);
 });
+
+test("forms sharing one romanisation combine into one question on a register that searches by romanisation, and only there", () => {
+  // The simplified form is evidenced for China, the traditional for Taiwan and Hong Kong; one romanisation.
+  const TRAD = "星軌";
+  const manifest = { ...manifestOf(null), variants: [
+    { value: "VELTRIS", category: "core" },
+    { value: PHONETIC, category: "transliteration", romanization: "WEI ER TE LI SI" },
+    { value: ESTABLISHED, category: "transliteration", romanization: "XING GUI", established_in: ["CN"] },
+    { value: TRAD, category: "transliteration", romanization: "Xing  Gui", established_in: ["TW", "HK"] }] };
+  const plan = (id, m = manifest) => compileRegisterPlan({ manifest: m, job: { jobKey: "t", classes: ["9"], jurisdictions: ["Global"] },
+    capabilities: PROVIDER_CAPABILITIES[id], frameMarkets: ["US", "CN", "TW", "HK"] });
+  const han = (p) => p.entries.filter((e) => e.axis === "transliteration-numeric" && /[\u4e00-\u9fff]/.test(e.term));
+  // A romanisation-only register sends both forms as XING GUI: one question, the established name, for all three markets.
+  assert.equal(PROVIDER_CAPABILITIES.clarivate.nativeScriptIndex, false);
+  const roman = han(plan("clarivate"));
+  assert.deepEqual(roman.map((e) => e.term), [ESTABLISHED], "the romanisation register did not ask the established name once");
+  assert.ok(["CN", "TW", "HK"].every((m) => roman[0].regions.includes(m)), "the combined question lost a market");
+  assert.ok(JSON.stringify(roman[0].romanizedTerms).includes("XING GUI"), "the combined question lost its romanisation");
+  // A register that indexes the characters keeps the ordinary shared form: one character form cannot stand in for the other.
+  assert.equal(PROVIDER_CAPABILITIES.corsearch.nativeScriptIndex, true);
+  const chars = plan("corsearch");
+  assert.deepEqual(han(chars).map((e) => e.term), [PHONETIC], "a character register asked one character form for the other's markets");
+  assert.deepEqual(chars.scripts_set_aside.filter((x) => x.reason === ESTABLISHED_WOULD_ADD_REASON).map((x) => x.term).sort(), [ESTABLISHED, TRAD].sort());
+  // Different romanisations are different questions on any register.
+  const apart = { ...manifest, variants: manifest.variants.map((v) => (v.value === TRAD ? { ...v, romanization: "XING HE" } : v)) };
+  assert.deepEqual(han(plan("clarivate", apart)).map((e) => e.term), [PHONETIC], "two different searches were combined");
+  // Never a question more, on either register.
+  const plain = { ...manifest, variants: manifest.variants.map(({ established_in: _e, ...v }) => v) };
+  for (const id of ["clarivate", "corsearch"]) assert.equal(plan(id).entries.length, plan(id, plain).entries.length, `${id}: the count changed`);
+});
+
+test("the set-aside reason is design's wording", () => {
+  assert.equal(ESTABLISHED_WOULD_ADD_REASON, "Local use is established in only part of the shared search area. Searching this form separately would add a question.");
+});
