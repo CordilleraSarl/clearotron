@@ -90,10 +90,17 @@ test("requests about a covered sibling's title go to its job; this run's own and
 
 // ── THROUGH A WHOLE RUN ───────────────────────────────────────────────────────────────────────────────
 // The mock pipeline drives the real frame comparison; its frame-diff asks for another title of the order and for this
-// run's own name. The queue the run reads is this test's own directory, never the suite's shared one.
+// run's own name. The queue the run reads is this test's own directory, never the suite's shared one. Both engines run
+// it: the frame comparison is the driver's, and each engine must reach it the same way.
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLAUDE = join(HERE, "mock-claude.mjs");
+const CODEX = join(HERE, "mock-codex.mjs");
 chmodSync(CLAUDE, 0o755);
+chmodSync(CODEX, 0o755);
+const ENGINES = {
+  claude: { CLEAROTRON_AI: "anthropic-agent", CLEAROTRON_CLAUDE_PATH: CLAUDE, CLEAROTRON_CODEX_PATH: undefined, CLEAROTRON_AI_BILLING: undefined, CODEX_API_KEY: undefined },
+  codex: { CLEAROTRON_AI: "openai-agent", CLEAROTRON_CODEX_PATH: CODEX, CLEAROTRON_CLAUDE_PATH: undefined, CLEAROTRON_AI_BILLING: "api-key", CODEX_API_KEY: "sk-codex-dummy" },
+};
 process.env.CORSEARCH_SESSION_KEY ||= "test-offline";
 process.env.CLEAROTRON_PLAN_DISPATCH ||= "off";
 process.env.CLEAROTRON_BAND_TRUTH_GATE ||= "0";
@@ -112,13 +119,12 @@ const executor = () => {
   };
   return { planExecutor, calls };
 };
-async function runWithSibling(state) {
+async function runWithSibling(state, engine) {
   const root = mkdtempSync(join(tmpdir(), "clearotron-siblings-"));
   const q = join(root, "queue");
   mkdirSync(q, { recursive: true });
   if (state) writeFileSync(join(q, `test-job-2.${state}`), JSON.stringify(SIBLING));
-  pinEnvAll(process.env, { CLEAROTRON_AI: "anthropic-agent", CLEAROTRON_CLAUDE_PATH: CLAUDE, CLEAROTRON_CODEX_PATH: undefined,
-    CLEAROTRON_AI_BILLING: undefined, CODEX_API_KEY: undefined, CLEAROTRON_WORK_DIR: root, CLEAROTRON_REPORTS_DIR: join(root, "pool"),
+  pinEnvAll(process.env, { ...ENGINES[engine], CLEAROTRON_WORK_DIR: root, CLEAROTRON_REPORTS_DIR: join(root, "pool"),
     CLEAROTRON_QUEUE_DIR: q, CLEAROTRON_MAX_RETRIES: "0", CLEAROTRON_RECOVERY_MAX: "0", CLEAROTRON_DEFAULT_AGENT: "intake-agent",
     MOCK_VERDICT: "CLEAR", MOCK_SKEPTIC: "no flags surfaced", MOCK_FRAME_DIFF: "sibling-title" });
   const ex = executor();
@@ -126,13 +132,16 @@ async function runWithSibling(state) {
   const res = await pipeline({ ...RUN_JOB }, { planExecutor: ex.planExecutor });
   const json = (p) => (existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : null);
   const plan = json(driverDir(res.runDir, "register-plan.json"));
+  // The engine the run recorded it ran on, so an arm cannot pass on the other engine by a leftover setting.
+  assert.equal(json(driverDir(res.runDir, "run-choices.json"))?.engine, ENGINES[engine].CLEAROTRON_AI, "the run did not run on the engine this arm names");
   return { res, receipt: json(driverDir(res.runDir, "frame-reopen.json")),
     planTerms: (plan?.entries ?? []).map((e) => String(e.term ?? "").toUpperCase()),
     events: readFileSync(driverDir(res.runDir, "run.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l)) };
 }
 
-test("a run whose order's other title has a live job leaves that title's request to it, on the receipt", async () => {
-  const r = await runWithSibling("json");
+for (const engine of Object.keys(ENGINES)) {
+test(`${engine}: a run whose order's other title has a live job leaves that title's request to it, on the receipt`, async () => {
+  const r = await runWithSibling("json", engine);
   assert.ok(r.res.ok, `the run failed: ${r.res.stage ?? ""} ${r.res.reason ?? ""}`);
   assert.ok(r.receipt, "the run wrote no reopen receipt");
   assert.deepEqual(r.receipt.covered_by_order_job, [{ directive: "variant:novapulse zenith clash", job: "test-job-2", titles: ["Novapulse Zenith Clash"] }]);
@@ -142,10 +151,11 @@ test("a run whose order's other title has a live job leaves that title's request
   assert.equal(r.events.filter((e) => e.event === "frame-diff-covered-by-order-job").length, 1);
 });
 
-test("CONTROL — when the other title's job failed, this run still searches it, as before", async () => {
-  const r = await runWithSibling("failed");
+test(`${engine}: CONTROL — when the other title's job failed, this run still searches it, as before`, async () => {
+  const r = await runWithSibling("failed", engine);
   assert.ok(r.res.ok, `the run failed: ${r.res.stage ?? ""} ${r.res.reason ?? ""}`);
   assert.equal(r.receipt.covered_by_order_job, undefined);
   assert.ok(r.receipt.requested.includes("variant:novapulse zenith clash"), "a title with no job was left unsearched");
   assert.ok(r.planTerms.some((t) => t.includes("ZENITH")), "the plan does not search a title whose job failed");
 });
+}
