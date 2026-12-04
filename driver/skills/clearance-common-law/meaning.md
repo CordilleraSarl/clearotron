@@ -20,9 +20,12 @@ A clean PR/connotation row MUST cite its search — add a `**Connotation-search 
 
 The dictated sweep is the matter frame's own meaning questions (its `Meaning angles:` line — the cultural
 origin and communities the word evokes, charged historical or political associations of the term or its
-imagery, category-specific controversy for these goods, what the mark means in each language whose market
-matters, and any slang, gang or offensive reading), and this section's scope is exactly that sweep — never
+imagery, category-specific controversy for these goods, what the mark means in each language of the order's
+markets, at the depth the report type sets, and any slang, gang or offensive reading), and this section's scope is exactly that sweep — never
 a generic sensitivities checklist. Each is recorded into `extras.pr_risk[]` and policed by the identity join.
+Use the returned meaning evidence for each language. A combined query covers a language only where its evidence
+addresses that language. Treat a language the results did not address as unchecked: a receipt proves the search
+ran, and an unanswered language cannot support a clean conclusion.
 
 **Receipts disposition (machine-enforced). You send VALUES through a tool; you never write or edit a
 file for this.** When the grid tool returns, its result lists every meaning obligation you owe — one row

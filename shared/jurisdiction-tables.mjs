@@ -319,6 +319,91 @@ export const SCRIPTS_ASKED_IN = Object.freeze({
   EU: Object.freeze(["greek", "cyrillic"]),
 });
 
+// ── read by driver/scope-languages.mjs ──────────────────────────────────────────────────────────────────────
+
+/**
+ * Market → the languages its buyers read, for the check of what the mark MEANS there.
+ *
+ * REFERENCE DATA, read and corrected by a person: one row per market, the languages a buyer there would read
+ * the mark in. It decides WHERE the meaning check looks and nothing else. What the mark means to those buyers,
+ * and which meanings deserve following, stays the model's judgment.
+ *
+ * Wider than REGISTRABLE_SCRIPTS on purpose. That table is the scripts a mark is REGISTERED in; this one is
+ * the languages a buyer READS, and a Latin-script market can still give the mark a meaning: German in
+ * Germany, Polish in Poland. A national or co-official language with a real buying public is listed; a
+ * language spoken only by a small minority is left to the model's judgment of the matter.
+ *
+ * A language listed for its buyers rather than its official status carries its evidence in BUYER_LANGUAGE_EVIDENCE.
+ *
+ * Regions are rows too, where one language serves the whole system. The EU and Benelux are not: their
+ * members are listed one by one, and scope-languages.mjs expands them. WIPO is no market and has no row.
+ * A market with no row is never dropped: the check names it, and the model says which language its buyers
+ * read.
+ */
+export const MARKET_LANGUAGES = Object.freeze({
+  // ── The EU's member states. Every official language of the Union is here (an EU trade mark can be refused
+  // for a ground in "only part of the Union"), with the co-official languages that have a real buying public.
+  AT: ["German"], BE: ["Dutch", "French", "German"], BG: ["Bulgarian"], CY: ["Greek"], CZ: ["Czech"],
+  DE: ["German"], DK: ["Danish"], EE: ["Estonian"], ES: ["Spanish", "Catalan", "Basque", "Galician"],
+  FI: ["Finnish", "Swedish"], FR: ["French"], GR: ["Greek"], HR: ["Croatian"], HU: ["Hungarian"],
+  IE: ["English", "Irish"], IT: ["Italian"], LT: ["Lithuanian"], LU: ["Luxembourgish", "French", "German"],
+  LV: ["Latvian"], MT: ["Maltese", "English"], NL: ["Dutch"], PL: ["Polish"], PT: ["Portuguese"],
+  RO: ["Romanian"], SE: ["Swedish"], SI: ["Slovenian"], SK: ["Slovak"],
+
+  // ── The rest of Europe.
+  GB: ["English"], CH: ["German", "French", "Italian"], NO: ["Norwegian"], IS: ["Icelandic"], LI: ["German"],
+  TR: ["Turkish"], RU: ["Russian"], UA: ["Ukrainian"], BY: ["Belarusian", "Russian"], RS: ["Serbian"],
+  BA: ["Bosnian", "Croatian", "Serbian"], ME: ["Montenegrin"], MK: ["Macedonian"], AL: ["Albanian"],
+  MD: ["Romanian"], GE: ["Georgian"], AM: ["Armenian"], AZ: ["Azerbaijani"],
+
+  // ── The Americas. The United States lists Spanish beside English: it has a large Spanish-reading public,
+  // and US practice asks whether a buyer who reads a common foreign language would translate the mark.
+  US: ["English", "Spanish"], CA: ["English", "French"], MX: ["Spanish"], BR: ["Portuguese"],
+  AR: ["Spanish"], CL: ["Spanish"], CO: ["Spanish"], PE: ["Spanish"], VE: ["Spanish"], EC: ["Spanish"],
+  UY: ["Spanish"], PY: ["Spanish"], BO: ["Spanish"], CR: ["Spanish"], PA: ["Spanish"], GT: ["Spanish"],
+  HN: ["Spanish"], SV: ["Spanish"], NI: ["Spanish"], DO: ["Spanish"], CU: ["Spanish"],
+  PR: ["Spanish", "English"],
+
+  // ── Asia and the Pacific. One "Chinese" for every Chinese-reading market: the meaning question is the
+  // same, and the model reads local differences where they matter.
+  CN: ["Chinese"], HK: ["Chinese", "English"], TW: ["Chinese"], MO: ["Chinese", "Portuguese"],
+  SG: ["English", "Chinese", "Malay", "Tamil"], JP: ["Japanese"], KR: ["Korean"], IN: ["Hindi", "English"],
+  ID: ["Indonesian"], MY: ["Malay", "English", "Chinese"], TH: ["Thai"], VN: ["Vietnamese"],
+  PH: ["Filipino", "English"], AU: ["English"], NZ: ["English", "Maori"], PK: ["Urdu", "English"],
+  BD: ["Bengali"], LK: ["Sinhala", "Tamil"], KH: ["Khmer"], MM: ["Burmese"], KZ: ["Kazakh", "Russian"],
+  UZ: ["Uzbek"], MN: ["Mongolian"],
+
+  // ── The Middle East and Africa.
+  SA: ["Arabic"], AE: ["Arabic"], QA: ["Arabic"], KW: ["Arabic"], BH: ["Arabic"], OM: ["Arabic"],
+  JO: ["Arabic"], IQ: ["Arabic"], EG: ["Arabic"], LB: ["Arabic", "French"], MA: ["Arabic", "French"],
+  DZ: ["Arabic", "French"], TN: ["Arabic", "French"], IL: ["Hebrew", "Arabic"], IR: ["Persian"],
+  ZA: ["English", "Afrikaans", "Zulu"], NG: ["English"], KE: ["English", "Swahili"], TZ: ["Swahili", "English"],
+  GH: ["English"], ET: ["Amharic"],
+
+  // ── Regional systems served by one language.
+  OA: ["French"], AP: ["English"], EA: ["Russian"],
+});
+
+/**
+ * THE LANGUAGES ABOVE THAT A MARKET'S BUYERS USE WITHOUT OFFICIAL STATUS, each with the local-market evidence
+ * for listing it. Every other language in MARKET_LANGUAGES is official or co-official in its market, nationally
+ * or regionally. A language added to a row without official status is added here with its evidence, or it does
+ * not belong in the row.
+ */
+export const BUYER_LANGUAGE_EVIDENCE = Object.freeze({
+  US: { Spanish: "the language most spoken at home after English (US Census Bureau, American Community Survey)" },
+  GB: { English: "the national language in practice; no statute makes it official" },
+  AU: { English: "the national language in practice; no statute makes it official" },
+  NZ: { English: "the national language in practice; the statutes make Maori and New Zealand Sign Language official" },
+  MY: { English: "widely used in commerce beside Malay, the only official language",
+    Chinese: "the home language of Malaysia's Chinese community" },
+  IL: { Arabic: "the first language of Israel's Arab citizens; it has a special status in law, not official status" },
+  LB: { French: "the constitution provides for its use beside Arabic; widely used in commerce and the press" },
+  MA: { French: "widely used in commerce, education and the press beside the official Arabic and Amazigh" },
+  DZ: { French: "widely used in commerce, education and the press beside the official Arabic and Tamazight" },
+  TN: { French: "widely used in commerce, education and the press beside the official Arabic" },
+});
+
 // ── read by driver/register-coverage.mjs ────────────────────────────────────────────────────────────────────
 
 // THE 37 LABELS THE FORM CARRIED BEFORE register-coverage.mjs's RULE, frozen. They are shipped strings, so

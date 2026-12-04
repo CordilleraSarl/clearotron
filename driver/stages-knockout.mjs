@@ -28,7 +28,10 @@ import { knockoutRegisterChunkFile, knockoutRegisterFile, validateKnockoutRegist
 import { narrowingOrderLine } from "./effective-scope.mjs";
 import { CROWD_DOC, REVIEW_APPLIES_THE_SUPPLIED_FRAMEWORK } from "./stages.mjs";
 import { declaredValidator } from "./stage-declarations.mjs";
-import { defectEvidence } from "./ko-review-evidence.mjs";   // each stage's validator, by the name its declaration gives
+import { defectEvidence } from "./ko-review-evidence.mjs";
+import { queryKey } from "./connotation-search.mjs";
+import { readMeaningLanguagePlan, languageListText, unlistedMarkets, listSourceClause } from "./scope-languages.mjs";
+import { paths as runPathsOf } from "./run-record.mjs";   // each stage's validator, by the name its declaration gives
 
 // The Knockout's validators by the names its stages declare: the lane's own table, and the three records' own checks.
 const KO_VALIDATORS = { ...koValidators, validateKnockoutRegisterFile, validateKnockoutReviewFile, validateKnockoutCorrectionFile };
@@ -340,13 +343,31 @@ export function knockoutGridSpec(markRow, batch, { outputPath }) {
   // the batch and every mark reads it, exactly as it did when it ran.
   const places = Array.isArray(markRow?.places) && markRow.places.length ? markRow.places
     : Array.isArray(batch?.places) ? batch.places : [];
+  // THE NAME'S MEANING CHECKS ride the same call as its listings (scope-languages.mjs): the grid runs each as a meaning
+  // query and records its answer under `extras.pr_risk`, in the payload the rating reads. A plan without them dictates
+  // the grid it always did.
+  const meaning = meaningQueriesOf(markRow);
   return {
     terms: [...(Array.isArray(markRow?.spellings) ? markRow.spellings : [])],
     platforms: [...places],
     ...(use ? { use } : {}),
+    ...(meaning.length ? { connotation: { queries: meaning } } : {}),
     output_path: outputPath,
     results_per_cell: KNOCKOUT_WEB.resultsPerCell,
   };
+}
+
+/** A plan row's meaning-check queries, once each on the sweep's own key, in the order written. PURE. */
+export function meaningQueriesOf(markRow) {
+  const seen = new Set(), out = [];
+  for (const c of Array.isArray(markRow?.meaningChecks) ? markRow.meaningChecks : []) {
+    const q = String(c?.query ?? "").trim();
+    const k = queryKey(q);
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    out.push(q);
+  }
+  return out;
 }
 
 // ── Assess chunking: one family per LLM turn, rated side by side; chunks merged in code (pipeline-knockout) ──
@@ -411,6 +432,19 @@ export function koSteps({ registerProbe = false } = {}) {
 const asRequested = (K) => [K.inboundRequest, K.confirmationBrief];
 const frozenRules = (K) => [paths(K.runDir).profile, paths(K.runDir).framework, driverDir(K.runDir, FROZEN_METHOD_FILE)];
 
+// THE KNOCKOUT'S MEANING SCREEN (scope-languages.mjs). The frame writes each name's questions for the languages the driver
+// froze from the order; they run inside the name's own web search, and the rating reads their answers.
+export function meaningChecksLine(plan) {
+  if (!plan) return "";
+  const unlisted = unlistedMarkets(plan);
+  return [
+    `Send \`meaningChecks\` on each mark: the name's obvious meanings in the languages of the order's markets. ${listSourceClause(plan)}: ${languageListText(plan)}.`,
+    unlisted ? `The order also names ${unlisted}, for which the driver has no language: send its code in \`markets\` and the language its buyers read in \`languages\`.` : "",
+    "A Knockout is a quick screen: look for an obvious local meaning that would change the go/no-go advice. Each entry is `{languages, query}`, one short web query anchored on the name; one query may answer for several languages, and every listed language needs one. They run inside the name's own web search.",
+  ].filter(Boolean).join(" ");
+}
+export const MEANING_CHECKS_READ = "Each name's payload also holds its meaning checks, under `extras.pr_risk`: what the name means in the order's languages. Use the returned meaning evidence for each name. If a local reading changes the go/no-go advice, explain it in the opinion. Treat a language the results did not address as unchecked.";
+
 export const KO_STAGES = {
   "knockout-frame": {
     // THE FAST TIER AT LOW EFFORT reads the brief and groups the names (design, 2026-11-23); the judgment tier rates.
@@ -471,6 +505,9 @@ export const KO_STAGES = {
       `Send \`scope_note\`: the 2–3 sentence scope note, FINISHED — what the order is, which classes, anything flagged. It is written to knockout-frame.md exactly as you send it, with no heading added and nothing composed into it, so it must read as a complete document on arrival.`,
       `Send \`marks\`: one row per instructed mark, names verbatim from the instructed scope, each with its classes, beltAndBraces, classesPlain, contextFraming, places (task 2d: the places THIS name is searched on, two or more, one of them the whole web, as many as the name needs) and priority, and useKind only where the request gives that name a different use (task 2c). The driver writes each name's spellings (task 2e). Two names that differ only in spacing, punctuation or case are REFUSED — they would share one research payload, and one of them would then be rated on the other's evidence.`,
       `Send \`batch\`: productContext, inUseAs (task 2c), useKind (task 2c), families, and executionOrder as a permutation of your mark names. THE PLACES ARE PER NAME (task 2d) and go on each mark, not here.`,
+      // THE NAME'S MEANING IN THE ORDER'S LANGUAGES (scope-languages.mjs), frozen at intake. A run with none is framed
+      // as before.
+      meaningChecksLine(readMeaningLanguagePlan(runPathsOf(K.runDir).meaningLanguages)),
       FAMILIES_LINE,
       FRAME_REPAIR_RULE,
     ),
@@ -557,6 +594,8 @@ export const KO_STAGES = {
       `Read each name's contextFraming against the client's request. Apply the manner-of-use calibration to the use the client actually states. Where the frame inferred a use, keep it as a possibility; it does not narrow the instructed scope or lower the rating. Correct a material framing error when the request or evidence contradicts it, and explain the correction in the assessment.`,
       `Each mark's RAW research payload: the record of its web searches, every spelling on every place, with the listings each search returned and any search that could not run. It holds no summary and no judgment; the judgment is yours. ${CITED_URL_RULE} The order's other recorded research payloads and its recorded owner checks are under ${K.researchDir}. ${SIBLING_SOURCE}`,
       ...chunkMarks.map((m) => `- ${m.name}: ${K.research(kebab(m.name))}${m.degraded ? `   (DEGRADED: ${m.degraded} — apply the null-results doctrine, never inflate)` : ""}`),
+      // The meaning checks the frame wrote ride each name's web search (scope-languages.mjs); said only on a run that has them.
+      readMeaningLanguagePlan(runPathsOf(K.runDir).meaningLanguages) ? MEANING_CHECKS_READ : "",
       // THE ORDERED TERRITORIES, where the request named some. The web questions used to carry them in
       // their own scope lines and drop what fell outside; the grid returns results and judges nothing, so
       // the territories reach the step that judges, which leaves such a use out and says it did.

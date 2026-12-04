@@ -48,6 +48,8 @@ import { refuseUndeclared as refuseUndeclaredShared, keepIfAbsent, lastAccepted,
 import { paths, readJson } from "./run-record.mjs";
 import { slotsFilledFrom, slotText, contradictedStatedFacts } from "./stated-facts.mjs";
 import { runLog } from "./log.mjs";
+import { languageCoverageGaps, openMarkets, MEANING_ASKS } from "./scope-languages.mjs";
+import { queryKey } from "./connotation-search.mjs";
 
 export const MATTER_CONTEXT_FILE = "matter-context.md";
 const SCHEMA_VERSION = 1;
@@ -122,6 +124,19 @@ export function renderInstructedScope(scope, slots = null) {
  *
  * PURE.
  */
+/** Every question the `Meaning angles:` line carries: the frame's own angles, then its language questions, once each. PURE. */
+export function meaningLineQueries(model) {
+  const own = model?.meaning_angles_none ? [] : (model?.meaning_angles ?? []);
+  const seen = new Set(), out = [];
+  for (const q of [...own, ...(model?.language_angles ?? []).map((a) => a.query)]) {
+    const k = queryKey(q);
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    out.push(q);
+  }
+  return out;
+}
+
 export function renderMatterFrame(model) {
   const out = [`# Matter frame`, ""];
   out.push(...renderInstructedScope(model.instructed_scope, model.stated_slots ?? null));
@@ -173,7 +188,13 @@ export function renderMatterFrame(model) {
   // a FIELD (`meaning_angles_none`), never an inference from an empty array: "the mark has no semantic
   // field to probe" and "the seat did not answer" are different facts, and CHANNEL_STATES in
   // scope-ledger.mjs is this codebase having already learned that lesson once.
-  out.push(`Meaning angles: ${model.meaning_angles_none ? "none" : model.meaning_angles.join("; ")}`, "");
+  //
+  // The questions in the order's languages (`language_angles`) ride the same line, after the frame's own and
+  // deduplicated on the sweep's own key, so the sweep runs and receipts them exactly as it runs every angle.
+  // A coined mark asserts none for its own angles and still carries them; the line reads `none` only when
+  // there is no question of either kind.
+  const angles = meaningLineQueries(model);
+  out.push(`Meaning angles: ${angles.length ? angles.join("; ") : "none"}`, "");
 
   // `### Intake asks` — LAST, because parseIntakeAsks reads to the next heading or EOF.
   out.push("### Intake asks", "");
@@ -192,11 +213,12 @@ export function renderMatterFrame(model) {
  */
 /** The shape this tool declares, at every depth — what the ACCEPTOR enforces. */
 const DECLARED = Object.freeze({
-  "": ["prose_body", "scope_basis", "scope_jurisdictions", "excluded_jurisdictions", "search_channels", "confusable_forms", "set_aside", "meaning_angles", "meaning_angles_none", "intake_asks", "identified_classes", "ratified_forms", "house_element_candidate"],
+  "": ["prose_body", "scope_basis", "scope_jurisdictions", "excluded_jurisdictions", "search_channels", "confusable_forms", "set_aside", "meaning_angles", "meaning_angles_none", "language_angles", "intake_asks", "identified_classes", "ratified_forms", "house_element_candidate"],
   intake_asks: ["ask", "owner"],
   set_aside: ["store", "form", "reason"],
   identified_classes: ["class", "reason"],
   house_element_candidate: ["element", "remainder", "owner_basis"],
+  language_angles: ["languages", "ask", "query", "markets"],
 });
 
 /** Refuse an undeclared key by path, at depth. Shared walk; the table above is what is this tool's. */
@@ -314,6 +336,9 @@ export function mergeMatterFrameCall(stored, received) {
     scope_jurisdictions: keepIfAbsent(received?.scope_jurisdictions, base.scope_jurisdictions),
     excluded_jurisdictions: keepIfAbsent(received?.excluded_jurisdictions, base.excluded_jurisdictions),
     meaning_angles_none: keepIfAbsent(received?.meaning_angles_none, base.meaning_angles_none),
+    // KEEP-IF-ABSENT: the meaning check in the order's languages. A repair turn about something else has not
+    // withdrawn it, and a frame that lost it would fail the coverage floor on a question nobody re-asked.
+    language_angles: keepIfAbsent(received?.language_angles, base.language_angles),
     // KEEP-IF-ABSENT, for the same reason as the two above and one more. These are classes the frame
     // judged necessary beyond the instructed ones, and the plan compile unions them into every variant
     // axis — so a partial call that dropped them would not merely make the frame quieter, it would
@@ -337,7 +362,7 @@ export function mergeMatterFrameCall(stored, received) {
   };
 }
 
-export function acceptMatterFrame(params, { instructedScope = null, statedFacts = null } = {}) {
+export function acceptMatterFrame(params, { instructedScope = null, statedFacts = null, meaningLanguages = null } = {}) {
   const prose_body = str(params?.prose_body);
   // The floors the old validator applied to the whole hand-written file now apply to the field that
   // actually carries the judgment. Same numbers, aimed at the thing they were always about.
@@ -360,6 +385,30 @@ export function acceptMatterFrame(params, { instructedScope = null, statedFacts 
   const unusable = meaning_angles.filter((q) => q.length > MEANING_ANGLE_MAX_CHARS || !/[\p{L}\p{N}]/u.test(q));
   if (unusable.length)
     return { ok: false, reason: `matterframe_meaning_angle_unusable: ${unusable.length} angle(s) are not one short web query — each is at most ${MEANING_ANGLE_MAX_CHARS} characters with a word in it, and is run exactly as written; shorten or split it` };
+
+  // ── THE MEANING IN THE ORDER'S LANGUAGES ─────────────────────────────────────────────────────────
+  //
+  // The driver froze, at intake, the languages the order's markets read and the depth its report type sets
+  // (scope-languages.mjs, `_driver/meaning-languages.json`). The frame writes the questions; this floor
+  // checks only that every listed language has one for each ask its depth owes, and one question may answer
+  // for several languages. A run with no frozen list (minted before it, or a policy with no meaning check)
+  // keeps whatever the frame sends and owes nothing, so no archived or resumed frame moves.
+  const language_angles = [];
+  let unusableLanguage = 0;
+  for (const a of (Array.isArray(params?.language_angles) ? params.language_angles : [])) {
+    const query = str(a?.query), languages = list(a?.languages), markets = list(a?.markets);
+    const ask = str(a?.ask) || "meaning";
+    if (!query || query.length > MEANING_ANGLE_MAX_CHARS || !/[\p{L}\p{N}]/u.test(query)
+      || !(languages.length || markets.length) || !MEANING_ASKS.includes(ask)) { unusableLanguage++; continue; }
+    language_angles.push({ languages, ask, query, ...(markets.length ? { markets } : {}) });
+  }
+  if (unusableLanguage)
+    return { ok: false, reason: `matterframe_language_angle_unusable: ${unusableLanguage} ${unusableLanguage === 1 ? "entry is" : "entries are"} not one short web query with its languages. Each carries a query of at most ${MEANING_ANGLE_MAX_CHARS} characters with a word in it, at least one language or market, and an ask of ${MEANING_ASKS.slice(0, -1).join(", ")} or ${MEANING_ASKS.at(-1)}.` };
+  const languageGaps = languageCoverageGaps(meaningLanguages, language_angles);
+  if (languageGaps.length) {
+    const named = languageGaps.map((g) => `${g.language} (${g.ask})`);
+    return { ok: false, reason: `matterframe_language_angles_missing: no language_angles entry for ${named.join(", ")}. Every language the dispatch lists needs an entry for each ask its depth sets, and one query may answer for several languages.` };
+  }
 
   const intake_asks = [];
   for (const a of (Array.isArray(params?.intake_asks) ? params.intake_asks : [])) {
@@ -507,6 +556,9 @@ export function acceptMatterFrame(params, { instructedScope = null, statedFacts 
     search_channels: list(params?.search_channels),
     confusable_forms, set_aside,
     meaning_angles, meaning_angles_none,
+    ...(language_angles.length ? { language_angles } : {}),
+    // A market the table has no row for and the frame named no language for: an open coverage gap, kept on the record.
+    ...(openMarkets(meaningLanguages, language_angles).length ? { language_gaps_open: openMarkets(meaningLanguages, language_angles) } : {}),
     intake_asks,
     identified_classes,
     ratified_forms,
@@ -522,6 +574,12 @@ export function acceptMatterFrame(params, { instructedScope = null, statedFacts 
 export function readInstructedScope(runDir) {
   try { return readJson(paths(String(runDir ?? "")).instructedScope); }
   catch { return null; }   // legacy/replay run with no receipt — the section renders `none given`
+}
+
+/** The languages and depth the meaning check owes, frozen at intake; null on a run that froze none. IMPURE. */
+export function readMeaningLanguages(runDir) {
+  try { return readJson(paths(String(runDir ?? "")).meaningLanguages); }
+  catch { return null; }
 }
 
 /** What the order states, with its sources, as intake recorded it; null when it states none. IMPURE. */
@@ -564,7 +622,11 @@ export function recordMatterFrame(runDir, received, { now = () => new Date().toI
     return { written: null, refused: undeclared, captured: closeCapture({ ok: false, refused: undeclared }), capture_failed: captureFailed };
   }
   const call = mergeMatterFrameCall(lastAcceptedMatterFrame(runDir), received);
-  const verdict = acceptMatterFrame(call, { instructedScope: readInstructedScope(runDir), statedFacts: readStatedFacts(runDir) });
+  const verdict = acceptMatterFrame(call, { instructedScope: readInstructedScope(runDir), statedFacts: readStatedFacts(runDir), meaningLanguages: readMeaningLanguages(runDir) });
+  if (verdict.ok && verdict.model.language_gaps_open) {
+    try { runLog(String(runDir ?? ""), { event: "meaning-language-gap", markets: verdict.model.language_gaps_open }); }
+    catch { /* the gap is on the frame's record either way */ }
+  }
   if (verdict.ok && verdict.contradicted) {
     try {
       runLog(String(runDir ?? ""), { event: "matter-frame-contradicts-stated-fact",
@@ -594,6 +656,7 @@ export function recordMatterFrame(runDir, received, { now = () => new Date().toI
     refused: null,
     channels: verdict.model.search_channels.length,
     meaning_angles: verdict.model.meaning_angles_none ? "none (asserted)" : verdict.model.meaning_angles.length,
+    language_angles: (verdict.model.language_angles ?? []).length,
     intake_asks: verdict.model.intake_asks.length,
     instructed_scope_stamped: Boolean(verdict.model.instructed_scope),
     captured: closeCapture({ ok: true }),

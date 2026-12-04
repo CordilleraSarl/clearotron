@@ -43,11 +43,13 @@ writeFileSync(join(FIXTURES, "ironwhisk.grid.json"), JSON.stringify({
       { title: "Ironwhisk, the blacksmith of a cooking game", url: "https://example.test/wiki/ironwhisk" },
     ]),
   ],
-  gaps: ["IRONWHISK | shop.example.com | TimeoutError()"], extras: {},
+  gaps: ["IRONWHISK | shop.example.com | TimeoutError()"],
+  // THE NAME'S MEANING CHECK rides the same call (scope-languages.mjs): the mock frame asks "<name> meaning".
+  extras: { pr_risk: [{ query: "IRONWHISK meaning", results: [{ title: "Ironwhisk — a kitchen whisk", url: "https://example.test/dict/ironwhisk", snippet: "a whisk" }] }] },
 }));
 writeFileSync(join(FIXTURES, "cluvendra.grid.json"), JSON.stringify({
   cells: [cell("CLUVENDRA", "web"), cell("CLUVENDRA", "shop.example.com")],
-  gaps: [], extras: {},
+  gaps: [], extras: { pr_risk: [{ query: "CLUVENDRA meaning", results: [] }] },
 }));
 // canned REGISTER COUNTS (the $0 Depth 2): IRONWHISK is a busy name, CLUVENDRA is empty, and
 // CLUVENDRA's breadth figure is deliberately absent — a count that could not be taken must render as
@@ -201,6 +203,8 @@ test("a 3-mark knockout batch runs end to end: receipts, degrade, publish stamps
   const urls = payload.cells.flatMap((c) => c.candidates.map((x) => x.url));
   assert.deepEqual(urls, ["https://www.amazon.com/ironwhisk-store", "https://example.test/wiki/ironwhisk"]);
   assert.deepEqual(payload.gaps, ["IRONWHISK | shop.example.com | TimeoutError()"]);
+  // THE MEANING CHECK'S ANSWER IS IN THE PAYLOAD THE RATING READS, from the same call.
+  assert.deepEqual(payload.extras.pr_risk.map((r) => r.query), ["IRONWHISK meaning"]);
 
   // merged findings: one row per planned mark; the degraded row carries the doctrine note
   const findings = JSON.parse(readFileSync(join(rd, "knockout-findings.json"), "utf8"));

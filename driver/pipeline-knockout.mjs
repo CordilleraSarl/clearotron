@@ -32,6 +32,7 @@ import { keepPriorOutput, runLaneStage } from "./stage-runner.mjs";   // the one
 import { config, RESEARCH_PROVIDERS, REGISTER_PROVIDER, missingCredentials } from "./driver.config.mjs";
 import { ownSearchOn, ownSearchKnockoutGrid, ownSearchQuestioner, QUESTION_TIERS } from "./engine/mcp/own-search.mjs";   // a run whose searches are its own AI program's
 import { webResearchCapability } from "./web-research.mjs";
+import { meaningLanguagePlan } from "./meaning-language-plan.mjs";   // the languages the meaning screen owes, frozen at intake
 import { readRunChoices } from "./engine/run-choices.mjs";
 import { registerAdapter as adapterForRegister } from "./engine/run-choices.mjs";   // the run's register adapter, from ctx.register
 import { StageFailure } from "./run-outcome.mjs";
@@ -1101,6 +1102,18 @@ export async function knockoutInner(ctx, job, opts = {}) {
             marksDetailed: markRows.map((m) => ({ name: String(m.name), ...(Array.isArray(m.classes) && m.classes.length ? { classes: m.classes } : {}), ...(m.ref ? { ref: m.ref } : {}) })),
           }, null, 2) + "\n"); writeStatedFacts(paths(run.runDir), job);   // what the order states, kept with its source (stated-facts.mjs)
         } catch (e) { note(`instructed-scope write failed (non-fatal): ${e.message}`); }
+        // THE LANGUAGES THE MEANING SCREEN OWES, frozen from the order before the frame runs, as the clearance lane
+        // freezes them (scope-languages.mjs). Written once, so a resume frames against the list it started with.
+        try {
+          const meaningAt = paths(run.runDir).meaningLanguages;
+          if (!existsSync(meaningAt)) {
+            const plan = meaningLanguagePlan({ job, profile: ctx.profile, searchPolicy: ctx.searchPolicy });
+            if (plan) {
+              writeFileSync(meaningAt, JSON.stringify({ schema: 1, ...plan }, null, 2) + "\n");
+              runLog(run.runDir, { event: "meaning-languages", lane: "knockout", depth: plan.depth, basis: plan.basis, markets: plan.markets.length, languages: plan.languages.length, unlisted: plan.unlisted });
+            }
+          }
+        } catch (e) { note(`meaning-languages write failed (non-fatal): ${e.message}`); }
         // The stored defaults the engine cannot search — the clearance lane's record, on this lane too. A
         // knockout reads the same account profile and dropped the same entries in the same silence.
         try {
