@@ -146,8 +146,8 @@ export function entryTerms(entry) {
  *      One of its records on a findings surface, and not itself dropped, carries the whole entry
  *      (see KEPT below); otherwise ENDED_ORDER decides;
  *   2. no uris (a common-law-shaped candidate) ⇒ decide on the entry's MARK, floor-guarded, against
- *      the section's content lines. The owner is recorded as corroboration (`owner_confirmed`), never
- *      required: the digest re-words owner names and demanding both would manufacture losses;
+ *      the section's content lines, and only on a line that also names the entry's OWNER as written
+ *      (`owner_confirmed: true`). A shared mark is not identity (see OWNER below);
  *   3. no uris and no floor-passing term ⇒ `unclassified`. Never guessed in either direction.
  * PURE.
  */
@@ -183,14 +183,28 @@ export function classifyPlacement(entry, surfaces) {
   }
   const mark = terms[0];
   const owner = String(entry?.owner ?? "").trim();
+  // ── OWNER: A SHARED MARK IS NOT IDENTITY (ruled 2026-12-04) ──────────────────────────────────────
+  //
+  // The owner used to be recorded here as corroboration and never required. On a test run a web-only
+  // right placed on the secondary list matched its mark on another owner's line; the join called it
+  // carried, so nothing owed it a hand-off, and the right never reached the report. Over 34 saved test
+  // runs, 66 of the 71 mark-token joins this module called carried were on a line that does not name the
+  // entry's owner. So a line ends a common-law entry, in any class, only when it names the owner as
+  // written. A line naming the mark under another owner, or an entry with no owner to check, ends
+  // nothing: the entry stays uncarried, and the existing hand-off is owed. The first such line is kept
+  // as `mark_only` for whoever reads the record. An alias would need the run's saved evidence to show it,
+  // and the run holds none for a web-only holder, so none is accepted.
+  let markOnly = null;
   for (const cls of ENDED_ORDER) {
     for (const r of surfaces.lines[cls]) {
       if (!hasToken(r.line, mark)) continue;
       const ownerConfirmed = !!owner && distinct(normalizeJoinText(owner)) ? hasToken(r.line, owner) : null;
-      return { class: cls, section: r.section, ended_by: r.line, basis: "mark-token", owner_confirmed: ownerConfirmed };
+      if (ownerConfirmed === true) return { class: cls, section: r.section, ended_by: r.line, basis: "mark-token", owner_confirmed: true };
+      markOnly ??= { class: cls, section: r.section, line: r.line, ownerConfirmed };
     }
   }
-  return { class: "uncarried", section: null, ended_by: null, basis: "mark-token", owner_confirmed: null };
+  return { class: "uncarried", section: null, ended_by: null, basis: "mark-token", owner_confirmed: markOnly ? markOnly.ownerConfirmed : null,
+    ...(markOnly ? { mark_only: { class: markOnly.class, section: markOnly.section, line: markOnly.line } } : {}) };
 }
 
 // ── — THE BORDERLINE ENTRY'S OWN QUESTION, ASKED OF THE ADJUDICATION SURFACE ALONE ─────────
@@ -309,6 +323,8 @@ export function reconcilePlacementCarry({ placements = [], registerFindingsText 
       class: c.class, basis: c.basis, section: c.section,
       ended_by: c.ended_by ? clip(c.ended_by) : null,
       owner_confirmed: c.owner_confirmed,
+      // A line naming the mark under another owner, or for an entry with no owner to check: it ended nothing.
+      ...(c.mark_only ? { mark_only: { ...c.mark_only, line: clip(c.mark_only.line) } } : {}),
       // Three-valued and only ever present on a borderline row: true (a row names it), false (none
       // does), null (no join key — this module cannot say). `undefined` on a row that owes nothing.
       adjudicated: borderline ? adj.adjudicated : undefined,
