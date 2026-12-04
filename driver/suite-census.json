@@ -2637,6 +2637,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-review-restores-a-set-aside-right-through-its-correction.pipeline.test.mjs": {
+          "tests": 2,
+          "asserts": 21,
+          "skips": 0,
+          "todos": 0
+        },
         "a-review-saved-as-a-file-meets-the-rules-the-typed-route-keeps.pipeline.test.mjs": {
           "tests": 12,
           "asserts": 63,

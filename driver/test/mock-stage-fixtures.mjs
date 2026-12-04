@@ -46,6 +46,7 @@ import { realShapedFilings } from "./snapshot/real-shaped.mjs";   // the filings
 import { mintSupplementalEntries } from "../engine/mcp/supplemental.mjs";
 import { recordSkeptic } from "../skeptic-record.mjs";   //, same rule: called, not copied
 import { recordSynthesis, uncarriedCoverageLimits, lastAcceptedCall, synthesisCallPaths } from "../synthesis-record.mjs";
+import { correctionPositionsFrom, CORRECTION_POSITIONS_ENV } from "../engine/mcp/correction-positions.mjs";
 import { repairBasePath } from "../repair-scope.mjs";
 import { recordFrameDiff } from "../frame-diff-record.mjs";   //, third conversion — same rule again
 import { recordMatterFrame } from "../matter-frame-record.mjs";   // conversion 2 — same rule again
@@ -1487,6 +1488,31 @@ function registerFromWiring(argv) {
   return null;
 }
 
+/**
+ * The positions a correction's dispatch handed the save tool's server, read from the same wiring the server is started
+ * with: the Claude engine's --mcp-config, or the Codex engine's config.toml. The real server reads them from its env;
+ * this seat calls the transport in its own process, so it reads them where the server would have. null for a dispatch
+ * that is no correction's.
+ */
+function correctionPositionsFromWiring(argv) {
+  const ci = argv.indexOf("--mcp-config");
+  if (ci >= 0 && argv[ci + 1]) {
+    try {
+      for (const srv of Object.values(JSON.parse(argv[ci + 1])?.mcpServers ?? {})) {
+        if (srv?.env?.[CORRECTION_POSITIONS_ENV]) return correctionPositionsFrom(srv.env);
+      }
+    } catch { /* malformed → try the next channel */ }
+  }
+  const home = process.env.CODEX_HOME;
+  if (home) {
+    try {
+      const m = readFileSync(join(home, "config.toml"), "utf8").match(new RegExp(`${CORRECTION_POSITIONS_ENV}\\s*=\\s*"((?:[^"\\\\]|\\\\.)*)"`));
+      if (m) return correctionPositionsFrom({ [CORRECTION_POSITIONS_ENV]: JSON.parse(`"${m[1]}"`) });
+    } catch { /* no config */ }
+  }
+  return null;
+}
+
 function runDirFromWiring(argv) {
   const ci = argv.indexOf("--mcp-config");
   if (ci >= 0 && argv[ci + 1]) {
@@ -2111,6 +2137,40 @@ export function applyStageWrites(msg, argv) {
         }
         if (told && first) doc = { ...doc, findings: (doc.findings ?? []).slice(1) };
       }
+      // MOCK_CORRECTION_ADDS=<record id> — the writer holds back the finding that cites that record, and adds it only in
+      // the correction whose flags name it, as a patch saved with the positions that correction's dispatch handed the
+      // save tool's server (correctionPositionsFromWiring). A review flagging a record placement set aside or a web-only
+      // position reaches the delivered report this way, through the same save a real writer's correction calls.
+      // MOCK_CORRECTION_ADDS=web:<mark>|<holder> — the writer wrote no finding for that web-only position, and adds one,
+      // citing no register record and carrying its mark and holder, only in the correction whose flags name it.
+      if (/^web:/.test(String(process.env.MOCK_CORRECTION_ADDS ?? ""))) {
+        const [mark, holder] = process.env.MOCK_CORRECTION_ADDS.slice(4).split("|").map((x) => x.trim());
+        if (/THE EXCLUDED POSITIONS (?:THE REVIEWER'S FLAGS|ITS FLAGS) ARE ABOUT:/.test(msg) && msg.includes(`${mark} — ${holder}`)) {
+          const stored = lastAcceptedCall(runDir)?.findings?.findings ?? [];
+          const link = "https://shop.example.test/listing";
+          const added = { ...structuredClone(doc.findings[0]), ordinal: Math.max(0, ...stored.map((f) => Number(f?.ordinal) || 0)) + 1, mark,
+            source: { source_type: "common-law-web", resolved_link: link } };
+          added.owner = { ...added.owner, name: holder, registrations: [] };
+          added.meters = { ...added.meters, mark_similarity: { ...added.meters.mark_similarity, source: link } };
+          const r = recordSynthesis(runDir, { findings: { corrections: { applied: true, note: `${mark}: recorded as a finding, as the review's flag asked` } },
+            findings_patch: [added] }, { correction: correctionPositionsFromWiring(argv) });
+          return r.refused ? `mock synthesis: the correction's added finding was REFUSED: ${r.refused}`
+            : "mock synthesis: the correction added the finding for the web-only position its flags name";
+        }
+      } else if (process.env.MOCK_CORRECTION_ADDS) {
+        const addUri = process.env.MOCK_CORRECTION_ADDS.trim();
+        const cites = (f) => (f?.owner?.registrations ?? []).some((x) => String(x?.uri ?? "") === addUri);
+        const held = (doc.findings ?? []).find(cites);
+        if (held && /THE EXCLUDED POSITIONS (?:THE REVIEWER'S FLAGS|ITS FLAGS) ARE ABOUT:/.test(msg) && msg.includes(addUri)) {
+          const stored = lastAcceptedCall(runDir)?.findings?.findings ?? [];
+          const added = { ...structuredClone(held), ordinal: Math.max(0, ...stored.map((f) => Number(f?.ordinal) || 0)) + 1 };
+          const r = recordSynthesis(runDir, { findings: { corrections: { applied: true, note: `${added.mark}: recorded as a finding, as the review's flag asked` } },
+            findings_patch: [added] }, { correction: correctionPositionsFromWiring(argv) });
+          return r.refused ? `mock synthesis: the correction's added finding was REFUSED: ${r.refused}`
+            : "mock synthesis: the correction added the finding for the position its flags name";
+        }
+        if (held) doc.findings = doc.findings.filter((f) => !cites(f));
+      }
       let r = recordSynthesis(runDir, { findings: doc, narrative: sections });
       // The refusal names the family. Re-derive with that family's heal phrase and restate once —
       // the phrase per knob is the one `synthesisFindings` keys on, so this drives the SAME heal the
@@ -2327,6 +2387,24 @@ export function applyStageWrites(msg, argv) {
           : "mock reviewer recorded a late BLOCKING through record_narrative_refutation";
       }
 
+      // MOCK_REVIEW_POSITIONS=<record id>[,…] — the full review flags those positions in `positions`, CONDITIONAL, asking
+      // for each to be recorded; the recheck after the correction is CLEAR. "web" names every web-only position the
+      // review was listed (review-exclusions.json), by the id it was listed under.
+      if (process.env.MOCK_REVIEW_POSITIONS) {
+        if (/you do NOT redo it from scratch/.test(msg)) {
+          const r = send({ verdict: "CLEAR", flags: [], plan_audit: planAudit });
+          return bad(r) ? `mock reviewer REFUSED by record_narrative_refutation: ${bad(r)}` : "mock reviewer recorded the recheck CLEAR";
+        }
+        let ids = process.env.MOCK_REVIEW_POSITIONS.split(",").map((x) => x.trim()).filter(Boolean);
+        if (ids.includes("web")) {
+          let web = [];
+          try { web = JSON.parse(readFileSync(driverDir(runDir, "review-exclusions.json"), "utf8")).web ?? []; } catch { web = []; }
+          ids = [...ids.filter((x) => x !== "web"), ...web.map((w) => w.id)];
+        }
+        const r = send({ verdict: "CONDITIONAL", plan_audit: planAudit, flags: [{ kind: "coverage-disposition",
+          text: "placement-recommendations.md leaves this right out of the report, and its goods meet the ordered goods: record it (mock).", positions: ids }] });
+        return bad(r) ? `mock reviewer REFUSED by record_narrative_refutation: ${bad(r)}` : "mock reviewer flagged the positions through record_narrative_refutation";
+      }
       const verdict = process.env.MOCK_VERDICT ?? "CLEAR";
       // MOCK_VERDICT_DEFECTS held the bullet lines the seat used to WRITE. Each becomes one flag. `fact`
       // is the right default and not a shrug: every scenario that sets this knob names something the
@@ -3134,7 +3212,12 @@ export function applyStageWrites(msg, argv) {
           .some((x) => (x?.records ?? []).some((id) => String(id).toLowerCase() === also));
       } catch { /* no fold in reach: nothing to place */ }
       const placedToo = held ? [{ select: also, tier: "headline-candidate", reason: "A live identical filing in the target class, for the same goods." }] : [];
-      writeFileSync(join(dir, "placement-form.json"), JSON.stringify({ rows: [...rows, ...placedToo, ...(setAside ?? [])] }, null, 2) + "\n");
+      // MOCK_PLACEMENT_WEB=<mark>|<holder>|<jurisdiction>: the step also keeps a web-only candidate, a row with no register
+      // record, on the secondary list.
+      const [webMark, webOwner, webJx] = String(process.env.MOCK_PLACEMENT_WEB || "").split("|").map((x) => x.trim());
+      const webRow = webMark && webOwner ? [{ kind: "seat", mark: webMark, owner: webOwner, jurisdiction: webJx ?? "", records: [], tier: "sheet-2",
+        reason: "A shop listing for the same goods under the same name, found on the general web; no register record." }] : [];
+      writeFileSync(join(dir, "placement-form.json"), JSON.stringify({ rows: [...rows, ...placedToo, ...(setAside ?? []), ...webRow] }, null, 2) + "\n");
     }
     if (basename(out) === "narrative.md" && !process.env.MOCK_CANDSELF && !process.env.MOCK_NARRATIVE_RECO) {
       writeFileSync(join(dirname(out), "findings.json"), synthesisFindings(dirname(out), msg));
