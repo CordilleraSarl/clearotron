@@ -78,7 +78,10 @@ is not a reason to skip it, and "the rule said so" is not an answer.
 - **Self-conflict / partner:** is any headline or high-rated conflict the applicant's **own** mark, an
   affiliate's, or a named **partner** in `matter-context`? A partner / own mark is a coexistence-or-business
   question, not an adversarial conflict — if one is driving the risk, flag it (the canonical "why is the
-  client's own partner the #1 conflict?" miss). (Carve-out: a deliberate **"client's own prior rights"** note
+  client's own partner the #1 conflict?" miss). A partner's title where the client's authority to use it is
+  not on the record, and the evidence shows the same market, is the exception: it can drive the risk if the
+  underlying right warrants it, subject to that authority, stated as a condition action naming it. Flag such
+  a partner when it sits among the marks that can coexist while the authority is open. (Carve-out: a deliberate **"client's own prior rights"** note
   — the applicant's own filing/footprint stated when priority is live — is *expected*, not a self-conflict;
   flag only when the applicant's own / affiliate / partner mark is presented as an adversarial conflict or
   headline.)

@@ -63,6 +63,7 @@ import { pageNameLines, stepPartyNames, textNamesParty } from "./predelivery-lin
 import { recordOriginsOr, blankOnRepeat, recordBlanking, FOREIGN_HOST_TOKEN } from "./foreign-record-links.mjs";   // a foreign record link: refused once, then blanked
 import { driverDir, paths, readJson } from "./run-record.mjs";
 import { followUpKindsOf } from "./follow-up-twins.mjs";   // the search each deferred directive recorded
+import { partnerConditionFaults, partnerConditionRefusal, PARTNER_CONDITION_TOKEN } from "./partner-condition.mjs";   // a partner's open authority is a condition, never coexistence
 export const NARRATIVE_FILE = "narrative.md";
 export const FINDINGS_FILE = "findings.json";
 
@@ -324,7 +325,7 @@ function recordNoResultRemoval(runDir, { layer, removed, now }) {
   catch { /* a log that cannot be written must not stop the record it describes */ }
 }
 
-export function acceptSynthesis(params, { asks = [], ledger = null, manifest = null, method = undefined, methodInvalid = null, owed = null, declined = null, recordOrigins = null, heldAnswers = null, judged = null } = {}) {
+export function acceptSynthesis(params, { asks = [], ledger = null, manifest = null, method = undefined, methodInvalid = null, owed = null, declined = null, recordOrigins = null, heldAnswers = null, judged = null, partnerCondition = false } = {}) {
   const doc = params?.findings;
   if (!doc || typeof doc !== "object" || Array.isArray(doc)) {
     return { ok: false, reason: "synthesis_findings_missing: `findings` must be the findings document object { schema_version, rated_under_framework, findings, coverage, … } — this is the record the report and the workbook are built from, and there is no path that renders without it" };
@@ -389,6 +390,12 @@ export function acceptSynthesis(params, { asks = [], ledger = null, manifest = n
     .map(({ f, fault }) => ({ label: `finding ${f?.ordinal ?? "?"}`, ordinal: f?.ordinal ?? "?", fault }));
   if (faults.length) {
     return { ok: false, reason: noResultRefusal(`synthesis_${NO_RESULT_TOKEN}`, faults.map((x) => x.ordinal).join(","), faults, heldAnswers) };
+  }
+  // A PARTNER'S OPEN AUTHORITY IS A CONDITION, NEVER COEXISTENCE (partner-condition.mjs). Read only when the save asks:
+  // the run's first such record is refused, a repeat is accepted as sent, and a rebuild of an accepted save reads none.
+  if (partnerCondition) {
+    const open = partnerConditionFaults(doc, { judged });
+    if (open.length) return { ok: false, reason: partnerConditionRefusal(`synthesis_${PARTNER_CONDITION_TOKEN}`, open) };
   }
   // Intake asks: answered, and answered by the same strings the driver will join on.
   if (asks.length) {
@@ -1282,7 +1289,17 @@ export function recordSynthesis(runDir, received, opts = {}) {
     });
     if (removed.length) { call = { ...call, findings: { ...call.findings, findings } }; recordNoResultRemoval(dir0, { layer: "call", removed, now }); }
   }
-  const v = acceptSynthesis(call, { asks, ledger, manifest, method, methodInvalid, owed, declined, recordOrigins: origins, heldAnswers, judged });
+  // A partner placed as coexistence while its authority is open is refused once in this run; a repeat is accepted as sent,
+  // and the run's record says so.
+  const partnerRefused = refusalsFor(dir0).some((r) => String(r?.reason ?? "").includes(PARTNER_CONDITION_TOKEN));
+  const v = acceptSynthesis(call, { asks, ledger, manifest, method, methodInvalid, owed, declined, recordOrigins: origins, heldAnswers, judged, partnerCondition: !partnerRefused });
+  if (v.ok && partnerRefused) {
+    const kept = partnerConditionFaults(call?.findings, { judged });
+    if (kept.length) {
+      try { runLog(dir0, { event: "partner-condition-kept-on-repeat", stage: "synthesis", ordinals: kept.map((x) => x.ordinal) }); }
+      catch { /* a log that cannot be written must not stop the record it describes */ }
+    }
+  }
   if (!v.ok) {
     noteRefusal(v.reason);
     recordReading(false);

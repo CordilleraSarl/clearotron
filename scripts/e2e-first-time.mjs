@@ -259,6 +259,8 @@ export const NOT_COUNTED_EVENTS = {
     "stray-matter", "synthesis-duty-undischarged", "verdict-blocking-delivered",
   ],
   "the twin of an incident counted under another record — its dispatch, its repair, its clamp or its failure": [
+    // a save refused once and taken as sent on its repeat: the refusal is the session's, counted there
+    "partner-condition-kept-on-repeat", "unordered-title-kept-on-repeat",
     "assessment-not-completed-delivery", "part-completed", "overview-not-completed-delivery", "review-not-completed-delivery",
     "core-artifact-restored", "searches-not-completed-delivery", "unit-not-completed-delivery", "unit-product-fault",
     "action-reemit", "ask-answer-reemit", "authority-write-denied", "connotation-remedy", "corrections-applied",

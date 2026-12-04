@@ -17,4 +17,8 @@ export const SKEPTIC_SENTENCES = Object.freeze({
     + "marks NOT CLOSEABLE is not re-run.",
   gapTheCoverageLedgerRecords: "- a gap the **Coverage ledger records as `coverage-limited`** — a crowd recorded with its count, which "
     + "a warm re-run cannot close;",
+  // A partner's open authority is a condition, never coexistence (design, 2026-12-04).
+  partnersTitleWhereTheClients: "A partner's title where the client's authority to use it is\n  not on the record, and the evidence "
+    + "shows the same market, is the exception: it can drive the risk if the\n  underlying right warrants it, subject to that "
+    + "authority, stated as a condition action naming it.",
 });
