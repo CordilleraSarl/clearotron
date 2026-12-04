@@ -1529,7 +1529,7 @@
         },
         "a-knockout-screens-each-name-s-meaning-in-the-order-s-languages.test.mjs": {
           "tests": 7,
-          "asserts": 24,
+          "asserts": 27,
           "skips": 0,
           "todos": 0
         },
