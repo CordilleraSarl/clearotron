@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
+// @tier full — drives the mock pipeline through the blind frame comparison, with and without the other title's job
 //
 // EACH ORDERED TITLE IS SEARCHED IN ITS OWN JOB.
 //
