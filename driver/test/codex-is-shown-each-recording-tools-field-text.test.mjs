@@ -56,13 +56,21 @@ function servedTools() {
   });
 }
 
-test("every recording tool's input schema fits under the size Codex is given", async () => {
+// Codex counts a schema as compact JSON: it serialises the schema with `serde_json::to_vec`, no whitespace, after
+// normalising it, and compares that length with the cap (codex-rs/tools/src/json_schema/compaction.rs, read at
+// rust-v0.162.0 and rust-v0.172.0, 2026-12-04). So the size here is `JSON.stringify` with no indent. Normalising only
+// fills a missing `type`, `properties` or `items` and drops keywords Codex does not model, so it moves a schema by a few
+// bytes at most. Each tool's margin is printed, so a schema closing on the cap is seen before it crosses it.
+test("every recording tool's input schema fits under the size Codex is given", async (t) => {
   const tools = await servedTools();
-  assert.ok(tools.length >= 10, `recording tools served: ${tools.map((t) => t.name).join(", ")}`);
-  for (const t of tools) {
-    const bytes = Buffer.byteLength(JSON.stringify(t.inputSchema ?? {}), "utf8");
+  assert.ok(tools.length >= 10, `recording tools served: ${tools.map((x) => x.name).join(", ")}`);
+  const sizes = tools.map((x) => ({ name: x.name, bytes: Buffer.byteLength(JSON.stringify(x.inputSchema ?? {}), "utf8") }))
+    .sort((a, b) => b.bytes - a.bytes);
+  for (const { name, bytes } of sizes)
+    t.diagnostic(`${name}: ${bytes} bytes, ${CODEX_RECORDING_SCHEMA_BYTES - bytes} under the ${CODEX_RECORDING_SCHEMA_BYTES} cap`);
+  for (const { name, bytes } of sizes) {
     assert.ok(bytes <= CODEX_RECORDING_SCHEMA_BYTES,
-      `${t.name}: its input schema is ${bytes} bytes, over the ${CODEX_RECORDING_SCHEMA_BYTES} Codex is given, so Codex would show it without `
+      `${name}: its input schema is ${bytes} bytes, over the ${CODEX_RECORDING_SCHEMA_BYTES} Codex is given, so Codex would show it without `
       + "a single field description. Raise CODEX_RECORDING_SCHEMA_BYTES in codex-config.mjs, or shorten the schema.");
   }
 });
