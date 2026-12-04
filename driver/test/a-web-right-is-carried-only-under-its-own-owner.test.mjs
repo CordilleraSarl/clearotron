@@ -84,3 +84,35 @@ test("the record lists the right as uncarried with its mark-only line, and the h
   assert.equal(doubts.length, 1, "the uncarried right owes no hand-off");
   assert.equal(doubts[0].subject.owner, "Pellucid Wares Ltd");
 });
+
+// ── THE DOUBT THE JOIN MINTS FOLLOWS THE SAME STANDARD ───────────────────────────────────────────────
+// An uncarried entry owes a hand-off: a doubt in the ledger. Settled on the same mark alone, by another owner's finding
+// or line, it would ship as settled and undo the rule above. So it settles only on evidence naming its own right.
+test("a web-only right's doubt is settled by its own finding or line, never by another owner's on the same mark", async () => {
+  const { stitchDoubts, applyClosure } = await import("../doubt-ledger.mjs");
+  const artifact = reconcilePlacementCarry({ placements: [web("VELMARRO", "Pellucid Wares Ltd")], registerFindingsText: FINDINGS });
+  const [doubt] = mintPlacementCarryDoubts(artifact);
+  const finding = (mark, owner) => ({ ordinal: 4, mark, owner: { name: owner, registrations: [] }, disposition: "conflict" });
+  // The stitch reads a line for a mark in the answer and watchlist sections; another owner's line sits there.
+  const WATCH = `${FINDINGS}\n### Watchlist\n| VELMARRO shop listing | Quintor Retail Oy | marketplace |`;
+  const stitched = (findings, text = WATCH) => stitchDoubts([doubt], { findings: { findings }, registerFindingsText: text })[0];
+  assert.equal(stitched([finding("VELMARRO", "Quintor Retail Oy")]).status, "open", "another owner's finding on the same mark settled it");
+  assert.equal(stitched([]).status, "open", "another owner's watchlist line on the same mark settled it");
+  const own = stitched([finding("Velmarro", "PELLUCID WARES LTD")]);
+  assert.equal(own.status, "checked-and-settled", "its own finding did not settle it");
+  assert.equal(own.ending.evidence.file, "findings.json");
+  const line = stitched([], `${WATCH}\n| VELMARRO listing | Pellucid Wares Ltd | marketplace |`);
+  assert.equal(line.status, "checked-and-settled", "a line naming its mark and owner did not settle it");
+  // The closure stage may point at evidence; the code settles only a quote that names both.
+  const closed = (quote) => applyClosure([{ ...doubt, status: "open" }], [{ verdict: "SETTLED", id: doubt.id, file: "notes.md", quote, reason: "r" }],
+    { "notes.md": "| VELMARRO shop listing | Quintor Retail Oy | marketplace |\n| VELMARRO listing | Pellucid Wares Ltd | marketplace |" });
+  assert.equal(closed("| VELMARRO shop listing | Quintor Retail Oy | marketplace |").doubts[0].status, "open", "a quote naming another owner closed it");
+  assert.equal(closed("| VELMARRO listing | Pellucid Wares Ltd | marketplace |").doubts[0].status, "checked-and-settled");
+  // A register entry's doubt is read as before: its records are its identity.
+  const reg = mintPlacementCarryDoubts(reconcilePlacementCarry({ placements: [{ mark: "VELMARRO", owner: "Pellucid Wares Ltd", jurisdiction: "EU",
+    tier: "sheet-2", records: ["/mark/eu/v9"] }], registerFindingsText: FINDINGS }));
+  assert.equal(stitchDoubts(reg, { findings: { findings: [finding("VELMARRO", "Quintor Retail Oy")] }, registerFindingsText: FINDINGS })[0].status,
+    "checked-and-settled", "control: a register entry's doubt is no longer stitched as before");
+  assert.equal(stitchDoubts(reg, { findings: { findings: [] }, registerFindingsText: WATCH })[0].status, "checked-and-settled",
+    "control: a register entry's doubt is no longer settled by a watchlist line as before");
+});

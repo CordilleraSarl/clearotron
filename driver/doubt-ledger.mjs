@@ -377,6 +377,19 @@ export function citesOwnSource(doubt, file) {
   return Boolean(born) && born === cited;
 }
 
+// ── A WEB-ONLY PLACEMENT'S DOUBT SETTLES ONLY ON ITS OWN RIGHT (ruled 2026-12-04) ────────────────────
+//
+// placement-carry.mjs ends a common-law entry only on a line naming both its mark and its owner: a shared mark is not
+// identity, and on a test run a web-only right matched on another owner's line never reached the report. The doubt the
+// join mints for such an entry would otherwise be settled on that same mark alone, by another owner's finding or line,
+// and ship as settled. So it follows the join's standard. The stitch settles it only on a finding with its exact mark and
+// owner, or on a coverage row or a register-findings line that names both; the closure stage only on a quote that names
+// both. Every other family is read as before.
+const isWebCarryDoubt = (d) => d?.birth?.place === "placement-carry" && !(Array.isArray(d?.subject?.uris) && d.subject.uris.length);
+const namesOwnRight = (d, text) => Boolean(norm(d?.subject?.mark) && norm(d?.subject?.owner)
+  && hasToken(text, d.subject.mark) && hasToken(text, d.subject.owner));
+const isOwnRight = (d, f) => Boolean(norm(d?.subject?.owner)) && norm(f?.mark) === norm(d?.subject?.mark) && norm(f?.owner?.name) === norm(d.subject.owner);
+
 export function stitchDoubts(doubts, { findings = null, coverageRows = null, registerFindingsText = "" } = {}) {
   const findingRecs = Array.isArray(findings) ? findings : (findings?.findings ?? []);
   const actions = Array.isArray(findings) ? [] : (findings?.actions ?? []);
@@ -394,9 +407,10 @@ export function stitchDoubts(doubts, { findings = null, coverageRows = null, reg
       ending: { by: "code-stitch", evidence: { file, quote } },
     });
     const sig = shortJoinSignals(d?.subject);
+    const web = isWebCarryDoubt(d);
 
     // 1. findings.json — the run's own recorded judgment is the strongest ending a doubt can have.
-    const f = findingJoinFor(d?.subject, findingRecs);
+    const f = web ? (findingRecs.find((x) => isOwnRight(d, x)) ?? null) : findingJoinFor(d?.subject, findingRecs);
     if (f) {
       const s = settle("findings.json", findingEvidence(f, actions));
       if (s) return s;
@@ -412,7 +426,7 @@ export function stitchDoubts(doubts, { findings = null, coverageRows = null, reg
       const named = (distinct(scopeN) && hasToken(subjText, scopeN))
         || (d?.subject?.terms ?? []).some((t) => distinct(norm(t)) && hasToken(rowText, t))
         || twoTokenMatch(sig, rowText);
-      if (named) {
+      if (named && (!web || namesOwnRight(d, rowText))) {
         const s = settle("register-coverage-ledger.json",
           `${r.unit ?? [r.axis, r.scope].filter(Boolean).join(" / ")} — ${r.status}${r.reason ? ` — ${clip(r.reason)}` : ""}`);
         if (s) return s;
@@ -422,6 +436,7 @@ export function stitchDoubts(doubts, { findings = null, coverageRows = null, reg
     // 3. a register-findings.md answer/watchlist line carrying the doubt's mark token verbatim
     //    (distinctive marks keep exactly this: single-token, floor-guarded, answer/watchlist only).
     for (const line of rfLines) {
+      if (web && !namesOwnRight(d, line)) continue;
       if ((d?.subject?.terms ?? []).some((t) => distinct(norm(t)) && hasToken(line, t))) {
         const s = settle("register-findings.md", clip(line));
         if (s) return s;
@@ -433,6 +448,7 @@ export function stitchDoubts(doubts, { findings = null, coverageRows = null, reg
     //     outside the answer/watchlist sections, and the wider surface is safe ONLY because two
     //     independent signals (short mark + owner/class) must co-name the same line.
     for (const line of rfAllLines) {
+      if (web && !namesOwnRight(d, line)) continue;
       if (twoTokenMatch(sig, line)) {
         const s = settle("register-findings.md", clip(line));
         if (s) return s;
@@ -569,6 +585,11 @@ export function applyClosure(doubts, closureLines, fileTexts = {}) {
     if (d?.birth?.place === PRESENCE_BIRTH_PLACE) {
       unverified.push({ id: d.id, file: l.file, quote: l.quote,
         why: "a presence doubt closes only on a delivered finding; a note does not settle it" });
+      return d;
+    }
+    if (isWebCarryDoubt(d) && !namesOwnRight(d, l.quote)) {
+      unverified.push({ id: d.id, file: l.file, quote: l.quote,
+        why: "a web-only placement's doubt closes only on evidence naming both its mark and its owner" });
       return d;
     }
     const hay = squash(fileTexts?.[l.file]);
