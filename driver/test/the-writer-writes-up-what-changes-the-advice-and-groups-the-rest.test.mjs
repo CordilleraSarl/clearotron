@@ -15,8 +15,9 @@
 // one (invented names throughout):
 //   · fewer cards: only the full write-ups are dispatched;
 //   · retention: every live finding still reaches the report, as a card, a short entry or a grouped line;
-//   · rank: the full write-ups take the first places on the page and in the markdown, ahead of a grouped finding of
-//     the same band and a stronger enforcer meter;
+//   · rank: within a risk band, the rights the writer marked full lead, in the writer's own order, ahead of a grouped
+//     finding or a stronger enforcer meter; the framework's band still comes first, so no call moves a finding under a
+//     lower band, and a record with no calls keeps the earlier order;
 //   · the identical-tier floor keeps its full card, and the one-country rung writes every finding in full;
 //   · a record with no `write_up` anywhere plans, sorts and renders exactly as before;
 //   · the parser takes the two values and refuses any other.
@@ -141,11 +142,11 @@ test("rank: the full write-ups lead the markdown and the page, ahead of grouped 
   assert.deepEqual(mdCardOrder(md).slice(0, 4).sort((a, b) => a - b), writtenFirst, `markdown order ${mdCardOrder(md).join(",")}`);
   const onPage = page(RECORD);
   assert.deepEqual(onPage.slice(0, 4).sort((a, b) => a - b), writtenFirst, `page order ${onPage.join(",")}`);
-  // The identical floor is a full write-up at Manageable. The markdown puts it straight after the full Moderate ones.
-  // The page keeps full cards for the band that sets the risk and folds every lower band behind one heading, so there
-  // the floor leads the folded Manageable cards instead.
-  assert.equal(mdCardOrder(md)[4], 19, `the markdown puts the identical floor elsewhere (${mdCardOrder(md).join(",")})`);
-  assert.deepEqual(onPage.slice(4, 7), [1, 2, 19], `the page's top band or its folded cards are out of order (${onPage.join(",")})`);
+  // The band comes first: the grouped Moderate findings 1 and 2 follow the full Moderate ones, and the identical floor, a
+  // full write-up at Manageable, leads the Manageable band. The page folds that band behind one heading; same order.
+  assert.deepEqual(mdCardOrder(md).slice(4, 7), [1, 2, 19], `the markdown's order is wrong (${mdCardOrder(md).join(",")})`);
+  assert.deepEqual(onPage.slice(4, 7), [1, 2, 19], `the page's order is wrong (${onPage.join(",")})`);
+  assert.deepEqual(onPage.slice(0, mdCardOrder(md).length), mdCardOrder(md), "the page and the markdown order the cards differently");
   // The premise the ordering overturns: without the writer's call, the grouped findings 1 and 2 lead on the meter.
   const was = page(withoutCalls(RECORD));
   assert.deepEqual(was.slice(0, 2), [1, 2], `premise: the stronger enforcer meter led the page (${was.join(",")})`);
@@ -175,9 +176,11 @@ test("a record with no write_up plans, sorts and renders as before", () => {
   const bare = withoutCalls(RECORD);
   for (const f of bare) assert.equal(writeUpForm(WORLDWIDE, f), f.disposition === "adversarial" ? "full" : "entry");
   const sorted = [...bare].sort((a, b) => compareBlockingPower(a, b, inDispositionMode(bare), FRAMEWORK)).map((f) => f.ordinal);
-  // `full` written out is the same as absent.
+  // The sort with no calls is the earlier key order: disposition band, framework band, then the enforcer meter, then
+  // the number. Findings 1 and 2 carry the stronger meter in the Moderate band.
+  assert.deepEqual(sorted, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);   // 20, withdrawn, sorts last and renders nowhere
+  // `full` written out plans the same cards as absent; only the order inside a band may follow the writer's rank.
   const explicit = bare.map((f) => ({ ...f, write_up: "full" }));
-  assert.deepEqual([...explicit].sort((a, b) => compareBlockingPower(a, b, true, FRAMEWORK)).map((f) => f.ordinal), sorted);
   assert.deepEqual(planWriteUps(explicit, WORLDWIDE, BAND_SHAPE).cardOrdinals, planWriteUps(bare, WORLDWIDE, BAND_SHAPE).cardOrdinals);
 });
 
@@ -205,7 +208,7 @@ test("a floor the writer grouped is written back as a full write-up; nothing els
   try {
     assert.deepEqual(keepFloorsWrittenUpInFull(P, P.runDir), [19]);
     const after = JSON.parse(readFileSync(P.findings, "utf8")).findings;
-    assert.equal(after.find((f) => f.ordinal === 19).write_up, undefined);
+    assert.equal(after.find((f) => f.ordinal === 19).write_up, "full");
     assert.deepEqual(after.filter((f) => f.ordinal !== 19), RECORD.filter((f) => f.ordinal !== 19), "another finding changed");
     assert.deepEqual(keepFloorsWrittenUpInFull(P, P.runDir), [], "a second pass found more to clear");
   } finally { rmSync(P.runDir, { recursive: true, force: true }); }
@@ -217,8 +220,10 @@ test("folding a right's records keeps a full write-up when any of them was writt
   const c = finding(3, "EMBERLOCK", "Vantry Games Ltd", "Manageable", { write_up: "grouped", jx: ["DE"] });
   const fold = (fs) => consolidateFindings(fs, FRAMEWORK).findings;
   assert.equal(fold([a, b]).length, 1, "premise: one right");
-  assert.equal(fold([a, b])[0].write_up, undefined, "the most severe record was grouped and the fold dropped the full call");
+  assert.equal(fold([a, b])[0].write_up, "full", "the most severe record was grouped and the fold dropped the full call");
   assert.equal(fold([a, c])[0].write_up, "grouped", "every record grouped: the right stays grouped");
+  const { write_up: _none, ...bare } = a;   // eslint-disable-line no-unused-vars
+  assert.equal(fold([bare, c])[0].write_up, undefined, "a record with no call and a grouped one: the right keeps no call");
 });
 
 test("the page still shows every live finding, with the same full and folded cards; only the prose sessions fall", () => {
@@ -229,4 +234,26 @@ test("the page still shows every live finding, with the same full and folded car
   // card in the band that sets the risk. The write-up change does not move that; whether it should is a separate call.
   assert.deepEqual(kinds(withCalls), kinds(without), "the page's card kinds moved: the measurement posted with this change is wrong");
   assert.deepEqual(kinds(withCalls), { full: 6, folded: 13 });
+});
+
+test("two equally rated full write-ups keep the writer's order when their enforcer meters point the other way", () => {
+  // The writer ranked finding 1 first for the full title and goods; finding 2's owner has the stronger enforcer meter.
+  const pair = (calls) => [
+    finding(1, "EMBERLOCK", "Vantry Games Ltd", "Moderate", { enforcer: "low", ...(calls ? { write_up: "full" } : {}) }),
+    finding(2, "RIFT LEGENDS", "Tesmark Studios", "Moderate", { enforcer: "high", ...(calls ? { write_up: "full" } : {}) }),
+  ];
+  assert.deepEqual(mdCardOrder(assemble(pair(true)).md), [1, 2], "the markdown put the enforcer meter above the writer's rank");
+  assert.deepEqual(page(pair(true)), [1, 2], "the page put the enforcer meter above the writer's rank");
+  // The fallback: a record with no calls, every archived one, still leads with the stronger enforcer meter.
+  assert.deepEqual(mdCardOrder(assemble(pair(false)).md), [2, 1]);
+  assert.deepEqual(page(pair(false)), [2, 1]);
+});
+
+test("no call moves a finding under a lower band: a grouped High leads a full Moderate", () => {
+  const record = [
+    finding(1, "EMBERLOCK", "Vantry Games Ltd", "Moderate", { write_up: "full" }),
+    finding(2, "RIFT LEGENDS", "Tesmark Studios", "High", { write_up: "grouped" }),
+  ];
+  assert.deepEqual(mdCardOrder(assemble(record).md), [2, 1]);
+  assert.deepEqual(page(record), [2, 1]);
 });

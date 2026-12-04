@@ -728,9 +728,9 @@ export function injectUncoveredMarketCoverage(P, runDir, note, ctx = {}) {   // 
  * AN IDENTICAL-TIER FLOOR IS A FULL WRITE-UP ON EVERY SURFACE. The write-up plan already gives it a full card whatever the
  * writer called it, but the card sort on the page and in the markdown reads `write_up` from the record: a floor the
  * writer marked `grouped` kept its card and sorted below the grouped entries. This writes the plan's decision back into
- * findings.json at the seam, so every reader sorts it as the full write-up it is. Only `grouped` is cleared, only on a
- * floor of tier `identical`; an unreadable record or band shape is left as it was. Returns the ordinals cleared. Never
- * throws.
+ * findings.json at the seam as `full`, so every reader sorts it as the full write-up it is. Only `grouped` is replaced,
+ * only on a floor of tier `identical`; an unreadable record or band shape is left as it was. Returns the ordinals
+ * changed. Never throws.
  */
 export function keepFloorsWrittenUpInFull(P, runDir, note = () => {}) {
   try {
@@ -742,11 +742,11 @@ export function keepFloorsWrittenUpInFull(P, runDir, note = () => {}) {
     const cleared = [];
     for (const f of Array.isArray(doc?.findings) ? doc.findings : []) {
       if (!isGroupedWriteUp(f) || floors.get(floorMarkKey(f?.mark)) !== "identical") continue;
-      delete f.write_up;
+      f.write_up = "full";
       cleared.push(f.ordinal);
     }
     if (!cleared.length) return [];
-    // No re-validation: removing an optional key cannot make a record invalid, and a record the strict parser already
+    // No re-validation: one valid value of an optional key replaced by the other cannot make a record invalid, and a record the strict parser already
     // refuses (a lenient delivery) still needs its floor sorted with the full cards.
     writeFindings(runDir, doc, { why: "identical-floor-written-up-in-full", settles: [] });
     note(`[write-up] identical-tier floor(s) ${cleared.join(", ")} marked grouped by the writer: written up in full, as the floor requires`);

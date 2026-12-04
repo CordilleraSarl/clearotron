@@ -160,9 +160,9 @@ is what turns a pile of hits into the reviewing lawyer's analysis:
    by a high-visibility-but-distinguished mark (a house-mark-prefixed incumbent) or by volume of unrelated-field noise.
 4. **Write up what changes the advice, and group the rest.** Look at how many conflicts you hold before you write.
    Write up in full each right that changes the advice: the overall risk, the filing advice, or a decision the client
-   now has to make. Keep every other live right as a finding, rated as it stands, and mark it `"write_up": "grouped"`:
-   on a worldwide or multi-country search it reaches the report as a short entry or a grouped line, with no card of its
-   own; a one-country search writes every finding up in full. Set aside, with its
+   now has to make. Keep every other live right as a finding, rated as it stands, and mark it `"write_up": "grouped"`.
+   On a worldwide or multi-country search, a grouped finding keeps its rating and uses the short entry without a
+   separate card-writing session. A one-country search writes every finding in full. Set aside, with its
    ground, only what a declination allows. There is no fixed number of full write-ups:
    write up every right that changes the advice, however many there are.
 

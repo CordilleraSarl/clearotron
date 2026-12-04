@@ -129,6 +129,8 @@ export const RATING_WITHDRAWN_GROUNDS = ["goods-wording-unavailable"];
 export const WRITE_UP_FORMS = ["full", "grouped"];
 /** True when the writer kept this finding as a grouped entry rather than a full write-up. Absent is a full write-up. PURE. */
 export const isGroupedWriteUp = (f) => String(f?.write_up ?? "") === "grouped";
+/** True only when the writer marked this finding `full` itself: it named the right as changing the advice. PURE. */
+export const isFullWriteUp = (f) => String(f?.write_up ?? "") === "full";
 // requirement 2 — off-field's TWO sanctioned grounds, made to declare themselves.
 //
 // `off-field` had been carrying two different claims under one token: "the same token in a different
@@ -312,8 +314,9 @@ export const bandOf = (f) => {
 const ENFORCER_RANK = { high: 3, medium: 2, unknown: 1, low: 0 };
 /**
  * Sort comparator: the finding that can actually block FIRST leads. In DISPOSITION mode (some finding
- * carries a disposition) the key is: band (adversarial → manageable → awareness) → a full write-up before a grouped
- * one → the framework's band, where the manifest is given → composite desc →
+ * carries a disposition) the key is: band (adversarial → manageable → awareness) → the framework's band, where the
+ * manifest is given → the writer's call (full → none → grouped) → between two it marked full, its own order →
+ * composite desc →
  * level desc (E→A) → enforcer appetite desc → deadline-bearing first → ordinal. In LEGACY mode
  * (no dispositions anywhere — archived runs) it is byte-identical to the old composite-desc/ordinal
  * sort, so replays and archived re-publishes never re-order. PURE.
@@ -329,12 +332,17 @@ export function compareBlockingPower(a, b, dispositionMode, manifest = null) {
     const i = bandIndex(manifest, f.band);
     return i === -1 ? Number.MAX_SAFE_INTEGER : i;
   };
-  // A FULL WRITE-UP LEADS ITS GROUPED NEIGHBOURS. The writer's own call on what changes the advice, read before the
-  // framework band so a grouped entry never sits among the full cards. Absent everywhere on an archived record: 0 − 0.
-  const groupedRank = (f) => (isGroupedWriteUp(f) ? 1 : 0);
+  // WITHIN A RISK BAND, WHAT CHANGES THE ADVICE LEADS (design, 2026-12-04). The framework's band is read first, so a
+  // grouped finding is never placed under a lower band. Inside the band: the rights the writer marked `full` (it named
+  // them as changing the advice), then any finding with no call, then the ones it grouped. Between two rights it marked
+  // `full`, the writer's own order (its finding number, which is its ranking for the complete title and goods) comes
+  // before the enforcer meter. A record with no calls (every archived one) keeps the fallback below unchanged: 1 − 1.
+  const callRank = (f) => (isGroupedWriteUp(f) ? 2 : isFullWriteUp(f) ? 0 : 1);
+  const writerOrder = isFullWriteUp(a) && isFullWriteUp(b) ? (a?.ordinal || 0) - (b?.ordinal || 0) : 0;
   return (bandOf(a) - bandOf(b))
-    || (groupedRank(a) - groupedRank(b))
     || (manifest ? bandRank(a) - bandRank(b) : 0)
+    || (callRank(a) - callRank(b))
+    || writerOrder
     || comp
     || String(b?.level || "").localeCompare(String(a?.level || ""))
     || ((ENFORCER_RANK[b?.meters?.enforcer?.token] ?? 1) - (ENFORCER_RANK[a?.meters?.enforcer?.token] ?? 1))
@@ -903,8 +911,8 @@ export const FINDING_FIELDS = Object.freeze({
   rating_withdrawn_ground: { type: "string", about: `OPTIONAL on a withdrawn finding, FORBIDDEN on every other. Exactly: ${RATING_WITHDRAWN_GROUNDS.join(" / ")}. `
     + "Send it where the right stands and only its rating is withdrawn." },
   write_up: { type: "string", about: `OPTIONAL. Exactly one of: ${WRITE_UP_FORMS.join(" / ")}. full, or absent: the finding is written up in full, with its own card. `
-    + "grouped: the finding stays in the report, rated as it is. On a worldwide or multi-country search it appears as a short entry or a grouped line, "
-    + "with no card of its own; on a one-country search every finding is written up in full. "
+    + "grouped: the finding stays in the report, rated as it is. On a worldwide or multi-country search, a grouped finding keeps its rating and uses "
+    + "the short entry without a separate card-writing session. A one-country search writes every finding in full. "
     + "Use grouped for a live right that does not change the advice. A right that changes the advice is written up in full." },
 });
 /** The keys every newly written finding carries: the dispatch's checklist. The tool's schema explains the rest. */
@@ -1406,9 +1414,11 @@ export function consolidateFindings(findings, manifest = null) {
     const memberDeadline = members.map((m) => m?.deadline).filter((d) => d && typeof d.date === "string" && d.date.trim())
       .sort((a, b) => String(a.date).localeCompare(String(b.date)))[0];
     // A right the writer wrote up in full on any of its records stays written up in full once its records fold into one:
-    // the most severe member may be the one it grouped, and the fold must not turn a full write-up into a grouped one.
+    // the most severe member may be one it grouped or left without a call, and the fold must not weaken its call.
     const merged = { ...base, ...(base.deadline?.date ? {} : (memberDeadline ? { deadline: memberDeadline } : {})), owner: { ...base.owner, registrations } };
-    if (isGroupedWriteUp(base) && members.some((m) => !isGroupedWriteUp(m))) delete merged.write_up;
+    // The strongest call wins: full over none over grouped, as the card sort reads them.
+    if (members.some(isFullWriteUp)) merged.write_up = "full";
+    else if (members.some((m) => !isGroupedWriteUp(m))) delete merged.write_up;
     return merged;
   });
   out.forEach((f, i) => { f.ordinal = i + 1; });   // contiguous renumber — the single source for cards + MCP
