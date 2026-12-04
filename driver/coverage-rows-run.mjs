@@ -546,7 +546,7 @@ export function injectScriptScopeCoverage(P, runDir, note, { searchPolicy = null
     const doc = JSON.parse(readFileSync(P.findings, "utf8"));
     if (!Array.isArray(doc.coverage)) doc.coverage = [];   // T1 (G8) posture: never silently lose the disclosure
     const rowText = (c) => `${c?.area ?? ""} ${c?.note ?? ""}`.toLowerCase();
-    const added = [], owed = [];
+    const added = [], owed = [], updated = [];
     for (const p of pending) {
       // Suppression is PER LANE. The old check treated any coverage row mentioning "clearance-jx" as
       // covering the disclosure, which was harmless while zh was the only lane and is a silent row-
@@ -563,6 +563,13 @@ export function injectScriptScopeCoverage(P, runDir, note, { searchPolicy = null
         return t.includes(p.row.area.toLowerCase())
           || (p.marker != null && t.includes(p.marker) && SCRIPT_SCOPE_RECOMMENDATION_TOKENS.some((tok) => t.includes(tok)));
       });
+      // A SEARCH MADE AFTER THE ROW WAS WRITTEN UPDATES IT. A resumed run can search again after this row was first
+      // written; the row it wrote then said "not searched", and the check above would keep it. Where this lane's
+      // script has now been searched in part, that row's note is brought up to date in place.
+      if (already && p.inPart) {
+        const stale = doc.coverage.filter((c) => rowText(c).includes(p.row.area.toLowerCase()) && /not searched on this search/i.test(String(c?.note ?? "")));
+        for (const c of stale) { c.note = p.row.note; updated.push(p.lane); }
+      }
       if (already) continue;
       owed.push(p);
     }
@@ -578,10 +585,11 @@ export function injectScriptScopeCoverage(P, runDir, note, { searchPolicy = null
       ...mergeOf(scriptRows.filter((p) => !p.inPart), false), ...mergeOf(scriptRows.filter((p) => p.inPart), true)];
     doc.coverage.push(...rows);
     added.push(...owed.map((p) => p.lane));
-    if (!added.length) return;
+    if (!added.length && !updated.length) return;
     parseFindingsJson(JSON.stringify(doc));                    // re-validate the shape (throws → catch keeps original)
     writeFindings(runDir, doc, { why: "script-scope-coverage-row", settles: [] });   // B5 — never a truncated findings.json
-    note(`[script-scope] injected the Stage-1.5 honesty coverage row for ${added.join(", ")} — in-scope territory on a run whose ${added.length === 1 ? "lane" : "lanes"} did not run (coverage-limited: a disclosed limit, never a verdict clamp)`);
+    if (added.length) note(`[script-scope] injected the Stage-1.5 honesty coverage row for ${added.join(", ")} — in-scope territory on a run whose ${added.length === 1 ? "lane" : "lanes"} did not run (coverage-limited: a disclosed limit, never a verdict clamp)`);
+    if (updated.length) note(`[script-scope] brought the script row for ${[...new Set(updated)].join(", ")} up to date: searched in part since it was written`);
   } catch (e) {
     note(`[script-scope] coverage injection skipped: ${String(e?.message || e).replace(/\s+/g, " ").slice(0, 100)}`);
     coverageRowNotAdded(runDir, "script-scope", e);

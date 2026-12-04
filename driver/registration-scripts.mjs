@@ -150,10 +150,13 @@ export function scriptQuestionsByMarket(values, markets, { taken = [], establish
   const partial = new Map();
   for (const i of [...marketsOf.keys()]) {
     if (covers.has(i)) continue;
-    const served = marketsOf.get(i), shared = scriptsOf[i];
-    const e = [...covers.keys()].find((j) => scriptsOf[j].some((s) => shared.includes(s)) && served.every((m) => covers.get(j).has(m)));
+    // The scripts this question was asked in, as its keys name them ("<market>:<script>"): an established form must be
+    // written in each of them, not merely share some script with the ordinary form.
+    const served = marketsOf.get(i), keyed = [...new Set(keysOf.get(i).map((k) => k.split(":")[1]))];
+    const inKeyed = (j) => keyed.every((s) => scriptsOf[j].includes(s));
+    const e = [...covers.keys()].find((j) => inKeyed(j) && served.every((m) => covers.get(j).has(m)));
     if (e === undefined) {
-      for (const j of covers.keys()) if (scriptsOf[j].some((s) => shared.includes(s)) && served.some((m) => covers.get(j).has(m)))
+      for (const j of covers.keys()) if (inKeyed(j) && served.some((m) => covers.get(j).has(m)))
         partial.set(j, [...new Set([...(partial.get(j) ?? []), ...served.filter((m) => covers.get(j).has(m))])]);
       continue;
     }

@@ -101,3 +101,12 @@ test("the manifest keeps the markets only on a non-Latin row, as two-letter code
   assert.doesNotThrow(() => refuseUndeclared({ variants: [{ value: ESTABLISHED, category: "transliteration", established_in: ["CN"] }] }),
     "the recorder refuses the field the manifest accepts");
 });
+
+test("an established form must be written in the script its question was asked in", () => {
+  // Japan's question is asked in katakana. Its ordinary form mixes katakana and kanji, so it shares the Han script
+  // with a kanji-only name; but a kanji-only name is not written in katakana and does not take Japan's question.
+  const MIXED = "ヴェル星";
+  const r = scriptQuestionsByMarket([MIXED, ESTABLISHED], ["JP"], { established: new Map([[ESTABLISHED, ["JP"]]]) });
+  assert.deepEqual(r.asked.map((q) => q.value), [MIXED], "a kanji-only name took Japan's katakana question");
+  assert.deepEqual(r.asked[0].keys, ["JP:katakana"]);
+});

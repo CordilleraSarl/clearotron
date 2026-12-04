@@ -86,3 +86,16 @@ test("a script reached in part and one never reached stay two rows, each saying 
   const both = mergedScriptScopeRow(["zh", "ja"], "coverage-limited", { inPart: true });
   assert.equal(both.note, `Chinese-script and Japanese-script register equivalents were only partly searched on this search — ${NATIVE_LANGUAGE_REMEDY}`);
 });
+
+test("a search made after the row was written brings it up to date, once", () => {
+  const r = run();
+  const first = coverageAfter(r, ["CN"]).find((c) => c.area === scriptScopeDisclosure("zh").area);
+  assert.match(first.note, /not searched on this search/, "with no search on record the row did not say not searched");
+  // A resumed run searched the script afterwards.
+  writeFileSync(driverDir(r.dir, "register-plan.json"), JSON.stringify({ entries: [entry("supp:1", HAN, ["CN"])] }));
+  writeFileSync(driverDir(r.dir, "plan-execution.json"), JSON.stringify(executed(["supp:1", "enumerated"])));
+  const cov = coverageAfter(r, ["CN"]);
+  const rows = cov.filter((c) => c.area === scriptScopeDisclosure("zh").area);
+  assert.equal(rows.length, 1, "the update wrote a second row");
+  assert.equal(rows[0].note, PARTLY, "the stale row still says not searched");
+});
