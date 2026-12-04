@@ -1404,7 +1404,11 @@ export function consolidateFindings(findings, manifest = null) {
     // enriched opposition window between the deadline-carry check and delivery.
     const memberDeadline = members.map((m) => m?.deadline).filter((d) => d && typeof d.date === "string" && d.date.trim())
       .sort((a, b) => String(a.date).localeCompare(String(b.date)))[0];
-    return { ...base, ...(base.deadline?.date ? {} : (memberDeadline ? { deadline: memberDeadline } : {})), owner: { ...base.owner, registrations } };
+    // A right the writer wrote up in full on any of its records stays written up in full once its records fold into one:
+    // the most severe member may be the one it grouped, and the fold must not turn a full write-up into a grouped one.
+    const merged = { ...base, ...(base.deadline?.date ? {} : (memberDeadline ? { deadline: memberDeadline } : {})), owner: { ...base.owner, registrations } };
+    if (isGroupedWriteUp(base) && members.some((m) => !isGroupedWriteUp(m))) delete merged.write_up;
+    return merged;
   });
   out.forEach((f, i) => { f.ordinal = i + 1; });   // contiguous renumber — the single source for cards + MCP
   // spec 64 — old→new ordinal map, so actions[].ordinals survive the renumber. A merged-away member maps

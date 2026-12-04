@@ -9,7 +9,7 @@ import { atomicWrite, paths } from "../run-record.mjs";
 import { ensureDriverDir } from "../../shared/driver-dir.mjs";
 import { applyAskClosure, deriveAsks, finalizeOpenHandoffs, summarizeAsks } from "../ask-ledger.mjs";
 import { mintCommonLawCarryDoubts } from "../commonlaw-carry.mjs";
-import { consolidateFindingsFile, deriveCommonLawCarry, injectDeferralCoverage, injectLaneDepthCoverage, injectMeaningGapCoverage, injectScreenGateCoverage, injectSearchesOpenCoverage, injectScriptScopeCoverage, injectUncoveredMarketCoverage, localLanguageStateOf, planWriteUps, stampCoverageJudgmentRows, writeShortEntries } from "../coverage-rows-run.mjs";
+import { consolidateFindingsFile, keepFloorsWrittenUpInFull, deriveCommonLawCarry, injectDeferralCoverage, injectLaneDepthCoverage, injectMeaningGapCoverage, injectScreenGateCoverage, injectSearchesOpenCoverage, injectScriptScopeCoverage, injectUncoveredMarketCoverage, localLanguageStateOf, planWriteUps, stampCoverageJudgmentRows, writeShortEntries } from "../coverage-rows-run.mjs";
 import { readDeclinations } from "../declination-tool.mjs";
 import { keepDeliveredRecordAsHistory, readFindingsForReport, readReadingLog, rebuildDeliveredRecord, rewriteFromBeforeTheSeam, withdrawSupersededAudit } from "../delivered-record-run.mjs";
 import { caseLawJoin, settleDerivedBases } from "../dispatch-extras.mjs";
@@ -115,6 +115,9 @@ export async function runOverviewAndCards({ P, applyCoverageFloor, clampOnTheWri
   // afterwards and therefore never read it as staleness.
   stampCoverageJudgmentRows(P, run.runDir, note, ctx);
   consolidateFindingsFile(P, note, ctx.framework);
+  // After the fold, so a floor folded from several records is checked once: an identical-tier floor the writer grouped
+  // is written back as a full write-up, so the page and the markdown sort it with the full cards it already earns.
+  keepFloorsWrittenUpInFull(P, run.runDir, note);
   // The conditions too: a save that rewrote, withdrew or added a forward legal step moves the list with it.
   followTheRecordsActions("after a save of the record");
   // T2: consolidation can change the live composite set — re-derive the sidecar so every

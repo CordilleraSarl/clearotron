@@ -27,8 +27,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assembleReportMd } from "../pipeline.mjs";
-import { planWriteUps } from "../coverage-rows-run.mjs";
-import { compareBlockingPower, inDispositionMode, parseFindingsJson, WRITE_UP_FORMS, FINDING_FIELDS } from "../findings-model.mjs";
+import { keepFloorsWrittenUpInFull, planWriteUps, writeShortEntries } from "../coverage-rows-run.mjs";
+import { compareBlockingPower, consolidateFindings, inDispositionMode, parseFindingsJson, WRITE_UP_FORMS, FINDING_FIELDS } from "../findings-model.mjs";
 import { writeUpForm } from "../write-up-form.mjs";
 import { depthFor } from "../search-policy.mjs";
 import { parseFrameworkManifest } from "../framework.mjs";
@@ -88,27 +88,32 @@ function runDir(findings) {
 }
 
 /** The markdown as the delivery step assembles it: plan, card files for the dispatched set, short entries, assembly. */
-function assemble(findings) {
-  const P = runDir(findings);
+function assemble(input) {
+  const P = runDir(input);
   try {
+    keepFloorsWrittenUpInFull(P, P.runDir);
+    const findings = JSON.parse(readFileSync(P.findings, "utf8")).findings;
     const plan = planWriteUps(findings, WORLDWIDE, BAND_SHAPE);
     for (const ord of plan.cardOrdinals) writeFileSync(P.reportCard(String(ord)), "### Full detail\n\n- Source: register record\n");
-    for (const f of plan.entrySingles) writeFileSync(P.reportCard(String(f.ordinal)), "### In brief\n\nA short entry.\n");
+    writeShortEntries(P, plan.entrySingles);   // the code-composed short entries, as delivery writes them
     assembleReportMd(P, findings, plan.assembledOrdinals, { grouped: plan.groupedMembers, byRight: plan.byRight });
-    return { plan, md: readFileSync(P.report, "utf8") };
+    return { plan, md: readFileSync(P.report, "utf8"), findings };
   } finally { rmSync(P.runDir, { recursive: true, force: true }); }
 }
 const mdCardOrder = (md) => [...md.matchAll(/^- ord:\s*(\d+)\s*$/gm)].map((m) => Number(m[1]));
 
-function page(findings) {
+const FRONT = ["---", "type: clearance-clearance", "matter: write-up-advice", "title: EMBERLOCK RIFT",
+  "overall_label: MEDIUM", "overall_badge: l3", "classes: 9, 41", "jurisdiction: Worldwide", "run: 2026-12-04", "---", ""].join("\n");
+/** The page as publishing renders it: the assembled markdown parsed, with the record the seam left. Card ids in order. */
+function pageHtml(input) {
+  const { md, findings } = assemble(input);
   const dir = mkdtempSync(join(tmpdir(), "write-up-page-"));
   try {
-    writeFileSync(join(dir, "r.report.md"), ["---", "type: clearance-clearance", "matter: write-up-advice", "title: EMBERLOCK RIFT",
-      "overall_label: MEDIUM", "overall_badge: l3", "classes: 9, 41", "jurisdiction: Worldwide", "run: 2026-12-04", "---", ""].join("\n"));
-    const html = renderHtml(parseReport(join(dir, "r.report.md")), findings, [], { runId: "write-up-advice", framework: FRAMEWORK });
-    return [...html.matchAll(/<div class="card[^"]*" id="c(\d+)"/g)].map((m) => Number(m[1]));
+    writeFileSync(join(dir, "r.report.md"), md.replace(/^---\n[\s\S]*?\n---\n/, FRONT));
+    return renderHtml(parseReport(join(dir, "r.report.md")), findings, [], { runId: "write-up-advice", framework: FRAMEWORK });
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
+const page = (input) => [...pageHtml(input).matchAll(/<div class="card[^"]*" id="c(\d+)"/g)].map((m) => Number(m[1]));
 
 test("fewer cards: on the worldwide rung only the full write-ups and the identical floor are dispatched", () => {
   const plan = planWriteUps(RECORD, WORLDWIDE, BAND_SHAPE);
@@ -136,7 +141,11 @@ test("rank: the full write-ups lead the markdown and the page, ahead of grouped 
   assert.deepEqual(mdCardOrder(md).slice(0, 4).sort((a, b) => a - b), writtenFirst, `markdown order ${mdCardOrder(md).join(",")}`);
   const onPage = page(RECORD);
   assert.deepEqual(onPage.slice(0, 4).sort((a, b) => a - b), writtenFirst, `page order ${onPage.join(",")}`);
-  assert.deepEqual(onPage, mdCardOrder(md).filter((o) => onPage.includes(o)), "the page and the markdown order the cards differently");
+  // The identical floor is a full write-up at Manageable. The markdown puts it straight after the full Moderate ones.
+  // The page keeps full cards for the band that sets the risk and folds every lower band behind one heading, so there
+  // the floor leads the folded Manageable cards instead.
+  assert.equal(mdCardOrder(md)[4], 19, `the markdown puts the identical floor elsewhere (${mdCardOrder(md).join(",")})`);
+  assert.deepEqual(onPage.slice(4, 7), [1, 2, 19], `the page's top band or its folded cards are out of order (${onPage.join(",")})`);
   // The premise the ordering overturns: without the writer's call, the grouped findings 1 and 2 lead on the meter.
   const was = page(withoutCalls(RECORD));
   assert.deepEqual(was.slice(0, 2), [1, 2], `premise: the stronger enforcer meter led the page (${was.join(",")})`);
@@ -189,4 +198,35 @@ test("the parser takes full and grouped, refuses any other value, and the tool d
   assert.equal(baseline.findings[0].write_up, undefined, "an absent call was filled in");
   for (const v of WRITE_UP_FORMS) assert.equal(parsed(v).findings[0].write_up, v);
   assert.match(String(parsed("sometimes").message), /^finding_write_up_invalid:sometimes/);
+});
+
+test("a floor the writer grouped is written back as a full write-up; nothing else in the record moves", () => {
+  const P = runDir(RECORD);
+  try {
+    assert.deepEqual(keepFloorsWrittenUpInFull(P, P.runDir), [19]);
+    const after = JSON.parse(readFileSync(P.findings, "utf8")).findings;
+    assert.equal(after.find((f) => f.ordinal === 19).write_up, undefined);
+    assert.deepEqual(after.filter((f) => f.ordinal !== 19), RECORD.filter((f) => f.ordinal !== 19), "another finding changed");
+    assert.deepEqual(keepFloorsWrittenUpInFull(P, P.runDir), [], "a second pass found more to clear");
+  } finally { rmSync(P.runDir, { recursive: true, force: true }); }
+});
+
+test("folding a right's records keeps a full write-up when any of them was written up in full", () => {
+  const a = finding(1, "EMBERLOCK", "Vantry Games Ltd", "Moderate", { write_up: "grouped", jx: ["GB"] });
+  const b = finding(2, "EMBERLOCK", "Vantry Games Ltd", "Manageable", { write_up: "full", jx: ["US"] });
+  const c = finding(3, "EMBERLOCK", "Vantry Games Ltd", "Manageable", { write_up: "grouped", jx: ["DE"] });
+  const fold = (fs) => consolidateFindings(fs, FRAMEWORK).findings;
+  assert.equal(fold([a, b]).length, 1, "premise: one right");
+  assert.equal(fold([a, b])[0].write_up, undefined, "the most severe record was grouped and the fold dropped the full call");
+  assert.equal(fold([a, c])[0].write_up, "grouped", "every record grouped: the right stays grouped");
+});
+
+test("the page still shows every live finding, with the same full and folded cards; only the prose sessions fall", () => {
+  const kinds = (html) => ({ full: (html.match(/<div class="card"/g) ?? []).length, folded: (html.match(/<div class="card compact"/g) ?? []).length });
+  const withCalls = pageHtml(RECORD), without = pageHtml(withoutCalls(RECORD));
+  assert.deepEqual([...page(RECORD)].sort((a, b) => a - b), LIVE.map((f) => f.ordinal), "a live finding left the page");
+  // The page's fold keys on the framework's band, not on the writer's call: a grouped Moderate finding is still a full
+  // card in the band that sets the risk. The write-up change does not move that; whether it should is a separate call.
+  assert.deepEqual(kinds(withCalls), kinds(without), "the page's card kinds moved: the measurement posted with this change is wrong");
+  assert.deepEqual(kinds(withCalls), { full: 6, folded: 13 });
 });
