@@ -569,7 +569,7 @@ serve({
               category: { type: "string", enum: [...VARIANT_CATEGORIES] },
               rationale: { type: "string" },
               romanization: { type: "string", description: "Latin-script form. NON-LATIN VALUES ONLY — a romanisation on a Latin value is refused as an orphan." },
-              established_local_name: { type: "boolean", description: "TRUE only on a non-Latin row that buyers in that script's markets already use as the name of the product, concept or mark element. Say in the rationale how you know. The plan then asks this form in the market's one script question." },
+              established_in: { type: "array", items: { type: "string" }, description: "Identify the markets where the evidence supports this form as an established local name. Give the basis for local use in the rationale." },
             },
           },
         },

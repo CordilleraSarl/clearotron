@@ -1814,10 +1814,11 @@ function pushTransliterationNumeric({ manifest, job, caps, scopeIsWorldwide, reg
   const listed = canon(marketList?.priorities?.length ? marketList.priorities : marketList?.major);
   const scriptMarkets = instructedMarkets.length ? (both.length ? both : instructedMarkets) : (named.length ? named : (listed.length ? listed : null));
   const scriptVariants = manifest.variants.filter((v) => v.category === "transliteration" && isNonLatinTerm(v.value));
-  const established = scriptVariants.filter((v) => v.established_local_name === true).map((v) => v.value);
+  const established = new Map(scriptVariants.filter((v) => Array.isArray(v.established_in) && v.established_in.length)
+    .map((v) => [v.value, canon(v.established_in)]));
   const scriptPlan = scriptMarkets ? scriptQuestionsByMarket(scriptVariants.map((v) => v.value), scriptMarkets, { established }) : null;
   const scriptAsked = new Map((scriptPlan?.asked ?? []).map((q) => [q.value, q.markets]));
-  const scriptsSetAside = (scriptPlan?.setAside ?? []).map((s) => ({ term: s.value, reason: s.reason }));
+  const scriptsSetAside = (scriptPlan?.setAside ?? []).map((s) => ({ term: s.value, reason: s.reason, ...(s.markets ? { markets: s.markets } : {}) }));
   for (const v of manifest.variants) {
     if (v.category !== "transliteration" && v.category !== "numeric") continue;
     const entry = { axis: "transliteration-numeric", predicate: markPredicate(v.value), term: v.value, expected_kind: "enumerate", provenance: "model", dropIssue: variantTermIssue(v.value) };

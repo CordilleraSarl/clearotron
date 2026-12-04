@@ -93,6 +93,8 @@ export function marketsFilingScriptOf(value, markets) {
 /** Why a script form is not asked: no market on the list reads its script, or each that does has its question. */
 export const SCRIPT_NOT_READ_REASON = "no market the frame names reads this script";
 export const SCRIPT_ALREADY_ASKED_REASON = "this market already has its script question";
+/** An established local name whose evidence covers only part of the markets its script question serves. */
+export const ESTABLISHED_WOULD_ADD_REASON = "established local name for only some of the markets this script question serves; asking it would add a question";
 
 /**
  * ONE SCRIPT QUESTION PER MARKET ON THE LIST, FOR EACH SCRIPT ITS BUYERS READ. Given script forms in the manifest's order
@@ -101,22 +103,22 @@ export const SCRIPT_ALREADY_ASKED_REASON = "this market already has its script q
  * A form serving several markets is asked once, in all of them. A form no market takes is set aside with its reason.
  * `taken` holds the questions already asked, as "<market>:<script>". PURE.
  *
- * AN ESTABLISHED LOCAL NAME TAKES THE SLOT FIRST. `established` lists the forms the variants stage marked as the name
- * buyers in that script's markets already use. Each market's slot goes to the first such form in its script, and only
- * then to the first form. The same slots, the same number of questions: the established name is asked in place of a
- * phonetic rendering, never beside it. Measured on saved clearances (2026-12-04): the established name sat behind the phonetic rows,
- * so the slot went to a rendering that returned nothing and the name the market uses was never asked.
+ * AN ESTABLISHED LOCAL NAME TAKES A QUESTION ONLY WHERE ITS EVIDENCE COVERS EVERY MARKET THAT QUESTION SERVES (design,
+ * 2026-12-04). `established` maps a form to the markets the variants stage named as using it as the local name. The
+ * questions are first chosen as before; then a question whose markets all fall within one established form's markets
+ * asks that form instead, for all of them. The same questions, the same count, never one more: the established name is
+ * asked in place of the ordinary form, never beside it. Where an established form covers only some of a shared
+ * question's markets, asking it would split the question in two, so the ordinary form stays and the established form is
+ * set aside with ESTABLISHED_WOULD_ADD_REASON, naming its markets. Measured on saved clearances (2026-12-04): the
+ * established name sat behind the phonetic rows, so the question went to a rendering that returned nothing.
  * @returns {{ asked: {value: string, markets: string[], keys: string[]}[], setAside: {value: string, reason: string}[] }}
  */
-export function scriptQuestionsByMarket(values, markets, { taken = [], established = [] } = {}) {
+export function scriptQuestionsByMarket(values, markets, { taken = [], established = new Map() } = {}) {
   const list = Array.isArray(values) ? values.map((v) => String(v ?? "")) : [];
   const ms = [...new Set((markets ?? []).map((m) => String(m ?? "").trim().toUpperCase()).filter(Boolean))];
   const scriptsOf = list.map((v) => Object.keys(SCRIPT_TESTS).filter((s) => s !== "latin" && isInScript(v, s)));
   const reads = (m) => [...new Set([...(REGISTRABLE_SCRIPTS[m] ?? []), ...(SCRIPTS_ASKED_IN[m] ?? [])])].filter((s) => s !== "latin");
-  const preferred = new Set([...(established ?? [])].map((v) => String(v ?? "")));
-  // The search order: established forms first, each group in the manifest's order.
-  const order = [...list.keys()].sort((a, b) => Number(preferred.has(list[b])) - Number(preferred.has(list[a])) || a - b);
-  const firstIn = (s) => { const i = order.find((j) => scriptsOf[j].includes(s)); return i === undefined ? -1 : i; };
+  const firstIn = (s) => scriptsOf.findIndex((ss) => ss.includes(s));
   const has = new Set([...(taken ?? [])].map((k) => String(k ?? "").trim()));
   const hasMarket = (m) => [...has].some((k) => k.startsWith(`${m}:`));
   const marketsOf = new Map(), keysOf = new Map();
@@ -137,10 +139,33 @@ export function scriptQuestionsByMarket(values, markets, { taken = [], establish
       if (i >= 0) { assign(i, m, `${m}:${s}`); break; }
     }
   }
+  // THE ESTABLISHED SWAP. Each question, as chosen above, moves to the first established form in its script whose markets
+  // cover every market the question serves; an established form already asked elsewhere absorbs it, which only ever
+  // lowers the count. A form covering only part of a question is recorded, never asked beside it.
+  const covers = new Map();
+  for (const [v, ms0] of (established instanceof Map ? established : new Map())) {
+    const i = list.indexOf(String(v ?? ""));
+    if (i >= 0) covers.set(i, new Set([...(ms0 ?? [])].map((m) => String(m ?? "").trim().toUpperCase())));
+  }
+  const partial = new Map();
+  for (const i of [...marketsOf.keys()]) {
+    if (covers.has(i)) continue;
+    const served = marketsOf.get(i), shared = scriptsOf[i];
+    const e = [...covers.keys()].find((j) => scriptsOf[j].some((s) => shared.includes(s)) && served.every((m) => covers.get(j).has(m)));
+    if (e === undefined) {
+      for (const j of covers.keys()) if (scriptsOf[j].some((s) => shared.includes(s)) && served.some((m) => covers.get(j).has(m)))
+        partial.set(j, [...new Set([...(partial.get(j) ?? []), ...served.filter((m) => covers.get(j).has(m))])]);
+      continue;
+    }
+    marketsOf.set(e, [...new Set([...(marketsOf.get(e) ?? []), ...served])]);
+    keysOf.set(e, [...(keysOf.get(e) ?? []), ...keysOf.get(i)]);
+    marketsOf.delete(i); keysOf.delete(i);
+  }
   const readOnList = (i) => ms.some((m) => [...reads(m), ...(ALSO_REGISTERED_IN[m] ?? [])].some((s) => scriptsOf[i].includes(s)));
   const asked = [], setAside = [];
   list.forEach((value, i) => {
     if (marketsOf.has(i)) asked.push({ value, markets: marketsOf.get(i), keys: keysOf.get(i) });
+    else if (partial.has(i)) setAside.push({ value, reason: ESTABLISHED_WOULD_ADD_REASON, markets: partial.get(i) });
     else setAside.push({ value, reason: readOnList(i) ? SCRIPT_ALREADY_ASKED_REASON : SCRIPT_NOT_READ_REASON });
   });
   return { asked, setAside };

@@ -67,10 +67,10 @@ const ELEMENT_KEYS = ["value", "kind", "famous_mark_flag"];
 // of a manifest minted under the romanisation-carriage prompt (the driver-written stage-contract
 // marker — never mere run freshness), which is where a missing one belongs (the corrective ladder
 // re-prompts the stage).
-// `established_local_name` — TRUE on a non-Latin form that buyers in its script's markets already use as the name of the
-// product, concept or mark element. The plan asks one form per market and script, and gives that slot to a flagged form
-// before a phonetic rendering (scriptQuestionsByMarket). Optional; absent is the old behaviour, the first form.
-const VARIANT_KEYS = ["value", "category", "rationale", "romanization", "established_local_name"];
+// `established_in` — the markets, by two-letter code, where the evidence supports a NON-LATIN form as the established local
+// name of the product, concept or mark element. A script question asks it in place of the ordinary form only where it
+// covers every market that question serves (scriptQuestionsByMarket). Optional; absent is the old behaviour.
+const VARIANT_KEYS = ["value", "category", "rationale", "romanization", "established_in"];
 
 function checkKeys(obj, allowed, tokenPrefix) {
   for (const k of Object.keys(obj)) {
@@ -144,11 +144,15 @@ export function parseVariantManifestModel(raw) {
     }
     // The flag may only say yes, and only on a form the plan asks in a script slot. A false, a string or a flag on a
     // Latin row is the model answering a different question, so it is refused rather than read.
-    if ("established_local_name" in v && v.established_local_name !== undefined
-        && (v.established_local_name !== true || !isNonLatinTerm(value)))
-      throw new Error(`variantmodel_established_invalid:${short(value)} — \`established_local_name\` is true or omitted, and only on a non-Latin row`);
+    let establishedIn = null;
+    if ("established_in" in v && v.established_in !== undefined) {
+      const ok = Array.isArray(v.established_in) && v.established_in.length && isNonLatinTerm(value)
+        && v.established_in.every((m) => typeof m === "string" && /^[A-Za-z]{2}$/.test(m.trim()));
+      if (!ok) throw new Error(`variantmodel_established_invalid:${short(value)} — \`established_in\` lists the markets, by two-letter code, where this non-Latin form is an established local name, or is omitted`);
+      establishedIn = [...new Set(v.established_in.map((m) => m.trim().toUpperCase()))];
+    }
     return { value, category, rationale: typeof v.rationale === "string" ? v.rationale : "",
-      ...(romanization ? { romanization } : {}), ...(v.established_local_name === true ? { established_local_name: true } : {}) };
+      ...(romanization ? { romanization } : {}), ...(establishedIn ? { established_in: establishedIn } : {}) };
   });
 
   let incumbent_classes = [];
