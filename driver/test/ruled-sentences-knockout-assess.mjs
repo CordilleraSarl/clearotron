@@ -49,4 +49,8 @@ export const ASSESS_SENTENCES = Object.freeze({
     + "crowd in the conflict’s goods and territory. State what you counted, how you narrowed it, and which relevant live "
     + "conflicts remain.",
   degradedMarkMustCarryTrue: "(no research payload on disk) MUST carry `degraded: true` + the doctrine's purple",
+  // A partner's or affiliate's right: what it means for the use, and an open permission as a condition (design, 2026-12-04).
+  partnerRightInTheFindingsBasis: "When a relevant right appears to belong to the client’s partner or affiliate, explain in "
+    + "the finding’s basis what the\n  right means for the proposed use and, if the evidence leaves permission open, say that "
+    + "use depends on confirming the\n  agreement covers it; the relationship alone gives no basis to lower the rating.",
 });

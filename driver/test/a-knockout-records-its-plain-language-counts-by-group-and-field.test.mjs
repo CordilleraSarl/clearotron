@@ -63,6 +63,7 @@ cpSync(join(HERE, "..", "profiles"), PROFILES, { recursive: true });
 const CLAUDE = join(HERE, "mock-claude.mjs"), CODEX = join(HERE, "mock-codex.mjs");
 chmodSync(CLAUDE, 0o755); chmodSync(CODEX, 0o755);
 const { answeredGrid } = await import("./knockout-grid-fixture.mjs");
+const { ASSESS_SENTENCES } = await import("./ruled-sentences-knockout-assess.mjs");
 const EXECUTORS = {
   recordLister: async () => ({ ok: true, total: null, records: [] }),
   countExecutor: async () => ({ ok: true, total: 0 }),
@@ -74,7 +75,7 @@ const ENGINES = {
   "openai-agent": { CLEAROTRON_AI: "openai-agent", CLEAROTRON_CODEX_PATH: CODEX, CLEAROTRON_AI_BILLING: "api-key", CODEX_API_KEY: "sk-codex-dummy" },
 };
 for (const [engine, env] of Object.entries(ENGINES)) {
-  test(`${engine}: a delivered Knockout records its plain-language counts by group, names its engine, and screens each name's meaning`, async () => {
+  test(`${engine}: a delivered Knockout records its plain-language counts by group, names its engine, screens each name's meaning, and sends the rating step to its manual`, async () => {
     const ws = mkdtempSync(join(ROOT, `${engine}-`));
     for (const [k, v] of Object.entries({ ...env, CLEAROTRON_WORK_DIR: join(ws, "ws"), CLEAROTRON_REPORTS_DIR: join(ws, "pool"),
       CLEAROTRON_REPORTS_URL: "https://trademark.test", CLEAROTRON_CUSTOMERS_DIR: PROFILES, CLEAROTRON_REGISTER_CALL_LOG: join(ws, "register-calls.jsonl"),
@@ -94,6 +95,15 @@ for (const [engine, env] of Object.entries(ENGINES)) {
     const searched = specs.filter((s) => Array.isArray(s?.terms) && s.terms.length);
     assert.ok(searched.length >= 2, `the run dispatched ${searched.length} name searches`);
     for (const s of searched) assert.ok((s.connotation?.queries ?? []).length > 0, `a name's web search carried no meaning query: ${JSON.stringify(s.terms)}`);
+    // The rating step is told to read its manual on this engine, and the manual it reads carries the partner-right rule.
+    const assessDispatches = readdirSync(driverDir(res.runDir)).filter((n) => /^knockout-assess.*\.dispatch\.txt$/.test(n));
+    assert.ok(assessDispatches.length, "the run recorded no rating dispatch");
+    for (const n of assessDispatches) {
+      const text = readFileSync(driverDir(res.runDir, n), "utf8");
+      assert.ok(text.includes("skills/knockout-assess/SKILL.md"), `${n} does not send the rating step to its manual`);
+    }
+    const manual = readFileSync(join(HERE, "..", "skills", "knockout-assess", "SKILL.md"), "utf8").replace(/\s+/g, " ");
+    assert.ok(manual.includes(ASSESS_SENTENCES.partnerRightInTheFindingsBasis.replace(/\s+/g, " ")), "the rating manual lacks the partner-right rule");
     const rows = readFileSync(driverDir(res.runDir, "run.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     const rec = rows.find((e) => e.event === "knockout-plain-language");
     assert.ok(rec, "the delivered Knockout carries no plain-language record");
