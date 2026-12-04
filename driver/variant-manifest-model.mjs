@@ -67,7 +67,10 @@ const ELEMENT_KEYS = ["value", "kind", "famous_mark_flag"];
 // of a manifest minted under the romanisation-carriage prompt (the driver-written stage-contract
 // marker — never mere run freshness), which is where a missing one belongs (the corrective ladder
 // re-prompts the stage).
-const VARIANT_KEYS = ["value", "category", "rationale", "romanization"];
+// `established_in` — the markets, by two-letter code, where the evidence supports a NON-LATIN form as the established local
+// name of the product, concept or mark element. A script question asks it in place of the ordinary form only where it
+// covers every market that question serves (scriptQuestionsByMarket). Optional; absent is the old behaviour.
+const VARIANT_KEYS = ["value", "category", "rationale", "romanization", "established_in"];
 
 function checkKeys(obj, allowed, tokenPrefix) {
   for (const k of Object.keys(obj)) {
@@ -84,7 +87,8 @@ function checkKeys(obj, allowed, tokenPrefix) {
  *   | variantmodel_element_kind_invalid:<kind> | variantmodel_variants_empty
  *   | variantmodel_variant_key_unknown:<key> | variantmodel_category_invalid:<cat>
  *   | variantmodel_incumbent_classes_invalid | variantmodel_romanization_invalid:<value>
- *   | variantmodel_romanization_orphan:<value> | variantmodel_search_floor_invalid:<axis>
+ *   | variantmodel_romanization_orphan:<value> | variantmodel_established_invalid:<value>
+ *   | variantmodel_search_floor_invalid:<axis>
  */
 export function parseVariantManifestModel(raw) {
   let m;
@@ -138,8 +142,17 @@ export function parseVariantManifestModel(raw) {
       if (!isNonLatinTerm(value))
         throw new Error(`variantmodel_romanization_orphan:${short(value)} — a romanization belongs ONLY on a non-Latin value; "${short(value)}" is already Latin script, so this romanization is the transliteration of a DIFFERENT row. Put each romanization on the row whose value it romanises, or drop it.`);
     }
+    // The flag may only say yes, and only on a form the plan asks in a script slot. A false, a string or a flag on a
+    // Latin row is the model answering a different question, so it is refused rather than read.
+    let establishedIn = null;
+    if ("established_in" in v && v.established_in !== undefined) {
+      const ok = Array.isArray(v.established_in) && v.established_in.length && isNonLatinTerm(value)
+        && v.established_in.every((m) => typeof m === "string" && /^[A-Za-z]{2}$/.test(m.trim()));
+      if (!ok) throw new Error(`variantmodel_established_invalid:${short(value)} — \`established_in\` lists the markets, by two-letter code, where this non-Latin form is an established local name, or is omitted`);
+      establishedIn = [...new Set(v.established_in.map((m) => m.trim().toUpperCase()))];
+    }
     return { value, category, rationale: typeof v.rationale === "string" ? v.rationale : "",
-      ...(romanization ? { romanization } : {}) };
+      ...(romanization ? { romanization } : {}), ...(establishedIn ? { established_in: establishedIn } : {}) };
   });
 
   let incumbent_classes = [];

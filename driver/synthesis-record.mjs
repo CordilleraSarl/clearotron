@@ -49,6 +49,8 @@ import { parseFindingsJson, COVERAGE_AREA_STATES, topKeysForVersion, validateFin
 import { heldResearchAnswers, isResearchAnswer, questionKey, NO_SEARCH_RESULT } from "./research-answers.mjs";   // a "no result" names a question that completed
 import { writeResearchChecks } from "./research-checks.mjs";   // the research behind the use checks, written for the review
 import { normalizeRecordUri } from "./registry-fidelity.mjs";   // the duty's own reading of a record uri
+import { setAsideRecordOf } from "./placement-decisions.mjs";   // a record placement set aside, which a correction may add
+import { deliversWebPosition, isWebPositionId, webPositionOf } from "./web-positions.mjs";   // a web-only position, which a correction may add
 import { readFrozenMethod, FROZEN_METHOD_FILE } from "./framework-method.mjs";
 import { findCoverageRecommendations } from "./verify.mjs";
 import { declinationCallPaths, readDeclinations } from "./declination-tool.mjs";   // — the seat's own declines, read by the driver never asserted by the seat
@@ -748,19 +750,28 @@ function markerAloneBlocks(stored, call, opts = {}) {
 /**
  * The positions a correction may add a finding for, each as every record it holds: those of `named` (the positions
  * its flags name, as the driver handed them to the dispatch) that the writer declined. A position is the declination
- * spec's row, an entry's row standing for every record of the entry. Empty on any other call. PURE.
+ * spec's row, an entry's row standing for every record of the entry. A named record placement set aside
+ * (`setAsideOf`, placement-decisions.mjs setAsideRecordOf) is a position of its own, that record alone: the writer
+ * never saw it, so no row holds it and nothing declined it. A named web-only position (`webOf`, web-positions.mjs
+ * webPositionOf) has no record, so it is `{web}`: the position itself, which a finding delivers by its exact mark and
+ * holder. Empty on any other call. PURE.
  */
-export function correctionPositions(owed, declined, named) {
-  if (!Array.isArray(named) || !named.length || !Array.isArray(owed)) return [];
+export function correctionPositions(owed, declined, named, setAsideOf = null, webOf = null) {
+  if (!Array.isArray(named) || !named.length) return [];
+  const web = typeof webOf === "function" ? [...new Set(named.filter(isWebPositionId).map((u) => String(u).trim()))].map(webOf).filter(Boolean).map((p) => ({ web: p })) : [];
   const ids = new Set(named.map((u) => normalizeRecordUri(u)).filter(Boolean));
   const excluded = new Set((Array.isArray(declined) ? declined : []).map((u) => normalizeRecordUri(u)).filter(Boolean));
-  return owed.map(positionRecords).filter((m) => [...m].some((u) => ids.has(u)) && [...m].some((u) => excluded.has(u)));
+  const rows = Array.isArray(owed) ? owed.map(positionRecords) : [];
+  const onList = new Set(rows.flatMap((m) => [...m]));
+  const setAside = typeof setAsideOf === "function" ? [...ids].filter((u) => !onList.has(u) && setAsideOf(u)).map((u) => new Set([u])) : [];
+  return [...rows.filter((m) => [...m].some((u) => ids.has(u)) && [...m].some((u) => excluded.has(u))), ...setAside, ...web];
 }
 
 /**
  * The rows that add a finding: each on an ordinal `list` does not hold, not withdrawn, naming a record of one of
  * `positions` that no current finding delivers, taken in the order sent. A current finding is one of `list`, as the
- * call's own rows replace it, or a row added before it, and is not withdrawn. PURE.
+ * call's own rows replace it, or a row added before it, and is not withdrawn. A web-only position (`{web}`) is named by
+ * a row that cites no record and carries its exact mark and holder, and delivered by such a current finding. PURE.
  */
 function additionsOf(list, rows, positions) {
   const out = new Set();
@@ -770,10 +781,19 @@ function additionsOf(list, rows, positions) {
   for (const r of rows) if (isRow(r) && held.has(r.ordinal)) current.set(r.ordinal, r);
   const live = (f) => f?.disposition !== "withdrawn";
   const delivered = new Set(findingUris([...current.values()].filter(live)).keys());
+  const webDone = new Set();
+  const webDelivered = (p) => webDone.has(p.id) || [...current.values()].some((f) => live(f) && deliversWebPosition(f, p));
   for (const r of rows) {
     if (!isRow(r) || held.has(r.ordinal) || !live(r)) continue;
+    const web = positions.find((m) => m?.web && deliversWebPosition(r, m.web));
+    if (web) {
+      if (webDelivered(web.web)) continue;
+      out.add(r);
+      webDone.add(web.web.id);
+      continue;
+    }
     const named = findingUris([r]);
-    const position = positions.find((m) => [...m].some((u) => named.has(u)));
+    const position = positions.find((m) => m instanceof Set && [...m].some((u) => named.has(u)));
     if (!position || [...position].some((u) => delivered.has(u))) continue;
     out.add(r);
     for (const u of position) delivered.add(u);
@@ -797,7 +817,7 @@ function additionsOf(list, rows, positions) {
 // own words for that ordinal; and a row on an ordinal that neither names a finding the record holds nor adds one this
 // correction allows is told both ways a row is taken. Two different rows under one ordinal meet the parser's words for
 // a list carrying them.
-const unknownOrdinal = (o) => `synthesis_patch_ordinal_unknown:${String(o)} — this row neither updates an existing finding nor adds a finding allowed by this correction. Use the existing finding's ordinal for an update. Add a new finding only for an excluded position named in this correction's flags that no current finding delivers. The added finding must not be withdrawn and must cite a record from that position.`;
+const unknownOrdinal = (o) => `synthesis_patch_ordinal_unknown:${String(o)} — this row neither updates an existing finding nor adds a finding allowed by this correction. Use the existing finding's ordinal for an update. Add a new finding only for an excluded position named in this correction's flags that no current finding delivers. The added finding must be live. For a registered position, cite its record. For a web-only position, use the listed mark and holder and identify the same right in the named market.`;
 const PATCH_SHAPE = "synthesis_patch_shape: `findings_patch` must be an array of complete finding objects. Each row needs a positive whole-number `ordinal`: an existing finding's ordinal for an update, or a new ordinal for an addition allowed by this correction.";
 // findings-model.mjs, `validateFinding`: an ordinal that is missing, not a whole number, or below 1.
 const ordinalInvalid = (o) => `synthesis_findings_invalid: ${findingOrdinalInvalid(o)}`;
@@ -1156,6 +1176,9 @@ export function recordSynthesis(runDir, received, opts = {}) {
   const { asks = auto.asks, ledger = auto.ledger, manifest = auto.manifest,
     method = auto.method, methodInvalid = auto.methodInvalid ?? null,
     owed = auto.owed, declined = auto.declined, recordOrigins = undefined, correction = null,
+    // The records placement set aside, read only for a correction's save: no other call adds a finding.
+    setAsideOf = Array.isArray(correction) && correction.length ? setAsideRecordOf(dir0) : null,
+    webOf = Array.isArray(correction) && correction.some(isWebPositionId) ? webPositionOf(dir0) : null,
     sessionKey = process.env.CLEAROTRON_GATHER_SESSION_KEY || null,
     heldAnswers = heldResearchAnswers(dir0, sessionKey),
     now = () => new Date().toISOString() } = opts;
@@ -1193,7 +1216,7 @@ export function recordSynthesis(runDir, received, opts = {}) {
     return { written: null, refused: null, saved: r.saved, save_refused: r.refused, held: r.held, ...(r.write_failed ? { write_failed: r.write_failed } : {}), capture_failed: captureFailed };
   }
   const stored = lastAcceptedCall(dir0);
-  const positions = correctionPositions(owed, declined, correction);
+  const positions = correctionPositions(owed, declined, correction, setAsideOf, webOf);
   const read = readSynthesisCall(received, stored, { positions });
   let call = read.call;
   const asRegisters = registerPatchOf(stored, call, { positions });

@@ -39,6 +39,8 @@ import { dispatchFileName } from "./dispatch-record.mjs";
 import { captureCall, mergeCapture, nextSeq } from "./call-capture.mjs";
 import { join } from "node:path";
 import { normalizeRecordUri } from "./registry-fidelity.mjs";
+import { setAsideRecordOf } from "./placement-decisions.mjs";   // a record placement set aside, which a flag may name
+import { webPositionOf } from "./web-positions.mjs";   // a web-only position placement kept, which a flag may name by its id
 import { parseVerdict, countCitedDefects, parseCorrections, parseCorrectionKinds, correctionFlagContent, CORRECTION_KINDS, SECTION_HEADING_RE } from "./verify.mjs";
 import { driverDir, driverFileName, paths, readJson } from "./run-record.mjs";
 import { REVIEW_ADDRESSES_FILE, resolveDeclared } from "./review-addresses.mjs";
@@ -91,17 +93,20 @@ export function listedWithdrawnPositions(runDir) {
 }
 
 /**
- * A flag's positions read against both lists: each standing exclusion stays a position, and each position a finding now
+ * A flag's positions read against the lists: each standing exclusion stays a position, and each position a finding now
  * delivers becomes that finding's ordinal in `ordKey` (`on` for the tool's values, `ordinals` for a parsed file). A
- * delivered position whose finding has no ordinal stays a position. Returns the flag, or `{unknown}` naming the first id
- * on neither list. PURE.
+ * delivered position whose finding has no ordinal stays a position. A record placement set aside (`setAsideListed`,
+ * the driver's `setAsideRecordOf`) stays a position of its own: the writer never saw it, so no list names it. So does a
+ * web-only position placement kept (`webListed`, the driver's `webPositionOf`), named by the id the review was listed it
+ * under. Returns the flag, or `{unknown}` naming the first id that is none of these. PURE.
  */
-function onDeliveredFindings(f, ordKey, positionsListed, withdrawnListed) {
+function onDeliveredFindings(f, ordKey, positionsListed, withdrawnListed, setAsideListed = null, webListed = null) {
   const k = (p) => String(normalizeRecordUri(p) ?? "");
-  const unknown = f.positions.find((p) => !positionsListed?.get(k(p)) && !withdrawnListed?.get(k(p)));
+  const setAside = (p) => (!positionsListed?.get(k(p)) && !withdrawnListed?.get(k(p)) && Boolean(setAsideListed?.(p))) || Boolean(webListed?.(p));
+  const unknown = f.positions.find((p) => !positionsListed?.get(k(p)) && !withdrawnListed?.get(k(p)) && !setAside(p));
   if (unknown != null) return { unknown };
-  const ords = f.positions.flatMap((p) => (positionsListed?.get(k(p)) ? [] : withdrawnListed.get(k(p)).ordinals));
-  const kept = f.positions.filter((p) => positionsListed?.get(k(p)) || !withdrawnListed.get(k(p)).ordinals.length);
+  const ords = f.positions.flatMap((p) => (positionsListed?.get(k(p)) || setAside(p) ? [] : withdrawnListed.get(k(p)).ordinals));
+  const kept = f.positions.filter((p) => positionsListed?.get(k(p)) || setAside(p) || !withdrawnListed.get(k(p)).ordinals.length);
   if (!ords.length) return { flag: f };
   const { positions: _drop, ...rest } = f;
   return { flag: { ...rest, [ordKey]: [...new Set([...(Array.isArray(f[ordKey]) ? f[ordKey] : []), ...ords])], ...(kept.length ? { positions: kept } : {}) } };
@@ -201,9 +206,10 @@ const textDefect = (t) => {
  * owed is a fact about the run, and a seat that could assert it could waive its own audit.
  *
  * `withdrawnListed` is the driver's read too (listedWithdrawnPositions): the positions a later review was told a finding
- * now delivers. A flag naming one is rendered as a flag on that finding.
+ * now delivers. A flag naming one is rendered as a flag on that finding. So is `setAsideListed` (placement-decisions.mjs
+ * setAsideRecordOf): a record placement set aside, which a flag may name as a position of its own.
  */
-export function acceptRefutation(params, { receiptPresent = false, positionsListed = null, withdrawnListed = null, addresses = null } = {}) {
+export function acceptRefutation(params, { receiptPresent = false, positionsListed = null, withdrawnListed = null, setAsideListed = null, webListed = null, addresses = null } = {}) {
   const verdict = params?.verdict;
   const flags = params?.flags;
   const planAudit = params?.plan_audit;
@@ -251,11 +257,11 @@ export function acceptRefutation(params, { receiptPresent = false, positionsList
     }
     if (f?.positions != null) {
       if (!Array.isArray(f.positions) || !f.positions.length || f.positions.some((p) => typeof p !== "string" || !p.trim())) {
-        return { ok: false, reason: `refutation_flag_positions_invalid:${i} — \`positions\` is an array of record ids from the writer's exclusions list, or omit it` };
+        return { ok: false, reason: `refutation_flag_positions_invalid:${i} — Supply \`positions\` as an array. Use the record ID for a writer’s exclusion or a record set aside at placement, or use the position ID shown for a web-only right. You may omit \`positions\`.` };
       }
-      const { unknown } = onDeliveredFindings(f, "on", positionsListed, withdrawnListed);
+      const { unknown } = onDeliveredFindings(f, "on", positionsListed, withdrawnListed, setAsideListed, webListed);
       if (unknown != null) {
-        return { ok: false, reason: `refutation_flag_position_unlisted:${i}:${String(unknown).slice(0, 80)} — name a position by a record id the writer's exclusions list gives for it` };
+        return { ok: false, reason: `refutation_flag_position_unlisted:${i}:${String(unknown).slice(0, 80)} — name a position by a record id the writer's exclusions list gives for it, or by the id of a record placement set aside, or by the id a web-only position is listed under` };
       }
     }
   }
@@ -268,10 +274,10 @@ export function acceptRefutation(params, { receiptPresent = false, positionsList
 
   // A position is rendered as the list keys it, whichever of its record ids the flag named; one a finding now delivers is
   // rendered as that finding.
-  const byPosition = (p) => { const k = String(normalizeRecordUri(p) ?? ""); return positionsListed?.get(k) ?? withdrawnListed?.get(k)?.uri ?? k; };
+  const byPosition = (p) => { const k = String(normalizeRecordUri(p) ?? ""); return (k && (positionsListed?.get(k) ?? withdrawnListed?.get(k)?.uri)) || k || String(p).trim(); };
   const rendered = flags.map((f) => {
     if (!Array.isArray(f?.positions)) return f;
-    const g = onDeliveredFindings(f, "on", positionsListed, withdrawnListed).flag;
+    const g = onDeliveredFindings(f, "on", positionsListed, withdrawnListed, setAsideListed, webListed).flag;
     return Array.isArray(g.positions) ? { ...g, positions: [...new Set(g.positions.map(byPosition))] } : g;
   });
   const content = renderRefutation(verdict, rendered, planAudit);
@@ -352,7 +358,7 @@ export function recordRefutation(runDir, received, { now = () => new Date().toIS
   // reason and it survives — then rewritten with the verdict once there is one.
   capture({ accepted: null, refusedReason: null });
   const verdict = acceptRefutation(received, { receiptPresent: planReceiptPresent(dir0), positionsListed: listedExclusionPositions(dir0),
-    withdrawnListed: listedWithdrawnPositions(dir0),
+    withdrawnListed: listedWithdrawnPositions(dir0), setAsideListed: setAsideRecordOf(dir0), webListed: webPositionOf(dir0),
     addresses: listedAddresses(dir0) });
   capture({ accepted: Boolean(verdict.ok), refusedReason: verdict.ok ? null : verdict.reason });
   if (!verdict.ok) {
@@ -511,7 +517,7 @@ export function planAuditLines(reviewMd) {
  * finding. The file keeps the reviewer's words: no correction is routed by a later review's positions (the correction
  * after a repair's review is handed none). PURE.
  */
-export function acceptReviewFile(content, { receiptPresent = false, positionsListed = null, withdrawnListed = null } = {}) {
+export function acceptReviewFile(content, { receiptPresent = false, positionsListed = null, withdrawnListed = null, setAsideListed = null, webListed = null } = {}) {
   const text = String(content ?? "");
   const verdict = parseVerdict(text);
   if (!REVIEW_VERDICTS.includes(verdict)) return { ok: false, reason: `refutation_verdict_invalid:${String(verdict).slice(0, 40)}` };
@@ -521,7 +527,7 @@ export function acceptReviewFile(content, { receiptPresent = false, positionsLis
     if (!String(flags[i].text ?? "").trim()) return { ok: false, reason: `refutation_flag_text_empty:${i}` };
     if ((flags[i].ordinals ?? []).some((n) => n < 1)) return { ok: false, reason: `refutation_flag_on_invalid:${i}` };
     if (!Array.isArray(flags[i].positions) || !flags[i].positions.length) continue;
-    const { unknown, flag } = onDeliveredFindings(flags[i], "ordinals", positionsListed, withdrawnListed);
+    const { unknown, flag } = onDeliveredFindings(flags[i], "ordinals", positionsListed, withdrawnListed, setAsideListed, webListed);
     if (unknown != null) return { ok: false, reason: `refutation_flag_position_unlisted:${i}:${String(unknown).slice(0, 80)}` };
     flags[i] = flag;
   }
@@ -549,7 +555,8 @@ export function settleRecheckSave(runDir, { before = null, stageOk = false, seq0
   try { now = readFileSync(join(dir0, REVIEW_FILE), "utf8"); } catch { now = null; }
   const earlierBack = before != null && now !== before ? before : null;
   if (!stageOk) return { read: null, fail: null, refused: null, restore: earlierBack };
-  const rules = { receiptPresent: planReceiptPresent(dir0), positionsListed: listedExclusionPositions(dir0), withdrawnListed: listedWithdrawnPositions(dir0) };
+  const rules = { receiptPresent: planReceiptPresent(dir0), positionsListed: listedExclusionPositions(dir0), withdrawnListed: listedWithdrawnPositions(dir0),
+    setAsideListed: setAsideRecordOf(dir0), webListed: webPositionOf(dir0) };
   const call = readAcceptedReviewSince(dir0, seq0);
   const typed = call ? acceptRefutation({ verdict: call.verdict, flags: call.flags, plan_audit: call.planAudit }, rules) : null;
   const saved = typed?.ok ? typed.content : null;

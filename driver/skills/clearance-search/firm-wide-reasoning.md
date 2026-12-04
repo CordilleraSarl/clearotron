@@ -89,7 +89,9 @@ legal comparison comes first."*
 **Step 1 — centre on the proposed mark's DOMINANT element.** Strip descriptive / non-distinctive elements
 before comparing (the staff lawyer: *"a descriptive prefix is not something anyone can monopolise"* — so a mark of the
 shape "PROJECT X" compares on **X**). The comparison and the whole search centre on the dominant element;
-the variant manifest already flags the distinctive anchor, and **synthesis must rank by it.**
+the variant manifest proposes the distinctive anchor before the register is read, and **synthesis ranks by it once it
+has reconsidered that proposal against the live rights for the ordered goods** (*Conflict ranking & selection* in
+`synthesis-rules.md`).
 
 **Step 2 — compare marks as WHOLES, and rank by shared-dominant-element × G&S proximity:**
 

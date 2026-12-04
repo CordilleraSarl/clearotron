@@ -17,7 +17,8 @@ import { buildSelectionIndex, setAsideGrounds, isSetAsideGroupRow, lineKey, grou
 import { unionPlacementForm } from "./placement-union.mjs";
 import { readPlacementForm, readPlacementFormInput, placementFormStamp, placementFormPaths } from "./placement-form-io.mjs";
 import { parsePlacementsJson } from "./placement-model.mjs";
-import { readJsonOrNull } from "./run-record.mjs";
+import { paths, readJsonOrNull } from "./run-record.mjs";
+import { normalizeRecordUri } from "./registry-fidelity.mjs";
 
 
 /** Every record uri a placements.json names. */
@@ -73,6 +74,29 @@ export function placementSetAsideGrounds(P) {   // @internal — driven by its t
     const index = buildSelectionIndex(input);
     return setAsideGrounds(standingSetAside(form.set_aside, input, { placedUris, rows: form.rows }), index, input.groups, input.floors,
       { placedUris, served: servedLines(input.groups, input.served, index) });
+  } catch { return () => null; }
+}
+
+/**
+ * A RECORD PLACEMENT SET ASIDE, ONE AT A TIME: record id → `{uri, mark, owner, ground, by}` for a record a standing
+ * set-aside covers, by name or under its group's row (`placementSetAsideGrounds`, which also leaves out a record whose
+ * line placement placed), else null. A review may name such a record in a flag's `positions`, and the correction that
+ * flag reaches may add the finding for it: the review is the last step that reads the evidence, and a record it judges
+ * relevant would otherwise reach the report only as prose. Where the run's set-asides cannot be read, every record
+ * answers null, so a flag naming one is refused rather than guessed at. IMPURE (reads the run).
+ */
+export function setAsideRecordOf(runDir) {   // @internal — driven by its test with a run's own files
+  try {
+    const P = paths(String(runDir ?? ""));
+    const groundOf = placementSetAsideGrounds(P);
+    const index = buildSelectionIndex(readPlacementFormInput(P.runDir));
+    return (id) => {
+      const uri = normalizeRecordUri(id);
+      const g = uri ? groundOf(uri) : null;
+      if (!g?.ground) return null;
+      const c = index.resolve(uri);
+      return { uri, mark: c?.mark ?? null, owner: c?.owner ?? null, ground: g.ground, by: g.by ?? null };
+    };
   } catch { return () => null; }
 }
 
@@ -236,8 +260,14 @@ export function placementAuditRows(P) {   // @internal — driven by its test wi
     if (!form.set_aside?.length) return [];
     const input = readPlacementFormInput(P.runDir);
     const index = buildSelectionIndex(input);
+    const delivered = deliveredRecords(P);
     return standingSetAside(form.set_aside, input, { placedUris: placedUriRows(P).map((r) => r.uri), rows: form.rows }).flatMap((e) => {
       if (!e?.ground) return [];
+      // A RECORD SET ASIDE BY NAME THAT A LIVE FINDING NOW DELIVERS is a reversed decision (ruled 2026-12-04): a review
+      // flagged it and its correction restored it as a finding. Its row would tell counsel the record was set aside beside
+      // the card that delivers it, so it is left out of the delivered list, as a reversed decision is. Placement's form,
+      // the run's history of that decision, is unchanged, and a group's row and every record still set aside keep theirs.
+      if (!isSetAsideGroupRow(e) && delivered.has(normalizeRecordUri(e.set_aside))) return [];
       if (isSetAsideGroupRow(e)) return [{ source_layer: "Register", step: "placement", query: `group (${groupName(e.set_aside_group)})`,
         rationale: e.ground, result_summary: `${Number(e.count ?? 0).toLocaleString("en-US")} records` }];
       const c = index.resolve(e.set_aside);
@@ -245,6 +275,16 @@ export function placementAuditRows(P) {   // @internal — driven by its test wi
         query: `${c?.mark ?? e.set_aside}${c?.owner ? ` — ${c.owner}` : ""} (${e.set_aside})`, rationale: e.ground }];
     });
   } catch { return []; }
+}
+
+/** The register records the run's live findings deliver, as normalised record ids; empty where the record cannot be read. */
+function deliveredRecords(P) {
+  try {
+    const doc = JSON.parse(readFileSync(P.findings, "utf8"));
+    return new Set((Array.isArray(doc?.findings) ? doc.findings : []).filter((f) => f?.disposition !== "withdrawn")
+      .flatMap((f) => (Array.isArray(f?.owner?.registrations) ? f.owner.registrations : []).map((r) => normalizeRecordUri(r?.uri ?? r)))
+      .filter(Boolean));
+  } catch { return new Set(); }
 }
 
 /**
