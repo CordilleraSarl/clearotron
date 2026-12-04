@@ -9568,8 +9568,8 @@
           "todos": 0
         },
         "the-writer-writes-up-what-changes-the-advice-and-groups-the-rest.test.mjs": {
-          "tests": 11,
-          "asserts": 35,
+          "tests": 13,
+          "asserts": 43,
           "skips": 0,
           "todos": 0
         },
