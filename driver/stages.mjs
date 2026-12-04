@@ -4634,16 +4634,23 @@ export const WRITER_EXCLUSIONS_LATER_SCOPE = "Apply the following standard only 
 export const WRITER_EXCLUSIONS_REFERENCE = "The other accepted exclusions follow for reference; reconsider one only when a change identified in this review affects its grounds, and explain that connection.";
 // The research the run obtained after the full review, as a later review is told where it is (research-answers.mjs).
 export const researchAfterReviewLine = (n) => `RESEARCH THIS RUN OBTAINED AFTER THE FULL REVIEW: ${n === 1 ? "1 question and its answer" : `${n} questions and their answers`}, in ${RESEARCH_AFTER_REVIEW_MD}, one question and its answer per line.`;
+// THE WEB-ONLY POSITIONS PLACEMENT KEPT THAT NO FINDING DELIVERS (ruled 2026-12-04). A common-law candidate names no register
+// record, so the driver lists each under an id minted from its mark, holder and jurisdiction (web-positions.mjs), and a
+// flag names it by that id. Listed after the writer's exclusions, to every review, and only where there is one.
+export const WEB_POSITIONS_INTRO = "Web-only positions placement kept that no finding delivers are listed below with placement's tier and reason. Each has no register record: to flag one, name it in `positions` by its id, which follows its holder.";
+const webPositionLines = (block) => (Array.isArray(block?.web) && block.web.length ? [WEB_POSITIONS_INTRO, ...block.web] : []);
 export const writerExclusionLines = (block) => {
-  if (!block || block.state === "no-positions") return [];
+  if (!block) return [];
+  if (block.state === "no-positions") return webPositionLines(block);
   const standard = block.review === "later" ? [WRITER_EXCLUSIONS_LATER_SCOPE, WRITER_EXCLUSIONS_STANDARD] : [WRITER_EXCLUSIONS_STANDARD];
-  if (block.state === "unreadable") return [...standard, ...(block.lines ?? []), WRITER_EXCLUSIONS_UNREAD];
+  if (block.state === "unreadable") return [...standard, ...(block.lines ?? []), WRITER_EXCLUSIONS_UNREAD, ...webPositionLines(block)];
   const lines = Array.isArray(block.lines) ? block.lines : [];
   const reference = Array.isArray(block.reference) ? block.reference : [];
   return [...standard,
     ...(lines.length ? lines : [block.changedOnly && block.state === "listed" ? WRITER_EXCLUSIONS_UNCHANGED : "(none)"]),
     ...(block.research > 0 ? [researchAfterReviewLine(block.research)] : []),
-    ...(reference.length ? [WRITER_EXCLUSIONS_REFERENCE, ...reference] : [])];
+    ...(reference.length ? [WRITER_EXCLUSIONS_REFERENCE, ...reference] : []),
+    ...webPositionLines(block)];
 };
 
 export const refutationStandingLines = ({ registerOnly = false, job = {}, floorDecisions = null, writerExclusions = null, addressLines = [] } = {}) => [
@@ -4661,7 +4668,7 @@ export const refutationOpenItemsLine = (P) =>
   `Also verify against ${P.skepticFlags} and ${P.frameReopenReceipt} (JSON "deferrals"): every skeptic flag and every reopen deferral must be either visible as a coverage[]/narrative open item or explicitly reasoned immaterial — one that appears in neither place is a FLAGGED CORRECTION. Files absent ⇒ skip.`;
 export const REFUTATION_RECORDING_LINES = Object.freeze([
   `RECORD YOUR REVIEW WITH \`record_narrative_refutation\`. THE DISPATCH NAMES NO FILE FOR YOU TO WRITE, deliberately — the driver renders the review from what you send, so a flag the corrective ladder cannot parse cannot be written. You hold no Write or Edit tool for it and nothing you write by hand is read.`,
-  `WHAT THE CALL TAKES: \`verdict\` (CLEAR / CONDITIONAL / BLOCKING) and \`flags\`, one entry per flag. Each flag carries \`kind\`, \`text\` (one line, naming the file and the exact claim), optionally \`fix\` (one line — the targeted edit that would settle it) and optionally \`on\` (the finding ordinals it is about) and optionally \`positions\` (the record ids of the writer's excluded positions it is about, as their list names them, or of records placement set aside) and optionally \`lines\` (the addresses of the other parts of the report it is about, copied from the address list). Omit all three for a flag about the document as a whole. You do NOT number the flags: render order is the numbering.`,
+  `WHAT THE CALL TAKES: \`verdict\` (CLEAR / CONDITIONAL / BLOCKING) and \`flags\`, one entry per flag. Each flag carries \`kind\`, \`text\` (one line, naming the file and the exact claim), optionally \`fix\` (one line — the targeted edit that would settle it) and optionally \`on\` (the finding ordinals it is about) and optionally \`positions\` (the record ids of the writer's excluded positions it is about, as their list names them, or of records placement set aside, or the ids of web-only positions as their list gives them) and optionally \`lines\` (the addresses of the other parts of the report it is about, copied from the address list). Omit all three for a flag about the document as a whole. You do NOT number the flags: render order is the numbering.`,
   `TYPE EACH CORRECTION: \`kind\` is ONE of coverage-disposition | fact | rating | narrative — pick the one your own legal read says the correction IS: coverage-disposition (a coverage row / disposition placement is wrong or dishonest), fact (a factual defect — record values, owners, statuses, dates, grounding), rating (a band/rating you challenge), narrative (prose, structure or voice of the narrative). DECLARE the kind from what the correction is about, never from how severe it is.`,
   `A BLOCKING verdict REQUIRES at least one flag. A refusal to sign that names nothing is refused by the call itself, in this turn, rather than at the gate — where its only repair is one forced re-ask of this whole stage.`,
 ]);

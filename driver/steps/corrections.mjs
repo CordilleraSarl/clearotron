@@ -14,6 +14,7 @@ import { parseFindingsJsonLenient } from "../findings-model.mjs";
 import { note, runLog } from "../log.mjs";
 import { listedAddresses, listedExclusionPositions, readAcceptedFlags } from "../narrative-refutation-record.mjs";
 import { setAsideRecordOf } from "../placement-decisions.mjs";   // a record placement set aside, which a flag may name
+import { webPositionOf, isWebPositionId } from "../web-positions.mjs";   // a web-only position, which a flag may name by its id
 import { properNameCandidates } from "../predelivery-lint.mjs";
 import { recordSynthesisSeam } from "../record-carry-trace.mjs";
 import { atomicWrite } from "../run-record.mjs";
@@ -43,7 +44,8 @@ import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "nod
 /** A flag's position ids as the review's list keys them; null when it names none. PURE. */
 const positionIdsOf = (ids, listed) => {
   if (!Array.isArray(ids) || !ids.length) return null;
-  const out = [...new Set(ids.map((p) => listed?.get(String(normalizeRecordUri(p) ?? "")) ?? String(normalizeRecordUri(p) ?? p)))];
+  // A web-only position's id is no record id: it reads as itself (web-positions.mjs).
+  const out = [...new Set(ids.map((p) => listed?.get(String(normalizeRecordUri(p) ?? "")) ?? String(normalizeRecordUri(p) || String(p).trim())))];
   return out.length ? out : null;
 };
 
@@ -97,14 +99,18 @@ function withPositionLabels(scope, P) {
   const rowOf = (u) => (Array.isArray(spec) ? spec.findIndex((r) => r?.kind !== "page" && String(normalizeRecordUri(r?.uri) ?? "") === u) : -1);
   const setAsideOf = scope.positions.some((u) => !byUri.has(u)) ? setAsideRecordOf(P.runDir) : () => null;
   const setAside = (u) => (byUri.has(u) || rowOf(u) >= 0 ? null : setAsideOf(u));
+  const webOf = scope.positions.some(isWebPositionId) ? webPositionOf(P.runDir) : () => null;
   const label = (u) => {
+    const w = webOf(u);
+    if (w) return `${w.mark} — ${w.owner}${w.jurisdiction ? `, ${w.jurisdiction}` : ""} (${u}), web-only at placement`;
     const a = setAside(u);
     if (a) return `${a.mark ?? "(unnamed)"}${a.owner ? ` — ${a.owner}` : ""} (${u}), set aside at placement`;
     const p = byUri.get(u); const i = rowOf(u);
     return `${p?.mark ?? "(unnamed)"}${p?.owner ? ` — ${p.owner}` : ""} (${u})${i >= 0 ? `, row ${i}` : ""}`;
   };
   const setAsides = scope.positions.filter((u) => setAside(u)).length;
-  return { ...scope, positionLabels: scope.positions.map(label), ...(setAsides ? { setAsidePositions: setAsides } : {}) };
+  const webs = scope.positions.filter((u) => webOf(u)).length;
+  return { ...scope, positionLabels: scope.positions.map(label), ...(setAsides ? { setAsidePositions: setAsides } : {}), ...(webs ? { webPositions: webs } : {}) };
 }
 
 /**
