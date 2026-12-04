@@ -937,6 +937,13 @@ function synthesisFindingsInner(runDir = null, badFinding = false, actionsAbsent
     const f = findings.find((x) => String(x.ordinal) === ord.trim());
     if (f && uri && !f.owner.registrations.some((r) => r.uri === uri)) f.owner.registrations.push({ ...f.owner.registrations[0], uri });
   }
+  // MOCK_WRITE_UP=<ordinal>:<full|grouped>[,…] — the writer's write-up call on that finding, as a writer that groups a
+  // live right which does not change the advice sends it. Ordinals are the writer's, before any fold.
+  for (const pair of String(process.env.MOCK_WRITE_UP || "").split(",").filter(Boolean)) {
+    const [ord, call] = pair.split(":").map((x) => x.trim());
+    const f = findings.find((x) => String(x.ordinal) === ord);
+    if (f && call) f.write_up = call;
+  }
   // MOCK_GOODS_CUT_CLAIM=<ordinal>[,…] — each such finding's sentence says part of a record's goods statement is cut and
   // unread (GOODS_CUT_CLAIM), the way a finding written on a statement the register cut says so. Once the writer's
   // delivery-check repair has corrected one (MOCK_GOODS_REPAIR), no later save says it again. The writer's ordinals.
