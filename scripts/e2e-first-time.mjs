@@ -217,7 +217,7 @@ export const NOT_COUNTED_EVENTS = {
     "own-search-grid",
     // A frame whose body says a fact the order states was not given, accepted as written: a RECORD of the field and
     // where the order states it (matter-frame-record.mjs). Nothing is asked again.
-    "matter-frame-contradicts-stated-fact",
+    "matter-frame-contradicts-stated-fact", "meaning-languages",
     // The run's own span against the ten-minute target, written at delivery because that is the first
     // point at which the run's span is known. Same class as the sweep's line below: a RECORD, never a
     // failure. `overBar: null` on it means the span could not be measured, which is a gap in the record
@@ -251,7 +251,7 @@ export const NOT_COUNTED_EVENTS = {
   "a note about the answer's content that changes nothing in the run; the quality read judges it": [
     "audit-not-built-no-findings", "recall-reconciliation-unended-delivered", "late-evidence-no-digest-work", "changed-decision-unread-delivered", "ranking-changed-unread-delivered", "late-evidence-unassessed-delivered",
     "ask-closure-mark-owed", "classifier-gap", 
-    "connotation-addressed-not-discharged", "connotation-ruling-drift", "default-territory-unrecognized", "delivery-flags",
+    "connotation-addressed-not-discharged", "connotation-ruling-drift", "default-territory-unrecognized", "delivery-flags", "meaning-language-gap",
     "enforcer-signals", "findings-actions-legacy", "findings-schema-legacy", "floor-duty-undischarged",
     "frame-diff-undispatchable-disclosed", "frame-reopen-dom-unaccounted", "house-element-excluded",
     "house-element-not-applied", "owner-screen-absent", "profile-mismatch", "reasonless-exits", "screen-gate-parse-gap",

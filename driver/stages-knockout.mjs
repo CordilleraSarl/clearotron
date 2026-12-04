@@ -28,10 +28,10 @@ import { knockoutRegisterChunkFile, knockoutRegisterFile, validateKnockoutRegist
 import { narrowingOrderLine } from "./effective-scope.mjs";
 import { CROWD_DOC, REVIEW_APPLIES_THE_SUPPLIED_FRAMEWORK } from "./stages.mjs";
 import { declaredValidator } from "./stage-declarations.mjs";
-import { defectEvidence } from "./ko-review-evidence.mjs";
+import { defectEvidence } from "./ko-review-evidence.mjs";   // each stage's validator, by the name its declaration gives
 import { queryKey } from "./connotation-search.mjs";
 import { readMeaningLanguagePlan, languageListText, unlistedMarkets, listSourceClause } from "./scope-languages.mjs";
-import { paths as runPathsOf } from "./run-record.mjs";   // each stage's validator, by the name its declaration gives
+import { paths as runPathsOf } from "./run-record.mjs";
 
 // The Knockout's validators by the names its stages declare: the lane's own table, and the three records' own checks.
 const KO_VALIDATORS = { ...koValidators, validateKnockoutRegisterFile, validateKnockoutReviewFile, validateKnockoutCorrectionFile };

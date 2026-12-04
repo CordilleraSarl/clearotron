@@ -380,7 +380,8 @@ export const MARKET_LANGUAGES = Object.freeze({
   ZA: ["English", "Afrikaans", "Zulu"], NG: ["English"], KE: ["English", "Swahili"], TZ: ["Swahili", "English"],
   GH: ["English"], ET: ["Amharic"],
 
-  // ── Regional systems served by one language.
+  // ── Regional systems, by the language most of their members read. Not all: some OAPI and ARIPO members read
+  // Spanish or Portuguese, and the model judges a matter that turns on one of them.
   OA: ["French"], AP: ["English"], EA: ["Russian"],
 });
 

@@ -110,6 +110,19 @@ export function renderInstructedScope(scope, slots = null) {
   return out;
 }
 
+/** Every question the `Meaning angles:` line carries: the frame's own angles, then its language questions, once each. PURE. */
+export function meaningLineQueries(model) {
+  const own = model?.meaning_angles_none ? [] : (model?.meaning_angles ?? []);
+  const seen = new Set(), out = [];
+  for (const q of [...own, ...(model?.language_angles ?? []).map((a) => a.query)]) {
+    const k = queryKey(q);
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    out.push(q);
+  }
+  return out;
+}
+
 /**
  * The frame, rendered from typed values.
  *
@@ -124,19 +137,6 @@ export function renderInstructedScope(scope, slots = null) {
  *
  * PURE.
  */
-/** Every question the `Meaning angles:` line carries: the frame's own angles, then its language questions, once each. PURE. */
-export function meaningLineQueries(model) {
-  const own = model?.meaning_angles_none ? [] : (model?.meaning_angles ?? []);
-  const seen = new Set(), out = [];
-  for (const q of [...own, ...(model?.language_angles ?? []).map((a) => a.query)]) {
-    const k = queryKey(q);
-    if (!k || seen.has(k)) continue;
-    seen.add(k);
-    out.push(q);
-  }
-  return out;
-}
-
 export function renderMatterFrame(model) {
   const out = [`# Matter frame`, ""];
   out.push(...renderInstructedScope(model.instructed_scope, model.stated_slots ?? null));
