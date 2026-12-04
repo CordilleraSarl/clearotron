@@ -13,6 +13,7 @@ import { prepareDeclinationSpec } from "../dispatch-extras.mjs";
 import { parseFindingsJsonLenient } from "../findings-model.mjs";
 import { note, runLog } from "../log.mjs";
 import { listedAddresses, listedExclusionPositions, readAcceptedFlags } from "../narrative-refutation-record.mjs";
+import { setAsideRecordOf } from "../placement-decisions.mjs";   // a record placement set aside, which a flag may name
 import { properNameCandidates } from "../predelivery-lint.mjs";
 import { recordSynthesisSeam } from "../record-carry-trace.mjs";
 import { atomicWrite } from "../run-record.mjs";
@@ -82,7 +83,11 @@ function withLineLabels(scope, rows, P) {
   return { ...scope, lineLabels: declared.map((a) => byAddress.get(a) ?? a) };
 }
 
-/** The scope with each named position's mark, owner and id, as the corrective pass is told them. IMPURE (reads the run). */
+/**
+ * The scope with each named position's mark, owner and id, as the corrective pass is told them. A record placement set
+ * aside has no row on the writer's list, so its label says where it stands instead, and `setAsidePositions` counts
+ * them for the sentence that says how such a position is answered. IMPURE (reads the run).
+ */
 function withPositionLabels(scope, P) {
   if (!scope?.positions?.length) return scope;
   const shown = safeReadJson(reviewExclusionsPaths(P).shown);
@@ -90,8 +95,16 @@ function withPositionLabels(scope, P) {
   // Its row in the list `record_declination` reads, prepared again before this pass, so keeping an exclusion names the row.
   const spec = safeReadJson(paths(P.runDir).declinationSpec)?.rows;
   const rowOf = (u) => (Array.isArray(spec) ? spec.findIndex((r) => r?.kind !== "page" && String(normalizeRecordUri(r?.uri) ?? "") === u) : -1);
-  const label = (u) => { const p = byUri.get(u); const i = rowOf(u); return `${p?.mark ?? "(unnamed)"}${p?.owner ? ` — ${p.owner}` : ""} (${u})${i >= 0 ? `, row ${i}` : ""}`; };
-  return { ...scope, positionLabels: scope.positions.map(label) };
+  const setAsideOf = scope.positions.some((u) => !byUri.has(u)) ? setAsideRecordOf(P.runDir) : () => null;
+  const setAside = (u) => (byUri.has(u) || rowOf(u) >= 0 ? null : setAsideOf(u));
+  const label = (u) => {
+    const a = setAside(u);
+    if (a) return `${a.mark ?? "(unnamed)"}${a.owner ? ` — ${a.owner}` : ""} (${u}), set aside at placement`;
+    const p = byUri.get(u); const i = rowOf(u);
+    return `${p?.mark ?? "(unnamed)"}${p?.owner ? ` — ${p.owner}` : ""} (${u})${i >= 0 ? `, row ${i}` : ""}`;
+  };
+  const setAsides = scope.positions.filter((u) => setAside(u)).length;
+  return { ...scope, positionLabels: scope.positions.map(label), ...(setAsides ? { setAsidePositions: setAsides } : {}) };
 }
 
 /**

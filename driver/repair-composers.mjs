@@ -104,6 +104,10 @@ const SAMPLE_SCOPE = Object.freeze({ job: { jobKey: "sample", classes: ["9"], ge
 // true of a flag about the document, a flag about an excluded position, and a mixture. The lists beside it and the
 // scope sentence say what the work is.
 export const NO_FINDING_NAMED = "(no existing finding is named)";
+// HOW A CORRECTION ANSWERS A POSITION ITS FLAGS NAME. One on the writer's list is kept by declining it again for its row; a
+// record placement set aside has no row there, so it stays set aside with the reason in the corrections note.
+export const CORRECTION_POSITION_ANSWERS = "For each, either record it as a finding, or keep its exclusion by calling `record_declination` again for its row with a ground that answers the flag.";
+export const CORRECTION_SET_ASIDE_ANSWERS = "For a record set aside at placement, either record it as a finding, or leave it set aside and say in the corrections note why the flag does not change placement's ground.";
 const KNOCK_ON = `If applying a flag genuinely REQUIRES changing a finding outside that list — a knock-on the reviewer did not see — make the change and say which one and why in the "corrections" note. A silent edit outside the scope is the one thing this instruction forbids; a reasoned one is not.`;
 // ── THE REVIEW AFTER A REPAIR: HOW ITS LIST IS RENDERED FROM VALUES ─────────────────────────────────────
 //
@@ -341,7 +345,9 @@ export const REPAIR_COMPOSERS = [
       // two answers are, and the narrowing holds for everything else. Where another flag declared nothing there is no
       // block, and the positions line stands alone: the pass is told the position and its row, and stays open.
       const positions = Array.isArray(scope?.positionLabels) && scope.positionLabels.length ? scope.positionLabels : [];
-      const answers = "For each, either record it as a finding, or keep its exclusion by calling `record_declination` again for its row with a ground that answers the flag.";
+      // A record placement set aside has no row to call `record_declination` for, so it is answered its own way.
+      const setAsides = Number(scope?.setAsidePositions ?? 0);
+      const answers = [positions.length > setAsides ? CORRECTION_POSITION_ANSWERS : "", setAsides ? CORRECTION_SET_ASIDE_ANSWERS : ""].filter(Boolean).join(" ");
       const positionsLine = !scope?.scoped && positions.length ? `THE EXCLUDED POSITIONS THE REVIEWER'S FLAGS ARE ABOUT: ${positions.join("; ")}. ${answers}` : "";
       const scopeBlock = scope?.scoped ? lines(
         `SCOPE — THE REVIEWER DECLARED WHICH FINDINGS ITS FLAGS ARE ABOUT, AND THIS IS THE COMPLETE LIST: ${
@@ -383,6 +389,12 @@ export const REPAIR_COMPOSERS = [
       { name: "no declared scope, a flag on an excluded position", tail: "tool",
         args: { narrative: "narrative.md", findings: "findings.json", placement: "placements.md",
           rulingsTail: "", scope: { scoped: false, ordinals: [], positions: ["/mark/eu/d1"], positionLabels: ["QZORVEX — Delta AG (/mark/eu/d1), row 2"] },
+          worklist: "", review: "the flags, verbatim" } },
+      // A record placement set aside has no row on the writer's list, so the pass is told how it is answered instead.
+      { name: "no declared scope, a flag on a record placement set aside", tail: "tool",
+        args: { narrative: "narrative.md", findings: "findings.json", placement: "placements.md",
+          rulingsTail: "", scope: { scoped: false, ordinals: [], positions: ["/mark/eu/d2"], positionLabels: ["VELSTRO — Delta AG (/mark/eu/d2), set aside at placement"],
+            setAsidePositions: 1 },
           worklist: "", review: "the flags, verbatim" } },
     ],
   },

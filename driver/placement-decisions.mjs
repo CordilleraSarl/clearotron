@@ -17,7 +17,8 @@ import { buildSelectionIndex, setAsideGrounds, isSetAsideGroupRow, lineKey, grou
 import { unionPlacementForm } from "./placement-union.mjs";
 import { readPlacementForm, readPlacementFormInput, placementFormStamp, placementFormPaths } from "./placement-form-io.mjs";
 import { parsePlacementsJson } from "./placement-model.mjs";
-import { readJsonOrNull } from "./run-record.mjs";
+import { paths, readJsonOrNull } from "./run-record.mjs";
+import { normalizeRecordUri } from "./registry-fidelity.mjs";
 
 
 /** Every record uri a placements.json names. */
@@ -73,6 +74,29 @@ export function placementSetAsideGrounds(P) {   // @internal — driven by its t
     const index = buildSelectionIndex(input);
     return setAsideGrounds(standingSetAside(form.set_aside, input, { placedUris, rows: form.rows }), index, input.groups, input.floors,
       { placedUris, served: servedLines(input.groups, input.served, index) });
+  } catch { return () => null; }
+}
+
+/**
+ * A RECORD PLACEMENT SET ASIDE, ONE AT A TIME: record id → `{uri, mark, owner, ground, by}` for a record a standing
+ * set-aside covers, by name or under its group's row (`placementSetAsideGrounds`, which also leaves out a record whose
+ * line placement placed), else null. A review may name such a record in a flag's `positions`, and the correction that
+ * flag reaches may add the finding for it: the review is the last step that reads the evidence, and a record it judges
+ * relevant would otherwise reach the report only as prose. Where the run's set-asides cannot be read, every record
+ * answers null, so a flag naming one is refused rather than guessed at. IMPURE (reads the run).
+ */
+export function setAsideRecordOf(runDir) {   // @internal — driven by its test with a run's own files
+  try {
+    const P = paths(String(runDir ?? ""));
+    const groundOf = placementSetAsideGrounds(P);
+    const index = buildSelectionIndex(readPlacementFormInput(P.runDir));
+    return (id) => {
+      const uri = normalizeRecordUri(id);
+      const g = uri ? groundOf(uri) : null;
+      if (!g?.ground) return null;
+      const c = index.resolve(uri);
+      return { uri, mark: c?.mark ?? null, owner: c?.owner ?? null, ground: g.ground, by: g.by ?? null };
+    };
   } catch { return () => null; }
 }
 

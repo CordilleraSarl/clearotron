@@ -32,9 +32,9 @@ import { composerFor } from "../repair-composers.mjs";
 const CORRECTIVE = composerFor("synthesis:corrective");
 const shapes = () => CORRECTIVE.samples.map((s) => ({ name: s.name, text: CORRECTIVE.compose(s.args) }));
 
-test("the three declared shapes really are different dispatches — the control for every arm below", () => {
-  const [a, b, c] = shapes();
-  assert.equal(shapes().length, 3, "the composer declares three shapes; an arm that walks one walks a third");
+test("the four declared shapes really are different dispatches — the control for every arm below", () => {
+  const [a, b, c, d] = shapes();
+  assert.equal(shapes().length, 4, "the composer declares four shapes; an arm that walks one walks a quarter");
   assert.notEqual(a.text, b.text,
     "if both samples composed the same text, every 'in both shapes' assertion below would be one "
     + "assertion wearing two hats. The declared scope block is what makes them differ.");
@@ -43,6 +43,10 @@ test("the three declared shapes really are different dispatches — the control 
   // The third is an undeclared scope whose flags name an excluded position: no scope block, and the position line alone.
   assert.doesNotMatch(c.text, /SCOPE — THE REVIEWER DECLARED/);
   assert.match(c.text, /THE EXCLUDED POSITIONS THE REVIEWER'S FLAGS ARE ABOUT: /);
+  // The fourth names a record placement set aside: the same position line, answered its own way.
+  assert.doesNotMatch(d.text, /SCOPE — THE REVIEWER DECLARED/);
+  assert.match(d.text, /THE EXCLUDED POSITIONS THE REVIEWER'S FLAGS ARE ABOUT: .*, set aside at placement\. For a record set aside at placement, /);
+  assert.notEqual(c.text, d.text);
 });
 
 test("a repair may narrow and never broaden — in EVERY shape, not only the scoped one", () => {

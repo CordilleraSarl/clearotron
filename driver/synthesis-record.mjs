@@ -49,6 +49,7 @@ import { parseFindingsJson, COVERAGE_AREA_STATES, topKeysForVersion, validateFin
 import { heldResearchAnswers, isResearchAnswer, questionKey, NO_SEARCH_RESULT } from "./research-answers.mjs";   // a "no result" names a question that completed
 import { writeResearchChecks } from "./research-checks.mjs";   // the research behind the use checks, written for the review
 import { normalizeRecordUri } from "./registry-fidelity.mjs";   // the duty's own reading of a record uri
+import { setAsideRecordOf } from "./placement-decisions.mjs";   // a record placement set aside, which a correction may add
 import { readFrozenMethod, FROZEN_METHOD_FILE } from "./framework-method.mjs";
 import { findCoverageRecommendations } from "./verify.mjs";
 import { declinationCallPaths, readDeclinations } from "./declination-tool.mjs";   // — the seat's own declines, read by the driver never asserted by the seat
@@ -741,13 +742,18 @@ function markerAloneBlocks(stored, call, opts = {}) {
 /**
  * The positions a correction may add a finding for, each as every record it holds: those of `named` (the positions
  * its flags name, as the driver handed them to the dispatch) that the writer declined. A position is the declination
- * spec's row, an entry's row standing for every record of the entry. Empty on any other call. PURE.
+ * spec's row, an entry's row standing for every record of the entry. A named record placement set aside
+ * (`setAsideOf`, placement-decisions.mjs setAsideRecordOf) is a position of its own, that record alone: the writer
+ * never saw it, so no row holds it and nothing declined it. Empty on any other call. PURE.
  */
-export function correctionPositions(owed, declined, named) {
-  if (!Array.isArray(named) || !named.length || !Array.isArray(owed)) return [];
+export function correctionPositions(owed, declined, named, setAsideOf = null) {
+  if (!Array.isArray(named) || !named.length) return [];
   const ids = new Set(named.map((u) => normalizeRecordUri(u)).filter(Boolean));
   const excluded = new Set((Array.isArray(declined) ? declined : []).map((u) => normalizeRecordUri(u)).filter(Boolean));
-  return owed.map(positionRecords).filter((m) => [...m].some((u) => ids.has(u)) && [...m].some((u) => excluded.has(u)));
+  const rows = Array.isArray(owed) ? owed.map(positionRecords) : [];
+  const onList = new Set(rows.flatMap((m) => [...m]));
+  const setAside = typeof setAsideOf === "function" ? [...ids].filter((u) => !onList.has(u) && setAsideOf(u)).map((u) => new Set([u])) : [];
+  return [...rows.filter((m) => [...m].some((u) => ids.has(u)) && [...m].some((u) => excluded.has(u))), ...setAside];
 }
 
 /**
@@ -1149,6 +1155,8 @@ export function recordSynthesis(runDir, received, opts = {}) {
   const { asks = auto.asks, ledger = auto.ledger, manifest = auto.manifest,
     method = auto.method, methodInvalid = auto.methodInvalid ?? null,
     owed = auto.owed, declined = auto.declined, recordOrigins = undefined, correction = null,
+    // The records placement set aside, read only for a correction's save: no other call adds a finding.
+    setAsideOf = Array.isArray(correction) && correction.length ? setAsideRecordOf(dir0) : null,
     sessionKey = process.env.CLEAROTRON_GATHER_SESSION_KEY || null,
     heldAnswers = heldResearchAnswers(dir0, sessionKey),
     now = () => new Date().toISOString() } = opts;
@@ -1186,7 +1194,7 @@ export function recordSynthesis(runDir, received, opts = {}) {
     return { written: null, refused: null, saved: r.saved, save_refused: r.refused, held: r.held, ...(r.write_failed ? { write_failed: r.write_failed } : {}), capture_failed: captureFailed };
   }
   const stored = lastAcceptedCall(dir0);
-  const positions = correctionPositions(owed, declined, correction);
+  const positions = correctionPositions(owed, declined, correction, setAsideOf);
   const read = readSynthesisCall(received, stored, { positions });
   let call = read.call;
   const asRegisters = registerPatchOf(stored, call, { positions });
