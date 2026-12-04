@@ -3598,8 +3598,8 @@
           "todos": 0
         },
         "an-established-local-name-takes-the-script-slot.test.mjs": {
-          "tests": 5,
-          "asserts": 19,
+          "tests": 6,
+          "asserts": 25,
           "skips": 0,
           "todos": 0
         },
