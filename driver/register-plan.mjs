@@ -1814,7 +1814,8 @@ function pushTransliterationNumeric({ manifest, job, caps, scopeIsWorldwide, reg
   const listed = canon(marketList?.priorities?.length ? marketList.priorities : marketList?.major);
   const scriptMarkets = instructedMarkets.length ? (both.length ? both : instructedMarkets) : (named.length ? named : (listed.length ? listed : null));
   const scriptVariants = manifest.variants.filter((v) => v.category === "transliteration" && isNonLatinTerm(v.value));
-  const scriptPlan = scriptMarkets ? scriptQuestionsByMarket(scriptVariants.map((v) => v.value), scriptMarkets) : null;
+  const established = scriptVariants.filter((v) => v.established_local_name === true).map((v) => v.value);
+  const scriptPlan = scriptMarkets ? scriptQuestionsByMarket(scriptVariants.map((v) => v.value), scriptMarkets, { established }) : null;
   const scriptAsked = new Map((scriptPlan?.asked ?? []).map((q) => [q.value, q.markets]));
   const scriptsSetAside = (scriptPlan?.setAside ?? []).map((s) => ({ term: s.value, reason: s.reason }));
   for (const v of manifest.variants) {

@@ -100,13 +100,23 @@ export const SCRIPT_ALREADY_ASKED_REASON = "this market already has its script q
  * the first form written in that script; a market that took none takes the first form in a script it also registers in.
  * A form serving several markets is asked once, in all of them. A form no market takes is set aside with its reason.
  * `taken` holds the questions already asked, as "<market>:<script>". PURE.
+ *
+ * AN ESTABLISHED LOCAL NAME TAKES THE SLOT FIRST. `established` lists the forms the variants stage marked as the name
+ * buyers in that script's markets already use. Each market's slot goes to the first such form in its script, and only
+ * then to the first form. The same slots, the same number of questions: the established name is asked in place of a
+ * phonetic rendering, never beside it. Measured on saved clearances (2026-12-04): the established name sat behind the phonetic rows,
+ * so the slot went to a rendering that returned nothing and the name the market uses was never asked.
  * @returns {{ asked: {value: string, markets: string[], keys: string[]}[], setAside: {value: string, reason: string}[] }}
  */
-export function scriptQuestionsByMarket(values, markets, { taken = [] } = {}) {
+export function scriptQuestionsByMarket(values, markets, { taken = [], established = [] } = {}) {
   const list = Array.isArray(values) ? values.map((v) => String(v ?? "")) : [];
   const ms = [...new Set((markets ?? []).map((m) => String(m ?? "").trim().toUpperCase()).filter(Boolean))];
   const scriptsOf = list.map((v) => Object.keys(SCRIPT_TESTS).filter((s) => s !== "latin" && isInScript(v, s)));
   const reads = (m) => [...new Set([...(REGISTRABLE_SCRIPTS[m] ?? []), ...(SCRIPTS_ASKED_IN[m] ?? [])])].filter((s) => s !== "latin");
+  const preferred = new Set([...(established ?? [])].map((v) => String(v ?? "")));
+  // The search order: established forms first, each group in the manifest's order.
+  const order = [...list.keys()].sort((a, b) => Number(preferred.has(list[b])) - Number(preferred.has(list[a])) || a - b);
+  const firstIn = (s) => { const i = order.find((j) => scriptsOf[j].includes(s)); return i === undefined ? -1 : i; };
   const has = new Set([...(taken ?? [])].map((k) => String(k ?? "").trim()));
   const hasMarket = (m) => [...has].some((k) => k.startsWith(`${m}:`));
   const marketsOf = new Map(), keysOf = new Map();
@@ -118,12 +128,12 @@ export function scriptQuestionsByMarket(values, markets, { taken = [] } = {}) {
   for (const m of ms) {
     for (const s of reads(m)) {
       if (has.has(`${m}:${s}`)) continue;
-      const i = scriptsOf.findIndex((ss) => ss.includes(s));
+      const i = firstIn(s);
       if (i >= 0) assign(i, m, `${m}:${s}`);
     }
     if (hasMarket(m)) continue;
     for (const s of ALSO_REGISTERED_IN[m] ?? []) {
-      const i = scriptsOf.findIndex((ss) => ss.includes(s));
+      const i = firstIn(s);
       if (i >= 0) { assign(i, m, `${m}:${s}`); break; }
     }
   }
