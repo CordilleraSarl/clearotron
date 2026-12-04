@@ -24,6 +24,7 @@ const EXAMPLES = {
   connotation_call_schema_violation: "invalid_file:x.json:connotation_call_schema_violation",
   connotation_call_partial: "invalid_file:x.json:connotation_call_partial",
   meaning_angles_missing: "invalid_file:matter-frame.json:meaning_angles_missing",
+  language_angles_missing: "matterframe_language_angles_missing: no language_angles entry for German (meaning).",
   own_rights_missing: "invalid_file:findings.json:own_rights_missing",
   blindframe: "invalid_file:blind-frame.json:blindframe_unparseable",
   framediff_directive_undispatchable: "invalid_file:frame-diff.json:framediff_directive_undispatchable",
