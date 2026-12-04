@@ -53,6 +53,10 @@ test("the ordered titles are the frame's ratified forms when it froze more than 
   assert.deepEqual(orderedTitles({ job: { markName: TWO_ORDERS.join(" / ") }, ratifiedForms: TWO_ORDERS }), TWO_ORDERS);
   // One ratified form is the ordinary matter: the order's name decides.
   assert.deepEqual(orderedTitles({ job: ORDER, ratifiedForms: ["Quillfern"] }), [PLURAL]);
+  // A form the frame derived and the request does not carry is not commissioned; one the request carries is.
+  assert.deepEqual(orderedTitles({ job: ORDER, ratifiedForms: [PLURAL, "Quillfern Harbor"] }), [PLURAL]);
+  assert.deepEqual(orderedTitles({ job: { ...ORDER, rawRequest: `Please clear ${PLURAL}, or Quillfern Harbor if the plural is taken.` },
+    ratifiedForms: [PLURAL, "Quillfern Harbor"] }), [PLURAL, "Quillfern Harbor"]);
   // A batch orders every name; the same name twice is one title.
   assert.deepEqual(orderedTitles({ job: { marks: ["Velbrook", { name: "Ostrine" }, { name: "VELBROOK" }] } }), ["Velbrook", "Ostrine"]);
   // An order's own punctuation is its text: a slash is not split without the frame.

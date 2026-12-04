@@ -8399,7 +8399,7 @@
         },
         "the-headline-assesses-only-the-titles-the-client-ordered.test.mjs": {
           "tests": 6,
-          "asserts": 38,
+          "asserts": 40,
           "skips": 0,
           "todos": 0
         },

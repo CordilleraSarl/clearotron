@@ -31,4 +31,9 @@ export const SYNTHESIS_SENTENCES = Object.freeze({
   sayWhatTrueTheWorld: "Say what is true of the world instead.\n",
   whatConclusionLooksLikeName: "**WHAT A CONCLUSION LOOKS LIKE.** Name the parties and the territory, and state the outcome as "
     + "a\nlikelihood. *\"Nothing on the German register reaches the applicant's class-9 goods.\"*\n",
+  // A partner's open authority is a condition, never coexistence (design, 2026-12-04).
+  relationshipIsNotEvidenceAbout: "**A relationship is not evidence about the market.** Whether the two offerings meet is read from "
+    + "the evidence: the use found, the goods, whether it is the same offering. The client's authority to use the ordered "
+    + "title, and what the agreement covers, is a separate condition, stated as a condition action naming the finding, open "
+    + "until the agreement is on the record. A partner's own permission to use the name is a different question.",
 });

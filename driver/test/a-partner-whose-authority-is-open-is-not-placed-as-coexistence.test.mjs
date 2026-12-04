@@ -83,9 +83,10 @@ test("the refusal names each finding and its step, then the evidence and the two
   const text = partnerConditionRefusal(`synthesis_${PARTNER_CONDITION_TOKEN}`, [{ ordinal: 1, action: 1, kind: "senior-clearance" }]);
   assert.equal(text, "synthesis_partner_condition_open:1 — finding 1 is placed as coexistence-partner while condition action 1 "
     + "(senior-clearance) is open on it, and its own meters record confirmed use for high-proximity goods. The market overlap "
-    + "is evidenced and the authority is not on the record. Place and rate it on that evidence, and keep the condition action "
-    + "naming it. If coexistence or authority does stand on the record, take the finding off that action and say in the "
-    + "finding where the record shows it.");
+    + "is evidenced and the client's authority for this use is not on the record. Place and rate it on that evidence, and "
+    + "keep the condition action linked to it while the condition is genuinely open. If documented coexistence or the "
+    + "client's documented authority stands on the record, cite it in the finding, and take the finding off a condition "
+    + "that is no longer open.");
 });
 
 test("the writer's save refuses the record once, accepts the repeat as sent, and the run's record says so", () => {

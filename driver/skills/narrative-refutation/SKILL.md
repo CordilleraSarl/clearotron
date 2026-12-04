@@ -98,11 +98,11 @@ and challenge it:
 - **Self-conflict / partner.** Is the top-rated conflict the applicant's **own** mark, an affiliate's, or a
   known commercial **partner** named in `matter-context`? A partner's / own mark is a coexistence-or-business
   question, not an adversarial likelihood-of-confusion block. A headline resting on one → **FLAG
-  (self-conflict)**. A partner whose authority over the ordered title is not on the record is the exception:
-  where the evidence shows the same market, it is rated and placed on that evidence with the authority as a
-  condition action naming it, and a headline stated subject to that condition is not a self-conflict. Flag
-  instead a partner conflict placed among the marks that can coexist while its authority is open → **FLAG
-  (partner-condition)**. (Carve-out: a designated **"client's own prior rights"** note — the applicant's own
+  (self-conflict)**. A partner's title where the client's authority to use it is not on the record is the
+  exception: where the evidence shows the same market, it is rated and placed on that evidence with the
+  authority as a condition action naming it, and a headline stated subject to that condition is not a
+  self-conflict. Flag instead a partner conflict placed among the marks that can coexist while that authority
+  is open → **FLAG (partner-condition)**. (Carve-out: a designated **"client's own prior rights"** note — the applicant's own
   filing/footprint stated when priority is live — is *expected* and is **not** a self-conflict; flag only when
   the applicant's own / affiliate / partner mark is presented as an adversarial conflict or headline.)
 - **Compared as wholes.** Does the headline mark carry a distinctive **house-mark or prefix** a consumer would
@@ -405,7 +405,7 @@ List every correctable defect. Choose the verdict by the severity grounds below.
 - **CONDITIONAL**: every flag is fixable with a small narrative edit (correct an attribution to what the evidence supports, demote a tier, remove a sentence), and none is a BLOCKING ground below. List the edits. `demotion-unreceipted` on a finding that does not drive the verdict, and `response-band-incoherent`, are CONDITIONAL-class flags (the fix is the missing receipt / reconciliation line — or the band correction an unwritable receipt implies). `actions-unregistered`, `card-record-mismatch` and `plain-english` are CONDITIONAL-class too: the fix is registering / re-kinding the typed action, reconciling the card's sentence with the record (or stating the disagreement), or the plain-English rewording. `unowned-noun` is CONDITIONAL-class as well — the fix is the rewrite that describes the thing in words the reader owns, keeping every fact. NOTE: fixing your flags clears YOUR verdict, but the delivered disposition is then DERIVED from the corrected `actions[]` — a run whose opinion still names condition-kind actions ships CONDITIONAL by code even when your re-review is CLEAR; that derivation is correct, not a defect to flag.
 - **BLOCKING**: any of —
   - Headline-candidate promotion that contradicts `placement-inquiry` without defense reasoning
-  - **Self-conflict headline** — the top conflict is the applicant's own / affiliate / named-partner mark presented as an adversarial block (a partner whose authority over the ordered title is open, headlined subject to that condition, is not one)
+  - **Self-conflict headline** — the top conflict is the applicant's own / affiliate / named-partner mark presented as an adversarial block (a partner's title where the client's authority to use it is open, headlined subject to that condition, is not one)
   - **Inverted headline** — a house-mark-prefixed / distinguished mark headlined at or above a bare identical-in-class mark, with no named consumer-confusion theory
   - **Optics-driven headline** — the overall risk level rests on partnership / ecosystem / size rather than a consumer-confusion theory
   - `demotion-unreceipted` **on the conflict that would otherwise drive the verdict** — a lowest-band / `distinguished` / `off-field` read on a same-class, in-use senior with any of the three demotion receipts missing or dishonest (registered-scope comparison, in-lane dilution, use-check consistency)
