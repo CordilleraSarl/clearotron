@@ -1814,9 +1814,15 @@ function pushTransliterationNumeric({ manifest, job, caps, scopeIsWorldwide, reg
   const listed = canon(marketList?.priorities?.length ? marketList.priorities : marketList?.major);
   const scriptMarkets = instructedMarkets.length ? (both.length ? both : instructedMarkets) : (named.length ? named : (listed.length ? listed : null));
   const scriptVariants = manifest.variants.filter((v) => v.category === "transliteration" && isNonLatinTerm(v.value));
-  const scriptPlan = scriptMarkets ? scriptQuestionsByMarket(scriptVariants.map((v) => v.value), scriptMarkets) : null;
+  const established = new Map(scriptVariants.filter((v) => Array.isArray(v.established_in) && v.established_in.length)
+    .map((v) => [v.value, canon(v.established_in)]));
+  // Two forms are one outgoing question only on a register that searches these filings by romanisation alone, and only
+  // when both carry the same romanisation; a register that indexes the characters sends each form as itself.
+  const romanOf = new Map(scriptVariants.map((v) => [v.value, String(v.romanization ?? "").trim().toUpperCase().replace(/\s+/g, " ")]));
+  const sameQuestion = (a, b) => a === b || (caps?.nativeScriptIndex === false && !!romanOf.get(a) && romanOf.get(a) === romanOf.get(b));
+  const scriptPlan = scriptMarkets ? scriptQuestionsByMarket(scriptVariants.map((v) => v.value), scriptMarkets, { established, sameQuestion }) : null;
   const scriptAsked = new Map((scriptPlan?.asked ?? []).map((q) => [q.value, q.markets]));
-  const scriptsSetAside = (scriptPlan?.setAside ?? []).map((s) => ({ term: s.value, reason: s.reason }));
+  const scriptsSetAside = (scriptPlan?.setAside ?? []).map((s) => ({ term: s.value, reason: s.reason, ...(s.markets ? { markets: s.markets } : {}) }));
   for (const v of manifest.variants) {
     if (v.category !== "transliteration" && v.category !== "numeric") continue;
     const entry = { axis: "transliteration-numeric", predicate: markPredicate(v.value), term: v.value, expected_kind: "enumerate", provenance: "model", dropIssue: variantTermIssue(v.value) };

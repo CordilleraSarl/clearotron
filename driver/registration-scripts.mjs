@@ -93,6 +93,8 @@ export function marketsFilingScriptOf(value, markets) {
 /** Why a script form is not asked: no market on the list reads its script, or each that does has its question. */
 export const SCRIPT_NOT_READ_REASON = "no market the frame names reads this script";
 export const SCRIPT_ALREADY_ASKED_REASON = "this market already has its script question";
+/** An established local name whose evidence covers only part of the markets its script question serves. */
+export const ESTABLISHED_WOULD_ADD_REASON = "Local use is established in only part of the shared search area. Searching this form separately would add a question.";
 
 /**
  * ONE SCRIPT QUESTION PER MARKET ON THE LIST, FOR EACH SCRIPT ITS BUYERS READ. Given script forms in the manifest's order
@@ -100,13 +102,26 @@ export const SCRIPT_ALREADY_ASKED_REASON = "this market already has its script q
  * the first form written in that script; a market that took none takes the first form in a script it also registers in.
  * A form serving several markets is asked once, in all of them. A form no market takes is set aside with its reason.
  * `taken` holds the questions already asked, as "<market>:<script>". PURE.
+ *
+ * AN ESTABLISHED LOCAL NAME TAKES A QUESTION ONLY WHERE ITS EVIDENCE COVERS EVERY MARKET THAT QUESTION SERVES (design,
+ * 2026-12-04). `established` maps a form to the markets the variants stage named as using it as the local name. The
+ * questions are first chosen as before; then a question whose markets all fall within one established form's markets
+ * asks that form instead, for all of them. The same questions, the same count, never one more: the established name is
+ * asked in place of the ordinary form, never beside it. Where an established form covers only some of a shared
+ * question's markets, asking it would split the question in two, so the ordinary form stays and the established form is
+ * set aside with ESTABLISHED_WOULD_ADD_REASON, naming its markets. Market-specific established forms combine into one
+ * question when the register sends them as one equivalent question (`sameQuestion`: on a register that indexes these
+ * filings by romanisation alone, forms sharing one romanisation), and their markets together cover the question; a
+ * register that indexes the characters never combines two character forms (design, 2026-12-04). Measured on saved clearances (2026-12-04): the
+ * established name sat behind the phonetic rows, so the question went to a rendering that returned nothing.
  * @returns {{ asked: {value: string, markets: string[], keys: string[]}[], setAside: {value: string, reason: string}[] }}
  */
-export function scriptQuestionsByMarket(values, markets, { taken = [] } = {}) {
+export function scriptQuestionsByMarket(values, markets, { taken = [], established = new Map(), sameQuestion = (a, b) => a === b } = {}) {
   const list = Array.isArray(values) ? values.map((v) => String(v ?? "")) : [];
   const ms = [...new Set((markets ?? []).map((m) => String(m ?? "").trim().toUpperCase()).filter(Boolean))];
   const scriptsOf = list.map((v) => Object.keys(SCRIPT_TESTS).filter((s) => s !== "latin" && isInScript(v, s)));
   const reads = (m) => [...new Set([...(REGISTRABLE_SCRIPTS[m] ?? []), ...(SCRIPTS_ASKED_IN[m] ?? [])])].filter((s) => s !== "latin");
+  const firstIn = (s) => scriptsOf.findIndex((ss) => ss.includes(s));
   const has = new Set([...(taken ?? [])].map((k) => String(k ?? "").trim()));
   const hasMarket = (m) => [...has].some((k) => k.startsWith(`${m}:`));
   const marketsOf = new Map(), keysOf = new Map();
@@ -118,19 +133,48 @@ export function scriptQuestionsByMarket(values, markets, { taken = [] } = {}) {
   for (const m of ms) {
     for (const s of reads(m)) {
       if (has.has(`${m}:${s}`)) continue;
-      const i = scriptsOf.findIndex((ss) => ss.includes(s));
+      const i = firstIn(s);
       if (i >= 0) assign(i, m, `${m}:${s}`);
     }
     if (hasMarket(m)) continue;
     for (const s of ALSO_REGISTERED_IN[m] ?? []) {
-      const i = scriptsOf.findIndex((ss) => ss.includes(s));
+      const i = firstIn(s);
       if (i >= 0) { assign(i, m, `${m}:${s}`); break; }
     }
+  }
+  // THE ESTABLISHED SWAP. Each question, as chosen above, moves to the first established form in its script whose markets
+  // cover every market the question serves; an established form already asked elsewhere absorbs it, which only ever
+  // lowers the count. A form covering only part of a question is recorded, never asked beside it.
+  const covers = new Map();
+  for (const [v, ms0] of (established instanceof Map ? established : new Map())) {
+    const i = list.indexOf(String(v ?? ""));
+    if (i >= 0) covers.set(i, new Set([...(ms0 ?? [])].map((m) => String(m ?? "").trim().toUpperCase())));
+  }
+  const partial = new Map();
+  for (const i of [...marketsOf.keys()]) {
+    if (covers.has(i)) continue;
+    // The scripts this question was asked in, as its keys name them ("<market>:<script>"): an established form must be
+    // written in each of them, not merely share some script with the ordinary form.
+    const served = marketsOf.get(i), keyed = [...new Set(keysOf.get(i).map((k) => k.split(":")[1]))];
+    const inKeyed = (j) => keyed.every((s) => scriptsOf[j].includes(s));
+    // The forms the register would send as this one question with `j`, and the markets they cover together.
+    const groupOf = (j) => [...covers.keys()].filter((k) => inKeyed(k) && (k === j || sameQuestion(list[j], list[k])));
+    const coveredBy = (g) => new Set(g.flatMap((k) => [...covers.get(k)]));
+    const e = [...covers.keys()].find((j) => inKeyed(j) && served.every((m) => coveredBy(groupOf(j)).has(m)));
+    if (e === undefined) {
+      for (const j of covers.keys()) if (inKeyed(j) && served.some((m) => covers.get(j).has(m)))
+        partial.set(j, [...new Set([...(partial.get(j) ?? []), ...served.filter((m) => covers.get(j).has(m))])]);
+      continue;
+    }
+    marketsOf.set(e, [...new Set([...(marketsOf.get(e) ?? []), ...served])]);
+    keysOf.set(e, [...(keysOf.get(e) ?? []), ...keysOf.get(i)]);
+    marketsOf.delete(i); keysOf.delete(i);
   }
   const readOnList = (i) => ms.some((m) => [...reads(m), ...(ALSO_REGISTERED_IN[m] ?? [])].some((s) => scriptsOf[i].includes(s)));
   const asked = [], setAside = [];
   list.forEach((value, i) => {
     if (marketsOf.has(i)) asked.push({ value, markets: marketsOf.get(i), keys: keysOf.get(i) });
+    else if (partial.has(i)) setAside.push({ value, reason: ESTABLISHED_WOULD_ADD_REASON, markets: partial.get(i) });
     else setAside.push({ value, reason: readOnList(i) ? SCRIPT_ALREADY_ASKED_REASON : SCRIPT_NOT_READ_REASON });
   });
   return { asked, setAside };

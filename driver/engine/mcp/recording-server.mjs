@@ -569,6 +569,7 @@ serve({
               category: { type: "string", enum: [...VARIANT_CATEGORIES] },
               rationale: { type: "string" },
               romanization: { type: "string", description: "Latin-script form. NON-LATIN VALUES ONLY — a romanisation on a Latin value is refused as an orphan." },
+              established_in: { type: "array", items: { type: "string" }, description: "Identify the markets where the evidence supports this form as an established local name. Give the basis for local use in the rationale." },
             },
           },
         },
