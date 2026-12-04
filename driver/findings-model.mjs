@@ -903,7 +903,8 @@ export const FINDING_FIELDS = Object.freeze({
   rating_withdrawn_ground: { type: "string", about: `OPTIONAL on a withdrawn finding, FORBIDDEN on every other. Exactly: ${RATING_WITHDRAWN_GROUNDS.join(" / ")}. `
     + "Send it where the right stands and only its rating is withdrawn." },
   write_up: { type: "string", about: `OPTIONAL. Exactly one of: ${WRITE_UP_FORMS.join(" / ")}. full, or absent: the finding is written up in full, with its own card. `
-    + "grouped: the finding stays in the report, rated as it is, as a short entry or a grouped line with no card of its own. "
+    + "grouped: the finding stays in the report, rated as it is. On a worldwide or multi-country search it appears as a short entry or a grouped line, "
+    + "with no card of its own; on a one-country search every finding is written up in full. "
     + "Use grouped for a live right that does not change the advice. A right that changes the advice is written up in full." },
 });
 /** The keys every newly written finding carries: the dispatch's checklist. The tool's schema explains the rest. */
