@@ -2,7 +2,8 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // write-up-form.mjs — §8/§9: which of the three write-up forms a finding earns.
 //
-// PURE. No imports, no IO — it takes the depth row the run resolved and one finding, and returns a form.
+// PURE. No IO, and one import: the writer's own grouped call, read from the finding as the findings model defines it.
+// It takes the depth row the run resolved and one finding, and returns a form.
 //
 // ── WHY THIS READS THE DEPTH TABLE RATHER THAN A CATEGORY NAME ────────────────────────────────────
 //
@@ -30,6 +31,7 @@
 // Short entry vs grouped row. That cannot be answered per finding: §8 sets a minimum group size of two
 // and renders a single-member group as a short entry, so it is a property of the population. This returns
 // `full` or `entry`, and the grouping pass turns `entry` into one or the other.
+import { isGroupedWriteUp } from "./findings-model.mjs";
 
 /**
  * The form one finding earns.
@@ -66,6 +68,12 @@ export function writeUpForm(depth, finding, { floorTier = null } = {}) {
   // The owner's standing non-negotiable, and it is tested BEFORE the disposition so that no future
   // judgment vocabulary can route around it.
   if (String(floorTier ?? "") === "identical") return "full";
+
+  // THE WRITER KEPT IT AND GROUPED IT. A live right that completes the record without changing the advice stays in the
+  // report, rated, in the short-entry or grouped-line form; it never earns a card for that alone. Read after the floor,
+  // so no writer's call can take the identical-tier full card away, and before the disposition, because a grouped
+  // `adversarial` finding is exactly the case the disposition alone used to send to a full card.
+  if (isGroupedWriteUp(finding)) return "entry";
 
   // `adversarial` is band 1 — the conflicts genuinely in the way. §8: "A mark judged `adversarial` never
   // renders below a short entry, in any product", and it earns the full card in every graded product.

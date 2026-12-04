@@ -20,7 +20,7 @@ import { applyClosure, mintContradictionDoubts, mintCrossCheckDoubts, stitchDoub
 import { doubtSelectionNote, doubtsForClosure } from "../doubt-selection.mjs";
 import { config } from "../driver.config.mjs";
 import { resolveTerritories } from "../effective-scope.mjs";
-import { bindRecommendation, parseFindingsJsonLenient } from "../findings-model.mjs";
+import { bindRecommendation, isGroupedWriteUp, parseFindingsJsonLenient } from "../findings-model.mjs";
 import { exitsForLog, notesExits, pickingExits } from "../hand-off-exits.mjs";
 import { note, runLog } from "../log.mjs";
 import { lastAcceptedMatterFrame } from "../matter-frame-record.mjs";
@@ -242,6 +242,9 @@ export async function runOverviewAndCards({ P, applyCoverageFloor, clampOnTheWri
   // from a run predating the gauge. Gate on the rung, never on the count. My defect, from this section.
   if (gradedWriteUpRung(ctx.depth))
     runLog(run.runDir, { event: "write-up-forms", full: cardOrdinals.length, entry: entryOrdinals.length,
+      // WHAT THE WRITER GROUPED, by its own number: the findings kept and rated without a card because they do not
+      // change the advice. The run record of the call; the report says nothing new about it.
+      grouped: findingsForCards.filter((f) => isGroupedWriteUp(f) && entryOrdinals.includes(f.ordinal)).map((f) => f.ordinal),
       depth: ctx.depth?.source ?? null });
   if (cardOrdinals.length) mkdirSync(P.reportCardsDir, { recursive: true });
   // T7 (E5): each card gets ITS matched grounded case-law profile INLINE — the old

@@ -121,6 +121,14 @@ export const POSITION_REQUIRED_DISPOSITIONS = ["adversarial", "coexistence-partn
 // unrated for that reason and the report lists it as left open; absent, the review rejected the finding, as before.
 // Valid only beside `disposition: "withdrawn"`, so every card, total and summary keeps leaving it out.
 export const RATING_WITHDRAWN_GROUNDS = ["goods-wording-unavailable"];
+// HOW A KEPT FINDING IS WRITTEN UP, the writer's call per finding. `full` is a full write-up, its own card. `grouped` keeps
+// the finding, rated as it stands, in the report's short-entry and grouped-line forms with no card of its own: a live
+// right that completes the record without changing the advice. It is the third place between a full write-up and a
+// declination, which a live mark in an instructed class may not take for want of room. Absent reads as `full`, so a
+// record written before the key existed renders exactly as it did. No count, cap or trigger in code decides it.
+export const WRITE_UP_FORMS = ["full", "grouped"];
+/** True when the writer kept this finding as a grouped entry rather than a full write-up. Absent is a full write-up. PURE. */
+export const isGroupedWriteUp = (f) => String(f?.write_up ?? "") === "grouped";
 // requirement 2 — off-field's TWO sanctioned grounds, made to declare themselves.
 //
 // `off-field` had been carrying two different claims under one token: "the same token in a different
@@ -304,7 +312,8 @@ export const bandOf = (f) => {
 const ENFORCER_RANK = { high: 3, medium: 2, unknown: 1, low: 0 };
 /**
  * Sort comparator: the finding that can actually block FIRST leads. In DISPOSITION mode (some finding
- * carries a disposition) the key is: band (adversarial → manageable → awareness) → composite desc →
+ * carries a disposition) the key is: band (adversarial → manageable → awareness) → a full write-up before a grouped
+ * one → the framework's band, where the manifest is given → composite desc →
  * level desc (E→A) → enforcer appetite desc → deadline-bearing first → ordinal. In LEGACY mode
  * (no dispositions anywhere — archived runs) it is byte-identical to the old composite-desc/ordinal
  * sort, so replays and archived re-publishes never re-order. PURE.
@@ -320,7 +329,11 @@ export function compareBlockingPower(a, b, dispositionMode, manifest = null) {
     const i = bandIndex(manifest, f.band);
     return i === -1 ? Number.MAX_SAFE_INTEGER : i;
   };
+  // A FULL WRITE-UP LEADS ITS GROUPED NEIGHBOURS. The writer's own call on what changes the advice, read before the
+  // framework band so a grouped entry never sits among the full cards. Absent everywhere on an archived record: 0 − 0.
+  const groupedRank = (f) => (isGroupedWriteUp(f) ? 1 : 0);
   return (bandOf(a) - bandOf(b))
+    || (groupedRank(a) - groupedRank(b))
     || (manifest ? bandRank(a) - bandRank(b) : 0)
     || comp
     || String(b?.level || "").localeCompare(String(a?.level || ""))
@@ -710,7 +723,9 @@ const FINDING_KEYS_V4 = ["ordinal", "mark", "owner", "band", "borderline_between
 const FINDING_KEYS_V6 = [...FINDING_KEYS_V4, "off_field_ground"];
 // (v7) — the change is to `net`'s permitted CONTENT, not the shape. One OPTIONAL key joined it later, back-compatible
 // like `ruled_out` before it: `rating_withdrawn_ground` (see RATING_WITHDRAWN_GROUNDS). No archived document carries it.
-const FINDING_KEYS_V7 = [...FINDING_KEYS_V6, "rating_withdrawn_ground"];
+// A second OPTIONAL key joined it the same way: `write_up` (see WRITE_UP_FORMS). Absent is the full write-up every
+// earlier record had, so an archived document parses and renders unchanged.
+const FINDING_KEYS_V7 = [...FINDING_KEYS_V6, "rating_withdrawn_ground", "write_up"];
 // which dispositions carry a band on v4: a rated conflict needs one; off-field IS the unrated
 // commercial-awareness home ("a conflict the entity clearly wins with no material risk is not a rated
 // conflict" — doc 50); withdrawn tolerates a stale band (forensic record, renders nowhere).
@@ -887,6 +902,9 @@ export const FINDING_FIELDS = Object.freeze({
     + 'different-field needs a goods_proximity of "low".' },
   rating_withdrawn_ground: { type: "string", about: `OPTIONAL on a withdrawn finding, FORBIDDEN on every other. Exactly: ${RATING_WITHDRAWN_GROUNDS.join(" / ")}. `
     + "Send it where the right stands and only its rating is withdrawn." },
+  write_up: { type: "string", about: `OPTIONAL. Exactly one of: ${WRITE_UP_FORMS.join(" / ")}. full, or absent: the finding is written up in full, with its own card. `
+    + "grouped: the finding stays in the report, rated as it is, as a short entry or a grouped line with no card of its own. "
+    + "Use grouped for a live right that does not change the advice. A right that changes the advice is written up in full." },
 });
 /** The keys every newly written finding carries: the dispatch's checklist. The tool's schema explains the rest. */
 export const FINDING_KEYS_ALWAYS = Object.freeze(Object.keys(FINDING_FIELDS).filter((k) => FINDING_FIELDS[k].always));
@@ -917,6 +935,7 @@ const onlyKeys = (obj, allowed, tokenFor) => {
  *   | findings_context_note_invalid | findings_context_note_key_unknown:<key> | findings_context_note_type_invalid:<v>
  *   | findings_net_chained:<ordinal>   (v7 only — PLURAL on purpose; see validateNetShape)
  *   | finding_rating_withdrawn_ground_invalid:<v> | finding_rating_withdrawn_ground_orphan:<ordinal>
+ *   | finding_write_up_invalid:<v>
  * (the composite>=3 NON-EMPTY-source gate for use_check/own_rights is raised by the caller in verify.mjs —
  *  this parser only enforces SHAPE: object / key-allowlist / source-is-a-string. Both fields are OPTIONAL.)
  *
@@ -1481,6 +1500,8 @@ function validateFinding(f, idx, seenOrdinals, mode = { v4: false, manifest: nul
     throw new Error(`finding_rating_withdrawn_ground_invalid:${short(f.rating_withdrawn_ground)} (rating_withdrawn_ground, when present, must be one of: ${RATING_WITHDRAWN_GROUNDS.join(", ")})`);
   if (f.rating_withdrawn_ground != null && f.disposition !== "withdrawn")
     throw new Error(`finding_rating_withdrawn_ground_orphan:${ord} (rating_withdrawn_ground is only valid when disposition is "withdrawn")`);
+  if (f.write_up != null && !WRITE_UP_FORMS.includes(f.write_up))
+    throw new Error(`finding_write_up_invalid:${short(f.write_up)} (write_up, when present, must be one of: ${WRITE_UP_FORMS.join(", ")})`);
 
   validateOwner(f.owner, ord, mode?.recordOrigins ?? null, mode?.foreignLinks ?? null);
   validateMeters(f.meters);
