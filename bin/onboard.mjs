@@ -3175,8 +3175,13 @@ async function sayRegister({ hosted, unitEnv, serviceKnown, serviceValue }) {
       // A PATH IS NOT AN INDEX. The local US index setting holds the path of a database that `sync` builds, so a
       // path naming no file was ticked as present over nothing, while setup had already said the index does not
       // exist. Said here with setup's own line, as an absence: the install is unfinished, not misconfigured, so
-      // the verdict names it and the exit status keeps its contract.
-      const unbuiltIndex = (k, c) => k === spec.uspToLocalKey && !existsSync(c.v);
+      // the verdict names it and the exit status keeps its contract. ONLY A PATH THAT IS NOT THERE: a built index
+      // in a folder this login cannot enter answers EACCES, which `existsSync` reads as false too, and telling
+      // that reader to build it again would send them into hours of download for an index they already have.
+      const unbuiltIndex = (k, c) => {
+        if (k !== spec.uspToLocalKey) return false;
+        try { statSync(c.v); return false; } catch (e) { return e?.code === "ENOENT"; }
+      };
       const sayUnbuiltIndex = (c) => blocking(`${c.v} does not exist yet — build it with: ${invocationPrefix()}clearotron sync`);
       for (const k of spec.credentials) {
         const c = serviceValue(k);

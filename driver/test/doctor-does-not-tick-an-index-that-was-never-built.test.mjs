@@ -3,14 +3,14 @@
 // doctor-does-not-tick-an-index-that-was-never-built.test.mjs — the local US index setting holds the PATH of a
 // database that `sync` builds. A path that names no file is an unfinished install: `doctor` says so with setup's own
 // line, names it in the verdict, and keeps the exit status of an absence. A path that names a file is ticked exactly
-// as before.
+// as before, and so is a built index in a folder this login cannot enter: it is there, and "build it" would be wrong.
 //
 // Driven through the real command with a scratch HOME, so the env file is the one doctor reads and no developer's own
 // settings reach the child. No --probe-providers: nothing here goes over the network or spends anything, and the
 // EUIPO values are invented.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,12 +21,16 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const EUIPO = { EUIPO_CLIENT_ID: "an-invented-client-id", EUIPO_CLIENT_SECRET: "an-invented-client-secret" };
 const PRESENT_TICK = "USPTO_LOCAL_DB present (.env) — presence only; add --probe-providers to prove it retrieves";
 
-/** Run `doctor` with `dotenv` as the install's env file. `built` makes the index path name a file. */
-function doctor({ register, built, extra = {} }) {
+/** Run `doctor` with `dotenv` as the install's env file. `built` makes the index path name a file; `locked` puts
+ *  it in a folder this login cannot enter. */
+function doctor({ register, built, locked = false, extra = {} }) {
   const home = mkdtempSync(join(tmpdir(), "doctor-index-"));
+  const folder = locked ? join(home, "locked") : home;
   try {
-    const db = join(home, "us.db");
+    if (locked) mkdirSync(folder);
+    const db = join(folder, "us.db");
     if (built) writeFileSync(db, "");
+    if (locked) chmodSync(folder, 0o000);
     mkdirSync(join(home, ".config", "clearotron"), { recursive: true });
     const file = { CLEAROTRON_DATABASE: register, USPTO_LOCAL_DB: db, ...extra };
     writeFileSync(join(home, ".config", "clearotron", ".env"), Object.entries(file).map(([k, v]) => `${k}=${v}\n`).join(""));
@@ -39,7 +43,10 @@ function doctor({ register, built, extra = {} }) {
     assert.ok(from >= 0, `doctor printed no register section at all:\n${out.slice(-2000)}`);
     const to = out.indexOf("Will a search run?", from);
     return { section: out.slice(from, to < 0 ? undefined : to), out, status: r.status, db };
-  } finally { rmSync(home, { recursive: true, force: true }); }
+  } finally {
+    if (locked) chmodSync(folder, 0o700);
+    rmSync(home, { recursive: true, force: true });
+  }
 }
 
 const unbuiltLine = (db) => `${db} does not exist yet — build it with: `;
@@ -71,5 +78,15 @@ for (const [register, extra] of [["uspto-local", {}], ["free-tier", EUIPO]]) {
     const r = doctor({ register, built: true, extra });
     assert.ok(r.section.includes(`✓ ${PRESENT_TICK}`), `the healthy tick changed:\n${r.section}`);
     assert.ok(!r.out.includes("does not exist yet"), `a built index was reported missing:\n${r.section}`);
+  });
+
+  // A FOLDER THIS LOGIN CANNOT ENTER answers EACCES, not ENOENT. The index is there, so the tick stays, and nothing
+  // tells the reader to build again an index that a sync already built.
+  test(`${register}: a built index in a folder doctor cannot enter is ticked, not called unbuilt`,
+    { skip: (process.getuid?.() === 0 && "root reads through any file mode")
+      || (process.platform === "win32" && "Windows ignores a directory's mode bits — the fault injection is a no-op") }, () => {
+    const r = doctor({ register, built: true, locked: true, extra });
+    assert.ok(r.section.includes(`✓ ${PRESENT_TICK}`), `a built index behind a locked folder lost its tick:\n${r.section}`);
+    assert.ok(!r.out.includes("does not exist yet"), `a built index behind a locked folder was reported missing:\n${r.section}`);
   });
 }
