@@ -70,8 +70,8 @@
           "todos": 0
         },
         "a-behaviour-snapshot-reports-a-changed-prompt-and-a-reordered-stage.test.mjs": {
-          "tests": 7,
-          "asserts": 20,
+          "tests": 9,
+          "asserts": 25,
           "skips": 0,
           "todos": 0
         },
