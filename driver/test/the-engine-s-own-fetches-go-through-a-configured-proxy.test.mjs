@@ -19,14 +19,15 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Agent, EnvHttpProxyAgent } from "undici";
 import { proxyOf } from "../engine/mcp/proxy-settings.mjs";
-import { engineDispatcher } from "../engine/mcp/http-dispatcher.mjs";
+import { engineDispatcher, ENGINE_HTTP_TIMEOUT_MS } from "../engine/mcp/http-dispatcher.mjs";
 import { renderCodexConfigToml, networkForward, TOOL_SERVER_NETWORK, CRED_ENV_FORWARD, TOOL_SERVER_SETTINGS } from "../engine/mcp/codex-config.mjs";
 import { NETWORK_NAMES, codexCommandWithheld } from "../engine/engine-env.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const DISPATCHER = pathToFileURL(join(ROOT, "driver", "engine", "mcp", "http-dispatcher.mjs")).href;
-/** The dispatcher as it was built before any proxy was read, verbatim. */
-const TODAYS = () => new Agent({ headersTimeout: 1_800_000, bodyTimeout: 1_800_000, connectTimeout: 10_000 });
+/** The dispatcher as it was built before any proxy was read, verbatim: its timeout resolved as it was, so a runner that
+ *  sets CLEAROTRON_HTTP_TIMEOUT_MS reads the same on both sides. The child processes below unset it and pin the value. */
+const TODAYS = () => new Agent({ headersTimeout: ENGINE_HTTP_TIMEOUT_MS, bodyTimeout: ENGINE_HTTP_TIMEOUT_MS, connectTimeout: 10_000 });
 const shape = (d) => inspect(d, { showHidden: true, depth: 4 });
 
 // The test's own environment with no proxy and no timeout setting, so the shell running it cannot decide an arm.
