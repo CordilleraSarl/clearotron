@@ -24,7 +24,6 @@ import { renderCodexConfigToml, networkForward, TOOL_SERVER_NETWORK, CRED_ENV_FO
 import { NETWORK_NAMES, codexCommandWithheld } from "../engine/engine-env.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const DISPATCHER = pathToFileURL(join(ROOT, "driver", "engine", "mcp", "http-dispatcher.mjs")).href;
 /** The dispatcher as it was built before any proxy was read, verbatim: its timeout resolved as it was, so a runner that
  *  sets CLEAROTRON_HTTP_TIMEOUT_MS reads the same on both sides. The child processes below unset it and pin the value. */
 const TODAYS = () => new Agent({ headersTimeout: ENGINE_HTTP_TIMEOUT_MS, bodyTimeout: ENGINE_HTTP_TIMEOUT_MS, connectTimeout: 10_000 });
@@ -52,7 +51,7 @@ async function localService() {
 /** A Node process that loads the dispatcher as every tool server does, under `env`, then fetches each URL in turn. */
 async function inChild(env, urls, { compare = false } = {}) {
   const code = `
-    await import(${JSON.stringify(DISPATCHER)});
+    await import(${JSON.stringify(pathToFileURL(join(ROOT, "driver", "engine", "mcp", "http-dispatcher.mjs")).href)});
     const { getGlobalDispatcher, Agent } = await import("undici");
     const { inspect } = await import("node:util");
     const shape = (d) => inspect(d, { showHidden: true, depth: 4 });
