@@ -166,6 +166,7 @@ escalate on shared-element + class + audience overlap alone.
   non-use (see "never drop an identical-mark hit").
 - **The framework's top bands require genuine whole-mark similarity + a famous / actively-asserted mark +
   likely actual confusion.** Sector/audience overlap, or a shared crowded element, never reaches them.
+  Where an earlier live registration consists of the leading word of the title as ordered and covers the ordered goods, compare the whole marks for those goods in the relevant territory and apply the rating framework in force.
 - **Guardrail — the distinguished read is the ceiling against ALL escalation theories.** Once the whole-mark
   comparison finds a third-party mark distinguished by its own distinctive matter, that read sets the legal
   read. No secondary theory — optics, partner-sensitivity, PR, audience overlap, owner size — may push the
@@ -351,6 +352,8 @@ note it in the narrative** — there is no numeric cutoff; the staff lawyer weig
     registered), never on its current presentation / trade dress. And the crowd itself is counted **in that
     conflict's jurisdiction × goods lane** (the three-part precondition above): volume in another
     jurisdiction, or an adjacent goods lane, earns nothing against this right.
+
+Distinguish a crowded register from evidence of third-party use. For register crowding, identify the relevant independent owners, territory and goods. For marketplace use, explain what the evidence establishes about the strength of this owner’s claim. Support each rating input from the evidence under the applicable framework. A bare assertion that the word is widely used supplies no automatic ceiling. Assess each word order the client proposes on its own. Explain any supported defence or alternative in the advice.
 
 *(Whether the dilution frame is available at all is gated by the three-part precondition in "Volume is not
 a risk multiplier" above — count, named narrowing, named survivors.)*
