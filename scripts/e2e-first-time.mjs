@@ -209,6 +209,9 @@ export const NOT_COUNTED_EVENTS = {
     "jx-serp-grid", "jx-serp-grid-overflow", "jx-serp-grid-spec", "jx-slices-stated",
     "knockout-published", "knockout-receipts", 
     "knockout-register-records", "knockout-register-read",
+    // A set-aside script form that a research answer quoted and no search asked, recorded as not searched: a RECORD derived
+    // after the searches. It asks nothing, and the coverage row it owes is the coverage pass's own.
+    "local-name-not-searched",
     // The intake's families as the schedule read them, and each rating group's own file of filings: RECORDS of how the run was
     // split. A grouping the schedule refuses rates every name alone, which is the order still rated, not a step repeated.
     "knockout-families", "knockout-families-refused", "knockout-group-records",
