@@ -226,14 +226,15 @@ test("folding a right's records keeps a full write-up when any of them was writt
   assert.equal(fold([bare, c])[0].write_up, undefined, "a record with no call and a grouped one: the right keeps no call");
 });
 
-test("the page still shows every live finding, with the same full and folded cards; only the prose sessions fall", () => {
+test("the page still shows every live finding; below the risk, a full write-up keeps its card and only the grouped fold", () => {
   const kinds = (html) => ({ full: (html.match(/<div class="card"/g) ?? []).length, folded: (html.match(/<div class="card compact"/g) ?? []).length });
   const withCalls = pageHtml(RECORD), without = pageHtml(withoutCalls(RECORD));
   assert.deepEqual([...page(RECORD)].sort((a, b) => a - b), LIVE.map((f) => f.ordinal), "a live finding left the page");
-  // The page's fold keys on the framework's band, not on the writer's call: a grouped Moderate finding is still a full
-  // card in the band that sets the risk. The write-up change does not move that; whether it should is a separate call.
-  assert.deepEqual(kinds(withCalls), kinds(without), "the page's card kinds moved: the measurement posted with this change is wrong");
-  assert.deepEqual(kinds(withCalls), { full: 6, folded: 13 });
+  // The band that sets the risk (Moderate) keeps every card, grouped or not. Below it, the identical title written up in
+  // full (19) keeps its card; the twelve grouped Manageable findings fold. With no calls on record, the band alone folds.
+  assert.deepEqual(kinds(withCalls), { full: 7, folded: 12 });
+  assert.ok(page(RECORD).slice(0, 7).includes(19), "the full write-up below the risk was folded");
+  assert.deepEqual(kinds(without), { full: 6, folded: 13 }, "a record with no write-up calls no longer folds by band");
 });
 
 test("two equally rated full write-ups keep the writer's order when their enforcer meters point the other way", () => {

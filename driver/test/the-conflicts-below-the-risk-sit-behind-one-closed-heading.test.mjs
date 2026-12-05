@@ -9,6 +9,11 @@
 // and joined by "or", and "1 more conflict rated {band}" for one (owner, 2026-11-19). A conflict with no band on the
 // ladder keeps its full card, and a run with no framework renders every card in full. The export leaves
 // the heading out of the PDF when none of its cards is ticked. The demo is the public one; the rest is invented.
+//
+// WHERE THE WRITER CHOSE WHAT TO WRITE UP, THAT CHOICE DECIDES WHAT FOLDS (2026-12-05). One High conflict folded every
+// Medium one, though the writer had written each of them up in full, so the conflicts a lawyer most needed sat behind
+// the heading. On a report that records the choice, a conflict below the risk folds only when the writer grouped it.
+// The band that sets the risk keeps every card, grouped or not. A report that records no choice folds by band, as before.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -111,4 +116,37 @@ test("the control's words follow the open state from the stylesheet alone, and t
   assert.match(screen, /box-shadow:[^;]*0 13px 0[^;]*0 26px 0/, "the pile's two edges are not drawn under @media screen");
   assert.match(screen, /margin-bottom:32px/, "the folded list keeps no room for the pile");
   assert.doesNotMatch(css.replace(screen, ""), /0 26px 0 -12px/, "the pile is drawn outside @media screen, so it can reach paper");
+});
+
+const written = (ordinal, band, write_up) => ({ ...conflict(ordinal, band), ...(write_up ? { write_up } : {}) });
+
+test("on a report that records the write-up choice, the conflicts written up in full keep their cards below the risk", () => {
+  const html = render([written(1, "High", "full"), written(2, "Moderate", "full"), written(3, "Moderate", "grouped"),
+    written(4, "Manageable", "grouped"), written(5, "Manageable", "full")]);
+  assert.deepEqual(fullCards(html), [1, 2, 5], "a conflict written up in full was folded because a higher one exists");
+  assert.equal(lower(html)?.[1], "2 more conflicts rated Moderate or Manageable");
+  const compact = [...(lower(html)?.[2] ?? "").matchAll(/<div class="card compact" id="c(\d+)">/g)].map((m) => Number(m[1]));
+  assert.deepEqual(compact, [3, 4], "the folded cards are not the grouped ones");
+  assert.equal((lower(html)?.[2].match(/<input type="checkbox" class="pickbox" aria-label/g) ?? []).length, 2, "a grouped card is ticked for export");
+});
+
+test("a grouped conflict in the band that sets the risk keeps its card, and so does one with no band", () => {
+  const html = render([written(1, "High", "full"), written(2, "High", "grouped"), written(3, "Moderate", "full"), written(4, null, "grouped"),
+    written(5, "Moderate", "grouped")]);
+  assert.deepEqual(fullCards(html), [1, 2, 3, 4], "a conflict at the report's risk, or one with no band, was folded");
+  assert.equal(lower(html)?.[1], "1 more conflict rated Moderate");
+});
+
+test("on a report that records the choice, a conflict with no choice of its own keeps its full card, and nothing grouped folds nothing", () => {
+  const some = render([written(1, "High", "full"), written(2, "Manageable"), written(3, "Manageable", "grouped")]);
+  assert.deepEqual(fullCards(some), [1, 2], "a conflict with no write-up choice was folded");
+  assert.equal(lower(some)?.[1], "1 more conflict rated Manageable");
+  const none = render([written(1, "High", "full"), written(2, "Manageable", "full")]);
+  assert.doesNotMatch(none, /<details class="rgroup lowerband">/, "a report with nothing grouped folded a conflict");
+});
+
+test("a report that records no write-up choice still folds every conflict below the risk", () => {
+  const html = render([written(1, "High"), written(2, "Moderate"), written(3, "Manageable")]);
+  assert.deepEqual(fullCards(html), [1]);
+  assert.equal(lower(html)?.[1], "2 more conflicts rated Moderate or Manageable");
 });

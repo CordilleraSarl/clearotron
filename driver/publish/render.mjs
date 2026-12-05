@@ -30,7 +30,7 @@ import { clientConditions } from '../terminal-clamp.mjs'; import { hrefAttr } fr
 import { EXPORT_TOGGLE, exportPopover, EXPORT_MENU_JS } from './report-topbar.mjs';   // the export menu's shell and behaviour, shared with the knockout template   // the reader's clause per condition, shared with the cover note
 import { COMMON_LAW, normRegion, regionName, REGION_NAMES } from './regions.mjs';
 import { webNameRow } from './search-depth.mjs';   // what a web name's `url` gives the page, read once for the page and the lint
-import { parseFindingsJson, bindRecommendation, sentenceCaseLead, CLIENT_TIER_BY_COMPOSITE, bandOf, compareBlockingPower, inDispositionMode, reasonedNegativeGroups } from '../findings-model.mjs';
+import { parseFindingsJson, bindRecommendation, sentenceCaseLead, CLIENT_TIER_BY_COMPOSITE, bandOf, compareBlockingPower, inDispositionMode, reasonedNegativeGroups, isGroupedWriteUp } from '../findings-model.mjs';
 import { REC, inPriorityWindow, ownerDisplayName } from '../registry-fidelity.mjs';
 import { registrationSystem } from '../jurisdiction-systems.mjs';
 import { REPORT_PAGE as R, RECORD_LINKS as LINK_WORDS, KNOCKOUT_PAGE } from './strings.mjs';
@@ -2234,6 +2234,14 @@ function findingCard(f, card, recordsByUri = new Map()) {
 // band named and joined by "or" where several sit below. A lawyer who ticks a card puts it back in the PDF; each compact
 // card still opens to its full detail.
 //
+// WHERE THE WRITER CHOSE WHAT TO WRITE UP, THAT CHOICE DECIDES WHAT FOLDS (2026-12-05). The writer marks each conflict
+// that changes the advice "full" and groups the rest. Folding by band alone hid the conflicts a lawyer needs to see:
+// one High conflict put every Medium one behind the heading, though the writer had written each of them up in full.
+// So on a report that records the choice, a conflict below the risk folds only when the writer grouped it; one written
+// up in full keeps its full card. The band that sets the risk still keeps every card, grouped or not, so no conflict
+// rated at the report's risk sits behind a heading under a lower one. A report that records no choice folds by band
+// as above. The heading's words do not change.
+//
 // A single conflict below the risk folds too, under the singular, "1 more conflict rated Manageable" (owner,
 // 2026-11-19). A conflict with no band on the ladder keeps its full card, since nothing says it is below the risk. A
 // run with no framework renders every card in full, as it always has.
@@ -2254,7 +2262,9 @@ function conflictCards(onField, cardFor, recordsByUri) {
   const rated = onField.filter((f) => severityRank(f) < FRAMEWORK.bands.length);
   if (!rated.length) return full(onField);
   const top = Math.min(...rated.map(severityRank));
-  const below = onField.filter((f) => severityRank(f) > top && severityRank(f) < FRAMEWORK.bands.length);
+  const chosen = onField.some((f) => f?.write_up != null);
+  const below = onField.filter((f) => severityRank(f) > top && severityRank(f) < FRAMEWORK.bands.length
+    && (!chosen || isGroupedWriteUp(f)));
   if (!below.length) return full(onField);
   const kept = onField.filter((f) => !below.includes(f));
   const bands = [...new Set(below.map(severityRank))].sort((a, b) => a - b).map((i) => FRAMEWORK.bands[i].label);
