@@ -15,7 +15,14 @@
 // common-law stage wall (2250s) so a genuinely-hung call is still killed by the stage, never left
 // indefinite. The change is strictly MORE lenient — it can only let a slow-but-live call finish; it never
 // shortens or breaks a fast one.
-import { Agent, setGlobalDispatcher } from "undici";
+//
+// THROUGH A CONFIGURED PROXY. A plain `Agent` never reads `HTTPS_PROXY`, so an install behind a required proxy
+// had its register and research calls go direct and fail. Where the environment configures a proxy
+// (proxy-settings.mjs), the dispatcher is undici's EnvHttpProxyAgent with the same timeouts: it sends each call
+// through the proxy, except to a host `NO_PROXY` names and to this machine's own loopback. Where it configures
+// none, the dispatcher is the same `Agent`, built from the same options, as before.
+import { Agent, EnvHttpProxyAgent, setGlobalDispatcher } from "undici";
+import { proxyOf } from "./proxy-settings.mjs";
 
 // Pure — exported for tests. Default 30 min; env-overridable; sub-second/garbage values fall back.
 export function resolveTimeoutMs(env = process.env) {
@@ -25,8 +32,17 @@ export function resolveTimeoutMs(env = process.env) {
 
 export const ENGINE_HTTP_TIMEOUT_MS = resolveTimeoutMs();
 
-setGlobalDispatcher(new Agent({
+/** The options every connection the engine's own code opens is held to, through a proxy or not. */
+export const ENGINE_AGENT_OPTIONS = Object.freeze({
   headersTimeout: ENGINE_HTTP_TIMEOUT_MS,
   bodyTimeout: ENGINE_HTTP_TIMEOUT_MS,
   connectTimeout: 10_000,
-}));
+});
+
+/** The dispatcher for `env`: the proxy it configures, or the plain `Agent` when it configures none. Exported for tests. */
+export function engineDispatcher(env = process.env) {
+  const proxy = proxyOf(env);
+  return proxy ? new EnvHttpProxyAgent({ ...ENGINE_AGENT_OPTIONS, ...proxy }) : new Agent({ ...ENGINE_AGENT_OPTIONS });
+}
+
+setGlobalDispatcher(engineDispatcher());

@@ -14,7 +14,7 @@ written down here rather than left in a commit message.
 
 ## Two things worth knowing before changing anything here
 
-**The README's pictures are pinned by a test.** It asserts each one exists, carries the signature bytes
+**The README's pictures are pinned by a test**, `driver/test/the-readme-pictures-are-pinned.test.mjs`. It asserts each one exists, carries the signature bytes
 of the type its name claims, is a plausible screenshot size, and is embedded in `README.md` in the
 markdown image form. Rename a file without updating the README and that arm fails, rather than the page
 quietly showing a hole.

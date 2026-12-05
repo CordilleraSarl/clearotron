@@ -32,4 +32,7 @@ export const INQUIRY_SENTENCES = Object.freeze({
     + "its own a reason to place a floor. Missing or incomplete goods, thin use, a small owner and possible "
     + "revocation are never reasons to set a floor aside. A floor never takes out-of-scope-filtered.",
   eachNamingTheNextCall: "each naming the next call",
+  // A partner's open authority is a condition, never coexistence (design, 2026-12-04).
+  partnerAuthorityNotOnRecord: "Where the partner's authority over the ordered title is not on the record and the evidence shows "
+    + "the same market, the risk is real: place it on that evidence and record the authority as the open question.",
 });

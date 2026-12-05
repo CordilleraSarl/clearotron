@@ -8,8 +8,13 @@
 // included, with any fold such a card sits in; a fold the reader left closed prints its summary line and stays shut.
 // Measured with a browser on the three clearance demos: 14 pages to 10, 12 to 10, 10 to 7, the pages the owner chose
 // from. The verdict caption is not such a fold: it prints whole, its label off the paper, as before. The Knockout has no
-// tick boxes and still prints every fold. A browser measures the pages; this holds the
-// rules, the script and which page carries them.
+// tick boxes and still prints every fold.
+//
+// A GOODS LIST IS THE EXCEPTION, ON BOTH (owner, 2026-12-01): "only expand the cards, not … Show all 260 terms because that
+// just dumps 100s of things on to the page." In a card that prints whole, each goods list prints as the screen shows it:
+// folded, its short preview and "… Show all N terms"; opened by the reader, the whole list. A Knockout is a level of
+// clearance, so its goods lists behave the same. A browser measures the pages (scripts/report-print-layout-check.mjs);
+// this holds the rules, the script and which page carries them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -34,7 +39,7 @@ test("the clearance's print sheet keeps closed folds shut and opens every card t
   const css = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
   for (const rule of [
     "details:not([open])>*:not(summary){display:none!important}",
-    `${PRINTING_CARD} details>*:not(summary),details:has(${PRINTING_CARD})>*:not(summary){display:block!important}`,
+    `${PRINTING_CARD} details:not(.rr-all)>*:not(summary),details:has(${PRINTING_CARD})>*:not(summary){display:block!important}`,
     "details:not([open])>summary{display:block!important}",
     'details:not([open])>summary::before{content:""!important}',
   ]) assert.ok(css.replace(/\s+/g, "").includes(rule.replace(/\s+/g, "")), `the print rule is missing: ${rule}`);
@@ -63,7 +68,7 @@ test("the verdict caption prints whole and unlabelled, closed on screen or not",
 test("before printing, the page opens only the folds of the cards the export prints, and their containers", () => {
   const js = clearance().match(/window\.addEventListener\('beforeprint',function\(\)\{[^\n]*\}\);/)?.[0] ?? "";
   assert.match(js, /d\.dataset\.o=d\.open\?'1':'';\}\);/, "the screen's fold state is not kept for after the print");
-  assert.match(js, /var b=c\.querySelector\('input\.pickbox'\);if\(b&&!b\.checked\)return;c\.querySelectorAll\('details'\)\.forEach\(function\(d\)\{d\.open=true;\}\);for\(var p=c\.parentElement;p;p=p\.parentElement\)if\(p\.tagName==='DETAILS'\)p\.open=true;/,
+  assert.match(js, /var b=c\.querySelector\('input\.pickbox'\);if\(b&&!b\.checked\)return;c\.querySelectorAll\('details:not\(\.rr-all\)'\)\.forEach\(function\(d\)\{d\.open=true;\}\);for\(var p=c\.parentElement;p;p=p\.parentElement\)if\(p\.tagName==='DETAILS'\)p\.open=true;/,
     "an unticked card is opened, or a printing card's folds or containers are not");
   assert.doesNotMatch(js, /forEach\(function\(d\)\{d\.dataset\.o=d\.open\?'1':'';d\.open=true;\}\)/, "the page still opens every fold");
 });
@@ -78,7 +83,7 @@ test("a row set apart prints its register record open, and the rest of it as it 
   assert.doesNotMatch(js, /details\.rn details\.drill'|details\.rn details'\)/, "a row's other folds are opened for the print too");
 });
 
-test("the Knockout carries none of it, and still prints every fold", () => {
+test("the Knockout carries none of it, and still prints every fold but a goods list", () => {
   const manifest = parseFrameworkManifest({ schema_version: 1, framework_key: "print-test", title: "Invented test framework", source_deck: "none",
     entity_label: "the company", bands: [{ label: "Serious", tone: "high" }, { label: "Slight", tone: "low" }],
     structure: { kind: "matrix", axes: ["Claim Grade", "Conflict Kind"] } });
@@ -87,4 +92,24 @@ test("the Knockout carries none of it, and still prints every fold", () => {
   manifest, { runId: "r1", overall: "Slight" });
   assert.ok(!html.includes(PRINTING_CARD) && !html.includes("details:not([open])>*:not(summary)"), "the Knockout loads the clearance's print sheet");
   assert.match(html, /details>\*:not\(summary\)\{display:block!important\}/, "the Knockout no longer prints every fold");
+});
+
+test("a goods list prints as the screen shows it, in a card that prints whole, on a clearance and on a Knockout", () => {
+  // The owner, 2026-12-01, on a fully opened card: "only expand the cards, not … Show all 260 terms because that just
+  // dumps 100s of things on to the page." Folded, a list prints its preview and its "… Show all N terms" line inline, as
+  // on screen; the page's print preparation leaves it as the reader left it.
+  const knockoutCss = readFileSync(join(HERE, "..", "publish", "templates", "knockout.css"), "utf8").replace(/\s+/g, "");
+  const clearanceCss = [...clearance().matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n").replace(/\s+/g, "");
+  for (const [which, css] of [["clearance", clearanceCss], ["Knockout", knockoutCss]]) {
+    for (const rule of [
+      "span.rr-txt:has(+.rr-all:not([open])){display:inline}",
+      "details.rr-all:not([open])>summary{display:inline!important}",
+    ]) assert.ok(css.includes(rule), `the ${which}'s print sheet lacks: ${rule}`);
+  }
+  assert.doesNotMatch(clearanceCss, /\.card:not\(:has\(input\.pickbox:not\(:checked\)\)\)span\.rr-txt:has\(\+\.rr-all\)\{display:none\}/,
+    "a printed card still hides its goods lists' previews, which prints every list whole");
+  const ko = readFileSync(join(HERE, "..", "publish", "render-knockout.mjs"), "utf8");
+  assert.match(ko, /window\.addEventListener\('beforeprint',o\)/, "the Knockout no longer prepares its print");
+  assert.match(ko, /var o=function\(\)\{document\.querySelectorAll\('details:not\(\.rr-all\)'\)\.forEach\(function\(d\)\{d\.open=true;\}\);\};/,
+    "the Knockout opens its goods lists before printing");
 });

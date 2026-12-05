@@ -20,6 +20,7 @@ The axis is *what the script assumes exists*, not where it happens to be run.
 | `order-receipt-render-check.mjs` | Draws an order's receipt in a real browser in every state it can reach, and the Clearances list with an order among the names by time. `--shots <dir>` keeps the pictures. Run by CI. |
 | `retire-order-render-check.mjs` | Retires an order refused before any run from its Clearances row in a real browser, then finds it under Retired and restores it. `--shots <dir>` keeps the pictures. Run by CI. |
 | `report-print-check.mjs` | Shows what the exported PDF actually renders under print media. Run by CI. |
+| `report-print-layout-check.mjs` | Prints each demo report to A4 as its Export button does and reads, from the PDF, which page each panel landed on: a panel that fits on a page is not split, the conflict chart sits beside its key. Run by CI. |
 | `report-offline-render-check.mjs` | Opens every demo report, from disk and served under the portal's report policy, and every pool index, and fails on any request to another machine or an embedded font that did not load. Run by CI. |
 | `report-overflow-check.mjs` | Checks the same two kinds of report for sideways overflow on screen — the print check cannot see a width, because print sets the watermark to `display:none` and the watermark was the overflow. Kept outside this repository. |
 | `readme-pictures.mjs` | Retakes the README's three portal pictures from this checkout's own demo: New clearance, a finished report and its conflict landscape. By hand, whenever a change alters one of those screens; see `docs/assets/README.md`. |
@@ -241,6 +242,7 @@ row that names a file this folder does not hold.
 | `report-header-render-check.mjs` | CI |
 | `report-offline-render-check.mjs` | CI |
 | `report-print-check.mjs` | CI |
+| `report-print-layout-check.mjs` | CI |
 | `readme-pictures.mjs` | by hand |
 | `report-screenshot.mjs` | by hand |
 | `report-sections-render-check.mjs` | CI |

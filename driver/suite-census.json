@@ -70,8 +70,8 @@
           "todos": 0
         },
         "a-behaviour-snapshot-reports-a-changed-prompt-and-a-reordered-stage.test.mjs": {
-          "tests": 6,
-          "asserts": 15,
+          "tests": 9,
+          "asserts": 26,
           "skips": 0,
           "todos": 0
         },
@@ -334,8 +334,8 @@
           "todos": 0
         },
         "a-clearance-prints-its-ticked-cards-whole.test.mjs": {
-          "tests": 5,
-          "asserts": 13,
+          "tests": 6,
+          "asserts": 17,
           "skips": 0,
           "todos": 0
         },
@@ -689,7 +689,7 @@
         },
         "a-decision-the-repeated-placement-pass-changes-is-the-one-delivered.pipeline.test.mjs": {
           "tests": 3,
-          "asserts": 48,
+          "asserts": 50,
           "skips": 0,
           "todos": 0
         },
@@ -1197,6 +1197,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-grouped-finding-is-delivered-without-a-card-session.pipeline.test.mjs": {
+          "tests": 1,
+          "asserts": 9,
+          "skips": 0,
+          "todos": 0
+        },
         "a-half-applied-connect-says-so.test.mjs": {
           "tests": 5,
           "asserts": 15,
@@ -1365,6 +1371,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-knockout-finding-held-by-a-partner-states-its-condition-in-the-basis.test.mjs": {
+          "tests": 4,
+          "asserts": 6,
+          "skips": 0,
+          "todos": 0
+        },
         "a-knockout-is-reviewed-once-for-facts-and-ratings.test.mjs": {
           "tests": 7,
           "asserts": 27,
@@ -1475,7 +1487,7 @@
         },
         "a-knockout-records-its-plain-language-counts-by-group-and-field.test.mjs": {
           "tests": 3,
-          "asserts": 15,
+          "asserts": 21,
           "skips": 0,
           "todos": 0
         },
@@ -1517,6 +1529,12 @@
         },
         "a-knockout-says-which-register-search-failed.test.mjs": {
           "tests": 5,
+          "asserts": 27,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-knockout-screens-each-name-s-meaning-in-the-order-s-languages.test.mjs": {
+          "tests": 7,
           "asserts": 27,
           "skips": 0,
           "todos": 0
@@ -1638,6 +1656,18 @@
         "a-local-install-hands-its-stores-to-every-reader.test.mjs": {
           "tests": 1,
           "asserts": 10,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-local-name-research-quotes-after-the-plan-is-recorded-as-not-searched.test.mjs": {
+          "tests": 8,
+          "asserts": 33,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-local-name-the-request-gives-is-cited-for-its-market.test.mjs": {
+          "tests": 5,
+          "asserts": 11,
           "skips": 0,
           "todos": 0
         },
@@ -1938,6 +1968,12 @@
         "a-partial-payload-cannot-delete-what-it-omits.test.mjs": {
           "tests": 12,
           "asserts": 49,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-partner-whose-authority-is-open-is-not-placed-as-coexistence.test.mjs": {
+          "tests": 6,
+          "asserts": 17,
           "skips": 0,
           "todos": 0
         },
@@ -2459,7 +2495,7 @@
         },
         "a-repair-may-narrow-a-claim-and-never-broaden-it.test.mjs": {
           "tests": 5,
-          "asserts": 17,
+          "asserts": 23,
           "skips": 0,
           "todos": 0
         },
@@ -2605,6 +2641,24 @@
           "tests": 19,
           "asserts": 76,
           "skips": 1,
+          "todos": 0
+        },
+        "a-review-may-name-a-record-placement-set-aside.test.mjs": {
+          "tests": 6,
+          "asserts": 38,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-review-may-name-a-web-only-position.test.mjs": {
+          "tests": 7,
+          "asserts": 36,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-review-restores-a-set-aside-right-through-its-correction.pipeline.test.mjs": {
+          "tests": 2,
+          "asserts": 21,
+          "skips": 0,
           "todos": 0
         },
         "a-review-saved-as-a-file-meets-the-rules-the-typed-route-keeps.pipeline.test.mjs": {
@@ -2814,6 +2868,12 @@
         "a-script-question-shows-the-latin-question-it-repeats.test.mjs": {
           "tests": 3,
           "asserts": 16,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-script-the-searches-reached-is-reported-partly-searched.test.mjs": {
+          "tests": 7,
+          "asserts": 27,
           "skips": 0,
           "todos": 0
         },
@@ -3327,6 +3387,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-web-right-is-carried-only-under-its-own-owner.test.mjs": {
+          "tests": 9,
+          "asserts": 36,
+          "skips": 0,
+          "todos": 0
+        },
         "a-what-if-claims-only-what-the-manifest-shows.test.mjs": {
           "tests": 4,
           "asserts": 14,
@@ -3591,6 +3657,12 @@
           "skips": 0,
           "todos": 0
         },
+        "an-established-local-name-takes-the-script-slot.test.mjs": {
+          "tests": 9,
+          "asserts": 37,
+          "skips": 0,
+          "todos": 0
+        },
         "an-eu-order-asks-the-member-registers-in-the-same-requests.test.mjs": {
           "tests": 5,
           "asserts": 9,
@@ -3738,6 +3810,12 @@
         "an-owner-name-alone-is-counted-not-read.test.mjs": {
           "tests": 3,
           "asserts": 5,
+          "skips": 0,
+          "todos": 0
+        },
+        "an-owners-name-is-read-past-placements-note.test.mjs": {
+          "tests": 4,
+          "asserts": 13,
           "skips": 0,
           "todos": 0
         },
@@ -4168,8 +4246,8 @@
           "todos": 0
         },
         "codex-is-shown-each-recording-tools-field-text.test.mjs": {
-          "tests": 2,
-          "asserts": 6,
+          "tests": 3,
+          "asserts": 11,
           "skips": 0,
           "todos": 0
         },
@@ -4950,6 +5028,12 @@
         "each-instructed-answer-names-the-records-it-relies-on.test.mjs": {
           "tests": 6,
           "asserts": 14,
+          "skips": 0,
+          "todos": 0
+        },
+        "each-ordered-title-is-searched-in-its-own-job.test.mjs": {
+          "tests": 6,
+          "asserts": 28,
           "skips": 0,
           "todos": 0
         },
@@ -7199,7 +7283,7 @@
         },
         "runner.knockout-e2e.test.mjs": {
           "tests": 3,
-          "asserts": 128,
+          "asserts": 129,
           "skips": 0,
           "todos": 0
         },
@@ -7948,8 +8032,8 @@
           "todos": 0
         },
         "the-conflicts-below-the-risk-sit-behind-one-closed-heading.test.mjs": {
-          "tests": 7,
-          "asserts": 27,
+          "tests": 11,
+          "asserts": 38,
           "skips": 0,
           "todos": 0
         },
@@ -8194,8 +8278,8 @@
           "todos": 0
         },
         "the-engine-floor-can-run-the-current-top-tier.test.mjs": {
-          "tests": 2,
-          "asserts": 5,
+          "tests": 3,
+          "asserts": 8,
           "skips": 0,
           "todos": 0
         },
@@ -8220,6 +8304,12 @@
         "the-engine-pins-come-from-the-tree.test.mjs": {
           "tests": 7,
           "asserts": 27,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-engine-s-own-fetches-go-through-a-configured-proxy.test.mjs": {
+          "tests": 5,
+          "asserts": 22,
           "skips": 0,
           "todos": 0
         },
@@ -8382,6 +8472,12 @@
         "the-groups-fates-are-placements-and-the-groups-stay-every-stages.test.mjs": {
           "tests": 3,
           "asserts": 15,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-headline-assesses-only-the-titles-the-client-ordered.test.mjs": {
+          "tests": 6,
+          "asserts": 40,
           "skips": 0,
           "todos": 0
         },
@@ -8580,6 +8676,12 @@
         "the-marketplace-rule-is-the-same-on-both-sides.test.mjs": {
           "tests": 2,
           "asserts": 5,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-meaning-check-looks-in-the-order-s-languages-at-the-report-s-depth.test.mjs": {
+          "tests": 17,
+          "asserts": 74,
           "skips": 0,
           "todos": 0
         },
@@ -8881,6 +8983,12 @@
           "tests": 5,
           "asserts": 20,
           "skips": 0,
+          "todos": 0
+        },
+        "the-readme-pictures-are-pinned.test.mjs": {
+          "tests": 5,
+          "asserts": 15,
+          "skips": 1,
           "todos": 0
         },
         "the-readmes-commands-run-as-written.test.mjs": {
@@ -9558,6 +9666,12 @@
         "the-writer-writes-from-the-work-it-is-handed.test.mjs": {
           "tests": 8,
           "asserts": 35,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-writer-writes-up-what-changes-the-advice-and-groups-the-rest.test.mjs": {
+          "tests": 13,
+          "asserts": 44,
           "skips": 0,
           "todos": 0
         },
@@ -10743,7 +10857,7 @@
         },
         "measure.test.ts": {
           "tests": 25,
-          "asserts": 95,
+          "asserts": 96,
           "skips": 0,
           "todos": 0
         },

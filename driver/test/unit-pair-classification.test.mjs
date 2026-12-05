@@ -71,7 +71,7 @@
 //                               beside its null `goods_words`, off the same `inGroup` records.
 //   · commonlaw-carry.mjs:386   `completed` folds ALL THREE stage labels from one `outcomes` read and is
 //                               handed to `classifyCandidate` for every candidate in the same call.
-//   · findings-model.mjs:476 actionPartyReferences `boundLost` and `names` both come off the one `index` argument.
+//   · findings-model.mjs:497 actionPartyReferences `boundLost` and `names` both come off the one `index` argument.
 //   · `familyDispatched` declared in `form-neighbourhood.mjs`  feeds BOTH the returned
 //                               `phoneticFamilyDispatched` and the `complete` verdict beside it — the
 //                               good shape: two ends, one computation, no second derivation to drift.
@@ -192,6 +192,15 @@
 //                               WORDING: the refusal composer reads it in the same call to choose between two remedies, and
 //                               nothing keeps it. The background start the first remedy sends the reader to reads the file
 //                               again for itself. (CITED BY SYMBOL AND NO LINE, per CONTRIBUTING.md.)
+//   · `recordSynthesis` in synthesis-record.mjs computes `partnerRefused` from the run's refusals log and hands it to
+//                               `acceptSynthesis` in the next statement, which reads it before it returns; the run-log row after
+//                               it reads the same local. Nothing keeps it: the next save reads the refusals log again for itself.
+//                               (CITED BY SYMBOL AND NO LINE, per CONTRIBUTING.md.)
+//   · `classifyPlacement` in placement-carry.mjs computes `ownerConfirmed` off ONE line `r.line` and the entry's own owner
+//                               names, and writes it in the SAME returned object as the line it judges: `ended_by` on an
+//                               ended entry, `mark_only.line` on an open one. A reader holding the flag holds the line it
+//                               summarises; the doubt minted from the row is decided against the delivered text again, never
+//                               from the flag. (CITED BY SYMBOL AND NO LINE, per CONTRIBUTING.md.)
 //
 //  DISAGREE (1), fixed here:
 //   · the stage ladder (ladder/attempt-record.mjs, ladder/form-repair.mjs)   TWO PRODUCERS OF ONE FIELD, TWO UNITS FOR THE EMPTY CASE. The attempt row
@@ -283,6 +292,8 @@ const RULED = new Map([
   ["knockout-register-read.mjs", 4],
   ["knockout-assess-record.mjs", 2],
   ["how-it-runs.mjs", 1],
+  ["synthesis-record.mjs", 1],
+  ["placement-carry.mjs", 1],
 ]);
 
 const shortName = (f) => f.replace(/^driver\//, "");

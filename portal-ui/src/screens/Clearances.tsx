@@ -767,6 +767,9 @@ export function Clearances({ ctx }: { readonly ctx: ShellContext }) {
                 </td>
               </tr>
             ) : null}
+            {/* COMPANIES COMBINED, THE LIST IS ONE NAMED GROUP, "All matching names" (board Clearances, screen reader
+                only). It draws no box (.clr-sr-group), so the rows keep their place in the table's columns. */}
+            <CombinedList combined={showOwnerColumn && visible.length > 0}>
             {visible.map((e, i) => {
               // A heading row whenever the owner changes. The rows are already sorted, so this needs no
               // separate grouping pass — and it keeps the user's chosen sort intact WITHIN each group
@@ -860,6 +863,7 @@ export function Clearances({ ctx }: { readonly ctx: ShellContext }) {
                 </Fragment>
               )
             })}
+            </CombinedList>
           </tbody>
         </table>
       </div>
@@ -1118,6 +1122,16 @@ function RowActions({ open, ask, menu }: {
   )
 }
 
+/**
+ * The list's rows, inside one group named "All matching names" when companies are combined (board Clearances).
+ * A GROUP, NOT A SECTION. A <section> wrapping the rows took them out of the table for a screen reader: Chrome exposed
+ * a region of generic children, and the combined list read as 1 row and 0 cells where main had 11 and 60 (measured on
+ * the test box, 2026-12-03). The group keeps them as rows, as the family's and the thread's groups do.
+ */
+function CombinedList({ combined, children }: { readonly combined: boolean; readonly children: ReactNode }) {
+  return combined ? <div role="group" aria-label="All matching names" className="clr-sr-group">{children}</div> : <>{children}</>
+}
+
 function FamilyRows({
   family,
   isOpen,
@@ -1213,8 +1227,12 @@ function FamilyRows({
           />
         </td>
       </tr>
-      {open
-        ? family.marks.map((m) => (
+      {/* THE FAMILY'S NAMES, AS ONE NAMED GROUP (screen-reader name approved on the Clearances board, 2026-11-25): a
+          screen reader entering them hears "Names in {family}". The group draws no box (.clr-sr-group), so the rows keep
+          their place in the table's columns at every width. */}
+      {open ? (
+        <div role="group" aria-label={`Names in ${family.name}`} className="clr-sr-group">
+        {family.marks.map((m) => (
             <MarkRow
               key={m.id}
               mark={m}
@@ -1232,8 +1250,9 @@ function FamilyRows({
               askAi={askAi}
               askMenu={askMenu}
             />
-          ))
-        : null}
+          ))}
+        </div>
+      ) : null}
     </>
   )
 }
@@ -1300,9 +1319,28 @@ function MarkRow({
           {threaded ? <Twisty open={open} onToggle={onToggle} label={`${open ? 'Collapse' : 'Expand'} searches for ${mark.name}`} /> : null}
         </td>
         <td className="clr-td-name">
-          <b data-anon="mark" style={{ color: 'var(--text-strong)' }}>
-            {mark.name}
-          </b>
+          {/* A NAME WITH ONE REPORT IS ITSELF THE WAY IN, by keyboard too: a button named "Open report for {name}"
+              (board Clearances, screen reader only). A click on it opens the report once; the row's own click is the
+              same act for a pointer. */}
+          {!threaded && openReport ? (
+            <button
+              type="button"
+              className="clr-name-open"
+              aria-label={`Open report for ${mark.name}`}
+              onClick={(e) => {
+                e.stopPropagation()
+                openReport()
+              }}
+            >
+              <b data-anon="mark" style={{ color: 'var(--text-strong)' }}>
+                {mark.name}
+              </b>
+            </button>
+          ) : (
+            <b data-anon="mark" style={{ color: 'var(--text-strong)' }}>
+              {mark.name}
+            </b>
+          )}
           {/* deleted `GROUP · N`. On a one-mark batch it announced a group of one, which is not a
               group and tells a reader nothing either way; on a larger batch it restated a count the
               Name cell now carries in words —  made that cell read "VENZY +2 more". */}
@@ -1408,7 +1446,10 @@ function MarkRow({
       {/* THE THREAD. Every search of this name, newest first. Each is a REAL ROW in the parent's grid:
           it was a single <td colSpan> holding its own flex layout, so where its values landed was decided
           by the length of the text beside them rather than by a column. */}
-      {open ? mark.reads.map((r) => (
+      {/* "Search history for {name}" names the thread for a screen reader (board Clearances); it draws no box. */}
+      {open ? (
+        <div role="group" aria-label={`Search history for ${mark.name}`} className="clr-sr-group">
+        {mark.reads.map((r) => (
         <ReadRow
           key={r.runId}
           read={r}
@@ -1419,7 +1460,9 @@ function MarkRow({
           sameDayAsAnother={sameDateAsAnother(mark.reads, r)}
           {...(threaded ? { onRetire: onRetireRun } : {})}
         />
-      )) : null}
+        ))}
+        </div>
+      ) : null}
 
       {open && run.marks.length > 1 ? (
         <tr>

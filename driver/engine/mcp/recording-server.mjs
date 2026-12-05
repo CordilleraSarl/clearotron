@@ -45,6 +45,7 @@ import { VARIANT_DIRECTIONS, RANKING_BASES } from "../../blind-frame-model.mjs";
 import { recordSkeptic } from "../../skeptic-record.mjs";
 import { recordFrameDiff } from "../../frame-diff-record.mjs";
 import { recordMatterFrame, INTAKE_ASK_OWNERS, SCOPE_BASES, MEANING_ANGLE_MAX_CHARS } from "../../matter-frame-record.mjs";
+import { MEANING_ASKS } from "../../scope-languages.mjs";
 import { recordClearanceVariants, SCOPE_LAYERS, SCOPE_STATUS } from "../../clearance-variants-record.mjs";
 import { recordReportOverview } from "../../report-overview-record.mjs";
 import { recordReportCard } from "../../report-card-record.mjs";      // conversion 5 — the fan-out transport
@@ -569,6 +570,7 @@ serve({
               category: { type: "string", enum: [...VARIANT_CATEGORIES] },
               rationale: { type: "string" },
               romanization: { type: "string", description: "Latin-script form. NON-LATIN VALUES ONLY — a romanisation on a Latin value is refused as an orphan." },
+              established_in: { type: "array", items: { type: "string" }, description: "Identify the markets where the evidence supports this form as an established local name. Give the basis for local use in the rationale." },
             },
           },
         },
@@ -929,9 +931,34 @@ serve({
           description:
             `Short web-search queries, each at most ${MEANING_ANGLE_MAX_CHARS} characters and anchored on the mark's element(s). They are the whole meaning ` +
             "sweep, run as written: the cultural origin and communities the word evokes, charged historical or " +
-            "political associations, category-specific controversy for these goods; what the mark means in each " +
-            "language whose market matters and whose buyers would read the word as the mark; and any slang, gang " +
-            "or offensive reading of the mark or a form a buyer could confuse. Every one is executed and receipted.",
+            "political associations, category-specific controversy for these goods; and any slang, gang or " +
+            "offensive reading of the mark or a form a buyer could confuse. The mark's meaning in each language " +
+            "of the order's markets goes in language_angles. Every one is executed and receipted.",
+        },
+        // THE MEANING IN THE ORDER'S LANGUAGES (scope-languages.mjs). The dispatch lists the languages, frozen
+        // from the order at intake, and the depth its report type sets; the acceptor refuses a listed language
+        // or ask left without a question. Not required here: a run minted before the list owes none.
+        language_angles: {
+          type: "array",
+          description:
+            "The mark's meaning in the languages the dispatch lists for this order's markets, at the depth it " +
+            "sets. Each entry is one short web query, executed and receipted like a meaning angle.",
+          items: {
+            type: "object",
+            required: ["languages", "query"],
+            properties: {
+              languages: { type: "array", items: { type: "string" },
+                description: "The listed languages this query answers for. One query may answer for several." },
+              ask: { type: "string", enum: [...MEANING_ASKS],
+                description: "meaning; or, where the dispatch asks them, spelling (how a buyer who reads the " +
+                  "language spells the sound) or local_name (an established local name for this product or " +
+                  "concept). Defaults to meaning." },
+              query: { type: "string",
+                description: `One short web query, at most ${MEANING_ANGLE_MAX_CHARS} characters, anchored on the mark.` },
+              markets: { type: "array", items: { type: "string" },
+                description: "Codes of markets the dispatch lists without a language, which this query answers for." },
+            },
+          },
         },
         // AN ASSERTED ZERO IS ITS OWN FIELD, never an inference from an empty array. "This mark is coined
         // and has no semantic field" and "the seat did not answer" are different facts, and an empty array
@@ -1076,7 +1103,7 @@ serve({
               fix: { type: "string", description: "Optional. One line describing the targeted edit that would settle it." },
               on: { type: "array", items: { type: "integer" }, description: "The finding ordinals this flag is about, 1-based. Omit for a flag about the document rather than a finding. An ordinal that names no finding this review was handed is refused." },
               lines: { type: "array", items: { type: "string" }, description: "The address of each part of the report this flag is about that is not a finding: a coverage line, an action, a mark assessment read or a narrative section. Copy each address from the address list in the dispatch. An address not on that list is refused. If none of the flag's targets has a listed address, omit `lines` and name the targets in `text`." },
-              positions: { type: "array", items: { type: "string" }, description: "The record id of each excluded position this flag is about, exactly as the writer's exclusions list names it. A flag about an exclusion needs no finding ordinal." },
+              positions: { type: "array", items: { type: "string" }, description: "The record id of each excluded position this flag is about, exactly as the writer's exclusions list names it, or of each record placement set aside that it is about, or the id of each web-only position it is about, as its list gives it. A flag about an exclusion, a set-aside record or a web-only position needs no finding ordinal." },
             },
           },
         },
@@ -1630,6 +1657,20 @@ serve({
               places: { type: "array", items: { type: "string" }, description: "The places THIS name is searched on: two or more, one of them \"web\" (the whole web) and each other a site's bare host. No upper limit — name as many as this name needs, and no more, because every place is another search of every spelling. Two names in one order may have different lists." },
               // NO SPELLINGS: the driver builds them from the name (task 2e). A held answer that sends them is accepted, as the record says.
               alternatives: { type: "array", items: { type: "string" }, description: "Each written form of this one item, where the request gives more than one spelling or word order. Omit otherwise." },
+              // THE NAME'S MEANING SCREEN (scope-languages.mjs): checked against the languages the dispatch lists.
+              meaningChecks: {
+                type: "array",
+                description: "The name's obvious meanings in the languages the dispatch lists: one short web query each, run inside the name's web search.",
+                items: {
+                  type: "object",
+                  required: ["languages", "query"],
+                  properties: {
+                    languages: { type: "array", items: { type: "string" }, description: "The listed languages this query answers for. One query may answer for several." },
+                    query: { type: "string", description: `One short web query, at most ${MEANING_ANGLE_MAX_CHARS} characters, anchored on the name.` },
+                    markets: { type: "array", items: { type: "string" }, description: "Codes of markets the dispatch lists without a language, which this query answers for." },
+                  },
+                },
+              },
               priorKnowledge: { type: "string", description: "What the requester already told you about this name, or omit it." },
               priority: { type: "number", description: "This mark's position in the execution order." },
             },

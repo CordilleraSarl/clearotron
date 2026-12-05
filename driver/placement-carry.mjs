@@ -47,6 +47,7 @@
 import { urisIn } from "./presence-reconciliation.mjs";
 import { normalizeJoinText, hasToken, distinct } from "./doubt-ledger.mjs";
 import { normalizeRecordUri } from "./registry-fidelity.mjs";
+import { ownerNames, ownerIdentity } from "./placement-owner.mjs";   // the owner's name, placement's own note set aside
 
 export const PLACEMENT_CARRY_SCHEMA_VERSION = 1;
 
@@ -146,12 +147,12 @@ export function entryTerms(entry) {
  *      One of its records on a findings surface, and not itself dropped, carries the whole entry
  *      (see KEPT below); otherwise ENDED_ORDER decides;
  *   2. no uris (a common-law-shaped candidate) ⇒ decide on the entry's MARK, floor-guarded, against
- *      the section's content lines. The owner is recorded as corroboration (`owner_confirmed`), never
- *      required: the digest re-words owner names and demanding both would manufacture losses;
+ *      the section's content lines, and only on a line that also names the entry's OWNER as written
+ *      (`owner_confirmed: true`). A shared mark is not identity (see OWNER below);
  *   3. no uris and no floor-passing term ⇒ `unclassified`. Never guessed in either direction.
  * PURE.
  */
-export function classifyPlacement(entry, surfaces) {
+export function classifyPlacement(entry, surfaces, { ambiguous = false } = {}) {
   const uris = entryUris(entry);
   if (uris.length) {
     // ── KEPT: A DROP ROW FOR ONE REGISTRATION IS NOT A DROP OF THE RIGHT ─────────────────────────
@@ -183,14 +184,34 @@ export function classifyPlacement(entry, surfaces) {
   }
   const mark = terms[0];
   const owner = String(entry?.owner ?? "").trim();
+  // ── OWNER: A SHARED MARK IS NOT IDENTITY (ruled 2026-12-04) ──────────────────────────────────────
+  //
+  // The owner used to be recorded here as corroboration and never required. On a test run a web-only
+  // right placed on the secondary list matched its mark on another owner's line; the join called it
+  // carried, so nothing owed it a hand-off, and the right never reached the report. Over 34 saved test
+  // runs, 66 of the 71 mark-token joins this module called carried were on a line that does not name the
+  // entry's owner. So a line ends a common-law entry, in any class, only when it names the owner as
+  // written. A line naming the mark under another owner, or an entry with no owner to check, ends
+  // nothing: the entry stays uncarried, and the existing hand-off is owed. The first such line is kept
+  // as `mark_only` for whoever reads the record. An alias would need the run's saved evidence to show it,
+  // and the run holds none for a web-only holder, so none is accepted. One holder's mark placed in more
+  // than one jurisdiction (`ambiguous`, from `webSiblings`) is one position per jurisdiction, so a line
+  // ends one of them only when it names that jurisdiction too.
+  const jurisdiction = String(entry?.jurisdiction ?? "").trim();
+  let markOnly = null;
   for (const cls of ENDED_ORDER) {
     for (const r of surfaces.lines[cls]) {
       if (!hasToken(r.line, mark)) continue;
-      const ownerConfirmed = !!owner && distinct(normalizeJoinText(owner)) ? hasToken(r.line, owner) : null;
-      return { class: cls, section: r.section, ended_by: r.line, basis: "mark-token", owner_confirmed: ownerConfirmed };
+      // The owner as written, or its name with placement's note of doubt set aside (placement-owner.mjs): still in full.
+      const names = ownerNames(owner).filter((n) => distinct(normalizeJoinText(n)));
+      const ownerConfirmed = names.length ? names.some((n) => hasToken(r.line, n)) : null;
+      const placeConfirmed = !ambiguous || (!!jurisdiction && hasToken(r.line, jurisdiction));
+      if (ownerConfirmed === true && placeConfirmed) return { class: cls, section: r.section, ended_by: r.line, basis: "mark-token", owner_confirmed: true };
+      markOnly ??= { class: cls, section: r.section, line: r.line, ownerConfirmed };
     }
   }
-  return { class: "uncarried", section: null, ended_by: null, basis: "mark-token", owner_confirmed: null };
+  return { class: "uncarried", section: null, ended_by: null, basis: "mark-token", owner_confirmed: markOnly ? markOnly.ownerConfirmed : null,
+    ...(markOnly ? { mark_only: { class: markOnly.class, section: markOnly.section, line: markOnly.line } } : {}) };
 }
 
 // ── — THE BORDERLINE ENTRY'S OWN QUESTION, ASKED OF THE ADJUDICATION SURFACE ALONE ─────────
@@ -217,7 +238,7 @@ export function classifyPlacement(entry, surfaces) {
 //
 // SAME JOIN KEYS as `classifyPlacement`, in the same order — record URI, else mark token — because two
 // derivations of "does this line name this entry" is exactly the drift this module exists to end. PURE.
-export function adjudicationOf(entry, surfaces) {
+export function adjudicationOf(entry, surfaces, { sharedMark = false } = {}) {
   const uris = entryUris(entry);
   const terms = entryTerms(entry);
   // URI FIRST — the strongest key when the row carries one.
@@ -241,10 +262,14 @@ export function adjudicationOf(entry, surfaces) {
   // — and names no URI anywhere in that row. A URI-only branch reports that discharged obligation as
   // unanswered, which is a false positive against a digest that did exactly what doctrine asks. So an
   // entry is adjudicated if EITHER key finds it, and only a miss on both is a miss.
+  // A resolution names the mark, and usually not the owner. Where two owners' entries share the mark
+  // (`sharedMark`, from `sharedMarks`), one row naming it cannot settle both: it settles an entry only
+  // when it names that entry's owner too, and the other stays open (ruled 2026-12-04).
   const mark = terms[0];
+  const owner = String(entry?.owner ?? "").trim();
   if (mark) {
     for (const r of surfaces.lines.adjudicated) {
-      if (hasToken(r.line, mark)) return { adjudicated: true, by: r.line, basis: "mark-token" };
+      if (hasToken(r.line, mark) && (!sharedMark || ownerNames(owner).some((n) => hasToken(r.line, n)))) return { adjudicated: true, by: r.line, basis: "mark-token" };
     }
   }
   // NO JOIN KEY IS NOT AN ANSWER. An entry naming no URI and no distinctive term cannot be looked for,
@@ -280,13 +305,42 @@ const emptyTotals = () => {
  *
  * Deterministic; no timestamps (the caller stamps `ts`), no IO, no judgment. PURE.
  */
+/**
+ * The web-only entries whose mark and owner are placed in more than one jurisdiction, by `webSiblingKey`: each is
+ * one position per jurisdiction, so a line naming the mark and owner alone cannot tell which it ends. PURE.
+ */
+const webSiblingKey = (e) => `${normalizeJoinText(String(e?.mark ?? ""))}|${normalizeJoinText(ownerIdentity(e?.owner))}`;
+export function webSiblings(placements) {
+  const places = new Map();
+  for (const e of Array.isArray(placements) ? placements : []) {
+    if (entryUris(e).length) continue;
+    const k = webSiblingKey(e);
+    (places.get(k) ?? places.set(k, new Set()).get(k)).add(normalizeJoinText(String(e?.jurisdiction ?? "")));
+  }
+  return new Set([...places].filter(([, js]) => js.size > 1).map(([k]) => k));
+}
+
+/** The marks, as an entry's first join term, that more than one owner's entries carry. PURE. */
+export function sharedMarks(placements) {
+  const owners = new Map();
+  for (const e of Array.isArray(placements) ? placements : []) {
+    const m = entryTerms(e)[0];
+    if (!m) continue;
+    const k = normalizeJoinText(m);
+    (owners.get(k) ?? owners.set(k, new Set()).get(k)).add(normalizeJoinText(ownerIdentity(e?.owner)));
+  }
+  return new Set([...owners].filter(([, os]) => os.size > 1).map(([k]) => k));
+}
+
 export function reconcilePlacementCarry({ placements = [], registerFindingsText = "" } = {}) {
   const surfaces = parseCarrySurfaces(registerFindingsText);
+  const siblings = webSiblings(placements), shared = sharedMarks(placements);
   const totals = emptyTotals();
   const byTier = {};
   const rows = [];
   for (const e of Array.isArray(placements) ? placements : []) {
-    const c = classifyPlacement(e, surfaces);
+    const ambiguous = !entryUris(e).length && siblings.has(webSiblingKey(e));
+    const c = classifyPlacement(e, surfaces, { ambiguous });
     const tier = String(e?.tier ?? "(untiered)");
     totals.placements++;
     totals[c.class.replace(/-/g, "_")]++;
@@ -296,7 +350,7 @@ export function reconcilePlacementCarry({ placements = [], registerFindingsText 
     // — asked ONLY of entries that declared themselves borderline. A non-borderline placement
     // owes no Disagreement-resolutions row, so asking would manufacture a finding.
     const borderline = e?.borderline === true;
-    const adj = borderline ? adjudicationOf(e, surfaces) : null;
+    const adj = borderline ? adjudicationOf(e, surfaces, { sharedMark: shared.has(normalizeJoinText(entryTerms(e)[0] ?? "")) }) : null;
     if (borderline) {
       totals.borderline++; bt.borderline++;
       if (adj.adjudicated === false) { totals.unadjudicated_borderline++; bt.unadjudicated_borderline++; }
@@ -309,6 +363,10 @@ export function reconcilePlacementCarry({ placements = [], registerFindingsText 
       class: c.class, basis: c.basis, section: c.section,
       ended_by: c.ended_by ? clip(c.ended_by) : null,
       owner_confirmed: c.owner_confirmed,
+      // A line naming the mark under another owner, or for an entry with no owner to check: it ended nothing.
+      ...(c.mark_only ? { mark_only: { ...c.mark_only, line: clip(c.mark_only.line) } } : {}),
+      // One position of a mark and owner placed in more than one jurisdiction.
+      ...(ambiguous ? { ambiguous: true } : {}),
       // Three-valued and only ever present on a borderline row: true (a row names it), false (none
       // does), null (no join key — this module cannot say). `undefined` on a row that owes nothing.
       adjudicated: borderline ? adj.adjudicated : undefined,
@@ -381,6 +439,8 @@ export function mintPlacementCarryDoubts(artifact, { sourceName = "placements.js
         },
         subject: {
           mark: r.mark, owner: r.owner, uris: r.records ?? [], terms,
+          // One of several positions of this mark and owner, so its evidence must name the jurisdiction too.
+          ...(r.ambiguous ? { jurisdiction: r.jurisdiction, ambiguous: true } : {}),
           // — THE KEY, WHICH THIS MINT ALREADY HELD AND SPENT ON PROSE. Every branch below
           // interpolates `r.tier` into the doubt's own text, so the tier was never missing — it was
           // only unreadable by code. Written down, doubt-closure selection can key on it without a

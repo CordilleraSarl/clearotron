@@ -4,7 +4,7 @@
 // writer and takes, at publication, what is ready. On the mock engine it asks no live page: the harness hands it a
 // fetcher that records each address and answers with no picture. A test of a picture serves a local one through the
 // same interface, and the published page draws exactly the cards the record counts. Invented addresses only.
-// @tier full
+// @tier full — drives the whole mock pipeline to a published report, with a recording or a local picture fetcher
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

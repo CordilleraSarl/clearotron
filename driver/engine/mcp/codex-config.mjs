@@ -6,6 +6,7 @@
 import { fileURLToPath } from "node:url";
 import { basename, dirname, join } from "node:path";
 import { tomlString } from "../../../shared/toml-string.mjs"; import { driverDir } from "../../run-record.mjs";
+import { proxyOf } from "./proxy-settings.mjs";
 
 //   • mcpConfig     — the claude-shaped JSON string `{mcpServers:{name:{command,args,env,connectionTimeoutMs?}}}`
 //                     (buildGatherMcpConfig → JSON.stringify)
@@ -49,6 +50,19 @@ export const TOOL_SERVER_SETTINGS = Object.freeze([
   // The case-law bridges: where their sign-in lives, and the name they register under.
   "OAUTH_BRIDGE_CREDS_DIR", "OAUTH_BRIDGE_CLIENT_NAME",
 ]);
+
+// THE PROXY A TOOL SERVER'S OWN FETCHES GO THROUGH, and the certificate authority an intercepting proxy needs
+// (http-dispatcher.mjs). The program holds them already (engine-env.mjs `NETWORK_NAMES`); codex hands a server
+// only its own entry and its `env_vars`, so they are forwarded too, and only when the environment configures a
+// proxy, so a config written without one reads exactly as before. Not on TOOL_SERVER_SETTINGS: that list is also
+// withheld from a stage's commands, and a command keeps its proxy.
+export const TOOL_SERVER_NETWORK = Object.freeze([
+  "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "NO_PROXY", "no_proxy", "NODE_EXTRA_CA_CERTS",
+]);
+/** The TOOL_SERVER_NETWORK names `env` sets, when it configures a proxy; none when it does not. PURE. */
+export function networkForward(env = process.env) {
+  return proxyOf(env) ? TOOL_SERVER_NETWORK.filter((n) => String(env?.[n] ?? "") !== "") : [];
+}
 
 // CODEX CUTS THE MIDDLE OUT OF A LONG READ. It shows a model at most 10,000 tokens of the text a tool call
 // puts in front of it, from its start and its end, counting 4 bytes a token, with "…N tokens truncated…"
@@ -160,7 +174,7 @@ export function webFetchRequested(allowedTools) {
 // turn that is awaiting it, so the turn's own budget is the honest ceiling and the child's hard wall
 // stays the backstop. Absent/0/negative ⇒ emit nothing and leave codex's default alone, so this is inert
 // for any caller that does not thread a budget.
-export function renderCodexConfigToml({ mcpConfig, allowedTools, developerInstructions, nodeBin = process.execPath, credEnvForward = [...CRED_ENV_FORWARD, ...TOOL_SERVER_SETTINGS], toolTimeoutSec, fence = null, withheldFromCommands = [],
+export function renderCodexConfigToml({ mcpConfig, allowedTools, developerInstructions, nodeBin = process.execPath, env = process.env, credEnvForward = [...CRED_ENV_FORWARD, ...TOOL_SERVER_SETTINGS, ...networkForward(env)], toolTimeoutSec, fence = null, withheldFromCommands = [],
   platform = process.platform, bandAnswerChars = codexBandAnswerChars(), toolAnswerBytes = codexToolAnswerBytes(), webSearch = false } = {}) {
   const servers = parseClaudeMcpServers(mcpConfig);
   const enabled = enabledToolsByServer(allowedTools);
@@ -294,7 +308,7 @@ export function featuresToml(withheld = []) {
 // ── the stage's permission profile: what its shell commands may read and write ──────────────────────
 // codex's `workspace-write` sandbox confines where a command WRITES and lets it read the whole disk, the
 // install's settings files and the program's own sign-in included. A permission profile confines reading
-// too (the vendor's Permissions guide, a beta feature since 0.138.0; the floor was 0.154.0 when this was written and is 0.159.0 now, for the judgment tier's model — driver.config.mjs): a stage's
+// too (the vendor's Permissions guide, a beta feature since 0.138.0; the floor was 0.154.0 when this was written and is 0.166.0 now, for the judgment tier's model — engine/openai-agent-program.mjs): a stage's
 // commands read the platform's own paths and the instruction trees, and write the run folder, their
 // working folder and their Codex home's working folder. Nothing else is readable, so a page a stage
 // fetched cannot get a command to print the account's files.

@@ -27,6 +27,7 @@ import { classifyPlacement, entryUris, parseCarrySurfaces } from "./placement-ca
 import { placementFloorDecisionLines, placementSetAsideGrounds, placementSetAsideLines } from "./placement-decisions.mjs";
 import { readPlacementForm, readPlacementFormInput, writePlacementForm } from "./placement-form-io.mjs";
 import { parsePlacementsJson } from "./placement-model.mjs";
+import { undeliveredWebPositions } from "./web-positions.mjs";   // the web-only positions a review may name
 import { unionPlacementForm } from "./placement-union.mjs";
 import { bandRecordUri, findingUris } from "./record-carry.mjs";
 import { modelRecordPath } from "./record-fold.mjs";
@@ -45,6 +46,7 @@ import { keepPriorOutput, runLaneStage } from "./stage-runner.mjs";
 import { assertEffectiveTier, axisTier, chainEntries, composeFollowup, inquiryRungDirective, paths, REGISTER_ENUMERATE_TOOL, stageInputs, stageOrdinal, STAGES, thinkingFor } from "./stages.mjs";
 import { dictatedPaths, findStrayArtifacts, findStrayInTree, findStrayMatterSiblings, matterSiblings, treeSnapshot } from "./stray-artifacts.mjs";
 import { handSavedFindings, lastAcceptedCall } from "./synthesis-record.mjs";
+import { runOrderedTitles } from "./report-overview-record.mjs";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -251,6 +253,22 @@ export const writerExclusionLine = (x) => `- ${x.mark ?? "(unnamed)"}${x.owner ?
 export const revisedCitesNote = (ords) => `; that ground cites ${ords.length === 1 ? `finding ${ords[0]}`
   : `findings ${ords.slice(0, -1).join(", ")} and ${ords[ords.length - 1]}`}, which changed after the full review`;
 
+/** A web-only position placement kept that no finding delivers, as the review reads it: named by its id. PURE. */
+export const webPositionLine = (x) => `- ${x.mark} — ${x.owner}${x.jurisdiction ? `, ${x.jurisdiction}` : ""} (${x.id}): `
+  + `placement: ${x.tier ?? "(no tier)"} — ${x.reason ?? "(no reason recorded)"}`;
+
+/**
+ * The run's web-only positions no current finding delivers (web-positions.mjs), [] where the placements or the findings
+ * cannot be read: a review is then listed none, and a flag naming one is refused. IMPURE (reads the run).
+ */
+function webPositionsNow(P) {
+  try {
+    const placements = parsePlacementsJson(readFileSync(P.placementModel, "utf8")).placements;
+    const findings = parseFindingsJsonLenient(readFileSync(P.findings, "utf8"))?.findings ?? [];
+    return undeliveredWebPositions(placements, findings);
+  } catch { return []; }
+}
+
 /** A position the full review read as excluded that a finding now delivers, as a later review reads it. PURE. */
 export const withdrawnExclusionLine = (x) => `- ${x.mark ?? "(unnamed)"}${x.owner ? ` — ${x.owner}` : ""} (${(x.members ?? [x.uri]).join(", ")}): excluded at the full review, now delivered as a finding`;
 
@@ -309,16 +327,19 @@ export function writerExclusionBlock(P, { review = "full", named = [] } = {}) { 
     }
   }
   if (review === "full") handResearchAfterReview(P.runDir, []);
+  // The web-only positions no finding delivers, listed to every review by the ids a flag names them by.
+  const web = webPositionsNow(P);
   try {
     ensureDriverDir(P.runDir);
     const record = JSON.stringify({ ts: new Date().toISOString(), review, state: x.state, positions: x.positions, findings: x.findings,
       research: held.map(researchAnswerKey), shown: shown.map((p) => p.uri), reference: reference.map((p) => p.uri),
-      withdrawn: withdrawn.map((p) => ({ uri: p.uri, members: p.members ?? [p.uri], ordinals: p.ordinals })) }, null, 2) + "\n";
+      withdrawn: withdrawn.map((p) => ({ uri: p.uri, members: p.members ?? [p.uri], ordinals: p.ordinals })),
+      web: web.map(({ id, mark, owner, jurisdiction }) => ({ id, mark, owner, jurisdiction })) }, null, 2) + "\n";
     if (review === "full") atomicWrite(at.full, record);
     atomicWrite(at.shown, record);
   } catch (e) { runLog(P.runDir, { event: "review-exclusions-write-failed", reason: String(e?.message ?? e).slice(0, 160) }); }
   return { state: x.state, review, lines: [...shown.map(writerExclusionLine), ...withdrawn.map(withdrawnExclusionLine)],
-    reference: reference.map(writerExclusionLine), research, changedOnly };
+    reference: reference.map(writerExclusionLine), research, changedOnly, web: web.map(webPositionLine) };
 }
 /** A session of the review itself, under its stage key, a retry of it, or an experiment arm's key for it. PURE. */
 const reviewSession = (s) => /-narrative-refutation(?=$|-)/.test(String(s ?? ""));
@@ -526,7 +547,10 @@ export function messageCtxFor(name, ctx) {   // @internal — driven by its test
   // the run folder when the message is built: none on a run that has asked nothing yet, whose message is unchanged.
   // A sandbox arm reproducing a FIRST attempt hands on nothing: its copy holds the run's own answers under this stage's
   // key, which a first attempt in a run never has (`researchHandOff`, set by the experiment).
+  // The writer and the overview are handed the titles the client ordered, as data (ordered-titles.mjs).
+  if (name === "report-overview") return { ...ctx, orderedTitles: runOrderedTitles(ctx.paths.runDir, { job: ctx.job }) };
   if (name === "synthesis") return { ...ctx, placementSetAsides: placementSetAsideLines(ctx.paths),
+    orderedTitles: runOrderedTitles(ctx.paths.runDir, { job: ctx.job }),
     researchAnswered: ctx.run && ctx.researchHandOff !== false ? handResearchAnswers(ctx.paths.runDir, stageSessionKey(ctx, name), { ofRun: true }) : 0,
     // The findings an earlier attempt saved, handed on as a file (synthesis-record.mjs): none on a first attempt, and none
     // in a sandbox arm, whose copy holds no saved findings.

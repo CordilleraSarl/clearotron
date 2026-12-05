@@ -47,11 +47,15 @@
 // THE VALIDATOR IS NOT DELETED. Archived and replayed shells were hand-written under the old dictation
 // and must keep parsing — the archive-validator trap, ruled binding on every conversion: a new way in,
 // never a replacement. The strict boundary binds new writes; the permissive read path stays.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { captureCall, stampVerdict } from "./call-capture.mjs";
 import { join } from "node:path";
 import { refuseUndeclared as refuseUndeclaredShared, keepIfAbsent, lastAccepted, acceptedEnvelope } from "./preserve-merge.mjs";
 import { driverRel, paths, readJson } from "./run-record.mjs";
+import { orderedTitles, unorderedTitleForms } from "./ordered-titles.mjs";
+import { readAcceptedOrder } from "./accepted-order.mjs";
+import { frameRatifiedForms } from "./matter-frame-record.mjs";
+import { runLog } from "./log.mjs";
 
 export const PROSE_FILE = "report-overview.md";
 const SCHEMA_VERSION = 1;
@@ -293,6 +297,19 @@ export function recordReportOverview(runDir, received, { now = () => new Date().
   if (!verdict.ok) {
     return { written: null, refused: verdict.reason, captured: closeCapture({ ok: false, refused: verdict.reason }), capture_failed: captureFailed };
   }
+  // THE CAPTION ASSESSES THE ORDERED TITLES (ordered-titles.mjs). A near form of one that the client did not order is
+  // refused once in this run; a repeat is accepted as sent, and the run's record says so. Read here and not in
+  // acceptReportOverview, which also re-checks an accepted render and must accept what this transport accepted.
+  const titles = runOrderedTitles(runDir);
+  const unordered = unorderedTitleForms(call.overall_caption, { titles, marks: runConflictMarks(runDir) });
+  if (unordered.length) {
+    if (!overviewRefusedFor(dir, UNORDERED_TITLE_TOKEN)) {
+      const reason = unorderedTitleRefusal(unordered, titles);
+      return { written: null, refused: reason, captured: closeCapture({ ok: false, refused: reason }), capture_failed: captureFailed };
+    }
+    try { runLog(String(runDir ?? ""), { event: "unordered-title-kept-on-repeat", stage: "report-overview", phrases: unordered }); }
+    catch { /* a log that cannot be written must not stop the record it describes */ }
+  }
 
   const at = join(String(runDir ?? ""), PROSE_FILE);
   try {
@@ -316,6 +333,46 @@ export function recordReportOverview(runDir, received, { now = () => new Date().
     captured: closeCapture({ ok: true }),
     capture_failed: captureFailed,
   };
+}
+
+export const UNORDERED_TITLE_TOKEN = "reportoverview_unordered_title";
+
+/** The refusal for a caption naming forms of the name the client did not order, token first. PURE. */
+export function unorderedTitleRefusal(phrases, titles) {
+  const named = phrases.map((p) => `"${p}"`).join(", ");
+  return `${UNORDERED_TITLE_TOKEN}:${phrases.join(" | ").slice(0, 120)} — the caption names ${named}, `
+    + `${phrases.length > 1 ? "forms" : "a form"} of the name the client did not order. The ordered titles are: ${titles.join("; ")}. `
+    + "Assess only those in the caption; a search variant is evidence for an ordered title, not a title of its own.";
+}
+
+/** The titles this run's client ordered: the frame's ratified forms, else the accepted order's names (or `job`'s, for a
+ *  run that kept no order), else the report's own title. IMPURE (reads the run). */
+export function runOrderedTitles(runDir, { job = null } = {}) {
+  let ratifiedForms = [];
+  try { ratifiedForms = frameRatifiedForms(runDir); } catch { /* no frame */ }
+  const order = readAcceptedOrder(runDir) ?? job;
+  const titles = orderedTitles({ job: order, ratifiedForms });
+  if (titles.length) return titles;
+  const title = readReportIdentity(runDir)?.title;
+  return title ? orderedTitles({ job: { markName: title } }) : [];
+}
+
+/** The marks of the record's live findings: a conflicting mark the caption names is not a form of the name. IMPURE. */
+function runConflictMarks(runDir) {
+  try {
+    const doc = JSON.parse(readFileSync(paths(String(runDir ?? "")).findings, "utf8"));
+    return (Array.isArray(doc?.findings) ? doc.findings : []).filter((f) => f?.disposition !== "withdrawn").map((f) => f?.mark).filter(Boolean);
+  } catch { return []; }
+}
+
+/** Whether an earlier call to this run's overview was refused with `token`, as its capture records. IMPURE. */
+function overviewRefusedFor(dir, token) {
+  let names = [];
+  try { names = readdirSync(dir).filter((n) => /^call-\d+\.json$/.test(n)); } catch { return false; }
+  return names.some((n) => {
+    try { return String(JSON.parse(readFileSync(join(dir, n), "utf8"))?.verdict?.refused ?? "").startsWith(token); }
+    catch { return false; }
+  });
 }
 
 /** Was this run's shell written through the typed transport? The ruled discriminator. */

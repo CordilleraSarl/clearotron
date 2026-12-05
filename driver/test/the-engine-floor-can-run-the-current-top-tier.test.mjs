@@ -47,3 +47,22 @@ test("setup asks npm for that version or newer, so a fresh install cannot land u
   assert.ok(!args.some((a) => /[@^~]\d|@\d/.test(a) && !a.includes(">=")),
     `the install spec pins a version rather than a floor: ${args.join(" ")}`);
 });
+
+// THE SAME FLOOR ON THE CODEX ENGINE. Its judgment tier asks for `gpt-6.2-sol` (engine/openai-agent.mjs), and
+// on a ChatGPT sign-in an older program refuses that model with a 400 at the first judgment-tier stage.
+// Measured with one-word turns on the vendor's program, 2026-12-03:
+//   0.162.0, 0.162.1, 0.163.0, 0.164.0, 0.165.0  →  400, "The 'gpt-6.2-sol' model is not supported when
+//                                                    using Codex with a ChatGPT account."
+//   0.166.0, 0.167.0, 0.172.0                     →  served
+const CODEX_RUNS_THE_JUDGMENT_TIER = [0, 166, 0];
+
+test("the codex engine's floor is a version that can run its judgment tier's model", () => {
+  const spec = ENGINE_BINARIES["openai-agent"];
+  const floor = parse(spec.floor);
+  assert.equal(floor.length, 3, `the floor "${spec.floor}" is not a three-part version`);
+  assert.ok(floor.every(Number.isFinite), `the floor "${spec.floor}" is not numeric`);
+  const [a, b, c] = floor;
+  const [x, y, z] = CODEX_RUNS_THE_JUDGMENT_TIER;
+  assert.ok(a > x || (a === x && (b > y || (b === y && c >= z))),
+    `the floor is ${spec.floor}; a program older than ${CODEX_RUNS_THE_JUDGMENT_TIER.join(".")} refuses the judgment tier's model on a ChatGPT sign-in`);
+});

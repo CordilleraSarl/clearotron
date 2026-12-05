@@ -10,7 +10,7 @@
 // order, a hash of each prompt with run-specific tokens normalised, the tools each was granted, the output
 // files and their hashes, the terminal state and the report, with the driver lines the scenarios ran.
 // Generated on demand and never committed. It reports and does not judge: exit 0 means it looked, whatever
-// it found, and exit 2 means it could not look.
+// it found, and exit 2 means it could not look, a scenario on the head that did not reach its path included.
 //
 // EQUAL MEANS EQUAL ON THE LINES THE SCENARIOS RAN. The mocks write the same fixture whichever branch the
 // driver takes, so a line no scenario reached is unproven, and `compare` says which changed lines those are.
@@ -58,9 +58,12 @@ const moreThanOne = (stage) => (r) => (r.stages ?? []).filter((x) => x.stage ===
 function scenarios() {
   const out = [];
   for (const engine of Object.keys(ENGINES)) {
-    for (const [p, patch] of Object.entries(PRODUCTS)) out.push({ id: `${p}.${engine}`, engine, job: { ...JOB, ...patch } });
-    out.push({ id: `knockout.${engine}`, engine, job: { ...JOB, ...KNOCKOUT }, knockout: true });
-    out.push({ id: `knockout-real-shaped.${engine}`, engine, job: { ...JOB, ...REAL_SHAPED_KNOCKOUT }, knockout: true, realShaped: true });
+    // A PLAIN ORDER'S PATH IS A DELIVERED REPORT. With no `reaches` of their own these were never counted as not driven,
+    // and six of them stopped at the research door unremarked.
+    const delivers = (r) => r.terminal?.ok === true;
+    for (const [p, patch] of Object.entries(PRODUCTS)) out.push({ id: `${p}.${engine}`, engine, job: { ...JOB, ...patch }, reaches: delivers });
+    out.push({ id: `knockout.${engine}`, engine, job: { ...JOB, ...KNOCKOUT }, knockout: true, reaches: delivers });
+    out.push({ id: `knockout-real-shaped.${engine}`, engine, job: { ...JOB, ...REAL_SHAPED_KNOCKOUT }, knockout: true, realShaped: true, reaches: delivers });
     // A clearance whose register band holds a hundred filings of a real run's shape: a crowd of one name's filings,
     // most dead or outside the order's classes, long goods text, some in another script (snapshot/real-shaped.mjs).
     out.push({ id: `clearance-real-shaped.${engine}`, engine, job: { ...JOB, ...PRODUCTS["full-country"] }, env: { MOCK_BAND_REAL_SHAPED: "100" },
@@ -100,6 +103,9 @@ function childEnv(spec, root, netLog, callLog, covDir) {
     NODE_OPTIONS: `--import=${join(HERE, "no-network.mjs")} --no-warnings`, NODE_V8_COVERAGE: covDir,
     BEHAVIOUR_SNAPSHOT_NET_LOG: netLog, MOCK_CLAUDE_CALL_LOG: callLog, MOCK_CODEX_CALL_LOG: callLog,
     CLEAROTRON_DATABASE: "corsearch", CORSEARCH_SESSION_KEY: "test-offline", PERPLEXITY_API_KEY: "test-offline",
+    // THE RESEARCH SERVICE IS NAMED, as the suite names it (scripts/test-run.mjs): an installation that names none has its
+    // clearances refused at the research door, and from 2026-11-29 every clearance scenario stopped there with no stage run.
+    CLEAROTRON_WEB_RESEARCH: "perplexity",
     CLEAROTRON_PLAN_DISPATCH: "off", CLEAROTRON_BAND_TRUTH_GATE: "0", CLEAROTRON_REGISTER_GAP_CLAMP: "0", CLEAROTRON_SATPROBE_CODESIDE: "0",
     CLEAROTRON_REPORTS_URL: "https://trademark.test", CLEAROTRON_WORK_DIR: root, CLEAROTRON_REPORTS_DIR: join(root, "pool"),
     CLEAROTRON_MAX_RETRIES: "0", CLEAROTRON_RECOVERY_MAX: "0", CLEAROTRON_DEFAULT_AGENT: "intake-agent",
@@ -140,6 +146,8 @@ function normaliser(root, result) {
       .replace(/"ms":\s*\d+/g, '"ms":"<MS>"')
       // And a register answer's own duration, which the report document carries.
       .replace(/"took_ms":\s*\d+/g, '"took_ms":"<MS>"')
+      // And the web-picture step's own timings, which the wall clock decides: they moved between two runs of one commit.
+      .replace(/"(stepMsAtPublication|freezeMs|shrinkMs)":\s*\d+/g, '"$1":"<MS>"')
       .replace(/mock-sess-[a-z0-9]+/g, "<SESSION>")
       .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g, "<UUID>");
   };
@@ -200,15 +208,47 @@ function fileHash(f, norm) {
   // compared in its record, so the list's order carries nothing the comparison needs.
   if (/\.(png|jpg|pdf|zip|gz)$/.test(f)) return "binary";
   let text = norm(buf.toString("utf8")).replace(/\b(?:claude|gpt)-[a-z0-9.-]+/g, "<MODEL>");
-  // A stage's input record holds a hash of each input file's raw bytes, which name the run's folder and codename, so
-  // it moved on every run. Each of those files is an output here, hashed after normalising, so the record's own hashes
-  // add nothing and are masked.
-  if (/[\\/]_driver[\\/]stage-inputs[\\/]/.test(f)) text = text.replace(/"(sha|proj)":\s*"[0-9a-f]+"/g, '"$1":"<SHA>"');
+  if (/[\\/]_driver[\\/]stage-inputs[\\/]/.test(f)) text = stageInputText(text);
   return sha(text);
+}
+/**
+ * PURE. A stage's input record, normalised, as text to hash. It holds a hash of each input file's raw bytes, which name
+ * the run's folder and codename, so it moved on every run; each of those files is an output here, hashed after
+ * normalising, so the record's own hashes add nothing and are masked. And it lists its inputs in the order of their
+ * ABSOLUTE paths, so an input inside the checkout (a manual the stage reads) sorted before the run's files from one
+ * folder and after them from another: the same commit recorded from two folders differed on every Knockout stamp. The
+ * inputs are put in the order of their normalised paths. Which inputs a stamp declares still decides its hash.
+ */
+export function stageInputText(text) {
+  const masked = String(text).replace(/"(sha|proj)":\s*"[0-9a-f]+"/g, '"$1":"<SHA>"');
+  let record;
+  try { record = JSON.parse(masked); } catch { return masked; }   // not a record this can read: hashed as it is
+  if (!record || !Array.isArray(record.inputs)) return masked;
+  const byPath = (a, b) => (String(a?.path) < String(b?.path) ? -1 : String(a?.path) > String(b?.path) ? 1 : 0);
+  return JSON.stringify({ ...record, inputs: [...record.inputs].sort(byPath) }, null, 2);
 }
 const VOLATILE = /(^|[\\/])(streams|[^\\/]*\.jsonl|economics\.json|[^\\/]*\.attempt\d+[^\\/]*\.stdout)($|[\\/])/;
 const stableOutput = (f) => !VOLATILE.test(f);
-function stageOrder(stages) {
+// ONE FAN-OUT IS ONE SET. Stages whose spans overlap ran side by side, and their finish order is timing, so each such
+// group is compared as a set. That reads a fan-out right only while its members overlap. The overview and the report
+// cards are one fan-out (driver/steps/overview-and-cards.mjs): the overview starts beside the first card, and the other
+// cards wait for one of `cardConcurrency`'s sessions. Under load a waiting card starts after the overview and the first
+// card have both settled, overlaps nothing, and sorts into a group of its own, so two recordings of one commit put it
+// before or after the overview: 6 of 11 repeat recordings of repair-before-delivery differed that way, and only that
+// way, on 2026-12-05. No stage row names the fan-out it was dispatched in, so the fan-outs are named here, from the
+// driver's dispatch: consecutive groups whose every member is a fresh dispatch of one fan-out are one set. A member
+// dispatched again by a repair (trigger `stale-repair`, `lint-repair`, …) belongs to no fan-out, so an order that
+// differs across separate dispatches still differs. A fan-out holds one overview, so a second fresh overview opens a new
+// set: two fan-outs back to back are two sets, not one.
+const FAN_OUTS = Object.freeze([
+  { name: "overview-and-cards", member: (stage) => stage === "report-overview" || /^report-card:\d+$/.test(stage) },
+]);
+const fanOutOf = (e) => ((e.trigger ?? "fresh") === "fresh" ? FAN_OUTS.find((f) => f.member(e.stage))?.name ?? null : null);
+/** The fan-out every member of `items` was dispatched in, or null when any member belongs to none or to another. */
+const fanOutOfAll = (items) => { const f = fanOutOf(items[0]); return f && items.every((e) => fanOutOf(e) === f) ? f : null; };
+
+/** A run's stage rows in an order two recordings of one commit share: each concurrent group, and each fan-out, as a set. */
+export function stageOrder(stages) {
   const span = (e) => [Date.parse(e.dispatchedAt ?? e.ts), Date.parse(e.settledAt ?? e.ts)];
   const row = (e) => ({ stage: e.stage, lane: e.lane ?? null, ok: e.ok ?? null, attempts: e.attempts ?? null, fail: e.fail ?? null, model: e.model ?? null, output: e.output?.name ?? null });
   const groups = [];
@@ -217,7 +257,14 @@ function stageOrder(stages) {
     const g = groups.at(-1);
     if (g && from < g.to) { g.items.push(e); g.to = Math.max(g.to, to); } else groups.push({ to, items: [e] });
   }
-  return groups.flatMap((g) => g.items.map(row).sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)));
+  const sets = [];
+  for (const g of groups) {
+    const fan = fanOutOfAll(g.items), last = sets.at(-1);
+    const overviews = (items) => items.filter((e) => e.stage === "report-overview").length;
+    if (fan && last?.fan === fan && overviews(last.items) + overviews(g.items) <= 1) last.items.push(...g.items);
+    else sets.push({ fan, items: [...g.items] });
+  }
+  return sets.flatMap((g) => g.items.map(row).sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)));
 }
 
 /** The real-shaped batch: each name's web grid and register count, and its filing list at the measured spread. */
@@ -288,12 +335,19 @@ async function main(argv) {
     const from = at("--from"), to = at("--to");
     const modules = from && to ? changedModules(from, to, JSON.parse(readFileSync(join(headDir, "coverage.lines"), "utf8"))) : [];
     for (const m of modules) console.log(`${m.file} [${owner(m.file)}]: ${m.changed} changed line(s), ${m.notRun.length} not run by any scenario`);
-    console.log(`behaviour-snapshot: ${differences.length} behaviour difference(s) in ${new Set(differences.map((d) => d.split("/")[0])).size} scenario(s); ${modules.length} changed module(s)`);
+    // A SCENARIO THAT DID NOT REACH ITS PATH IS IN THE HEADLINE, AND ON THE HEAD IT IS A COULD-NOT-LOOK. Printed only on a
+    // line of its own, every clearance scenario stopped at preflight for four days while the headline read "0 behaviour
+    // difference(s)" and the job stayed green. The base side is counted, not refused: an older base may predate a path.
+    const notDriven = (dir) => readdirSync(dir).filter((n) => n.endsWith(".json"))
+      .filter((f) => JSON.parse(readFileSync(join(dir, f), "utf8")).didNotReachItsPath).map((f) => f.replace(/\.json$/, ""));
+    const [baseMissed, headMissed] = [notDriven(baseDir), notDriven(headDir)];
+    console.log(`behaviour-snapshot: ${differences.length} behaviour difference(s) in ${new Set(differences.map((d) => d.split("/")[0])).size} scenario(s); ${modules.length} changed module(s); ${headMissed.length} scenario(s) not driven on the head, ${baseMissed.length} on the base`);
     for (const gap of SCENARIO_GAPS) console.log(`behaviour-snapshot: not driven: ${gap}`);
-    for (const f of readdirSync(headDir).filter((n) => n.endsWith(".json"))) if (JSON.parse(readFileSync(join(headDir, f), "utf8")).didNotReachItsPath) console.log(`behaviour-snapshot: not driven: ${f.replace(/\.json$/, "")} ran but did not reach its path`);
+    for (const id of headMissed) console.log(`behaviour-snapshot: not driven: ${id} ran but did not reach its path`);
+    for (const id of baseMissed) console.log(`behaviour-snapshot: not driven on the base: ${id} ran but did not reach its path`);
     if (at("--detail")) writeFileSync(at("--detail"), [...differences, "", ...modules.map((m) => `${m.file}: not run: ${m.notRun.join(",")}`)].join("\n") + "\n");
     else for (const d of differences) console.log(d);
-    return 0;
+    return headMissed.length ? 2 : 0;
   }
   console.error("usage: behaviour-snapshot.mjs record --out <dir> [--repo <checkout>] [--only <ids>] [--jobs <n>] [--keep]\n       behaviour-snapshot.mjs compare <base> <head> [--from <sha> --to <sha>] [--detail <file>]");
   return 2;
