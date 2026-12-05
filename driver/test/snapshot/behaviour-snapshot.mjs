@@ -229,7 +229,25 @@ export function stageInputText(text) {
 }
 const VOLATILE = /(^|[\\/])(streams|[^\\/]*\.jsonl|economics\.json|[^\\/]*\.attempt\d+[^\\/]*\.stdout)($|[\\/])/;
 const stableOutput = (f) => !VOLATILE.test(f);
-function stageOrder(stages) {
+// ONE FAN-OUT IS ONE SET. Stages whose spans overlap ran side by side, and their finish order is timing, so each such
+// group is compared as a set. That reads a fan-out right only while its members overlap. The overview and the report
+// cards are one fan-out (driver/steps/overview-and-cards.mjs): the overview starts beside the first card, and the other
+// cards wait for one of `cardConcurrency`'s sessions. Under load a waiting card starts after the overview and the first
+// card have both settled, overlaps nothing, and sorts into a group of its own, so two recordings of one commit put it
+// before or after the overview: 6 of 11 repeat recordings of repair-before-delivery differed that way, and only that
+// way, on 2026-12-05. No stage row names the fan-out it was dispatched in, so the fan-outs are named here, from the
+// driver's dispatch: consecutive groups whose every member is a fresh dispatch of one fan-out are one set. A member
+// dispatched again by a repair (trigger `stale-repair`, `lint-repair`, …) belongs to no fan-out, so an order that
+// differs across separate dispatches still differs.
+const FAN_OUTS = Object.freeze([
+  { name: "overview-and-cards", member: (stage) => stage === "report-overview" || /^report-card:\d+$/.test(stage) },
+]);
+const fanOutOf = (e) => ((e.trigger ?? "fresh") === "fresh" ? FAN_OUTS.find((f) => f.member(e.stage))?.name ?? null : null);
+/** The fan-out every member of `items` was dispatched in, or null when any member belongs to none or to another. */
+const fanOutOfAll = (items) => { const f = fanOutOf(items[0]); return f && items.every((e) => fanOutOf(e) === f) ? f : null; };
+
+/** A run's stage rows in an order two recordings of one commit share: each concurrent group, and each fan-out, as a set. */
+export function stageOrder(stages) {
   const span = (e) => [Date.parse(e.dispatchedAt ?? e.ts), Date.parse(e.settledAt ?? e.ts)];
   const row = (e) => ({ stage: e.stage, lane: e.lane ?? null, ok: e.ok ?? null, attempts: e.attempts ?? null, fail: e.fail ?? null, model: e.model ?? null, output: e.output?.name ?? null });
   const groups = [];
@@ -238,7 +256,12 @@ function stageOrder(stages) {
     const g = groups.at(-1);
     if (g && from < g.to) { g.items.push(e); g.to = Math.max(g.to, to); } else groups.push({ to, items: [e] });
   }
-  return groups.flatMap((g) => g.items.map(row).sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)));
+  const sets = [];
+  for (const g of groups) {
+    const fan = fanOutOfAll(g.items), last = sets.at(-1);
+    if (fan && last?.fan === fan) last.items.push(...g.items); else sets.push({ fan, items: [...g.items] });
+  }
+  return sets.flatMap((g) => g.items.map(row).sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)));
 }
 
 /** The real-shaped batch: each name's web grid and register count, and its filing list at the measured spread. */
