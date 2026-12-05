@@ -224,6 +224,12 @@ const correctiveStateReads = (P) => [
 ];
 
 const UNDECLARED = {
+  // The verbatim request, named in the variants message only when job.rawRequest exists, for a local name it gives for a
+  // market. Undeclared because it is written once at intake and never changes, so it cannot make the stage stale.
+  "clearance-variants": (P) => [
+    { path: P.inboundRequest, kind: "conditional",
+      why: "the prompt names it only when job.rawRequest exists, as evidence for a local name the request gives for a market" },
+  ],
   // The verbatim forward is named in the prompt only when job.rawRequest exists — and matter-frame,
   // unlike blind-frame, never declared it at all (stages.mjs "matter-frame": []).
   "matter-frame": (P) => [

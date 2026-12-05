@@ -1379,7 +1379,7 @@ export const STAGES = {
       reads(["skills/clearance-variants/SKILL.md", "skills/clearance-variants/transliteration-scripts.md"]),
       // lever 3 — the manifest rung. Empty on a one-country run; `lines` drops it.
       variantRungDirective(depth),
-      `Read the matter frame: ${P.matterContext}.`,
+      `Read the matter frame: ${P.matterContext}.`, job?.rawRequest ? REQUEST_GIVES_A_LOCAL_NAME(P.inboundRequest) : "",   // ruled; defined at the end of this file
       `Generate the variant manifest (elements, archetype, per-axis searches).`,
       // WS2 (B2) — the STRUCTURED sibling the register-plan compiler consumes (the
       // blind-frame-model precedent): the model reasons ONCE here; code compiles + freezes the
@@ -4729,3 +4729,7 @@ export function languageAnglesLine(plan) {
 // evidence for one of them, never a title of its own. Empty when the run holds no name, and then no line is sent.
 export const orderedTitlesLine = (titles, scope, rule) =>
   Array.isArray(titles) && titles.length ? `THE ORDERED TITLES (${scope}): ${titles.join("; ")}. ${rule}` : "";
+
+// A local name the order itself gives for a market is evidence the variants stage holds when the plan is formed, and it decides
+// that market's script question (registration-scripts.mjs). Named only where the order archived its request. Ruled wording.
+export const REQUEST_GIVES_A_LOCAL_NAME = (path) => `Read the verbatim request at \`${path}\`. If it identifies the name buyers use for this mark in a specific market, cite the request and record that market in \`established_in\`.`;
