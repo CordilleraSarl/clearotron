@@ -1665,6 +1665,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-local-name-the-request-gives-is-cited-for-its-market.test.mjs": {
+          "tests": 5,
+          "asserts": 11,
+          "skips": 0,
+          "todos": 0
+        },
         "a-long-answer-reaches-a-gpt-model-in-parts.test.mjs": {
           "tests": 5,
           "asserts": 39,
