@@ -22,6 +22,7 @@ import { config } from "../driver.config.mjs";
 import { resolveTerritories } from "../effective-scope.mjs";
 import { bindRecommendation, isGroupedWriteUp, parseFindingsJsonLenient } from "../findings-model.mjs";
 import { exitsForLog, notesExits, pickingExits } from "../hand-off-exits.mjs";
+import { recordLocalNamesNotSearched } from "../local-names-not-searched.mjs";
 import { note, runLog } from "../log.mjs";
 import { lastAcceptedMatterFrame } from "../matter-frame-record.mjs";
 import { fallbackNoteFor } from "../numeric-setting.mjs";
@@ -36,6 +37,7 @@ import { recallReceiptForOwnCompany } from "../recall-receipt.mjs";
 import { deriveRecordCarry } from "../record-carry-trace.mjs";
 import { mintRecordCarryDoubts, silentlyLostFindings, statedDivergenceFindings } from "../record-carry.mjs";
 import { recordedFindingUris } from "../register-digest-record.mjs";
+import { registerCapabilities } from "../register-unreachable.mjs";
 import { SETTLED_CLASSES, mintRemedyAccountingDoubts } from "../remedy-accounting.mjs";
 import { correctionsTheRestoreLacks, openAskForClosure, restoreTheRecordThatPassed } from "../repair-review-run.mjs";
 import { assembleReportMd, originRowsForReport } from "../report-assembly.mjs";
@@ -93,7 +95,10 @@ export async function runOverviewAndCards({ P, applyCoverageFloor, clampOnTheWri
     } catch (e) { note(`jx slice statement skipped (${String(e?.message ?? e).slice(0, 100)}) — never-kill`); }
     try { localLanguage = await localLanguageStateOf(run.runDir); } catch { localLanguage = null; }
   }
-  injectScriptScopeCoverage(P, run.runDir, note, { searchPolicy: ctx.searchPolicy, job, profile: ctx.profile, localLanguage });
+  // A script form the plan set aside, which research later quoted and no search asked, is recorded before the script rows
+  // are written, so its script's row is owed in its markets. Nothing is asked for it.
+  const localNames = recordLocalNamesNotSearched(run.runDir, { nativeScriptIndex: registerCapabilities(ctx.register)?.nativeScriptIndex ?? null, note, runLog });
+  injectScriptScopeCoverage(P, run.runDir, note, { searchPolicy: ctx.searchPolicy, job, profile: ctx.profile, localLanguage, localNames });
   // — AFTER stateJxSlices, and the order is load-bearing: this reads `fold.depth`, which the call
   // above mints. Before it, every run would look like one that never stated a verdict. Its sibling one
   // line up covers the lane that did not run; this covers the lane that ran short of what was bought.

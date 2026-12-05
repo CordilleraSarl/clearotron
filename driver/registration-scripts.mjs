@@ -56,6 +56,11 @@ export function isInScript(value, script) {
   return re ? re.test(String(value ?? "")) : false;
 }
 
+/** The non-Latin scripts `value` is written in, by this table's names. PURE. */
+export function nonLatinScriptsOf(value) {
+  return Object.keys(SCRIPT_TESTS).filter((s) => s !== "latin" && isInScript(value, s));
+}
+
 /**
  * The scripts this matter's territories could hold registrations in, as `{script: [territories…]}` —
  * the territories ride along so a gap can name WHY a script is required, which is what makes the
@@ -84,7 +89,7 @@ export function requiredScriptsFor(jurisdictions) {
  * that script's question has no market to be asked in.
  */
 export function marketsFilingScriptOf(value, markets) {
-  const scripts = Object.keys(SCRIPT_TESTS).filter((s) => s !== "latin" && isInScript(value, s));
+  const scripts = nonLatinScriptsOf(value);
   const files = (m) => [...(REGISTRABLE_SCRIPTS[m] ?? []), ...(ALSO_REGISTERED_IN[m] ?? [])];
   return (markets ?? []).map((m) => String(m ?? "").trim().toUpperCase())
     .filter((m, i, all) => m && all.indexOf(m) === i && files(m).some((s) => scripts.includes(s)));

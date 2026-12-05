@@ -507,7 +507,7 @@ export function scriptLaneRanOnRun(runDir, lane, { searchPolicy = null } = {}) {
  *  discipline, same "the reader always gets the row" purpose. Idempotent on resume: the row is keyed
  *  by its area, and a coverage row that already discloses the Stage-1.5 recommendation (a synthesis
  *  that weighed it in on a re-run) suppresses the injection rather than duplicating it. */
-export function injectScriptScopeCoverage(P, runDir, note, { searchPolicy = null, job = null, profile = null, env = process.env, lanes = Object.keys(LANGUAGE_LANES), localLanguage = null } = {}) {   // @internal
+export function injectScriptScopeCoverage(P, runDir, note, { searchPolicy = null, job = null, profile = null, env = process.env, lanes = Object.keys(LANGUAGE_LANES), localLanguage = null, localNames = [] } = {}) {   // @internal
   try {
     if (!existsSync(P.findings)) return;
     // A WORLDWIDE ORDER IS SEARCHED WORLDWIDE, and its native-script rows are owed on that scope. The lane scope below falls
@@ -531,10 +531,16 @@ export function injectScriptScopeCoverage(P, runDir, note, { searchPolicy = null
     const readJson = (f) => { try { return f && existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null; } catch { return null; } };
     const runPaths = paths(runDir);
     const plan = readJson(runPaths.registerPlan), execution = readJson(runPaths.planExecution);
+    // A LOCAL NAME THE RUN'S RESEARCH QUOTED AND NO SEARCH ASKED (local-names-not-searched.mjs) is a part of its markets
+    // left unsearched, so its script's row is owed there even where the order's territories alone would not owe it. A
+    // worldwide scope owes every row already. The rulings above and below still hold: an ordered investigation is never
+    // offered back, and an account that switched the lane off is not offered it.
+    const namedIn = (lane) => (localNames ?? []).filter((n) => LANGUAGE_LANES[lane]?.termRe?.test(String(n?.term ?? "").trim()))
+      .flatMap((n) => n.markets ?? []);
     for (const lane of ordered ? [] : lanes) {
       const d = scriptScopeDisclosure(lane);
       const row = d && decideScriptScopeHonesty({
-        lane, scope,
+        lane, scope: scope.length ? [...scope, ...namedIn(lane)] : scope,
         laneRan: scriptLaneRanOnRun(runDir, lane, { searchPolicy, env }),
         laneDepthOff: profile?.jxPolicy?.laneDepth?.[lane] === "off",
       });
