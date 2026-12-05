@@ -132,9 +132,20 @@ export const DECLARED_LS_PROBLEMS = [
       + '`exceljs`, a bundled dependency, out of the ranges its parents declare. Every minimatch before 11.0.1 '
       + 'carries a denial-of-service advisory (GHSA-g3hv-75wg-m249, 2026-10-30) and none is patched, so the '
       + 'overrides give readdir-glob and archiver-utils\' glob 11.x. The workbook writer, archiver\'s '
-      + 'directory walk and rimraf on a literal path were measured working on it; glob 7\'s own pattern '
-      + 'walk does not run on 11.x, and nothing this package calls reaches it. eslint\'s own 10.x is a '
+      + 'directory walk and rimraf on a literal path were measured working on it. eslint\'s own 10.x is a '
       + 'development dependency and stays as it is.',
+  },
+  {
+    match: /^invalid: glob@14\./,
+    nearMiss: "invalid: glob@13.0.6",
+    reason:
+      'npm reports glob as invalid for the same reason as uuid: the overrides move it under `exceljs`, a '
+      + 'bundled dependency, out of the ranges its parents declare. Every glob through 14.0.5 carries an '
+      + 'advisory (GHSA-c6wh-w8c3-cv3g, 2026-12-04), so the overrides give archiver-utils and rimraf 14.0.6. '
+      + 'The workbook writer and reader, archiver-utils\' synchronous expansion and rimraf on a literal path '
+      + 'were measured working on it (2026-12-05). rimraf\'s callback pattern walk throws on 14.x; it is '
+      + 'reached only through fstream\'s writer, which only unzipper\'s extractor uses, and exceljs reads '
+      + 'through unzipper\'s streaming parser, so nothing this package calls reaches it.',
   },
 ];
 
