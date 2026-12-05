@@ -355,6 +355,8 @@ note it in the narrative** — there is no numeric cutoff; the staff lawyer weig
 
 Distinguish a crowded register from evidence of third-party use. For register crowding, identify the relevant independent owners, territory and goods. For marketplace use, explain what the evidence establishes about the strength of this owner’s claim. Support each rating input from the evidence under the applicable framework. A bare assertion that the word is widely used supplies no automatic ceiling. Assess each word order the client proposes on its own. Explain any supported defence or alternative in the advice.
 
+Distinguish a word’s descriptive meaning from how the client proposes to use it. When a live registration covers the relevant goods and territory, compare the whole marks and explain whether the disputed word identifies the client’s product or describes a feature of it. If a defence affects the assessment, identify the facts that support it for that use. Explain the likely filing outcome separately from the owner’s prospects in a dispute.
+
 *(Whether the dilution frame is available at all is gated by the three-part precondition in "Volume is not
 a risk multiplier" above — count, named narrowing, named survivors.)*
 
