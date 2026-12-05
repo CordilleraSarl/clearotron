@@ -238,7 +238,8 @@ const stableOutput = (f) => !VOLATILE.test(f);
 // way, on 2026-12-05. No stage row names the fan-out it was dispatched in, so the fan-outs are named here, from the
 // driver's dispatch: consecutive groups whose every member is a fresh dispatch of one fan-out are one set. A member
 // dispatched again by a repair (trigger `stale-repair`, `lint-repair`, …) belongs to no fan-out, so an order that
-// differs across separate dispatches still differs.
+// differs across separate dispatches still differs. A fan-out holds one overview, so a second fresh overview opens a new
+// set: two fan-outs back to back are two sets, not one.
 const FAN_OUTS = Object.freeze([
   { name: "overview-and-cards", member: (stage) => stage === "report-overview" || /^report-card:\d+$/.test(stage) },
 ]);
@@ -259,7 +260,9 @@ export function stageOrder(stages) {
   const sets = [];
   for (const g of groups) {
     const fan = fanOutOfAll(g.items), last = sets.at(-1);
-    if (fan && last?.fan === fan) last.items.push(...g.items); else sets.push({ fan, items: [...g.items] });
+    const overviews = (items) => items.filter((e) => e.stage === "report-overview").length;
+    if (fan && last?.fan === fan && overviews(last.items) + overviews(g.items) <= 1) last.items.push(...g.items);
+    else sets.push({ fan, items: [...g.items] });
   }
   return sets.flatMap((g) => g.items.map(row).sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)));
 }

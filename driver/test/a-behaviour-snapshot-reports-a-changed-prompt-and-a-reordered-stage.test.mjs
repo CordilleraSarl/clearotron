@@ -59,6 +59,10 @@ test("a fan-out member a repair dispatched again is not in the fan-out, so separ
   const repairAfterCards = [...fanOut, ev("report-card:2", 2.6, 3), ev("report-overview", 3.1, 3.5, "stale-repair")];
   const repairBeforeCard = [...fanOut, ev("report-overview", 2.6, 3, "stale-repair"), ev("report-card:2", 3.1, 3.5)];
   assert.notDeepEqual(order(repairAfterCards), order(repairBeforeCard), "a card dispatched after the repair read as part of the fan-out");
+  // Two fresh fan-outs back to back are two sets: a card of the second never sorts in among the first.
+  const twice = (cardFirst) => [ev("report-overview", 1, 2), ev("report-card:1", 1, 2.5),
+    ...(cardFirst ? [ev("report-card:2", 2.6, 3), ev("report-overview", 3.1, 3.5)] : [ev("report-overview", 2.6, 3), ev("report-card:2", 3.1, 3.5)])];
+  assert.notDeepEqual(order(twice(true)), order(twice(false)), "a card read as part of a fan-out it was not dispatched in");
   // CONTROL: two stages that are no fan-out, in the other order, still differ.
   assert.notDeepEqual(order([ev("synthesis", 1, 2), ev("narrative-refutation", 2.1, 3)]),
     order([ev("narrative-refutation", 1, 2), ev("synthesis", 2.1, 3)]));
