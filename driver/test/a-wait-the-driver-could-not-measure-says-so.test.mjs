@@ -90,9 +90,20 @@ const runIt = async (key, { startMs = 0, stallMs = 0 } = {}) => {
   return JSON.parse(rows[rows.length - 1]);
 };
 
+// THE CONTROL'S OWN WAIT, LONG ENOUGH THAT A STARVED READER CANNOT FOLD AN ASK INTO ITS RESULT. The shared fixture waits
+// 120, 80 and 60 ms, and an ordinary turn read those as one chunk whenever this process went unscheduled for longer than
+// the wait. Measured on the Windows runner, inside the driver suite (2026-12-05), over 280 turns: machine-wide CPU idle
+// had a median of 0% while the stand-in wrote, a late read held an ask up to 492 ms, and the event loop once stalled for
+// 1,486 ms. In those windows this process started no child process, made no slow file call and no slow write of its
+// own, and a pipe read with no driver behind it was never late by more than 22 ms. So the late read is the runner's
+// scheduling, not the driver's work, and the flag was right each time. One wait of 2.5 s sits well past every stall
+// measured; an engine that flags every turn, or records no wait, still fails here.
+const CONTROL_FIXTURE = [{ name: "register_execute_plan", ms: 2500 }];
+
 test("an ordinary turn measures every wait and records an EMPTY list", async () => {
   // THE CONTROL, and it is not a formality: every arm below passes on an engine that flags every turn.
   // This is the only one that fails on it.
+  process.env.MOCK_CLAUDE_TOOL_WAIT = JSON.stringify(CONTROL_FIXTURE);
   const row = await runIt("unmeas-clean");
   assert.deepEqual(row.toolWaitUnmeasurable, [],
     `an unblocked turn reported ${JSON.stringify(row.toolWaitUnmeasurable)} — either the flag fires on `
@@ -106,7 +117,7 @@ test("an ordinary turn measures every wait and records an EMPTY list", async () 
   // above zero is a guess at runner load, so the arm asks only that a wait was measured at all: an
   // engine that records none still fails here.
   assert.ok(row.toolWaitMs > 0,
-    `the fixture asks for ~260ms of waiting and the gauge recorded ${row.toolWaitMs} — with no real `
+    `the fixture asks for ~2500ms of waiting and the gauge recorded ${row.toolWaitMs} — with no real `
     + "measured wait here, an empty unmeasurable list is vacuous rather than informative");
 });
 
