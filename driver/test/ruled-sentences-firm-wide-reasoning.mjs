@@ -17,4 +17,10 @@ export const FIRM_WIDE_SENTENCES = Object.freeze({
     + "strength of this owner’s claim. Support each rating input from the evidence under the applicable framework. A bare assertion "
     + "that the word is widely used supplies no automatic ceiling. Assess each word order the client proposes on its own. Explain any "
     + "supported defence or alternative in the advice.",
+  // Design’s approved text 1 (2026-12-05): the word’s meaning against the client’s proposed use; the filing outcome stated apart from the dispute.
+  wordMeaningIsNotTheClientsUse: "Distinguish a word’s descriptive meaning from how the client proposes to use it. When a live registration "
+    + "covers the relevant goods and territory, compare the whole marks and explain whether the disputed word "
+    + "identifies the client’s product or describes a feature of it. If a defence affects the assessment, identify "
+    + "the facts that support it for that use. Explain the likely filing outcome separately from the owner’s "
+    + "prospects in a dispute.",
 });

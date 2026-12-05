@@ -28,7 +28,7 @@ const RULED = [
   "Assess each retained position on its relevant evidence. A list of its constituent records does not require you to open every record. Open an additional record when a difference in its goods, status, priority, territory, identity, or other material evidence could change the assessment and the supplied evidence does not resolve it. Missing or incomplete evidence does not establish an exclusion or a clean result.",
 ];
 const BAND_USE = "Use the band tools (`band_shape`, `band_lookup`, `band_record`) when a specific assessment needs evidence beyond the material handed to you. The available groups and pages are ways to find that evidence, not a list you must read to completion.";
-const ANSWERS_HELD = PHASE2_SENTENCES.applyTheExistingTriggersFor;
+const ANSWERS_HELD = `${PHASE2_SENTENCES.applyTheExistingTriggersFor} ${PHASE2_SENTENCES.ownerLinkWhereItCouldChangeTheAdvice}`;
 const SET_ASIDE = "- QZORVAK — Beta GmbH (/mark/eu/b1): set aside on its goods: registered for industrial pumps";
 
 function messageOf(t, stage, extra = {}) {
