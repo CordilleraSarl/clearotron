@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { compareRecords, executedLines, owner, SCENARIO_GAPS, stageInputText } from "./snapshot/behaviour-snapshot.mjs";
+import { compareRecords, executedLines, owner, SCENARIO_GAPS, stageInputText, stageOrder } from "./snapshot/behaviour-snapshot.mjs";
 
 const RECORD = {
   id: "knockout.claude", terminal: { ok: true },
@@ -35,6 +35,33 @@ test("two stages in the other order are a difference", () => {
   head.stages.reverse();
   assert.equal(compareRecords(RECORD, head).length, 1);
   assert.match(compareRecords(RECORD, head)[0], /^knockout\.claude\/stages: /);
+});
+
+// A stage row as the driver writes it, seconds from the run's start; `trigger` is why it was dispatched.
+const at = (s) => new Date(Date.UTC(2026, 11, 5, 12, 0, 0) + s * 1000).toISOString();
+const ev = (stage, from, to, trigger = "fresh") => ({ event: "stage", stage, trigger, ok: true, attempts: 1, dispatchedAt: at(from), settledAt: at(to) });
+const order = (events) => stageOrder(events).map((r) => r.stage);
+
+test("one fan-out's stages compare as a set, whether a waiting card overlapped its siblings or not", () => {
+  // Measured 2026-12-05 on repair-before-delivery: the overview and card 1 start together, and card 2 waits for a session.
+  const before = [ev("narrative-refutation", 3.31, 3.6), ev("report-overview", 3.64, 3.94), ev("report-card:1", 3.64, 4.01)];
+  const after = [ev("synthesis", 4.63, 5.07, "lint-repair"), ev("narrative-refutation", 5.13, 5.53, "post-repair-review"), ev("report-overview", 5.54, 5.95, "stale-repair")];
+  const waited = [...before, ev("report-card:2", 4.02, 4.45), ...after];      // starts after both siblings settled
+  const overlapped = [...before, ev("report-card:2", 3.9, 4.3), ...after];    // starts while card 1 runs
+  assert.deepEqual(order(waited), order(overlapped));
+  assert.deepEqual(order(waited), ["narrative-refutation", "report-card:1", "report-card:2", "report-overview",
+    "synthesis", "narrative-refutation", "report-overview"]);
+  assert.deepEqual(compareRecords({ id: "r", stages: stageOrder(waited) }, { id: "r", stages: stageOrder(overlapped) }), []);
+});
+
+test("a fan-out member a repair dispatched again is not in the fan-out, so separate dispatches keep their order", () => {
+  const fanOut = [ev("report-overview", 1, 2), ev("report-card:1", 1, 2.5)];
+  const repairAfterCards = [...fanOut, ev("report-card:2", 2.6, 3), ev("report-overview", 3.1, 3.5, "stale-repair")];
+  const repairBeforeCard = [...fanOut, ev("report-overview", 2.6, 3, "stale-repair"), ev("report-card:2", 3.1, 3.5)];
+  assert.notDeepEqual(order(repairAfterCards), order(repairBeforeCard), "a card dispatched after the repair read as part of the fan-out");
+  // CONTROL: two stages that are no fan-out, in the other order, still differ.
+  assert.notDeepEqual(order([ev("synthesis", 1, 2), ev("narrative-refutation", 2.1, 3)]),
+    order([ev("narrative-refutation", 1, 2), ev("synthesis", 2.1, 3)]));
 });
 
 test("a line is run only when a range with a positive count covers a character on it", () => {
