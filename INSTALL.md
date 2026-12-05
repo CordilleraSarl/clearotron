@@ -309,15 +309,6 @@ Three more things about it are worth knowing before you write one:
 **Or the environment directly** — your shell, a container spec, a systemd `EnvironmentFile`. This is
 what production does, and nothing about it changed.
 
-Vendor credentials keep their vendor’s name — `SIGNA_API_KEY`, `PERPLEXITY_API_KEY`,
-`ANTHROPIC_API_KEY` — because those already say who you bought them from.
-
-The two billing rows fold into one name. Only the engine you selected is ever consulted, so one value
-serves whichever it is; if you set both old names to different values, there was never a single answer,
-and now there is a single name.
-
-Variables not in this table are internal tunables. They keep their names.
-
 **Two paths, one register and one AI are the whole required set.** `CLEAROTRON_DATABASE` picks the register and `CLEAROTRON_AI` the AI (§1);
 `CLEAROTRON_REPORTS_DIR` says where finished reports are published; `CLEAROTRON_WORK_DIR` says where
 runs happen. The pool has **no default at all** — unset, the engine refuses and names the variable
@@ -410,7 +401,7 @@ Note: delivery is one behaviour and not a setting — the driver writes delivery
 never sends, which is what keeps a run entirely gateway-free. The full intake and delivery contracts
 live in [docs/INTAKE.md](docs/INTAKE.md) and [docs/DELIVERY.md](docs/DELIVERY.md).
 
-**`CLEAROTRON_DELIVERY` is retired ** and so is its old spelling. It used to select between the
+**`CLEAROTRON_DELIVERY` is retired** and so is its old spelling. It used to select between the
 packet lane above and a second lane that pushed the same events through one agent platform's gateway as
 chat messages; that platform is not part of this product, so the second value named a deployment nobody
 installing this could build. If either spelling is still in your environment the driver prints a warning
@@ -612,8 +603,7 @@ becomes an incident on a real deployment rather than a bundled one:
   report records no project. Nothing warns, so this reads as a clean run of the wrong scope.
 - `generic.json` — the universal fallback — is the ONE file that does fall through: if your store does
   not supply one, the bundled copy is used by name, so an empty store still resolves every unprofiled
-  job. (An earlier version of this line said "nothing else fills in"; since the layering change that is
-  true of everything EXCEPT generic, and the difference is exactly a fresh install working or 500ing.)
+  job.
 
 Copy or author the companies, context packs and project overlays you want; assume you inherit none.
 
@@ -727,8 +717,6 @@ runs it.
 
 The consent did not move and did not weaken. The portal prices the run, quotes how long it takes, and
 asks you to confirm before anything is spent — that confirmation is the moment money is committed.
-Before the worker ran, that promise was untrue in your favour: confirming queued the job, and nothing was
-spent until you gave a second command in another terminal.
 
 If you want the old separation — order here, drain deliberately over there — start with `--no-worker` and
 run the queue yourself:
