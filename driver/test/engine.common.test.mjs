@@ -235,8 +235,8 @@ const lateSpeaker = (quietMs, endMs) =>
   + `setTimeout(()=>{clearInterval(i);process.stdout.write('{"type":"done"}');process.exit(0)},${endMs - quietMs})},${quietMs})`;
 
 test("a slow spawn is not charged to the hard wall", async () => {
-  // Quiet until 1000ms, then alive until 2500ms. Measured from spawn, the ceiling expires at 2000ms with
-  // the child mid-heartbeat and the run dies having been given 1000ms of actual turn. Measured from the
+  // Quiet until 3000ms, then alive until 7500ms. Measured from spawn, the ceiling expires at 6000ms with
+  // the child mid-heartbeat and the run dies having been given 3000ms of actual turn. Measured from the
   // first byte, it survives to its own exit.
   //
   // ── ✕ THE NUMBERS ARE PINNED BY TWO BOUNDS, AND THE ARM USED TO SIT ON ONE OF THEM ──
@@ -258,14 +258,27 @@ test("a slow spawn is not charged to the hard wall", async () => {
   // the parent. It was not flaky under load; it was a coin flip that load biased. The old comment called
   // that "only just fits", describing a zero-margin budget as though it were a design.
   //
-  // 1000/2500 against a 2000ms ceiling puts the turn at 1500ms, which is 500ms clear of BOTH bounds —
-  // the most margin the window allows, and the window was widened to buy it (quietMs 700 → 1000).
-  const r = await withHardPin("2000", () => runNode(lateSpeaker(1000, 2500), { stallSec: 1.0 }));
+  // 1000/2500 against a 2000ms ceiling put the turn at 1500ms, 500ms clear of both bounds, and 500ms was not enough
+  // on the Windows runner: the suite saturates it (a median of 0% CPU idle, measured 2026-12-05), a starved child's
+  // own timers ran late, and a late read there was measured at 492ms. The arm went red on a correct implementation.
+  // So the window is widened again, the only way to buy margin: 3000/7500 against a 6000ms ceiling puts the turn at
+  // 4500ms, 1500ms clear of both bounds. Measured from spawn, the ceiling still expires at 6000ms, before the child's
+  // own exit at 7500ms plus its startup, so the defect is still caught.
+  //
+  // THE CHILD IS QUIET FOR 3s, so the first byte lands after the default 2s spawn grace and after the stall clock's
+  // 1s: both are opened wide here, as the pin arm below does, because this arm is about the hard wall. A stall kill
+  // would read here as the ceiling's.
+  const hadGrace = Object.prototype.hasOwnProperty.call(process.env, "CLEAROTRON_SPAWN_GRACE_MS");
+  const graceBefore = process.env.CLEAROTRON_SPAWN_GRACE_MS;
+  process.env.CLEAROTRON_SPAWN_GRACE_MS = "20000";
+  let r;
+  try { r = await withHardPin("6000", () => runNode(lateSpeaker(3000, 7500), { stallSec: 3.0 })); }
+  finally { if (hadGrace) process.env.CLEAROTRON_SPAWN_GRACE_MS = graceBefore; else delete process.env.CLEAROTRON_SPAWN_GRACE_MS; }
   assert.equal(r.killed, false,
-    `killed after ${r.wall}s with a 2s ceiling — startup is being charged to a clock that is supposed `
+    `killed after ${r.wall}s with a 6s ceiling (by the ceiling ${r.hardWall}, as a stall ${r.stallKill}) — startup is being charged to a clock that is supposed `
     + "to measure the turn");
   assert.equal(r.hardWall, false);
-  assert.ok(r.wall > 2.0, `the run lasted ${r.wall}s — it has to outlive the ceiling for this arm to see anything`);
+  assert.ok(r.wall > 6.0, `the run lasted ${r.wall}s — it has to outlive the ceiling for this arm to see anything`);
   assert.deepEqual(r.lines.at(-1), '{"type":"done"}', "the child did not reach its own ending");
 });
 

@@ -37,7 +37,7 @@ import { recordBlindFrame } from "../blind-frame-record.mjs";
 import { recordKnockoutAssess } from "../knockout-assess-record.mjs";
 import { recordKnockoutFrame, requestText } from "../knockout-frame-record.mjs";
 import { recordKnockoutReview } from "../knockout-review-record.mjs";
-import { recordKnockoutRegisterRead } from "../knockout-register-record.mjs";
+import { knockoutRegisterChunksFile, recordKnockoutRegisterRead } from "../knockout-register-record.mjs";
 import { recordKnockoutCorrection } from "../knockout-correction-record.mjs";
 import { addedClassQuestions, knockoutAxis, knockoutBandBlocks, knockoutBandPath, knockoutProposals, questionsOwed } from "../knockout-register-read.mjs";
 import { fixtureRecordsDir } from "../register-fixture-marker.mjs";
@@ -46,9 +46,12 @@ import { realShapedFilings } from "./snapshot/real-shaped.mjs";   // the filings
 import { mintSupplementalEntries } from "../engine/mcp/supplemental.mjs";
 import { recordSkeptic } from "../skeptic-record.mjs";   //, same rule: called, not copied
 import { recordSynthesis, uncarriedCoverageLimits, lastAcceptedCall, synthesisCallPaths } from "../synthesis-record.mjs";
+import { correctionPositionsFrom, CORRECTION_POSITIONS_ENV } from "../engine/mcp/correction-positions.mjs";
 import { repairBasePath } from "../repair-scope.mjs";
 import { recordFrameDiff } from "../frame-diff-record.mjs";   //, third conversion — same rule again
 import { recordMatterFrame } from "../matter-frame-record.mjs";   // conversion 2 — same rule again
+import { readMeaningLanguagePlan } from "../scope-languages.mjs";   // the languages the driver froze, which a frame answers
+import { paths as runPathsForMock } from "../run-record.mjs";
 import { recordClearanceVariants } from "../clearance-variants-record.mjs";   // conversion 3 — same rule again
 import { recordReportOverview } from "../report-overview-record.mjs";  // conversion 4 — the client-read shell
 import { recordReportCard } from "../report-card-record.mjs";          // conversion 5 — the fan-out transport
@@ -937,6 +940,13 @@ function synthesisFindingsInner(runDir = null, badFinding = false, actionsAbsent
     const f = findings.find((x) => String(x.ordinal) === ord.trim());
     if (f && uri && !f.owner.registrations.some((r) => r.uri === uri)) f.owner.registrations.push({ ...f.owner.registrations[0], uri });
   }
+  // MOCK_WRITE_UP=<ordinal>:<full|grouped>[,…] — the writer's write-up call on that finding, as a writer that groups a
+  // live right which does not change the advice sends it. Ordinals are the writer's, before any fold.
+  for (const pair of String(process.env.MOCK_WRITE_UP || "").split(",").filter(Boolean)) {
+    const [ord, call] = pair.split(":").map((x) => x.trim());
+    const f = findings.find((x) => String(x.ordinal) === ord);
+    if (f && call) f.write_up = call;
+  }
   // MOCK_GOODS_CUT_CLAIM=<ordinal>[,…] — each such finding's sentence says part of a record's goods statement is cut and
   // unread (GOODS_CUT_CLAIM), the way a finding written on a statement the register cut says so. Once the writer's
   // delivery-check repair has corrected one (MOCK_GOODS_REPAIR), no later save says it again. The writer's ordinals.
@@ -1076,6 +1086,19 @@ export function frameDiffModel() {
       schema_version: 1,
       directives: [{ layer: "variant", item: "the mark as ordered", observation: "the identical search should be confirmed",
         severity: "material", remedy: { terms: ["PROJECT NOVAPULSE"], nice_classes: ["9", "41"] } }],
+      dominant_element_gap: false,
+    });
+  // Another title of the same order, read off the whole request as if this run had missed it, beside an ordinary
+  // request about this run's own name. The other title has a job of its own when the scenario queues one.
+  if (process.env.MOCK_FRAME_DIFF === "sibling-title")
+    return JSON.stringify({
+      schema_version: 1,
+      directives: [
+        { layer: "variant", item: "NOVAPULSE ZENITH CLASH", observation: "an additional requested title is absent from the manifest",
+          severity: "material", remedy: { terms: ["NOVAPULSE ZENITH CLASH", "NOVA PULSE ZENITH CLASH"], nice_classes: ["9", "41"] } },
+        { layer: "variant", item: "the mark as ordered", observation: "the identical search should be confirmed",
+          severity: "material", remedy: { terms: ["NOVAPULSE"], nice_classes: ["9", "41"] } },
+      ],
       dominant_element_gap: false,
     });
   // Two class-gap directives, so a re-attempt can be seen to re-send only the one that failed.
@@ -1460,6 +1483,31 @@ function registerFromWiring(argv) {
     try {
       const m = readFileSync(join(home, "config.toml"), "utf8").match(/CLEAROTRON_DATABASE\s*=\s*"([^"]*)"/);
       if (m) return m[1];
+    } catch { /* no config */ }
+  }
+  return null;
+}
+
+/**
+ * The positions a correction's dispatch handed the save tool's server, read from the same wiring the server is started
+ * with: the Claude engine's --mcp-config, or the Codex engine's config.toml. The real server reads them from its env;
+ * this seat calls the transport in its own process, so it reads them where the server would have. null for a dispatch
+ * that is no correction's.
+ */
+function correctionPositionsFromWiring(argv) {
+  const ci = argv.indexOf("--mcp-config");
+  if (ci >= 0 && argv[ci + 1]) {
+    try {
+      for (const srv of Object.values(JSON.parse(argv[ci + 1])?.mcpServers ?? {})) {
+        if (srv?.env?.[CORRECTION_POSITIONS_ENV]) return correctionPositionsFrom(srv.env);
+      }
+    } catch { /* malformed → try the next channel */ }
+  }
+  const home = process.env.CODEX_HOME;
+  if (home) {
+    try {
+      const m = readFileSync(join(home, "config.toml"), "utf8").match(new RegExp(`${CORRECTION_POSITIONS_ENV}\\s*=\\s*"((?:[^"\\\\]|\\\\.)*)"`));
+      if (m) return correctionPositionsFrom({ [CORRECTION_POSITIONS_ENV]: JSON.parse(`"${m[1]}"`) });
     } catch { /* no config */ }
   }
   return null;
@@ -2089,6 +2137,40 @@ export function applyStageWrites(msg, argv) {
         }
         if (told && first) doc = { ...doc, findings: (doc.findings ?? []).slice(1) };
       }
+      // MOCK_CORRECTION_ADDS=<record id> — the writer holds back the finding that cites that record, and adds it only in
+      // the correction whose flags name it, as a patch saved with the positions that correction's dispatch handed the
+      // save tool's server (correctionPositionsFromWiring). A review flagging a record placement set aside or a web-only
+      // position reaches the delivered report this way, through the same save a real writer's correction calls.
+      // MOCK_CORRECTION_ADDS=web:<mark>|<holder> — the writer wrote no finding for that web-only position, and adds one,
+      // citing no register record and carrying its mark and holder, only in the correction whose flags name it.
+      if (/^web:/.test(String(process.env.MOCK_CORRECTION_ADDS ?? ""))) {
+        const [mark, holder] = process.env.MOCK_CORRECTION_ADDS.slice(4).split("|").map((x) => x.trim());
+        if (/THE EXCLUDED POSITIONS (?:THE REVIEWER'S FLAGS|ITS FLAGS) ARE ABOUT:/.test(msg) && msg.includes(`${mark} — ${holder}`)) {
+          const stored = lastAcceptedCall(runDir)?.findings?.findings ?? [];
+          const link = "https://shop.example.test/listing";
+          const added = { ...structuredClone(doc.findings[0]), ordinal: Math.max(0, ...stored.map((f) => Number(f?.ordinal) || 0)) + 1, mark,
+            source: { source_type: "common-law-web", resolved_link: link } };
+          added.owner = { ...added.owner, name: holder, registrations: [] };
+          added.meters = { ...added.meters, mark_similarity: { ...added.meters.mark_similarity, source: link } };
+          const r = recordSynthesis(runDir, { findings: { corrections: { applied: true, note: `${mark}: recorded as a finding, as the review's flag asked` } },
+            findings_patch: [added] }, { correction: correctionPositionsFromWiring(argv) });
+          return r.refused ? `mock synthesis: the correction's added finding was REFUSED: ${r.refused}`
+            : "mock synthesis: the correction added the finding for the web-only position its flags name";
+        }
+      } else if (process.env.MOCK_CORRECTION_ADDS) {
+        const addUri = process.env.MOCK_CORRECTION_ADDS.trim();
+        const cites = (f) => (f?.owner?.registrations ?? []).some((x) => String(x?.uri ?? "") === addUri);
+        const held = (doc.findings ?? []).find(cites);
+        if (held && /THE EXCLUDED POSITIONS (?:THE REVIEWER'S FLAGS|ITS FLAGS) ARE ABOUT:/.test(msg) && msg.includes(addUri)) {
+          const stored = lastAcceptedCall(runDir)?.findings?.findings ?? [];
+          const added = { ...structuredClone(held), ordinal: Math.max(0, ...stored.map((f) => Number(f?.ordinal) || 0)) + 1 };
+          const r = recordSynthesis(runDir, { findings: { corrections: { applied: true, note: `${added.mark}: recorded as a finding, as the review's flag asked` } },
+            findings_patch: [added] }, { correction: correctionPositionsFromWiring(argv) });
+          return r.refused ? `mock synthesis: the correction's added finding was REFUSED: ${r.refused}`
+            : "mock synthesis: the correction added the finding for the position its flags name";
+        }
+        if (held) doc.findings = doc.findings.filter((f) => !cites(f));
+      }
       let r = recordSynthesis(runDir, { findings: doc, narrative: sections });
       // The refusal names the family. Re-derive with that family's heal phrase and restate once —
       // the phrase per knob is the one `synthesisFindings` keys on, so this drives the SAME heal the
@@ -2305,6 +2387,24 @@ export function applyStageWrites(msg, argv) {
           : "mock reviewer recorded a late BLOCKING through record_narrative_refutation";
       }
 
+      // MOCK_REVIEW_POSITIONS=<record id>[,…] — the full review flags those positions in `positions`, CONDITIONAL, asking
+      // for each to be recorded; the recheck after the correction is CLEAR. "web" names every web-only position the
+      // review was listed (review-exclusions.json), by the id it was listed under.
+      if (process.env.MOCK_REVIEW_POSITIONS) {
+        if (/you do NOT redo it from scratch/.test(msg)) {
+          const r = send({ verdict: "CLEAR", flags: [], plan_audit: planAudit });
+          return bad(r) ? `mock reviewer REFUSED by record_narrative_refutation: ${bad(r)}` : "mock reviewer recorded the recheck CLEAR";
+        }
+        let ids = process.env.MOCK_REVIEW_POSITIONS.split(",").map((x) => x.trim()).filter(Boolean);
+        if (ids.includes("web")) {
+          let web = [];
+          try { web = JSON.parse(readFileSync(driverDir(runDir, "review-exclusions.json"), "utf8")).web ?? []; } catch { web = []; }
+          ids = [...ids.filter((x) => x !== "web"), ...web.map((w) => w.id)];
+        }
+        const r = send({ verdict: "CONDITIONAL", plan_audit: planAudit, flags: [{ kind: "coverage-disposition",
+          text: "placement-recommendations.md leaves this right out of the report, and its goods meet the ordered goods: record it (mock).", positions: ids }] });
+        return bad(r) ? `mock reviewer REFUSED by record_narrative_refutation: ${bad(r)}` : "mock reviewer flagged the positions through record_narrative_refutation";
+      }
       const verdict = process.env.MOCK_VERDICT ?? "CLEAR";
       // MOCK_VERDICT_DEFECTS held the bullet lines the seat used to WRITE. Each becomes one flag. `fact`
       // is the right default and not a shrug: every scenario that sets this knob names something the
@@ -2564,6 +2664,9 @@ export function applyStageWrites(msg, argv) {
         search_channels: [],
         meaning_angles: none ? [] : anglesRaw.split(";").map((x) => x.trim()).filter(Boolean),
         meaning_angles_none: none,
+        // THE MEANING IN THE ORDER'S LANGUAGES (scope-languages.mjs): where the driver froze a list, the frame answers
+        // every listed language for each ask its depth sets, one question per ask, as a real seat may.
+        ...mockLanguageAngles(runDir),
         intake_asks,
       });
       // A REFUSED CALL MUST NOT READ AS A CLEAN TURN — the same rule as the two branches below.
@@ -2643,7 +2746,9 @@ export function applyStageWrites(msg, argv) {
             ? ["web", "shop.example.com"]
             : ["web", "shop.example.com", "wiki.example.com"],
         // NO SPELLINGS: the driver builds them from the name (task 2e).
-        priorKnowledge: null, priority: i + 1 })),
+        priorKnowledge: null, priority: i + 1,
+        // THE NAME'S MEANING SCREEN (scope-languages.mjs): one check answering every language the driver froze.
+        ...mockMeaningChecks(runDir, n) })),
     };
     // THE NOTE'S BYTES ARE UNCHANGED, deliberately. This conversion moves who writes the file and not
     // what it says, so the mock sends the exact string it used to write — trailing newline included,
@@ -2799,8 +2904,17 @@ export function applyStageWrites(msg, argv) {
     const scope = JSON.parse(readFileSync(driverDir(runDir, "instructed-scope.json"), "utf8"));
     const counts = JSON.parse(readFileSync(driverDir(runDir, "register-counts.json"), "utf8"));
     const fixtures = fixtureRecordsDir(runDir);
+    // ONE READER PER FAMILY, AS THE DRIVER BINDS IT: a reader answers for its own family's names and saves under its own
+    // ordinal. Answering every name and saving unbound left each reader without its file, and when two readers passed the
+    // check below before either wrote, both saved, so a scenario recorded one save or two from one commit.
+    const bound = recordAxisFromWiring(argv);
+    let family = null;
+    if (bound != null && bound !== "") {
+      try { family = JSON.parse(readFileSync(knockoutRegisterChunksFile(runDir), "utf8"))?.chunks?.[Number(bound)] ?? null; } catch { family = null; }
+      if (!Array.isArray(family)) return `mock knockout-register-read: reader ${bound} has no family in the driver's assignment`;
+    }
     const marks = [];
-    for (const name of scope.marks ?? []) {
+    for (const name of family ?? scope.marks ?? []) {
       const countsEntry = (counts.marks ?? []).find((m) => m.name === name) ?? null;
       if (knockoutBandBlocks(runDir, name).size) return `mock knockout-register-read: a list of ${name} was read before this step asked for it`;
       // THE NAME'S OWN QUESTION, AS THE STEP ASKS IT. Minted by the real mint; answered from the run's fixtures, or as a
@@ -2825,7 +2939,7 @@ export function applyStageWrites(msg, argv) {
       marks.push({ name, carried: held.length ? [{ records: held, why: "mock reading: the name's own filings", ...(process.env.MOCK_KO_CHECK_OWNERS ? { check_owner: true } : {}) }] : [],
         set_aside: owed.map((o) => ({ question: o.question, why: "mock reading: reading it would not change the advice" })), not_asked: [] });
     }
-    const verdict = recordKnockoutRegisterRead(runDir, { marks });
+    const verdict = recordKnockoutRegisterRead(runDir, { marks }, { boundOrdinal: family ? bound : null });
     if (!verdict.written) return `mock knockout-register-read: the transport refused the composed call — ${verdict.refused ?? verdict.write_failed}`;
     return "mock knockout register reading ok";
   }
@@ -3098,7 +3212,12 @@ export function applyStageWrites(msg, argv) {
           .some((x) => (x?.records ?? []).some((id) => String(id).toLowerCase() === also));
       } catch { /* no fold in reach: nothing to place */ }
       const placedToo = held ? [{ select: also, tier: "headline-candidate", reason: "A live identical filing in the target class, for the same goods." }] : [];
-      writeFileSync(join(dir, "placement-form.json"), JSON.stringify({ rows: [...rows, ...placedToo, ...(setAside ?? [])] }, null, 2) + "\n");
+      // MOCK_PLACEMENT_WEB=<mark>|<holder>|<jurisdiction>: the step also keeps a web-only candidate, a row with no register
+      // record, on the secondary list.
+      const [webMark, webOwner, webJx] = String(process.env.MOCK_PLACEMENT_WEB || "").split("|").map((x) => x.trim());
+      const webRow = webMark && webOwner ? [{ kind: "seat", mark: webMark, owner: webOwner, jurisdiction: webJx ?? "", records: [], tier: "sheet-2",
+        reason: "A shop listing for the same goods under the same name, found on the general web; no register record." }] : [];
+      writeFileSync(join(dir, "placement-form.json"), JSON.stringify({ rows: [...rows, ...placedToo, ...(setAside ?? []), ...webRow] }, null, 2) + "\n");
     }
     if (basename(out) === "narrative.md" && !process.env.MOCK_CANDSELF && !process.env.MOCK_NARRATIVE_RECO) {
       writeFileSync(join(dirname(out), "findings.json"), synthesisFindings(dirname(out), msg));
@@ -3222,4 +3341,20 @@ export function beforeForcedFailure(argv, msg) {
   if (!rows.some((r) => r?.uri === "/mark/us/90000099"))
     rows.push({ uri: "/mark/us/90000099", mark: "NOVAPULSE", owner: "Owed Later LLC", tier: "high", classes: [9], status: "Registered" });
   writeFileSync(at, JSON.stringify({ ...(spec ?? {}), rows }, null, 2) + "\n");
+}
+
+// A FRAME'S ANSWER TO THE LANGUAGES THE DRIVER FROZE (scope-languages.mjs), as a seat that covers them all would send it.
+// Nothing when the run froze no list, so a run minted before it is framed as it was.
+function mockLanguageAngles(runDir) {
+  const plan = readMeaningLanguagePlan(runPathsForMock(runDir).meaningLanguages);
+  if (!plan) return {};
+  const languages = plan.languages.map((l) => l.language);
+  return { language_angles: plan.asks.map((ask) => ({ languages, ...(plan.unlisted.length ? { markets: plan.unlisted } : {}), ask,
+    query: `novapulse ${ask.replace("_", " ")} in the order's languages` })) };
+}
+function mockMeaningChecks(runDir, name) {
+  const plan = readMeaningLanguagePlan(runPathsForMock(runDir).meaningLanguages);
+  if (!plan) return {};
+  return { meaningChecks: [{ languages: plan.languages.map((l) => l.language), ...(plan.unlisted.length ? { markets: plan.unlisted } : {}),
+    query: `${name} meaning`.slice(0, 90) }] };
 }

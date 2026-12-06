@@ -11,6 +11,8 @@ npm install -g clearotron          # stable — the tested one
 npm install -g clearotron@beta     # newest — cut when there is something worth testing
 ```
 
+On a Node installed from your Linux distribution, add `--prefix ~/.local` to either command (INSTALL.md §2).
+
 ## What each channel promises
 
 | | `latest` (stable) | `beta` |

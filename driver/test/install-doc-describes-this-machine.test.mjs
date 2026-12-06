@@ -103,9 +103,11 @@ test("the port variables are named BEFORE the first `clearotron start`, not only
       `${name} is named only after the command that fails without it — a reader choosing ports must meet `
       + "them where the choice is made");
   }
-  assert.match(before, /fixed defaults shared\s+by every install/i,
-    "and the reason must be stated: these are host-wide fixed defaults, not per-install values, which is "
-    + "why a second install collides");
+  assert.match(before, /defaults shared\s+by\s+every install/i,
+    "and the reason must be stated: these are host-wide defaults, not per-install values, which is why a "
+    + "second install meets the first one's ports");
+  assert.match(before, /To keep a second instance on fixed ports, give it its own three/,
+    "and what a second install does about it, before the first start");
 });
 
 // ── — a remedy that exists wherever the harness runs ────────────────────────────────────────

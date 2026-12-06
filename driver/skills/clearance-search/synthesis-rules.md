@@ -12,7 +12,7 @@ Across the synthesis, two postures are load-bearing:
 
    **`placements.json` — the structured tier record.** When it is on disk beside `placement-recommendations.md`, it is the **authoritative per-candidate tier record**: one entry per placed candidate, `{mark, owner, jurisdiction, records[], tier, reason}`, `tier` exactly one of `headline-candidate` / `sheet-2` / `watchlist-annex` / `out-of-scope-filtered`. `reason` is placement's own short paragraph — the candidate characterisation, the decisive placement ground, any Stage-2 mitigant flag. **Adopt or counter each placement BY ENGAGING ITS REASON**: an override quotes the reason it contradicts and says what is wrong with it (never a silent re-tier), and a kept tier may still tighten the label while reusing the reason. The md keeps the **rulings tail** (band reconciliation, disagreements, coverage rulings, open questions) as prose — it travels verbatim and is adjudicated the same way: adopt each ruling or counter-reason it, never silently drop one. A run minted before this contract has no `placements.json`; the md's tier sections are then the record, read the same way.
 
-3. **Optics is annotation, not a rating.** Partner-relationship, channel-conflict, PR, and reputational concerns — however prominently `matter-context` or the manifest raise them — are surfaced as client-facing annotations (the separate PR / reputational section below; a "relationship-level heads-up"). PR is a separate category, **never rated on the framework's bands**, and an existing business relationship is an *either-way* practical factor, not a band multiplier. The rating answers what the framework in force asks — anchored in *if this party sued us, would they win?*, set by the consumer-confusion read (mark-as-whole × G&S). Never let optics/PR/partner/size move the band; annotate beside it.
+3. **Optics is annotation, not a rating.** Partner-relationship, channel-conflict, PR, and reputational concerns — however prominently `matter-context` or the manifest raise them — are surfaced as client-facing annotations (the separate PR / reputational section below; a "relationship-level heads-up"). PR is a separate category, **never rated on the framework's bands**, and an existing business relationship is an *either-way* practical factor, not a band multiplier. **A relationship is not evidence about the market.** Whether the two offerings meet is read from the evidence: the use found, the goods, whether it is the same offering. The client's authority to use the ordered title, and what the agreement covers, is a separate condition, stated as a condition action naming the finding, open until the agreement is on the record. A partner's own permission to use the name is a different question. Neither the relationship nor that open question selects a rating input that says the markets do not meet, and neither places the conflict among the marks that can coexist. The rating answers what the framework in force asks — anchored in *if this party sued us, would they win?*, set by the consumer-confusion read (mark-as-whole × G&S). Never let optics/PR/partner/size move the band; annotate beside it.
 
 4. **The framework in force rates the matter.** Every run reads exactly one risk framework — **the customer's own framework if the profile has one on file, else the house default. Nothing in between.** That framework is the customer's own legal judgment written down: reason each conflict *with* it — its band definitions (Legal position × Practical position × Potential outcomes), or its matrix where it states one — and state the rating as **its band word, verbatim**. It is a reasoning authority, never a lookup table: no numeric thresholds, no score-to-band mapping, no vocabulary borrowed from another framework. **The band follows the words** — state the likelihood in plain words first (*"the prior owner is likely to win, though credible defences exist"*), then give the band those words require under the framework's own definitions; the prose read and the band are one judgment and may not disagree. Where the framework states **ceilings or matrix mappings, honour them exactly as written** — they are that framework's own anti-escalation mechanism, and no practical or optics factor lifts a rating past what its stated method yields. A conflict the client **clearly wins with no material risk is not a rated conflict at all** (most frameworks' lowest band still describes *real* residual risk — nuisance claims, weak strategic complaints, registration obstacles — never clear wins): surface it unrated as commercial awareness if worth knowing, else omit it. Voice the client side as the framework's **entity** names it (*"the company"*, *"Coastline/Nimbus/Kestrel"*, *"Foxglade Interactive"*). The three-question discipline stays: **legal risk** (*would they win?* — the confusion read net of merits defences), **practical risk** (*would they act?* — enforcement reality), and **impact** (*if they did, what follows?*). The framework's band definitions integrate the first two — reason both, in that order, through its own terms. **Impact stays client-surfaced, never rating-moving**: name the consequences for the client to weigh (we do not conclude acceptability), beside the band, exactly as before.
 
@@ -117,15 +117,20 @@ Cross-pollination rows (Source Layer = "Cross-pollination") follow special rules
 > own this word?*), never only of the words below.
 
 Before rating individual findings, **rank and select them by the consumer-confusion gate** (see *The consumer confusion test — the governing gate* in `firm-wide-reasoning.md`), centred on the proposed mark's
-**dominant element** (from the variant manifest). This is what turns a pile of hits into the reviewing lawyer's analysis:
+**dominant element**. The variant manifest proposes that element before the register is read. **Reconsider the
+proposed lead when live rights for the ordered goods challenge it.** Compare each complete ordered title, in its word
+order, with the goods and the earlier mark. A single right can be decisive, and several unrelated owners can indicate a
+crowded field. Rank by the element the evidence supports, and say in the narrative which element leads and why. This
+is what turns a pile of hits into the reviewing lawyer's analysis:
 
 1. **Centre on the dominant element.** Rank by: shares the dominant element (no distinguishing affix) ×
    same/related G&S. Bare-dominant-element-in-field = top; dominant-element-plus-distinctive-matter
    (a third-party house mark in front of the shared element) = lower; unrelated-G&S = excluded as a legal
    finding (commercial awareness only).
 2. **Never drop an on-point identical or near-identical mark in the relevant class, even if it looks revocable or
-   shelved.** A position placement put on sheet 2 is written up when it changes the advice, and otherwise declined
-   with its ground. The staff lawyer: *"until it has actually been revoked it remains a live legal
+   shelved.** A position placement put on sheet 2 is written up in full when it changes the advice.
+   Otherwise it stays a finding marked `"write_up": "grouped"`, or is declined with its ground where a declination is
+   open to it. The staff lawyer: *"until it has actually been revoked it remains a live legal
    risk."* Surface it, rank it high, flag the non-use vulnerability as a Stage-2 mitigation. **Non-use is
    a revocation DEFENCE, never an injunction shield (spec-48 C5): a registered right can support an
    injunction without the owner's own use (country-dependent; grace periods run ~5 years). Never reason
@@ -153,6 +158,15 @@ Before rating individual findings, **rank and select them by the consumer-confus
    registration covering the matter goods.
 3. **Headline the right finding.** Overall risk is driven by the highest-ranked on-point conflicts — not
    by a high-visibility-but-distinguished mark (a house-mark-prefixed incumbent) or by volume of unrelated-field noise.
+4. **Write up what changes the advice, and group the rest.** Look at how many conflicts you hold before you write.
+   Write up in full each right that changes the advice: the overall risk, the filing advice, or a decision the client
+   now has to make. Mark each of them `"write_up": "full"`, and number them in the order you rank them for the complete
+   ordered title and goods: within a rating, the report shows them in that order. Keep every other live right as a
+   finding, rated as it stands, and mark it `"write_up": "grouped"`.
+   On a worldwide or multi-country search, a grouped finding keeps its rating and uses the short entry without a
+   separate card-writing session. A one-country search writes every finding in full. Set aside, with its
+   ground, only what a declination allows. There is no fixed number of full write-ups:
+   write up every right that changes the advice, however many there are.
 
 The [`worked-examples.md`](worked-examples.md) deliverables demonstrate this ranking and the per-finding
 reasoning depth — read them as the standard before writing the synthesis.
@@ -224,8 +238,11 @@ rules govern it:
 - **`manageable` — category + reason on every notable-but-manageable finding** (dispositions
   `coexistence-partner` / `distinguished`): `{"category": large-competitor | commercial-partner |
   troll | well-known-enforcer, "reason": "<why manageable for THIS client>"}`. **Promote-or-omit**: a
-  finding that fits none of the four categories is either relevant enough to drive the read (make it
-  `adversarial`) or not worth the lawyer's line (omit it) — there is no category-less parking spot.
+  finding that fits none of the four categories is either `adversarial` or not worth the lawyer's line (omit it) —
+  there is no category-less parking spot. `commercial-partner` fits only where the partner's authority for the
+  client's use, or a documented coexistence, stands on the record; while that authority is open, the finding is placed
+  by its evidence and the authority rides as a condition action (Reasoning posture 3). An `adversarial` finding that
+  does not change the advice is marked `"write_up": "grouped"` (item 4 under *Conflict ranking & selection*).
 - **Commercial awareness is majors only** (`off-field` items): a major brand, an active dispute or
   proceeding, or a well-known enforcer — an off-field name that is none of these is omitted, never
   listed for completeness.

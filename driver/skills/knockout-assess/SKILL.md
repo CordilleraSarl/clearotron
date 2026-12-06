@@ -408,6 +408,9 @@ the merged artifact):
   bullet with a shape around it.
 - `basis` — the ground the band rests on: what the evidence shows about use, reach and the owner. The
   rank is read off the band, so a band with no stated basis is an unarguable ranking.
+  When a relevant right appears to belong to the client’s partner or affiliate, explain in the finding’s basis what the
+  right means for the proposed use and, if the evidence leaves permission open, say that use depends on confirming the
+  agreement covers it; the relationship alone gives no basis to lower the rating.
 
 `rating` must be a band from the frozen ladder, and `ratingQualifier` is `null` or `"low"` — nothing
 else. A clean mark keeps `findings: []` with the negatives recording what was checked. A degraded mark

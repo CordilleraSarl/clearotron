@@ -26,4 +26,11 @@ export const PHASE2_SENTENCES = Object.freeze({
     + "finding it supports.",
   mustActuallyRunTheScoped: "it must actually run the scoped query (owner + mark + goods/field), unless an answer this run already "
     + "holds answers that question, and cite the result",
+  // Design's approved text 2 (2026-12-05): the owner's link to a same-name product, where it could change the advice. It ends
+  // the paragraph above, in Step 3.5 and in the writer's message alike.
+  ownerLinkWhereItCouldChangeTheAdvice: "Where the connection between a registered owner and a same-name product could change the advice, check "
+    + "who makes or operates the product, how the name is used and which market the evidence covers. Cite what "
+    + "connects the trader to the registered owner. If that connection remains unverified, say so, assess the "
+    + "live registration on the evidence available, and explain how confirmation would change the advice. An "
+    + "unanswered ownership question does not establish that the parties trade in different markets.",
 });

@@ -73,7 +73,7 @@ test("nothing a new reader meets promises a browser window the product never ope
   for (const f of ["README.md", "QUICKSTART.md", "INSTALL.md"])
     assert.doesNotMatch(read(f), /opens (the report|the portal|it) in your browser/, `${f} promises a browser opens`);
   assert.doesNotMatch(read("bin/onboard.mjs"), /prints one address, and opens it/, "the install's last screen promises start opens the address");
-  assert.match(read("README.md"), /prints the portal's address and the passphrase to sign in with/);
+  assert.match(read("README.md"), /prints the portal's address and, in a terminal, the passphrase to sign\s+in with/);
 });
 
 // ONE INSTALL ROUTE (owner ruling, 2026-09-18). README and QUICKSTART give `npx clearotron install`, which

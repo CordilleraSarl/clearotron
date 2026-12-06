@@ -80,6 +80,7 @@ import { loadProfiles, applicantMatchesProfile } from "./profiles.mjs";   // add
 // CLIENT REPORT through the script-scope coverage row, which is why it is imported rather than typed:
 // the row used to name "Depth 5 (clearance-jx)" — a retired key on a retired ladder — as its remedy.
 import { NATIVE_LANGUAGE_REMEDY } from "./products.mjs";
+import { meaningLanguagePlan } from "./meaning-language-plan.mjs";   // the languages the meaning check owes, frozen at intake
 import { defaultTerritoryState } from "./effective-scope.mjs";   // the ONE territory ladder (the geography stamp included) + the stored-defaults reading
 import { acquireSlot, releaseSlot } from "./slot-lock.mjs";
 import { runLog, note, fileMeta } from "./log.mjs"; import { armProduced, readArmSurfaces, producedNothingLine } from "./experiment-honesty.mjs"; import { correctiveReadiness, correctiveRefusalLine, correctivePassState } from "./corrective-arm.mjs";
@@ -787,6 +788,19 @@ async function pipelineInner(job, opts = {}) {
   try {
     const scope = instructedScopeToWrite(job, { jobRebuiltFromStatus: opts.jobRebuiltFromStatus, scopeOnDisk: existsSync(P.instructedScope) }); if (scope) { writeFileSync(P.instructedScope, JSON.stringify(scope, null, 2) + "\n"); writeStatedFacts(P, job); }   // what the order states, kept with its source (stated-facts.mjs)
   } catch (e) { note(`instructed-scope write failed (non-fatal): ${e.message}`); }
+  // THE LANGUAGES THE MEANING CHECK OWES, frozen from the order before the frame runs (scope-languages.mjs):
+  // the order's markets, the languages their buyers read and the depth the report type sets. Written once:
+  // a resume reads the list the run started with, so the frame's dispatch and its acceptor agree. A policy
+  // with no meaning check writes nothing, and a run minted before the file existed keeps its old rules.
+  try {
+    if (!existsSync(P.meaningLanguages)) {
+      const plan = meaningLanguagePlan({ job, profile: ctx.profile, searchPolicy: ctx.searchPolicy });
+      if (plan) {
+        writeFileSync(P.meaningLanguages, JSON.stringify({ schema: 1, ...plan }, null, 2) + "\n");
+        runLog(run.runDir, { event: "meaning-languages", depth: plan.depth, basis: plan.basis, markets: plan.markets.length, languages: plan.languages.length, unlisted: plan.unlisted });
+      }
+    }
+  } catch (e) { note(`meaning-languages write failed (non-fatal): ${e.message}`); }
   // THE STORED DEFAULTS THE ENGINE CANNOT SEARCH — recorded by the run, not only by the plan preview.
   //
   // `defaultTerritoryState` is the ONE producer of this reading (effective-scope.mjs) and it is CALLED

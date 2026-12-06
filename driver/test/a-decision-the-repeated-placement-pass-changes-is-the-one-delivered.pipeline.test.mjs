@@ -134,9 +134,17 @@ for (const [engine, env] of [["claude", {}], ["codex", ON_CODEX]]) {
     const status = json(join(rd, "status.json"));
     const published = join(root, "pool", status.runId);
     assert.deepEqual(json(driverDir(rd, "placement-decisions.json")).decisions.map((d) => d.ground), [G2]);
+    // The mock writer's finding cites the very record placement set aside, so the run delivers it: a reversed decision,
+    // which the delivered audit leaves out (placement-decisions.mjs placementAuditRows, ruled 2026-12-04). The audit of a
+    // record still set aside, which states the ground that stands, is held by the unit arm in
+    // a-review-may-name-a-record-placement-set-aside.test.mjs. Neither audit here ever states either ground.
+    const setAsideRecord = json(driverDir(rd, "placement-decisions.json")).decisions[0]?.record;
+    const deliveredIt = (json(join(rd, "findings.json")).findings ?? []).some((f) => f?.disposition !== "withdrawn"
+      && (f?.owner?.registrations ?? []).some((r) => String(r?.uri ?? "").toLowerCase() === String(setAsideRecord ?? "").toLowerCase()));
+    assert.equal(deliveredIt, true, "guard: the mock writer no longer delivers the record placement set aside, so this arm reads nothing");
     for (const [where, file] of [["the run's audit", join(rd, "audit.md")], ["the published audit", join(published, "audit.md")]]) {
       const audit = readFileSync(file, "utf8");
-      assert.ok(audit.includes(`- rationale: ${G2}`), `${where} does not state the ground that stands`);
+      assert.ok(!audit.includes(G2), `${where} lists as set aside a record a live finding delivers`);
       assert.ok(!audit.includes(G1), `${where} still states the earlier ground`);
     }
     const carry = JSON.stringify(json(driverDir(rd, "record-carry.json")).rows);
@@ -150,7 +158,10 @@ for (const [engine, env] of [["claude", {}], ["codex", ON_CODEX]]) {
     // the earlier state is history: an audit written before the repair, stating G1, is kept
     const keptAudits = readdirSync(join(rd, "_history")).filter((d) => d.includes("-audit-and-trace-"))
       .map((d) => join(rd, "_history", d, "audit.md")).filter((f) => existsSync(f));
-    assert.ok(keptAudits.some((f) => readFileSync(f, "utf8").includes(`- rationale: ${G1}`)), "the audit that stated the earlier ground was not kept");
+    // The run delivered the set-aside record before the repair too, so the earlier audit left its row out; it is kept as
+    // history all the same.
+    assert.ok(keptAudits.length > 0, "the audit written before the repair was not kept");
+    assert.ok(keptAudits.every((f) => !readFileSync(f, "utf8").includes(`- rationale: ${G1}`)), "the earlier audit listed a delivered record as set aside");
   });
 }
 

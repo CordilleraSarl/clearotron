@@ -38,18 +38,19 @@
     "browserslist": "^4.28.8",
     "hono": "^4.13.11",
     "readdir-glob": {
-      "minimatch": "11.0.3"
+      "minimatch": "11.0.10"
     },
     "archiver-utils": {
-      "glob": {
-        "minimatch": "11.0.3"
-      }
+      "glob": "14.0.6"
+    },
+    "rimraf": {
+      "glob": "14.0.6"
     },
     "eslint": {
-      "minimatch": "11.0.3"
+      "minimatch": "11.0.10"
     },
     "@eslint/config-array": {
-      "minimatch": "11.0.3"
+      "minimatch": "11.0.10"
     }
   },
   "scripts": {

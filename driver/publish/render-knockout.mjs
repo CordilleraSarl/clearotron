@@ -1924,9 +1924,10 @@ export const KNOCKOUT_PAGE = Object.freeze({
    search of the page missed every term list and register record. It reads every fold, so a fold added later is in. */
 function openAll(v){document.querySelectorAll('details').forEach(function(d){d.open=!!v;});}
 /* No tick filter — there is nothing to filter. The beforeprint handler below opens every collapsed
-   narrative first, so what prints is the whole document rather than whatever happened to be expanded. */
+   narrative first, so what prints is the whole document rather than whatever happened to be expanded.
+   A goods list is the one fold it leaves as the reader left it, as a clearance does (knockout.css). */
 function exportPDF(){window.print();}
-(function(){var o=function(){openAll(true);};
+(function(){var o=function(){document.querySelectorAll('details:not(.rr-all)').forEach(function(d){d.open=true;});};
 if(window.matchMedia){var m=window.matchMedia('print');if(m.addEventListener)m.addEventListener('change',function(e){if(e.matches)o();});}
 window.addEventListener('beforeprint',o);})();
 /* The popover opens on its own button, closes on a click outside it and on Escape. Same two listeners

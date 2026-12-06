@@ -27,11 +27,12 @@ export const REFUTATION_SENTENCES = Object.freeze({
     + "complete worldwide answer, or inside the count of a crowd the identical mark's narrowing left — or "
     + "honestly deferred it.",
   andOptionallyPositionsTheRecord: "and optionally `positions` (the record ids of the writer's excluded positions it is about, as their "
-    + "list names them), and optionally `lines` (the addresses of the parts of the report it is about that are "
+    + "list names them, or of records placement set aside, or the ids of web-only positions as their list gives them), and optionally `lines` (the addresses of the parts of the report it is about that are "
     + "not findings, copied from the dispatch's address list).",
   identifyWhatEachFlagAbout: "**Identify what each flag is about** — the `on` field",
-  meansExistingFindingNamedFor: "`[on: -]` means no existing finding is named. For an excluded position, supply its record id in "
-    + "`positions`. For a coverage line, an action, a mark assessment read or a narrative section with a "
+  meansExistingFindingNamedFor: "`[on: -]` means no existing finding is named. For an excluded position, or a record placement set "
+    + "aside, supply its record id in "
+    + "`positions`; for a web-only position, supply the id its list gives it. For a coverage line, an action, a mark assessment read or a narrative section with a "
     + "listed address, supply that address in `lines`. Name any passage without a listed address in `text`. "
     + "Omit all three fields only when none applies to the flag. A flag may carry `on`, `positions` and "
     + "`lines` together.",
@@ -43,4 +44,7 @@ export const REFUTATION_SENTENCES = Object.freeze({
   doesTheReportAnswerThe: "Does the report answer the client's question: who could object, how strong they are, what the client "
     + "should do? Are the marks a lawyer would list present, and is each position written from the record that "
     + "matters? Answer that before any check on wording.",
+  // A partner's open authority is a condition, never coexistence (design, 2026-12-04).
+  flagPartnerCondition: "Flag instead a partner conflict placed among the marks that can coexist while that authority\n  is open → "
+    + "**FLAG (partner-condition)**.",
 });

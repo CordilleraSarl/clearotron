@@ -472,6 +472,15 @@ export const REPAIR_HINTS = [
       "replaces the stored frame, so send the whole frame again, not only the angles — the driver renders " +
       "the file and there is nothing for you to save";
   } },
+  { code: "language_angles_missing", codes: ["matterframe_language_angles_missing", "matterframe_language_angle_unusable"], hint(lastFail) {
+    // The meaning in the order's languages (scope-languages.mjs): the dispatch lists the languages and the depth,
+    // and the acceptor names each language or ask left without a question. The refusal itself names them; this
+    // says how to hand them over.
+    return "the matter frame must carry the mark's meaning in each language the dispatch lists for this order's " +
+      "markets, at the depth it sets, as `language_angles` entries `{languages, ask, query}`; one query may answer " +
+      "for several languages. Send them in one `record_matter_frame` call with the whole frame: the call replaces " +
+      "the stored frame, and the driver renders the file";
+  } },
   { code: "own_rights_missing", codes: ["own_rights_missing"], hint(lastFail) {
     return "every finding whose clearance reasoning relies on the client's own house mark / franchise root ENDS " +
       "with an \"**Own-rights source:** <record URI(s) | 'no applicant-owned registrations in the searched register material'>\" line — " +

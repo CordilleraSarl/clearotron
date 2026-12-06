@@ -745,6 +745,51 @@ const TOGGLE = `(async () => {
 })()`
 
 const toggle = await value(TOGGLE)
+
+// — THE SCREEN-READER NAMES (board Clearances, the "Screen reader only" row). Read here, with every fold open and the
+// companies combined, so all four exist at once, and read from the BROWSER'S ACCESSIBILITY TREE rather than from the
+// markup: a label a screen reader is never given passes any DOM probe. Then the name with one report is opened by
+// keyboard from the name itself.
+await cmd('Accessibility.enable', {})
+const axCount = async (role, name) => {
+  const doc = (await cmd('DOM.getDocument', { depth: 0 })).result?.root?.nodeId
+  const r = (await cmd('Accessibility.queryAXTree', { nodeId: doc, accessibleName: name, role })).result
+  return r?.nodes ? r.nodes.filter((n) => !n.ignored).length : -1
+}
+const SR_NAMES = [['group', `Names in ${FAMILY_NAME}`], ['group', 'Search history for AQUAPLUS'], ['group', 'All matching names'], ['button', 'Open report for AQUAMAX']]
+const srNames = {}
+for (const [role, name] of SR_NAMES) srNames[name] = await axCount(role, name)
+// AND THE ROWS STAY ROWS. A wrapper that names a group can also take its rows out of the table for a screen reader: a
+// <section> did, and the combined list read as 1 row and 0 cells (measured on the test box, 2026-12-03). So the rows
+// and cells the browser exposes inside the names table are counted against the rows the table draws.
+const axInTable = async (role) => {
+  const doc = (await cmd('DOM.getDocument', { depth: 0 })).result?.root?.nodeId
+  const table = (await cmd('DOM.querySelector', { nodeId: doc, selector: 'table.data.fixed' })).result?.nodeId
+  if (!table) return -1
+  const r = (await cmd('Accessibility.queryAXTree', { nodeId: table, role })).result
+  return r?.nodes ? r.nodes.filter((n) => !n.ignored).length : -1
+}
+const srTable = {
+  rows: await axInTable('row'),
+  cells: await axInTable('cell'),
+  drawn: await value(`[...document.querySelectorAll('table.data.fixed tr')].filter((tr) => tr.getClientRects().length > 0).length`),
+}
+const srInside = await value(`(() => {
+  const g = (label) => [...document.querySelectorAll('[aria-label]')].find((e) => e.getAttribute('aria-label') === label)
+  const fam = g(${JSON.stringify(`Names in ${FAMILY_NAME}`)}), hist = g('Search history for AQUAPLUS'), all = g('All matching names')
+  return {
+    family: fam ? [...fam.querySelectorAll('tr.row b')].map((b) => b.textContent.trim()) : null,
+    history: hist ? hist.querySelectorAll('tr.read-row').length : null,
+    all: all ? all.querySelectorAll('tr.row').length : null,
+    rows: document.querySelectorAll('table.data tbody tr.row').length,
+    boxes: [fam, hist, all].map((e) => (e ? getComputedStyle(e).display : null)),
+  }
+})()`)
+await value(`(() => { const b = document.querySelector('button.clr-name-open[aria-label="Open report for AQUAMAX"]'); if (b) b.focus(); return document.activeElement === b })()`)
+for (const type of ['keyDown', 'keyUp']) await cmd('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: '\r' } : {}) })
+await new Promise((r) => setTimeout(r, 600))
+const srOpened = await value('location.pathname')
+await reload()
 // Put grouping back before the drift probe. The toggle PERSISTS (localStorage,), so leaving it off
 // would have the next pass render a different number of columns and report that as column drift — which
 // is what it did the first time this ran.
@@ -1176,6 +1221,17 @@ if (!toggle || toggle.fatal) {
   ok(new Set(toggle.after.readCols).size === 1 && toggle.after.readCols[0] === toggle.after.cols.length,
     `ungrouped, the read rows no longer match the grid: ${JSON.stringify(toggle.after.readCols)} cells against ${toggle.after.cols.length} columns`)
 }
+
+// — the screen-reader names, each in the accessibility tree once, each around the rows it names, none drawing a box.
+for (const [, name] of SR_NAMES) ok(srNames[name] === 1, `the accessibility tree holds "${name}" ${srNames[name]} time(s), not once`)
+ok(JSON.stringify(srInside?.family) === JSON.stringify(['AQUAPLUS', 'AQUAMAX']), `"Names in ${FAMILY_NAME}" holds ${JSON.stringify(srInside?.family)}`)
+ok(srInside?.history === 3, `"Search history for AQUAPLUS" holds ${srInside?.history} search row(s), not its 3`)
+ok(srInside?.all > 0 && srInside.all === srInside.rows, `"All matching names" holds ${srInside?.all} of the ${srInside?.rows} name rows`)
+ok(JSON.stringify(srInside?.boxes) === JSON.stringify(['contents', 'contents', 'contents']), `a screen-reader group draws a box: ${JSON.stringify(srInside?.boxes)}`)
+console.log(`screen-reader groups: the table exposes ${srTable.rows} row(s) and ${srTable.cells} cell(s) for the ${srTable.drawn} rows it draws`)
+ok(srTable.drawn > 1 && srTable.rows === srTable.drawn && srTable.cells > 0,
+  `inside the screen-reader groups the table exposes ${srTable.rows} row(s) and ${srTable.cells} cell(s) for the ${srTable.drawn} rows it draws`)
+ok(srOpened === '/portal/result/aq-max-1', `Enter on the name AQUAMAX, which has one report, went to ${srOpened}`)
 
 // — the date fits, and the table does not overflow.
 ok(short.dateLines.every((n) => n === 1), `the date wraps at ${WIDTH}px — lines per row: ${short.dateLines.join(',')}`)

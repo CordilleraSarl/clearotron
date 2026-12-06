@@ -3701,6 +3701,14 @@ ol.steps > li::before {
 .clr-note { margin: 8px 0 0; font-size: 13px; color: var(--text-body); }
 .clr-meta { font-size: 12.5px; font-weight: 500; color: var(--text-muted); }
 .clr-family-icon { display: inline-flex; vertical-align: -2px; margin-right: 6px; color: var(--text-muted); }
+/* THE SCREEN-READER GROUPS DRAW NOTHING. "Names in {family}", "Search history for {name}" and "All matching names"
+   wrap rows of the names table for a screen reader (board Clearances); with no box of their own, their rows sit in the
+   table's columns at every width exactly as before. */
+.clr-sr-group { display: contents; }
+/* A name with one report is its own button, drawn as the name it was: same weight, same colour, same wrapping. */
+.clr-name-open { appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit;
+  text-align: inherit; cursor: pointer; display: inline; }
+.clr-name-open:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 3px; }
 .col-actions-head { text-align: right; }
 .clr-search-name { display: block; font-size: 13.5px; font-weight: 700; color: var(--text-strong); }
 

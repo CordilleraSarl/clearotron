@@ -9,7 +9,7 @@ import { atomicWrite, paths } from "../run-record.mjs";
 import { ensureDriverDir } from "../../shared/driver-dir.mjs";
 import { applyAskClosure, deriveAsks, finalizeOpenHandoffs, summarizeAsks } from "../ask-ledger.mjs";
 import { mintCommonLawCarryDoubts } from "../commonlaw-carry.mjs";
-import { consolidateFindingsFile, deriveCommonLawCarry, injectDeferralCoverage, injectLaneDepthCoverage, injectMeaningGapCoverage, injectScreenGateCoverage, injectSearchesOpenCoverage, injectScriptScopeCoverage, injectUncoveredMarketCoverage, localLanguageStateOf, planWriteUps, stampCoverageJudgmentRows, writeShortEntries } from "../coverage-rows-run.mjs";
+import { consolidateFindingsFile, keepFloorsWrittenUpInFull, deriveCommonLawCarry, injectDeferralCoverage, injectLaneDepthCoverage, injectMeaningGapCoverage, injectScreenGateCoverage, injectSearchesOpenCoverage, injectScriptScopeCoverage, injectUncoveredMarketCoverage, localLanguageStateOf, planWriteUps, stampCoverageJudgmentRows, writeShortEntries } from "../coverage-rows-run.mjs";
 import { readDeclinations } from "../declination-tool.mjs";
 import { keepDeliveredRecordAsHistory, readFindingsForReport, readReadingLog, rebuildDeliveredRecord, rewriteFromBeforeTheSeam, withdrawSupersededAudit } from "../delivered-record-run.mjs";
 import { caseLawJoin, settleDerivedBases } from "../dispatch-extras.mjs";
@@ -20,8 +20,9 @@ import { applyClosure, mintContradictionDoubts, mintCrossCheckDoubts, stitchDoub
 import { doubtSelectionNote, doubtsForClosure } from "../doubt-selection.mjs";
 import { config } from "../driver.config.mjs";
 import { resolveTerritories } from "../effective-scope.mjs";
-import { bindRecommendation, parseFindingsJsonLenient } from "../findings-model.mjs";
+import { bindRecommendation, isGroupedWriteUp, parseFindingsJsonLenient } from "../findings-model.mjs";
 import { exitsForLog, notesExits, pickingExits } from "../hand-off-exits.mjs";
+import { recordLocalNamesNotSearched } from "../local-names-not-searched.mjs";
 import { note, runLog } from "../log.mjs";
 import { lastAcceptedMatterFrame } from "../matter-frame-record.mjs";
 import { fallbackNoteFor } from "../numeric-setting.mjs";
@@ -36,6 +37,7 @@ import { recallReceiptForOwnCompany } from "../recall-receipt.mjs";
 import { deriveRecordCarry } from "../record-carry-trace.mjs";
 import { mintRecordCarryDoubts, silentlyLostFindings, statedDivergenceFindings } from "../record-carry.mjs";
 import { recordedFindingUris } from "../register-digest-record.mjs";
+import { registerCapabilities } from "../register-unreachable.mjs";
 import { SETTLED_CLASSES, mintRemedyAccountingDoubts } from "../remedy-accounting.mjs";
 import { correctionsTheRestoreLacks, openAskForClosure, restoreTheRecordThatPassed } from "../repair-review-run.mjs";
 import { assembleReportMd, originRowsForReport } from "../report-assembly.mjs";
@@ -93,7 +95,10 @@ export async function runOverviewAndCards({ P, applyCoverageFloor, clampOnTheWri
     } catch (e) { note(`jx slice statement skipped (${String(e?.message ?? e).slice(0, 100)}) — never-kill`); }
     try { localLanguage = await localLanguageStateOf(run.runDir); } catch { localLanguage = null; }
   }
-  injectScriptScopeCoverage(P, run.runDir, note, { searchPolicy: ctx.searchPolicy, job, profile: ctx.profile, localLanguage });
+  // A script form the plan set aside, which research later quoted and no search asked, is recorded before the script rows
+  // are written, so its script's row is owed in its markets. Nothing is asked for it.
+  const localNames = recordLocalNamesNotSearched(run.runDir, { nativeScriptIndex: registerCapabilities(ctx.register)?.nativeScriptIndex ?? null, note, runLog });
+  injectScriptScopeCoverage(P, run.runDir, note, { searchPolicy: ctx.searchPolicy, job, profile: ctx.profile, localLanguage, localNames });
   // — AFTER stateJxSlices, and the order is load-bearing: this reads `fold.depth`, which the call
   // above mints. Before it, every run would look like one that never stated a verdict. Its sibling one
   // line up covers the lane that did not run; this covers the lane that ran short of what was bought.
@@ -115,6 +120,9 @@ export async function runOverviewAndCards({ P, applyCoverageFloor, clampOnTheWri
   // afterwards and therefore never read it as staleness.
   stampCoverageJudgmentRows(P, run.runDir, note, ctx);
   consolidateFindingsFile(P, note, ctx.framework);
+  // After the fold, so a floor folded from several records is checked once: an identical-tier floor the writer grouped
+  // is written back as a full write-up, so the page and the markdown sort it with the full cards it already earns.
+  keepFloorsWrittenUpInFull(P, run.runDir, note);
   // The conditions too: a save that rewrote, withdrew or added a forward legal step moves the list with it.
   followTheRecordsActions("after a save of the record");
   // T2: consolidation can change the live composite set — re-derive the sidecar so every
@@ -242,6 +250,9 @@ export async function runOverviewAndCards({ P, applyCoverageFloor, clampOnTheWri
   // from a run predating the gauge. Gate on the rung, never on the count. My defect, from this section.
   if (gradedWriteUpRung(ctx.depth))
     runLog(run.runDir, { event: "write-up-forms", full: cardOrdinals.length, entry: entryOrdinals.length,
+      // WHAT THE WRITER GROUPED, by its own number: the findings kept and rated without a card because they do not
+      // change the advice. The run record of the call; the report says nothing new about it.
+      grouped: findingsForCards.filter((f) => isGroupedWriteUp(f) && entryOrdinals.includes(f.ordinal)).map((f) => f.ordinal),
       depth: ctx.depth?.source ?? null });
   if (cardOrdinals.length) mkdirSync(P.reportCardsDir, { recursive: true });
   // T7 (E5): each card gets ITS matched grounded case-law profile INLINE — the old

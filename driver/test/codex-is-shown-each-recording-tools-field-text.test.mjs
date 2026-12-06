@@ -56,13 +56,73 @@ function servedTools() {
   });
 }
 
-test("every recording tool's input schema fits under the size Codex is given", async () => {
+// HOW CODEX COUNTS A SCHEMA, read in its source at rust-v0.162.0 and rust-v0.172.0, 2026-12-04. It first sanitises the
+// schema (codex-rs/tools/src/json_schema.rs, `sanitize_json_schema`), which ADDS bytes: an object with no `properties`
+// is given `"properties":{}`, an array with no `items` is given `"items":{"type":"string"}`, a node with no `type` is given
+// one when its keywords imply it, a `const` becomes a one-value `enum`, and a boolean schema becomes a string schema. It
+// then round-trips the schema through its own `JsonSchema` type (`types.rs`), which DROPS the keywords Codex does not
+// model, serialises it with `serde_json::to_vec`, compact with no whitespace, and compares that length with the cap
+// (`compaction.rs`). The size here applies the additions and not the drops, then measures `JSON.stringify` with no
+// indent, so it is at least the size Codex counts. Each tool's margin is printed, so a schema closing on the cap is seen
+// before it crosses it.
+const CODEX_TYPES = new Set(["string", "number", "boolean", "integer", "object", "array", "null"]);
+const COMPOSITIONS = ["anyOf", "oneOf", "allOf"];
+const has = (m, k) => Object.hasOwn(m, k);
+const mapValues = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
+/** A schema as Codex's sanitiser leaves it, before its round trip drops anything. PURE. */
+function withCodexAdditions(node) {
+  if (typeof node === "boolean") return { type: "string" };
+  if (Array.isArray(node)) return node.map(withCodexAdditions);
+  if (!node || typeof node !== "object") return node;
+  const m = { ...node };
+  if (m.properties && typeof m.properties === "object" && !Array.isArray(m.properties)) m.properties = mapValues(m.properties, withCodexAdditions);
+  if (has(m, "items")) m.items = withCodexAdditions(m.items);
+  if (has(m, "additionalProperties") && typeof m.additionalProperties !== "boolean") m.additionalProperties = withCodexAdditions(m.additionalProperties);
+  for (const k of ["prefixItems", ...COMPOSITIONS]) if (has(m, k)) m[k] = withCodexAdditions(m[k]);
+  for (const k of ["$defs", "definitions"])
+    if (m[k] && typeof m[k] === "object" && !Array.isArray(m[k])) m[k] = mapValues(m[k], withCodexAdditions);
+    else delete m[k];
+  if (has(m, "const")) { m.enum = [m.const]; delete m.const; }
+  const types = [m.type].flat().filter((x) => CODEX_TYPES.has(x));
+  if (!types.length && (has(m, "$ref") || COMPOSITIONS.some((k) => has(m, k)))) return m;
+  if (!types.length) {
+    if (["properties", "required", "additionalProperties"].some((k) => has(m, k))) types.push("object");
+    else if (["items", "prefixItems"].some((k) => has(m, k))) types.push("array");
+    else if (["enum", "format"].some((k) => has(m, k))) types.push("string");
+    else if (["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"].some((k) => has(m, k))) types.push("number");
+    else return {};
+  }
+  m.type = types.length === 1 ? types[0] : types;
+  if (types.includes("object") && !has(m, "properties")) m.properties = {};
+  if (types.includes("array") && !has(m, "items")) m.items = { type: "string" };
+  return m;
+}
+/** The size Codex counts for an MCP tool's input schema, or more. Codex gives a top level with no `properties` an empty one. */
+function codexSchemaBytes(inputSchema) {
+  const top = { ...(inputSchema ?? {}) };
+  if (top.properties == null) top.properties = {};
+  return Buffer.byteLength(JSON.stringify(withCodexAdditions(top)), "utf8");
+}
+
+test("the size counted here includes what Codex's sanitiser adds to a schema", () => {
+  assert.deepEqual(withCodexAdditions({ type: "object" }), { type: "object", properties: {} });
+  assert.deepEqual(withCodexAdditions({ type: ["array", "null"] }), { type: ["array", "null"], items: { type: "string" } });
+  assert.deepEqual(withCodexAdditions({ properties: { a: { const: 1 }, b: true } }),
+    { type: "object", properties: { a: { type: "string", enum: [1] }, b: { type: "string" } } });
+  assert.deepEqual(withCodexAdditions({ anyOf: [{ type: "object" }] }), { anyOf: [{ type: "object", properties: {} }] });
+  const schema = { type: "object", properties: { owner: { type: "object", description: "the holder" } } };
+  assert.equal(codexSchemaBytes(schema), Buffer.byteLength(JSON.stringify(schema)) + Buffer.byteLength(`,"properties":{}`));
+});
+
+test("every recording tool's input schema fits under the size Codex is given", async (t) => {
   const tools = await servedTools();
-  assert.ok(tools.length >= 10, `recording tools served: ${tools.map((t) => t.name).join(", ")}`);
-  for (const t of tools) {
-    const bytes = Buffer.byteLength(JSON.stringify(t.inputSchema ?? {}), "utf8");
+  assert.ok(tools.length >= 10, `recording tools served: ${tools.map((x) => x.name).join(", ")}`);
+  const sizes = tools.map((x) => ({ name: x.name, bytes: codexSchemaBytes(x.inputSchema) })).sort((a, b) => b.bytes - a.bytes);
+  for (const { name, bytes } of sizes)
+    t.diagnostic(`${name}: ${bytes} bytes with what Codex adds, ${CODEX_RECORDING_SCHEMA_BYTES - bytes} under the ${CODEX_RECORDING_SCHEMA_BYTES} cap`);
+  for (const { name, bytes } of sizes) {
     assert.ok(bytes <= CODEX_RECORDING_SCHEMA_BYTES,
-      `${t.name}: its input schema is ${bytes} bytes, over the ${CODEX_RECORDING_SCHEMA_BYTES} Codex is given, so Codex would show it without `
-      + "a single field description. Raise CODEX_RECORDING_SCHEMA_BYTES in codex-config.mjs, or shorten the schema.");
+      `${name}: its input schema is ${bytes} bytes with what Codex adds, over the ${CODEX_RECORDING_SCHEMA_BYTES} Codex is given, so Codex would `
+      + "show it without a single field description. Raise CODEX_RECORDING_SCHEMA_BYTES in codex-config.mjs, or shorten the schema.");
   }
 });

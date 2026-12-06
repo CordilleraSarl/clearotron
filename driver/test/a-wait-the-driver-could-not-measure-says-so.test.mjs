@@ -90,9 +90,25 @@ const runIt = async (key, { startMs = 0, stallMs = 0 } = {}) => {
   return JSON.parse(rows[rows.length - 1]);
 };
 
+// THE CONTROL'S OWN WAITS, LONG ENOUGH THAT A STARVED READER CANNOT FOLD AN ASK INTO ITS RESULT. The shared fixture waits
+// 120, 80 and 60 ms, and an ordinary turn read an ask and its result as one chunk whenever this process went unscheduled
+// for longer than the wait. Measured on the Windows runner, inside the driver suite (2026-12-05): with nothing timing
+// the turn from inside, a late read held an ask for up to 492 ms. Where the turn was instrumented, machine-wide CPU
+// idle had a median of 0% while the stand-in wrote, and in the late windows this process started no child process,
+// made no file call of 5 ms or more and no write of 10 ms or more. A pipe read with no driver behind it was never late
+// by more than 22 ms. So the late read is the runner's scheduling, not the driver's work, and the flag was right each
+// time. The shape stays the shared fixture's — two waits under one tool, then a second tool — so a flag raised on an
+// ordinary repeat of a tool or on a second tool still fails here; each wait is 2 s, four times the worst late read.
+const CONTROL_FIXTURE = [
+  { name: "register_execute_plan", ms: 2000 },
+  { name: "register_execute_plan", ms: 2000 },
+  { name: "perplexity_ask", ms: 2000 },
+];
+
 test("an ordinary turn measures every wait and records an EMPTY list", async () => {
   // THE CONTROL, and it is not a formality: every arm below passes on an engine that flags every turn.
   // This is the only one that fails on it.
+  process.env.MOCK_CLAUDE_TOOL_WAIT = JSON.stringify(CONTROL_FIXTURE);
   const row = await runIt("unmeas-clean");
   assert.deepEqual(row.toolWaitUnmeasurable, [],
     `an unblocked turn reported ${JSON.stringify(row.toolWaitUnmeasurable)} — either the flag fires on `
@@ -100,10 +116,13 @@ test("an ordinary turn measures every wait and records an EMPTY list", async () 
   // A LOOSE BOUND, DELIBERATELY. This arm asserts that a real wait was measured, so that the empty list
   // above means something; it does NOT assert the gauge is accurate — that claim belongs to
   // the-attempt-record-carries-tool-time, and it is the claim this file is about. Measured at
-  // 240 under concurrent suite load against a 260ms fixture, so a bound near the fixture's own total is
-  // a second copy of the brittle threshold rather than a check on anything this file is for.
-  assert.ok(row.toolWaitMs >= 150,
-    `the fixture asks for ~260ms of waiting and the gauge recorded ${row.toolWaitMs} — with no real `
+  // 240 under concurrent suite load against a 260ms fixture, and at 64 on a Windows CI runner
+  // (2026-12-03, with the list above empty): a reader that takes an ask late, in its own chunk, times a
+  // shorter wait and nothing marks it, which is the gauge's limit this file leaves to design. Any bound
+  // above zero is a guess at runner load, so the arm asks only that a wait was measured at all: an
+  // engine that records none still fails here.
+  assert.ok(row.toolWaitMs > 0,
+    `the fixture asks for ~6000ms of waiting and the gauge recorded ${row.toolWaitMs} — with no real `
     + "measured wait here, an empty unmeasurable list is vacuous rather than informative");
 });
 

@@ -176,7 +176,7 @@ test("at phone width a web picture's figure takes its caption's width, the capti
   // logo box's 72 px and broke inside its first word. The phone rule for register logos fixed the web figure's width,
   // so its 116 px maximum never applied, and `overflow-wrap:anywhere` let the caption break anywhere.
   const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "publish", "templates", "report.css"), "utf8");
-  const phone = css.match(/@media \(max-width:640px\)\{\.pic-line[^\n]*/)?.[0] ?? "";
+  const phone = css.match(/@media screen and \(max-width:640px\)\{\.pic-line[^\n]*/)?.[0] ?? "";
   assert.match(phone, /\.pic-set \.rr-lg\{min-width:72px;max-width:116px\}\.pic-set \.rr-lg\.rr-web\{width:auto\}/,
     "at 640 px and under a web picture's figure is still held to the logo box's width");
   // Measured again on a delivered page, 2026-11-30: a host label longer than the 116 px frame still broke inside the

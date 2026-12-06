@@ -8,6 +8,7 @@
 // Moved out of pipeline.mjs unchanged, so that the steps import these instead of having them handed in.
 import { driverDir, ensureDriverDir } from "../shared/driver-dir.mjs";
 import { foldCaption, foldCardRead } from "./card-budget.mjs";
+import { parseFrameworkManifest } from "./framework.mjs";
 import { carriesOwnFrame, composeCard } from "./card-frame.mjs";
 import { deliveredOutcomes } from "./corrections-delivered.mjs";
 import { unresolvedFlags } from "./corrections-feedforward.mjs";
@@ -770,10 +771,15 @@ export function assembleReportMd(P, findings, cardOrdinals, { grouped = [], byRi
     }
   } catch { /* never-kill: an unreadable review leaves no record here — the verdict still ships on its own path */ }
   const set = new Set(cardOrdinals ?? []);
-  // T6 (H8): the.md assembly and the HTML render share ONE adversarial-ordering comparator.
+  // T6 (H8): the.md assembly and the HTML render share ONE adversarial-ordering comparator, and now ONE set of keys:
+  // the render passes the run's frozen framework, so its cards order by the framework's band within a disposition
+  // band, and this sort passed nothing, so the markdown put a lower band among the higher ones in the record's
+  // order. The same manifest, read from the same file; an archived run with no framework file sorts as before.
+  let manifest = null;
+  try { manifest = parseFrameworkManifest(readFileSync(paths(dirname(P.report)).framework, "utf8")); } catch { manifest = null; }
   const sorted = [...(findings ?? [])]
     .filter((f) => set.has(f.ordinal) && existsSync(P.reportCard(String(f.ordinal))))
-    .sort((a, b) => compareBlockingPower(a, b, inDispositionMode(findings)));
+    .sort((a, b) => compareBlockingPower(a, b, inDispositionMode(findings), manifest));
   const cards = sorted.map((f, i) => {
     let body = readFileSync(P.reportCard(String(f.ordinal)), "utf8").trim();
     // PR-9 (Levels) — "### The read" budget: 2 sentences / ~120 words at a sentence boundary; the
