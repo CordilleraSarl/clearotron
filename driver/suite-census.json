@@ -4797,6 +4797,12 @@
           "skips": 0,
           "todos": 0
         },
+        "doctor-does-not-tick-an-index-that-was-never-built.test.mjs": {
+          "tests": 4,
+          "asserts": 14,
+          "skips": 1,
+          "todos": 0
+        },
         "doctor-names-the-program-setup-installed.test.mjs": {
           "tests": 4,
           "asserts": 6,

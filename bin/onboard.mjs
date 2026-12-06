@@ -3172,12 +3172,24 @@ async function sayRegister({ hosted, unitEnv, serviceKnown, serviceValue }) {
     if (!spec) problem(`CLEAROTRON_DATABASE="${prov.v}" (${prov.from}) names no adapter — one of: ${PROVIDERS.map((p) => p.id).join(", ")}`);
     else {
       ok(`${spec.id} — ${spec.label} (${prov.from})`);
+      // A PATH IS NOT AN INDEX. The local US index setting holds the path of a database that `sync` builds, so a
+      // path naming no file was ticked as present over nothing, while setup had already said the index does not
+      // exist. Said here with setup's own line, as an absence: the install is unfinished, not misconfigured, so
+      // the verdict names it and the exit status keeps its contract. ONLY A PATH THAT IS NOT THERE: a built index
+      // in a folder this login cannot enter answers EACCES, which `existsSync` reads as false too, and telling
+      // that reader to build it again would send them into hours of download for an index they already have.
+      const unbuiltIndex = (k, c) => {
+        if (k !== spec.uspToLocalKey) return false;
+        try { statSync(c.v); return false; } catch (e) { return e?.code === "ENOENT"; }
+      };
+      const sayUnbuiltIndex = (c) => blocking(`${c.v} does not exist yet — build it with: ${invocationPrefix()}clearotron sync`);
       for (const k of spec.credentials) {
         const c = serviceValue(k);
         // issue 1871 — SET, not WORKING, and the line now says which. An operator reads a tick as "this
         // works"; this one is equally true of a valid key, an expired key, a key scoped to the wrong
         // account and forty characters of nonsense. --probe-providers is what settles it.
-        if (c) ok(`${k} present (${c.from}) — presence only; add --probe-providers to prove it retrieves`);
+        if (c && unbuiltIndex(k, c)) sayUnbuiltIndex(c);
+        else if (c) ok(`${k} present (${c.from}) — presence only; add --probe-providers to prove it retrieves`);
         else problem(`${k} is required by ${spec.id} and is not set — a run cannot verify a registry citation without it`);
       }
       // An absent OPTIONAL credential narrows the search; it does not stop it. Reported as information
@@ -3185,7 +3197,8 @@ async function sayRegister({ hosted, unitEnv, serviceKnown, serviceValue }) {
       // box will not reach before they read a report that says nothing was found there.
       for (const k of spec.optionalCredentials ?? []) {
         const c = serviceValue(k);
-        if (c) ok(`${k} present (${c.from}) — presence only; add --probe-providers to prove it retrieves`);
+        if (c && unbuiltIndex(k, c)) sayUnbuiltIndex(c);
+        else if (c) ok(`${k} present (${c.from}) — presence only; add --probe-providers to prove it retrieves`);
         else info(`${k} is NOT set — ${spec.id} will run without it and DISCLOSE the offices it cannot reach as deferred coverage. Set it to search them.`);
       }
     }
