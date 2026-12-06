@@ -4,9 +4,9 @@
 
 Two documents in one file, and most readers need only the first. The engine needs no agent gateway — the
 reasoning stages' only external LLM dependency is a coding CLI: the Claude CLI or the codex
-CLI. Two other lanes call model APIs of their own: web research (`PERPLEXITY_API_KEY`, required for every
+CLI. One other lane calls a model API of its own: web research (`PERPLEXITY_API_KEY`, required for every
 search unless the AI program's own web search runs it, `CLEAROTRON_WEB_RESEARCH=own` — §1).
-The native-script candidate lane no longer asks for a key of its own: it runs on
+The native-script candidate lane needs no key of its own: it runs on
 whichever program the run already chose, so there is nothing extra to set up for it.
 
 **To install it and run one clearance, read §1 → §5 and stop.** That is prerequisites, install,
@@ -152,6 +152,7 @@ register through it.
 NodeSource that directory is `/usr`, owned by root, and npm refuses with `EACCES`. Do not answer that
 with `sudo`; install under your home instead: `npm install -g clearotron --prefix ~/.local`, or
 `npm install -g clearotron@beta --prefix ~/.local` for the beta, then `~/.local/bin/clearotron install`.
+`clearotron --version` prints the version you installed.
 
 **Upgrade production to stables only.** What each channel promises and how often one is cut:
 **[docs/RELEASES.md](docs/RELEASES.md)**.
@@ -628,9 +629,10 @@ clearotron stop                   # stop it and give the box back — plain `sta
 and `clearotron disconnect` closes it, separately and on purpose.
 
 **If anything else on this host already runs this product, set its ports first.** `start` opens three:
-the portal (18802), the engine door (18790) and the client door (18811). They are **fixed defaults shared
-by every install on a machine**, so a second instance meets the first one's ports. Give it its own three
-before the first start:
+the portal (18802), the engine door (18790) and the client door (18811). They are **defaults shared by
+every install on a machine**. When one is taken, `start` moves it to the next free number and prints where
+it went, unless you set that port yourself or a proxy sits in front (see "`start` checks every port"
+below). To keep a second instance on fixed ports, give it its own three before the first start:
 
 ```
 PORTAL_SERVICE_PORT=18820 TRADEMARK_MCP_HTTP_PORT=18821 CLIENT_MCP_HTTP_PORT=18822 clearotron start

@@ -5693,7 +5693,7 @@
         },
         "install-doc-describes-this-machine.test.mjs": {
           "tests": 7,
-          "asserts": 14,
+          "asserts": 15,
           "skips": 1,
           "todos": 0
         },
