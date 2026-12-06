@@ -9,7 +9,7 @@
 //   "European Union"         a territory
 //   "United Kingdom"         a territory
 //   "United Arab Emirates"   a territory
-//   "MINCRAFT"               a mark (synthetic name)
+//   "KELVORANT"              a mark (invented name)
 //
 // …and the flag then shipped to the client, which is requirement 1 and is fixed separately. This
 // file is about the extractor being right in the first place, because a check that cries wolf four
@@ -42,7 +42,7 @@ import { REGION_NAMES } from "../publish/regions.mjs";
 const ACTIONS = [
   "## Only you can close these",
   "- Instruct Japanese and Korean counsel on the joined-script forms before filing.",
-  "- Confirm whether MINCRAFT is in use by ACME HOLDINGS in the European Union and the United Kingdom.",
+  "- Confirm whether KELVORANT is in use by ACME HOLDINGS in the European Union and the United Kingdom.",
   "- Decide how RTVE should be approached before filing in the United Arab Emirates.",
   "",
 ].join("\n");
@@ -73,15 +73,15 @@ test("arm 1 — a territory is never a candidate, and the list is the render sur
 test("arm 2 — a mark is never an orphan; its OWNER still is", () => {
   const withMark = referenceChecks({
     actionsText: ACTIONS, fullSurface: ACTIONS, searchedNames: ["MOONBERRY"],
-    markNames: ["MOONBERRY", "MINCRAFT"],
+    markNames: ["MOONBERRY", "KELVORANT"],
   })[0];
-  assert.ok(!withMark.detail.includes("MINCRAFT"), "a conflicting mark is a thing, not a person");
+  assert.ok(!withMark.detail.includes("KELVORANT"), "a conflicting mark is a thing, not a person");
   assert.ok(withMark.detail.includes("ACME HOLDINGS"),
     "THE OTHER HALF: the mark's OWNER is exactly who needs introducing, and must survive");
   // and with no mark vocabulary at all it is still reported — the narrowing is opt-in per run, never a
   // blanket suppression of anything ALL-CAPS.
   const noVocab = referenceChecks({ actionsText: ACTIONS, fullSurface: ACTIONS, searchedNames: ["MOONBERRY"] })[0];
-  assert.ok(noVocab.detail.includes("MINCRAFT"));
+  assert.ok(noVocab.detail.includes("KELVORANT"));
 });
 
 test("arm 3 — a bullet's opening word is not a name", () => {
@@ -99,20 +99,20 @@ test("arm 3 — a bullet's opening word is not a name", () => {
 test("arm 4 — over the delivered shape, exactly the real parties survive", () => {
   // The extractor's own three exclusions are territory + bullet-opener; the mark exclusion lives one
   // level up in referenceChecks, because "is this a mark" is a fact about the RUN and not about the
-  // text. So the extractor still offers MINCRAFT and the check is what drops it — asserted both ways,
+  // text. So the extractor still offers KELVORANT and the check is what drops it — asserted both ways,
   // since a narrowing landing at the wrong level would pass either assertion alone.
   const got = candidates(ACTIONS);
   for (const r of REAL) assert.ok(got.includes(r), `the check exists to find ${r}, and no longer does`);
   for (const n of NOT_PARTIES) assert.ok(!got.includes(n), `${n} is still reported`);
-  assert.deepEqual(got, ["MINCRAFT", ...REAL], `the extractor's own output, got: ${JSON.stringify(got)}`);
+  assert.deepEqual(got, ["KELVORANT", ...REAL], `the extractor's own output, got: ${JSON.stringify(got)}`);
 
   const flagged = referenceChecks({
     actionsText: ACTIONS, fullSurface: ACTIONS, searchedNames: ["MOONBERRY"],
-    markNames: ["MOONBERRY", "MINCRAFT"],
+    markNames: ["MOONBERRY", "KELVORANT"],
   })[0];
   const named = REAL.filter((r) => flagged.detail.includes(r));
   assert.deepEqual(named, REAL, "both real parties reach the flag");
-  for (const n of [...NOT_PARTIES, "MINCRAFT"])
+  for (const n of [...NOT_PARTIES, "KELVORANT"])
     assert.ok(!flagged.detail.includes(n), `${n} still reaches the flag — six candidates, four of them wrong`);
 });
 

@@ -289,7 +289,7 @@ export function referenceChecks({ actionsText, fullSurface, searchedNames, surfa
   const sameWords = (a, b) => a.size === b.size && [...a].every((w) => b.has(w));
   const searchedSets = searchedN.map(wordSet);
   // — A MARK IS NOT A PARTY. `searchedNames` covers the marks this run was ASKED about; the marks
-  // the run FOUND are in the finding set, and one of them ("MINCRAFT") was emitted as a party
+  // the run FOUND are in the finding set, and one of them was emitted as a party
   // the report failed to identify. A conflicting mark is a thing, not a person: it is introduced by its
   // own finding card, and the entity that needs introducing is its OWNER — which stays a candidate,
   // because only `mark` joins this set and never `owner.name`.
