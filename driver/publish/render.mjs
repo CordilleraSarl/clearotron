@@ -29,7 +29,7 @@ import { inputsLine } from '../framework-method.mjs';
 import { clientConditions } from '../terminal-clamp.mjs'; import { hrefAttr } from './attr.mjs';   // an href is attribute-safe and http(s), or not a link
 import { EXPORT_TOGGLE, exportPopover, EXPORT_MENU_JS } from './report-topbar.mjs';   // the export menu's shell and behaviour, shared with the knockout template   // the reader's clause per condition, shared with the cover note
 import { COMMON_LAW, normRegion, regionName, REGION_NAMES } from './regions.mjs';
-import { countriesInOrder, groupByCountry, isRuledOut as isRuledOutFinding, keyCountryOrder, regionCode, registerRegionCodes, registrationOffice } from './conflict-countries.mjs';
+import { groupByCountry, isRuledOut as isRuledOutFinding, keyCountryOrder, listedConflicts, placeCodes, regionCode, registerRegionCodes, registrationOffice } from './conflict-countries.mjs';
 import { webNameRow } from './search-depth.mjs';   // what a web name's `url` gives the page, read once for the page and the lint
 import { parseFindingsJson, bindRecommendation, sentenceCaseLead, CLIENT_TIER_BY_COMPOSITE, bandOf, compareBlockingPower, inDispositionMode, reasonedNegativeGroups, isGroupedWriteUp } from '../findings-model.mjs';
 import { REC, inPriorityWindow, ownerDisplayName } from '../registry-fidelity.mjs';
@@ -482,10 +482,7 @@ let KEY_ORDER = [];
 // in the Rights-holders list's order, so a finding with rights in two countries names both before any record is
 // opened. A finding with no such record keeps the one place regionCode gives it.
 function whereNames(f) {
-  const codes = countriesInOrder(f, KEY_ORDER);
-  if (codes.length) return codes.map((c) => regionName(c) || c).join(' \u00b7 ');
-  const code = regionCode(f);
-  return code && code !== COMMON_LAW ? (regionName(code) || code) : '';
+  return placeCodes(f, KEY_ORDER).map((c) => regionName(c) || c).join(' \u00b7 ');
 }
 
 // The country regionCode gives a finding, the one the cards file it under, and every other country it holds a
@@ -2935,7 +2932,7 @@ function clearanceContext(parsed, findings = [], coverage = [], opts = {}) {
   const sortedAll = [...findings].sort((a, b) => compareBlockingPower(a, b, DISPOSITION_MODE, FRAMEWORK));
   const ruledOut = sortedAll.filter(isRuledOut);
   const sorted = sortedAll.filter(f => !isRuledOut(f));
-  KEY_ORDER = keyCountryOrder(sorted);   // the Rights-holders list's order of countries; every surface lists a conflict's countries in it
+  KEY_ORDER = keyCountryOrder(listedConflicts(findings, fm.title));   // the Rights-holders list's order of countries, which every surface follows
   const onField = sorted.filter(isOnField), secondary = sorted.filter(f => !isOnField(f));
   // disposition-mode three-band split (band1 = the on-field set; band2/band3 carved from the secondary set).
   const band2 = DISPOSITION_MODE ? sorted.filter(f => bandOf(f) === 2) : [];

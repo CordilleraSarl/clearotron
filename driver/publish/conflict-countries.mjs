@@ -88,8 +88,27 @@ export function groupByCountry(findings, { everyRegisterCountry = false } = {}) 
 /** The Rights-holders list's countries, in its order, for the conflicts the list shows. */
 export const keyCountryOrder = (findings) => groupByCountry(findings, { everyRegisterCountry: true }).map((g) => g.code);
 
+/**
+ * The conflicts the Rights-holders list shows, out of a run's findings: a withdrawn finding renders nowhere, a ruled-out
+ * one is set apart, and a context note is no conflict. The page and the workbook read the list's order from this set.
+ */
+export const listedConflicts = (findings, title) => (findings || [])
+  .filter((f) => f && f.disposition !== 'withdrawn' && !f.isContextNote && !isRuledOut(f, title));
+
 /** A finding's register countries in the list's order; a country the list does not hold keeps its citation order, last. */
 export function countriesInOrder(f, order = []) {
   const at = (c) => { const i = order.indexOf(c); return i < 0 ? Infinity : i; };
   return registerRegionCodes(f).map((c, i) => [c, i]).sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1]).map(([c]) => c);
+}
+
+/**
+ * Where a reader is told a conflict stands, as codes, on the card and in the workbook alike: every country its register
+ * records stand in, in the list's order. A finding with no such record keeps the one place regionCode gives it, and a
+ * common-law finding names none.
+ */
+export function placeCodes(f, order = []) {
+  const codes = countriesInOrder(f, order);
+  if (codes.length) return codes;
+  const code = regionCode(f);
+  return code && code !== COMMON_LAW ? [code] : [];
 }

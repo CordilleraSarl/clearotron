@@ -80,10 +80,11 @@ const groupNamed = (html, name) => groups(html).find((g) => g.name === name);
 const namedInOrder = (text, names) => names.filter((n) => text.includes(n)).sort((a, b) => text.indexOf(a) - text.indexOf(b));
 const listOrder = (html, names) => groups(html).map((g) => g.name).filter((n) => names.includes(n));
 
-const workbookCountries = async (regs) => {
+// The audit workbook for these findings: its Findings rows' Country cells by conflict number, and the checks it reports.
+const workbookFor = async (findings, extra = {}) => {
   const out = join(tmpdir(), `every-country-${process.pid}-${Math.random().toString(36).slice(2)}.xlsx`);
   try {
-    await buildAudit({ findings: findingsFor(regs), coverage: [], fetchState: {}, verdict: { tier: "Moderate" }, jurisdiction: "Worldwide" },
+    const res = await buildAudit({ findings, coverage: [], fetchState: {}, verdict: { tier: "Moderate" }, jurisdiction: "Worldwide", ...extra },
       { findings: [], audit: [], negatives: [] }, out, FM.title, FM);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.readFile(out);
@@ -92,9 +93,10 @@ const workbookCountries = async (regs) => {
     const cOrd = col("#"), cCountry = col("Country");
     const byOrdinal = new Map();
     ws.eachRow((r, n) => { if (n > 1) byOrdinal.set(String(r.getCell(cOrd).value ?? ""), String(r.getCell(cCountry).value ?? "")); });
-    return byOrdinal;
+    return { countries: byOrdinal, violations: res?.gateViolations ?? [] };
   } finally { rmSync(out, { force: true }); }
 };
+const workbookCountries = async (regs) => (await workbookFor(findingsFor(regs))).countries;
 
 for (const [order, regs] of Object.entries(ORDERS)) {
   const html = page(regs);
@@ -143,7 +145,8 @@ for (const [order, regs] of Object.entries(ORDERS)) {
     assert.equal(book.get("1"), listOrder(html, [JP, BR]).join(" · "), "the workbook's Findings row does not name finding 1's countries as the card does");
     assert.equal(book.get("5"), listOrder(html, [JP, CH]).join(" · "), "the workbook's Findings row does not name finding 5's countries as the card does");
     assert.equal(book.get("2"), CH, "a one-country finding's workbook row changed");
-    assert.equal(book.get("3"), "IT", "a marketplace finding's workbook row lost its owner's country");
+    assert.equal(book.get("3"), "", "a marketplace finding's workbook row names a country its card does not");
+    assert.equal(book.get("4"), BR, "the workbook names an owner's address as a register country");
   });
 
   test(`${order}: a one-country finding stays under its one country`, () => {
@@ -151,7 +154,7 @@ for (const [order, regs] of Object.entries(ORDERS)) {
     assert.deepEqual(groups(html).filter((g) => g.rows.includes(2)).map((g) => g.name), [CH]);
   });
 
-  test(`${order}: a market of use or an owner's address never becomes a register entry`, () => {
+  test(`${order}: beside a record with an office, a market of use or an owner's address never adds a country`, () => {
     // The marketplace finding sits only in the common-law group, and its card names no country.
     assert.equal(groupNamed(html, IT), undefined, "a market of use was listed as a register country");
     assert.doesNotMatch(cardHeading(html, 3), new RegExp(IT));
@@ -162,3 +165,26 @@ for (const [order, regs] of Object.entries(ORDERS)) {
     assert.equal(groupNamed(html, BR).rows.filter((n) => n === 4).length, 1);
   });
 }
+
+test("a withdrawn finding changes no country order: the card and the workbook name the same countries in the same order", async () => {
+  // A withdrawn finding renders nowhere; were it counted, its Brazilian record would put Brazil first in the workbook.
+  const findings = [
+    { ...finding(1, "TALLOWMOOR", "Ashgrove Tinctures SA", [{ uri: "/mark/br/7101" }]), disposition: "withdrawn", withdrawn_reason: "Set aside on review." },
+    finding(2, "TALLOWMERE", "Hesketh Botanicals KK", [{ uri: "/mark/jp/7102" }, { uri: "/mark/br/7103" }]),
+  ];
+  const html = renderHtml(REPORT, findings, [], { runId: "every-country", framework: FRAMEWORK });
+  const onCard = namedInOrder(cardHeading(html, 2), [JP, BR]);
+  assert.deepEqual(onCard, [JP, BR], "card 2 does not name both countries in the list's order");
+  const { countries } = await workbookFor(findings);
+  assert.equal(countries.get("2"), onCard.join(" · "), "the workbook orders the countries by a finding the page does not show");
+});
+
+test("a register row whose owner has no country on file still cites its record by office and number", async () => {
+  // On a register that publishes no record pages the office and the number are the citation. The office is the record's
+  // own, so a blank owner's country no longer reads as "nothing identifies the record".
+  const findings = [{ ...finding(1, "TALLOWMERE", "Hesketh Botanicals KK", [{ uri: "/mark/jp/7201", classes: ["3"] }]),
+    source: { source_type: "register-vendor", resolved_link: "" } }];
+  const { countries, violations } = await workbookFor(findings, { registerPublishesRecordPages: false });
+  assert.equal(countries.get("1"), JP);
+  assert.deepEqual(violations.filter((v) => /nothing identifies the record/.test(v)), [], violations.join(" | "));
+});

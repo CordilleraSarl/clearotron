@@ -26,7 +26,7 @@ import { deliveryVocabViolations } from '../predelivery-lint.mjs';
 import { coverageUnitLabel } from '../coverage-ledger.mjs';
 import { leftOpenFold } from './render.mjs';   // the gaps the report lists under Left open, one list for every surface
 import { followUpKindsFrom } from '../follow-up-twins.mjs';
-import { countriesInOrder, isRuledOut, keyCountryOrder, registerRegionCodes } from './conflict-countries.mjs';   // where a conflict stands, as the card says it
+import { keyCountryOrder, listedConflicts, placeCodes } from './conflict-countries.mjs';   // where a conflict stands, as the card says it
 import { regionName } from './regions.mjs';
 
 const HEAD_FILL = WB.headerFill;
@@ -212,9 +212,10 @@ function findingRows(findings, fetchState, recordLinks = null, method = null, co
       '#': f.ordinal ?? '',
       'Conflicting mark': f.mark || '',
       'Owner': f.owner?.name || '',
-      // THE COUNTRY CELL NAMES WHAT THE CARD NAMES: every country the finding's own register records stand in, in the
-      // report's Rights-holders order. A finding with no register record keeps its owner's country, as before.
-      'Country': registerRegionCodes(f).length ? countriesInOrder(f, countryOrder).map((c) => regionName(c)).join(' \u00b7 ') : (f.owner?.country || ''),
+      // THE COUNTRY CELL NAMES WHAT THE CARD NAMES, in the report's Rights-holders order: every country the finding's own
+      // register records stand in, else the one place the card gives, and none for a common-law finding. A context note
+      // has no card and keeps its own country.
+      'Country': ctx ? (f.owner?.country || '') : placeCodes(f, countryOrder).map((c) => regionName(c)).join(' \u00b7 '),
       'Source': sourceWord(f.source?.source_type || ''),
       'Class': classCell(f),
       'Registration(s)': regs.length ? regs.map(r => recordLinks?.get(String(r.uri || '').toLowerCase())?.label || regLabel(r.uri)).join('; ') : (ctx ? '—' : W.commonLawRegistration),
@@ -685,7 +686,7 @@ export async function buildAudit(contract, auditParsed, outPath, mark = '', fm =
   }));
   const findings = [...(contract?.findings || []), ...contextNotes];
   // The report's order of countries, read from the conflicts its Rights-holders list shows (conflict-countries.mjs).
-  const countryOrder = keyCountryOrder((contract?.findings || []).filter((f) => !isRuledOut(f, fm?.title ?? mark)));
+  const countryOrder = keyCountryOrder(listedConflicts(contract?.findings, fm?.title ?? mark));
 
   // The search rows are assembled BEFORE the Summary, because the Summary has to be able to say what
   // this sheet could not evidence: where the run's search log holds no per-term common-law rows the
