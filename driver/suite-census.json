@@ -1349,7 +1349,7 @@
         },
         "a-knockout-email-names-the-product-its-report-names.test.mjs": {
           "tests": 3,
-          "asserts": 9,
+          "asserts": 12,
           "skips": 0,
           "todos": 0
         },
@@ -1409,7 +1409,7 @@
         },
         "a-knockout-name-can-answer-by-class-group.test.mjs": {
           "tests": 15,
-          "asserts": 50,
+          "asserts": 51,
           "skips": 0,
           "todos": 0
         },

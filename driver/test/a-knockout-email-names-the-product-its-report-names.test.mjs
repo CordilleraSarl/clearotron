@@ -5,18 +5,20 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { headerIn, titleIn, markRowsIn, ratingIn } from "./helpers/cover-email.mjs";
 
 const { composeKnockoutEmail, knockoutName, knockoutRecordTitle } = await import("../publish/knockout.mjs");
 
 const FRAMEWORK = { framework_key: "house-triage", bands: [{ label: "Medium", tone: "amber" }, { label: "Low", tone: "green" }] };
 const findings = { marks: [{ name: "BRIMWELD", rating: "Medium" }, { name: "QUORVANE", rating: "Low" }], batch: {} };
-const firstLine = (html) => html.split("\n")[0];
 
 test("a Knockout run's frozen policy names its email the way its report names it", () => {
   const name = knockoutName({ schema: 1, level: "knockout-search", pipeline: "knockout" });
   assert.equal(name, "Knockout search");
   const html = composeKnockoutEmail({ findings, framework: FRAMEWORK, overall: "Medium", job: { ref: "TMP9410" }, productName: name });
-  assert.match(firstLine(html), /^<p [^>]*>Knockout search — TMP9410: <b>2 marks<\/b>, highest rating /);
+  assert.equal(headerIn(html), "Knockout search · TMP9410");
+  assert.equal(titleIn(html), "2 marks");
+  assert.equal(ratingIn(html), "Medium");
   assert.doesNotMatch(html, /Knockout trademark review/, "the product's old name is gone from the email");
 });
 
@@ -25,11 +27,12 @@ test("a run whose level the registry no longer names says less, as a clearance d
     assert.equal(knockoutName(policy), null, `policy ${JSON.stringify(policy)}`);
   }
   const withRef = composeKnockoutEmail({ findings, framework: FRAMEWORK, overall: "Medium", job: { ref: "TMP9410" } });
-  assert.match(firstLine(withRef), /^<p [^>]*>TMP9410: <b>2 marks<\/b>, highest rating /, "the reference alone leads");
+  assert.equal(headerIn(withRef), "TMP9410", "the reference alone leads");
   const bare = composeKnockoutEmail({ findings, framework: FRAMEWORK, overall: "Medium", job: {} });
-  assert.match(firstLine(bare), /^<p [^>]*><b>2 marks<\/b>, highest rating /, "with neither, the line begins at the count");
+  assert.equal(headerIn(bare), null, "with neither, the header names nothing beside the brand");
   for (const html of [withRef, bare]) {
-    assert.doesNotMatch(firstLine(html), /null|undefined|Knockout trademark review|>\s*[—:]/, "no gap, no old name, nothing unset");
+    assert.equal(titleIn(html), "2 marks");
+    assert.doesNotMatch(html.replace(/<style>[\s\S]*?<\/style>/, ""), /null|undefined|Knockout trademark review|>\s*[—:·]/, "no gap, no old name, nothing unset");
   }
 });
 

@@ -7,6 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { ASSESS_SENTENCES } from "./ruled-sentences-knockout-assess.mjs";
+import { headerIn, titleIn, markRowsIn, ratingIn } from "./helpers/cover-email.mjs";
 
 const { classGroupsDefect, validators, validateMergedFindings } = await import("../verify-knockout.mjs");
 const { renderKnockoutHtml } = await import("../publish/render-knockout.mjs");
@@ -147,9 +148,10 @@ test("report-data carries the groups only where a name has them", () => {
 
 test("the email's band line says each group's band and classes, and a name with none reads as before", () => {
   const mail = (m) => composeKnockoutEmail({ findings: { marks: [m], batch: { standardCaveats: [] } }, framework: FW, overall: "Notable", job: { markName: "TESTMARK" } });
-  const body = (m) => JSON.stringify(mail(m));
-  assert.match(body(divided({ classGroups: [GROUPS[1], GROUPS[0]] })), /Notable<\/b> — Classes 9, 28; <b[^>]*>Slight<\/b> — Classes 3, 21/);
-  assert.match(body(NAMED()), /Notable<\/b> — Classes 9/);
+  const row = (m) => markRowsIn(mail(m))[0];
+  assert.match(row(divided({ classGroups: [GROUPS[1], GROUPS[0]] })).detail, /^Notable — Classes 9, 28; Slight — Classes 3, 21/);
+  assert.equal(row(NAMED()).band, "Notable");
+  assert.match(row(NAMED()).detail, /^Classes 9/);
 });
 
 // ── THE WORDS THE MODEL READS ───────────────────────────────────────────────────────────────

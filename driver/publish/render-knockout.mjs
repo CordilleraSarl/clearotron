@@ -334,7 +334,7 @@ function listWords(items) {
  * The provider is named here and nowhere else on the page; 331 D takes the vendor's name off the cards.
  */
 const TERRITORY_NAME_CAP = 6;
-function territoriesLine(registerCounts) {
+export function territoriesLine(registerCounts) {
   const provider = registerCounts?.providerLabel ?? registerCounts?.provider ?? K.counted.theRegister;
   const regions = (registerCounts?.scope?.regions ?? []).filter(Boolean);
   const worldwide = registerCounts?.scope?.worldwide === true || regions.length === 0;

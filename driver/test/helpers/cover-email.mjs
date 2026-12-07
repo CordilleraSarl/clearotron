@@ -26,3 +26,15 @@ export function listUnder(html, heading) {
   if (numbered.length) return numbered;
   return [...body.matchAll(/<p class="ct-text"[^>]*>(.*?)<\/p>/g)].map((m) => m[1]);
 }
+
+const decode = (s) => String(s).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+
+/** What the card's header names beside the product's brand: the search and the matter, or null where it names none. */
+export const headerIn = (html) => { const m = String(html).match(/<td class="ct-muted ct-wide"[^>]*>(.*?)<\/td>/); return m ? decode(m[1]) : null; };
+
+/** The card's title: the mark, or a batch's count of names. */
+export const titleIn = (html) => { const m = String(html).match(/<h1 class="ct-text ct-h1"[^>]*>(.*?)<\/h1>/); return m ? decode(m[1]) : null; };
+
+/** The card's mark rows, in its order: each row's band chip, mark and the line under it, as text. */
+export const markRowsIn = (html) => [...String(html).matchAll(/<div class="ct-chip-[a-z]+"[^>]*>(.*?)<\/div><\/td><td[^>]*><div class="ct-text"[^>]*>(.*?)<\/div>(?:<div class="ct-muted"[^>]*>(.*?)<\/div>)?/g)]
+  .map((m) => ({ band: decode(m[1]), mark: decode(m[2]), detail: decode(m[3] ?? "") }));
