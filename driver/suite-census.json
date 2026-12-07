@@ -3477,6 +3477,12 @@
           "skips": 3,
           "todos": 0
         },
+        "a-windows-turn-does-not-wait-for-its-start-stamp.test.mjs": {
+          "tests": 6,
+          "asserts": 26,
+          "skips": 0,
+          "todos": 0
+        },
         "a-windows-write-boundary-knows-every-spelling.test.mjs": {
           "tests": 3,
           "asserts": 4,

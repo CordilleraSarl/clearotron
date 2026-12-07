@@ -67,11 +67,13 @@ test("liveness is pid AND starttime, because the thing done with the answer is a
   assert.equal(engineChildIsLive({ pid: 0, starttime: "s" }), false);
 });
 
-test("recording is best effort and never fatal — a dispatch that cannot write it must still run", () => {
+test("recording is best effort and never fatal — a dispatch that cannot write it must still run", async () => {
   // Failing here costs a stop that falls back to the boundary, which is the behaviour that shipped for
   // a year. Throwing here costs the run. The asymmetry decides the failure direction.
+  // Awaited because on Windows the record is written once the child's start stamp arrives, so the answer
+  // comes as a promise there; elsewhere awaiting a boolean returns it unchanged.
   const dir = runDirFixture();
-  assert.equal(recordEngineChild(dir, 5, { write: () => { throw new Error("EROFS"); } }), false);
+  assert.equal(await recordEngineChild(dir, 5, { write: () => { throw new Error("EROFS"); } }), false);
   assert.equal(recordEngineChild(null, 5), false, "no run dir is not an error either");
   assert.equal(recordEngineChild(dir, 0), false, "and a nonsense pid is refused rather than written");
   assert.equal(recordEngineChild(dir, -1), false);
