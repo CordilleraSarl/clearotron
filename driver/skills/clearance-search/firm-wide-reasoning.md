@@ -46,7 +46,7 @@ The staff lawyer's rule: "It is always considered as a risk mitigating factor wh
 
 **Standard `legal_position` and `practical_position` statement:** "Registration covers [G&S text]. Owner's identifiable commercial use is [description / not found]. Registration [is / does not appear to be] vulnerable to partial revocation in [specific classes/goods] on non-use grounds."
 
-Note: revocability does NOT automatically change the band. It is a mitigating factor for the staff lawyer to weigh alongside actual use evidence (whether the owner is found using the mark for the goods it filed; use not found does not by itself lower the band). The combination of no identifiable use AND revocability vulnerability is the strongest basis for a mitigation argument. A recent renewal does NOT cure non-use vulnerability and is not evidence of use — do not let a renewal date remove the vulnerability assessment.
+Compare the signs as wholes and identify what the registered right covers in this country. If the registration reproduces the title or its leading word for the same goods or services, explain what that gives its owner. Assess any vulnerability to cancellation for non-use from the applicable period and the evidence for those goods. A right within its protection period remains enforceable, and absence of use inside that period does not lower the likelihood. Where the period has ended and the record indicates no use for those goods by the owner or a business connected with it, say that the right may be vulnerable; that can lower the likelihood. Where the registration reproduces the title or its leading word for the same goods or services, explain the ordinary meaning of the word and widespread unregistered use once, in the assessment of the proposed name, and weigh the client’s descriptive or in-product manner of use there too, not against that registration. To reduce a particular registration’s likelihood for crowding, identify relevant third-party registrations for those goods in that market. If a registration that reproduces the title or its leading word for the same goods or services is assessed below the framework’s read that the owner is likely to win (Level D where the framework letters its levels), name the fact specific to that right that explains the result. The combination of no identifiable use AND revocability vulnerability is the strongest basis for a mitigation argument. A recent renewal does NOT cure non-use vulnerability and is not evidence of use — do not let a renewal date remove the vulnerability assessment.
 
 **Canadian official marks exception:** Non-use revocation does not apply to Canadian official marks under s. 9 of the Canadian Trademarks Act. See *Canadian official marks* under Firm-wide reasoning discipline below.
 
@@ -125,7 +125,7 @@ shelf, channel, consumer or purpose, read from the **registered specification** 
 defence carrying the read to the lowest band or out of the rated set; the class number decides nothing in
 either direction. **Only after** the merits comparison (marks-as-wholes × goods / use-meets-use, net of
 merits defences) sets the legal read do the **Stage-2 practical factors — enforcement appetite,
-revocation-vulnerability, will-the-owner-actually-act** (NOT commercial overlap, which is Stage-1) — feed
+will-the-owner-actually-act** (NOT commercial overlap, which is Stage-1) — feed
 the framework's practical input, and the framework's method then yields the band (Reasoning posture 4).
 Optics — owner size, fame, partnership — never move the legal read.
 
@@ -155,17 +155,14 @@ escalate on shared-element + class + audience overlap alone.
   in the proposed mark as an independent element — especially the **leading** element — confront its
   **independent distinctive role** inside our composite before applying either move: our added matter, even
   where it is the more distinctive element, does **not** by itself distinguish us from the very mark we
-  contain — the contained senior can keep its own source-identifying role inside the composite. The
-  added-matter / affix reads apply where the shared element is weak, crowded or descriptive — not where it
-  is the senior's **whole registered mark** carrying independent distinctiveness. And the mirror is
+  contain — the contained senior can keep its own source-identifying role inside the composite. The added-matter / affix reads apply where the shared element is weak, crowded or descriptive — not where the senior's **whole registered mark** is the title or its leading word for the same goods or services. And the mirror is
   asymmetric by design: the **junior** side is judged on its **actual/intended use** (per the request
   form); the **senior** side on its **registered right** — never read the senior's registration down to its
   current presentation.
 - The **highest** legal risk is the **bare dominant element in the same field** — it shares the distinctive
   element with no distinguishing prefix. Surface and rank these first, even if individually mitigated by
   non-use (see "never drop an identical-mark hit").
-- **The framework's top bands require genuine whole-mark similarity + a famous / actively-asserted mark +
-  likely actual confusion.** Sector/audience overlap, or a shared crowded element, never reaches them.
+- Sector or audience overlap alone, or a shared crowded element alone, never reaches the framework's top bands.
   Where an earlier live registration consists of the leading word of the title as ordered and covers the ordered goods, compare the whole marks for those goods in the relevant territory and apply the rating framework in force.
 - **Guardrail — the distinguished read is the ceiling against ALL escalation theories.** Once the whole-mark
   comparison finds a third-party mark distinguished by its own distinctive matter, that read sets the legal
@@ -194,13 +191,12 @@ escalate on shared-element + class + audience overlap alone.
 
 - Different industry / different technology
 - Different channels of trade
-- Low distinctiveness / descriptive mark
 - Crowded field (many similar marks coexist)
 - Geographic separation
 - Different consumer demographic
 - Low enforcement history / no IP disputes on record
 - Non-use revocation vulnerability (dormant registrations may lower real-world risk) — note: a renewal / re-registration is registry upkeep, not market use, and does not cure this vulnerability
-  — **but (spec-48 C5): non-use is a REVOCATION defence, never an injunction shield.** A registered right can support an injunction without the owner's own use (country-dependent; grace periods run ~5 years) — "the owner doesn't use it → procedural risk only / no injunction exposure" is a forbidden inference. Non-use lowers the Stage-2 practical read; it does not neutralise the enforceable registration today.
+  — **but (spec-48 C5): non-use is a REVOCATION defence, never an injunction shield.** A registered right can support an injunction without the owner's own use (country-dependent; grace periods run ~5 years) — "the owner doesn't use it → procedural risk only / no injunction exposure" is a forbidden inference. Non-use does not neutralise the enforceable registration today.
 - Credible distinguishing arguments available
 
 ### Factors that cut either way
@@ -214,6 +210,10 @@ never the output band directly** (Reasoning posture 4). A "confirmed aggressive 
 sensitivity, or a commercial partnership cannot lift a finding past what the framework's method yields:
 they only change *whether they'd win* or the *character* of the dispute, and the framework then produces
 the band.
+
+### The dispute type, where the framework rates one
+
+Where the framework in force rates a dispute type, or any input that turns on whether the owner’s trade meets the client’s, record the likelihood and that input separately, then apply the framework’s method. Choose the type the framework defines for market overlap where the record indicates that the registered owner, or a business the record connects with it, is active in the client’s field. Choose the type it defines for a conflict on the register alone where the record shows the owner outside the client’s field, or connects no trade with it. An unconfirmed connection is enough for the type. Trade in the client’s field is the ground for the market-overlap type; the framework’s most serious type needs the further facts its own definition names. A word’s ordinary meaning alone does not establish a type the framework defines by descriptiveness. Where the framework has no such input, the same facts bear on its own words for commercial overlap.
 
 ### Enforcer profiling — mandatory for findings rated medium risk or higher
 
@@ -353,9 +353,11 @@ note it in the narrative** — there is no numeric cutoff; the staff lawyer weig
     conflict's jurisdiction × goods lane** (the three-part precondition above): volume in another
     jurisdiction, or an adjacent goods lane, earns nothing against this right.
 
-Distinguish a crowded register from evidence of third-party use. For register crowding, identify the relevant independent owners, territory and goods. For marketplace use, explain what the evidence establishes about the strength of this owner’s claim. Support each rating input from the evidence under the applicable framework. A bare assertion that the word is widely used supplies no automatic ceiling. Assess each word order the client proposes on its own. Explain any supported defence or alternative in the advice.
+Distinguish a crowded register from evidence of third-party use. For register crowding, identify the relevant independent owners, territory and goods. For marketplace use, explain what the evidence establishes about the strength of this owner’s claim. Where the registration reproduces the title or its leading word for the same goods or services, marketplace use by others does not lower its likelihood; state it once, in the assessment of the proposed name. Support each rating input from the evidence under the applicable framework. A bare assertion that the word is widely used supplies no automatic ceiling. Assess each word order the client proposes on its own. Explain any supported defence or alternative in the advice.
 
-Distinguish a word’s descriptive meaning from how the client proposes to use it. When a live registration covers the relevant goods and territory, compare the whole marks and explain whether the disputed word identifies the client’s product or describes a feature of it. If a defence affects the assessment, identify the facts that support it for that use. Explain the likely filing outcome separately from the owner’s prospects in a dispute.
+Distinguish a word’s descriptive meaning from how the client proposes to use it. When a live registration covers the relevant goods and territory, compare the whole marks and explain whether the disputed word identifies the client’s product or describes a feature of it. If a defence affects the assessment, identify the facts that support it for that use. For a registration that reproduces the title or its leading word for the same goods or services, state the word’s meaning once, in the assessment of the proposed name, and do not lower that registration for it. Explain the likely filing outcome separately from the owner’s prospects in a dispute.
+
+Read a worked example by the same rule. An example that rates a conflict lower for the client’s descriptive or in-product manner of use assumes there is no live registration of the title or its leading word for the same goods or services. An example that sets a middle band for an active competitor sets a floor for a similar mark, not a ceiling for such a registration.
 
 *(Whether the dilution frame is available at all is gated by the three-part precondition in "Volume is not
 a risk multiplier" above — count, named narrowing, named survivors.)*

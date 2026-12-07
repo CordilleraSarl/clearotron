@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { composeEmailHtml } from "../publish/index.mjs";
+import { ratingIn, conclusionIn } from "./helpers/cover-email.mjs";
 import { riskStatement } from "../findings-model.mjs";
 const require_mcp = await import("../../mcp-server/lib/runs.mjs");
 
@@ -35,13 +36,13 @@ test("the rating and the report's own conclusion, not the gate's word or a secon
   writeFileSync(md, REPORT);
   const html = composeEmailHtml(md, "https://portal.example/report/r1", "audit.xlsx", ["Invented Owner"],
     { email: "table", privileged: true }, { verdict: GATE, tier: "Medium", statement: STATEMENT, conditions: [] });
-  assert.ok(html.includes("<b>Overall risk: Medium.</b> medium overall."), "the banner does not lead with the rating, then the report's conclusion");
+  assert.ok(ratingIn(html) === "Medium" && conclusionIn(html) === "medium overall.", "the banner does not lead with the rating, then the report's conclusion");
   assert.ok(!html.includes(GATE), "the delivery gate's word is on a client-facing email");
   assert.doesNotMatch(html, /on hold/i, "the email says the matter is on hold, and nothing holds it");
   // A run recorded before statements were persisted reads the same way: its gate word is not a banner.
   const legacy = composeEmailHtml(md, "https://portal.example/report/r1", "audit.xlsx", ["Invented Owner"],
     { email: "table", privileged: true }, { verdict: GATE, tier: "Medium", conditions: [] });
-  assert.ok(legacy.includes("<b>Overall risk: Medium.</b> medium overall."));
+  assert.ok(ratingIn(legacy) === "Medium" && conclusionIn(legacy) === "medium overall.");
   assert.ok(!legacy.includes(GATE), "a legacy run's email still prints the gate's word");
 });
 

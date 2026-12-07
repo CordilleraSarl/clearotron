@@ -16,7 +16,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { join, dirname } from "node:path";
+import { join, dirname, delimiter, sep } from "node:path";
 import { invocationPrefix, invoke, standFrom, installRoute } from "../../shared/invocation.mjs";
 import { INSTALL_DIR } from "../../shared/verb-shim.mjs";
 
@@ -36,6 +36,9 @@ const BIN = join(HERE, "..", "..", "bin");
 // the checkout — which is the whole of issue 1916. Where the old answer was `npx `, the new one names
 // the directory to run it from.
 const NO_SHIM = Object.freeze({ HOME: "/home/nobody-in-particular", PATH: "/usr/bin:/bin" });
+// A global bin's own directory on PATH. Only here can a reader have reached `/usr/local/bin/clearotron` by
+// typing the bare name; under NO_SHIM's PATH they typed its path, and the bare name would not resolve.
+const GLOBAL_ON_PATH = Object.freeze({ ...NO_SHIM, PATH: ["/usr/local/bin", "/usr/bin", "/bin"].join(delimiter) });
 const NOTHING_ON_DISK = Object.freeze({
   exists: () => false,
   read: () => { throw Object.assign(new Error("ENOENT"), { code: "ENOENT" }); },
@@ -60,7 +63,10 @@ test("the four routes a reader can arrive by, and npx is two of them", () => {
     // Both together — the ordinary npx run, and the one a reader actually performs.
     ["npx, both signals", "/opt/cache/_npx/a1b2/node_modules/.bin/clearotron", { ...NO_SHIM, npm_command: "exec" }, IN_PLACE],
     ["node bin/clearotron.mjs", "/opt/checkout/bin/clearotron.mjs", NO_SHIM, IN_PLACE],
-    ["a real global bin", "/usr/local/bin/clearotron", NO_SHIM, ""],
+    ["a real global bin, its directory on PATH", "/usr/local/bin/clearotron", GLOBAL_ON_PATH, ""],
+    // INSTALL.md §2's answer to EACCES: `--prefix ~/.local`, then the executable by its path, in a shell
+    // whose PATH lacks that directory. argv[1] is the same path either way; only PATH tells them apart.
+    ["a global bin run by its path, its directory not on PATH", "/usr/local/bin/clearotron", NO_SHIM, `/usr/local/bin${sep}`],
   ];
   for (const [name, argv1, env, want] of drives) {
     assert.equal(invocationPrefix(argv1, env, NOTHING_ON_DISK), want,
@@ -72,15 +78,17 @@ test("the four routes a reader can arrive by, and npx is two of them", () => {
 test("`npm run` is not npx, so a bare install driven from a script keeps the bare form", () => {
   // The discriminator keys on `exec` specifically. `npm run` sets `run-script`; widening this to "any
   // npm_command" would put `npx ` in front of a global install's advice for no reason.
-  assert.equal(invocationPrefix("/usr/local/bin/clearotron", { ...NO_SHIM, npm_command: "run-script" }, NOTHING_ON_DISK), "");
-  assert.equal(invocationPrefix("/usr/local/bin/clearotron", { ...NO_SHIM, npm_lifecycle_event: "test" }, NOTHING_ON_DISK), "");
+  assert.equal(invocationPrefix("/usr/local/bin/clearotron", { ...GLOBAL_ON_PATH, npm_command: "run-script" }, NOTHING_ON_DISK), "");
+  assert.equal(invocationPrefix("/usr/local/bin/clearotron", { ...GLOBAL_ON_PATH, npm_lifecycle_event: "test" }, NOTHING_ON_DISK), "");
 });
 
 test("the dispatcher's own argv still wins for the verbs it spawns", () => {
   // A spawned verb's argv[1] is `bin/onboard.mjs` however the reader started it, so reading argv alone
   // would tell every verb to print `npx` even for someone who typed a bare `clearotron`.
-  assert.equal(invocationPrefix("/opt/checkout/bin/onboard.mjs", { ...NO_SHIM, CLEAROTRON_INVOKED_AS: "/usr/local/bin/clearotron" }, NOTHING_ON_DISK), "",
+  assert.equal(invocationPrefix("/opt/checkout/bin/onboard.mjs", { ...GLOBAL_ON_PATH, CLEAROTRON_INVOKED_AS: "/usr/local/bin/clearotron" }, NOTHING_ON_DISK), "",
     "the handed-down argv is what the reader typed; the child's own is an implementation detail");
+  assert.equal(invocationPrefix("/opt/checkout/bin/onboard.mjs", { ...NO_SHIM, CLEAROTRON_INVOKED_AS: "/usr/local/bin/clearotron" }, NOTHING_ON_DISK),
+    `/usr/local/bin${sep}`, "a dispatcher run by its path, off PATH, hands that path to its verbs");
   // …and it does not override the npx signal, because a child of an npx run is still an npx run.
   assert.equal(
     invocationPrefix("/opt/checkout/bin/onboard.mjs",
@@ -89,7 +97,8 @@ test("the dispatcher's own argv still wins for the verbs it spawns", () => {
 });
 
 test("invoke() composes the whole line, not just the prefix", () => {
-  assert.equal(invoke("install", "/usr/local/bin/clearotron", NO_SHIM, NOTHING_ON_DISK), "clearotron install");
+  assert.equal(invoke("install", "/usr/local/bin/clearotron", GLOBAL_ON_PATH, NOTHING_ON_DISK), "clearotron install");
+  assert.equal(invoke("install", "/usr/local/bin/clearotron", NO_SHIM, NOTHING_ON_DISK), `/usr/local/bin${sep}clearotron install`);
   assert.equal(invoke("install", "/opt/checkout/bin/clearotron.mjs", NO_SHIM, NOTHING_ON_DISK),
     `${IN_PLACE}clearotron install`);
 });

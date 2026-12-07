@@ -123,6 +123,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-bundled-package-declares-the-version-it-ships.test.mjs": {
+          "tests": 5,
+          "asserts": 10,
+          "skips": 0,
+          "todos": 0
+        },
         "a-cancel-marker-names-its-actor.test.mjs": {
           "tests": 14,
           "asserts": 34,
@@ -423,9 +429,15 @@
           "skips": 0,
           "todos": 0
         },
+        "a-codex-start-that-loses-the-sandbox-race-starts-again.test.mjs": {
+          "tests": 4,
+          "asserts": 21,
+          "skips": 0,
+          "todos": 0
+        },
         "a-command-printed-from-npx-outlives-the-cache.test.mjs": {
           "tests": 4,
-          "asserts": 16,
+          "asserts": 17,
           "skips": 1,
           "todos": 0
         },
@@ -468,6 +480,12 @@
         "a-conditional-with-nothing-stated-prints-no-conditional-line.test.mjs": {
           "tests": 2,
           "asserts": 6,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-conflict-names-every-country-its-records-stand-in.test.mjs": {
+          "tests": 8,
+          "asserts": 34,
           "skips": 0,
           "todos": 0
         },
@@ -1337,7 +1355,7 @@
         },
         "a-knockout-email-names-the-product-its-report-names.test.mjs": {
           "tests": 3,
-          "asserts": 9,
+          "asserts": 12,
           "skips": 0,
           "todos": 0
         },
@@ -1397,7 +1415,7 @@
         },
         "a-knockout-name-can-answer-by-class-group.test.mjs": {
           "tests": 15,
-          "asserts": 50,
+          "asserts": 51,
           "skips": 0,
           "todos": 0
         },
@@ -2079,9 +2097,15 @@
           "skips": 0,
           "todos": 0
         },
+        "a-print-check-clean-up-never-changes-its-answer.test.mjs": {
+          "tests": 2,
+          "asserts": 8,
+          "skips": 0,
+          "todos": 0
+        },
         "a-printed-command-runs-from-where-the-reader-stands.test.mjs": {
           "tests": 15,
-          "asserts": 62,
+          "asserts": 65,
           "skips": 9,
           "todos": 0
         },
@@ -3528,6 +3552,12 @@
         "action-party-references.test.mjs": {
           "tests": 10,
           "asserts": 19,
+          "skips": 0,
+          "todos": 0
+        },
+        "after-a-stable-the-beta-tag-moves-up-to-it.test.mjs": {
+          "tests": 6,
+          "asserts": 22,
           "skips": 0,
           "todos": 0
         },
@@ -5717,7 +5747,7 @@
         },
         "invocation-prefix.test.mjs": {
           "tests": 12,
-          "asserts": 22,
+          "asserts": 24,
           "skips": 0,
           "todos": 0
         },
@@ -6082,8 +6112,8 @@
           "todos": 0
         },
         "onboard-wizard.test.mjs": {
-          "tests": 78,
-          "asserts": 304,
+          "tests": 79,
+          "asserts": 309,
           "skips": 5,
           "todos": 0
         },
@@ -6467,7 +6497,7 @@
         },
         "portal-service.test.mjs": {
           "tests": 140,
-          "asserts": 762,
+          "asserts": 763,
           "skips": 1,
           "todos": 0
         },
@@ -7551,6 +7581,12 @@
           "skips": 0,
           "todos": 0
         },
+        "setup-shows-the-index-path-it-was-given.test.mjs": {
+          "tests": 2,
+          "asserts": 8,
+          "skips": 0,
+          "todos": 0
+        },
         "setup-speaks-the-readers-words.test.mjs": {
           "tests": 11,
           "asserts": 19,
@@ -8163,6 +8199,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-delivery-email-quotes-the-reports-marks.test.mjs": {
+          "tests": 10,
+          "asserts": 42,
+          "skips": 0,
+          "todos": 0
+        },
         "the-demo-account-shows-a-configured-customer.test.mjs": {
           "tests": 4,
           "asserts": 24,
@@ -8580,6 +8622,12 @@
         "the-knockout-adds-a-class-only-for-the-clients-goods.test.mjs": {
           "tests": 2,
           "asserts": 5,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-knockout-email-is-the-same-card.test.mjs": {
+          "tests": 4,
+          "asserts": 20,
           "skips": 0,
           "todos": 0
         },
@@ -9149,7 +9197,7 @@
         },
         "the-report-document-carries-the-data-file.test.mjs": {
           "tests": 10,
-          "asserts": 45,
+          "asserts": 46,
           "skips": 0,
           "todos": 0
         },

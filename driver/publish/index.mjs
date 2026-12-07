@@ -30,7 +30,7 @@ import { declaredRecordOrigins } from '../record-origins.mjs';
 import { NEUTRAL_DELIVERY, loadProfiles } from '../profiles.mjs';
 import { demoBannerMd } from './demo-marking.mjs';   // 2134 — every SURFACE
 import { readReportDocument } from './read-document.mjs';   // the one document reader: the reads every report makes, then the clearance's
-import { WARM_ROOT, WARM_ROOT_DARK, WARM_ROOT_DARK_EXPLICIT, THEME_INIT, THEME_INIT_EXPLICIT, FAVICON_LINK, BRAND, EMAIL_TIER, EMAIL_COLOURS as EC, BAND_BY_TONE } from '../../shared/brand.mjs'; import { TEXT_FONT_STYLE } from '../../shared/brand-fonts.mjs';   // the text face, carried in the page rather than fetched
+import { WARM_ROOT, WARM_ROOT_DARK, WARM_ROOT_DARK_EXPLICIT, THEME_INIT, THEME_INIT_EXPLICIT, FAVICON_LINK, BRAND, EMAIL_TIER, EMAIL_COLOURS as EC, EMAIL_CARD, EMAIL_CARD_FONT, emailCardCss, emailPillColours, BAND_BY_TONE } from '../../shared/brand.mjs'; import { TEXT_FONT_STYLE } from '../../shared/brand-fonts.mjs';   // the text face, carried in the page rather than fetched
 import { NAV_CSS, siteNav, siteFab } from '../../shared/site-nav.mjs';
 import { anonAssets, anonClient, anonMark } from '../../shared/anon-overlay.mjs';
 
@@ -1601,13 +1601,13 @@ const BADGE_EMOJI = { l4: '🔴', l3: '🟠', mh: '🟠', l2: '🟢', l1: '⚪' 
 // config, NOT a literal: this string was hardcoded, so the 2026-07-17 repo split rewrote it to a
 // example.com domain and both 2026-07-19 deliveries told the reader to sign in with an account that
 // does not exist. Unset ⇒ NO note: silence beats confidently wrong sign-in instructions.
-import { EMAIL, CLIENT_INDEX as IX, WORKBOOK as W } from './strings.mjs';   // kept down here, below every line the tree cites in this file by number
+import { EMAIL, CLIENT_INDEX as IX, WORKBOOK as W } from './strings.mjs'; import { coverMarks, shownCount } from './cover-marks.mjs'; import { coverageLineComplete } from '../scope-facts.mjs';   // kept down here, below every line the tree cites in this file by number; the marks the email lists, as the page lists them; whether the coverage line leaves anything open
 export function accessNoteMd(domain = config.accessDomain) {
   return domain ? `*${EMAIL.accessNote(`**${domain}**`)}*` : '';
 }
 export function accessNoteHtml(font, domain = config.accessDomain) {
   return domain
-    ? `<p style="${font};font-size:9.5pt;color:${EC.quiet};margin:14px 0 0"><i>${EMAIL.accessNote(`<b>${domain}</b>`)}</i></p>`
+    ? `<p class="ct-muted" style="${font};font-size:12px;line-height:1.5;color:${EMAIL_CARD.light.muted};margin:14px 0 0;padding:0 8px;text-align:center">${EMAIL.accessNote(`<b>${domain}</b>`)}</p>`
     : '';
 }
 
@@ -1803,13 +1803,10 @@ export function composeEmailBody(reportMdPath, url, auditFile, productName = nul
 }
 
 // ---------------------------------------------------------------------------------------------------
-// composeEmailHtml — the reply the reviewer gets back: (1) a short INTERNAL review headline, (2) the
-// pre-populated CLIENT-FACING review table (re-voiced by the cheap `client-summary` stage), (3) the report
-// link. Returns ONE HTML fragment that BEGINS WITH A TAG, so the mail tool's markdownToHtml
-// passes it through unchanged — a markdown/HTML mix would be escaped. Falls back to the markdown body
-// (composeEmailBody) when the client summary is missing/short, so a failed cheap step never blocks delivery.
+// composeEmailHtml — the delivery email: a card that quotes the report (its rating, its conclusion, its marks and the
+// first items only the client can close) and links to it. Returns ONE HTML fragment that BEGINS WITH A TAG, so the mail
+// tool's markdownToHtml passes it through unchanged: a markdown/HTML mix would be escaped.
 // ---------------------------------------------------------------------------------------------------
-const FONT = "font-family:Calibri,'Segoe UI',Arial,sans-serif";
 
 // 5-tier risk scheme on the report's ramp (shared/brand.mjs EMAIL_TIER) — the whole left "NAME / RISK RATING"
 // cell takes the bg colour, and `txt` colours a band's word on a light ground.
@@ -1877,19 +1874,11 @@ function mdBlock(block) {
     .join('');
 }
 
-// wp50: coverActions (the # Actions two-bucket list on the email cover) is DELETED — the Actions
-// list renders on the report itself (publish/render.mjs actionsPanel); the cover is a cover note.
-
-// wp50 — the neutral prose client body (clientSummaryProse) is DELETED: the Generic default for every
-// customer is a short COVER NOTE (headline tier + link + surviving flags) with the HTML report as the
-// single master document. A second full findings surface in the email was the re-authoring seam that
-// let per-conflict tiers diverge from the report.
-//
-// 2026-07-28 — and the last exception went with it. `delivery.email:'table'` inlined a whole second
-// review table under the cover note for one customer; it is deleted, along with the per-customer knob
-// that asked for it. Bespoke client-facing mail is drafted by the assistant from the run's
-// report-data.json (formatting is judgement and it belongs where judgement lives) — not by a profile
-// enum that quietly re-authors the findings in a dialect no lint reads.
+// THE REPORT IS THE ONE MASTER DOCUMENT, and the email quotes it. No stage writes a client body for the email and no
+// profile knob inlines a second review table: a findings surface re-voiced beside the report let per-conflict tiers
+// diverge from it. Bespoke client mail is drafted by the assistant from the run's report-data.json, where judgement
+// lives. The marks and items the email lists are the report's own, read from its document (cover-marks.mjs,
+// email-conditions.mjs), so a row cannot carry a band or a word the page does not.
 // 2026-08-01 — `clientSummaryPath` is GONE from the signature. It had already stopped being READ here
 // (wp50 deleted the client body; the headline tier comes from the verdict sidecar via opts.statement /
 // opts.tier, else the report front-matter, and the conditions from the report's own `# Actions`), and
@@ -1902,15 +1891,28 @@ function mdBlock(block) {
  * statement is the record's own, which the run's status keeps; the report's surfaces print the client form. Never throws: a
  * file it cannot read leaves its options out.
  */
-export function coverNoteOptions(runDir) {
+export function coverNoteOptions(runDir, { title = '' } = {}) {
   const frozen = (key, parse = JSON.parse) => { try { return parse(readFileSync(paths(runDir)[key], 'utf8')); } catch { return null; } };
   const opts = { productName: reportIdentityFor(frozen('searchPolicy')).identity ?? undefined };
   // The run's own record that its assessment did not complete decides, as it does for the page: then no verdict saved
   // by that assessment supplies a rating, and the rating stays unknown.
-  if (readStore(runDir, '_driver/not-completed/assessment.json').state !== 'absent') return Object.assign(opts, frameworkBands(frozen), { assessmentNotCompleted: true, rating: null });
-  const v = frozen('verdict');
-  if (v) Object.assign(opts, { verdict: v.verdict, conditions: clientConditions(v), tier: v.tier, statement: v.statement ?? null });
-  return Object.assign(opts, frameworkBands(frozen));
+  if (readStore(runDir, '_driver/not-completed/assessment.json').state !== 'absent') Object.assign(opts, frameworkBands(frozen), { assessmentNotCompleted: true, rating: null });
+  else {
+    const v = frozen('verdict');
+    if (v) Object.assign(opts, { verdict: v.verdict, conditions: clientConditions(v), tier: v.tier, statement: v.statement ?? null });
+    Object.assign(opts, frameworkBands(frozen));
+  }
+  // The marks the email lists, from the run's findings as the page reads them, and the offices the register reached, as
+  // the run recorded them when it stamped the coverage line. A run with neither file lists no marks.
+  const findings = frozen('findings', (raw) => parseFindingsJson(raw).findings);
+  if (Array.isArray(findings)) {
+    const recordsByUri = readRecordArtifacts(runDir);
+    bindFindingsToRecords(findings, recordsByUri);   // the classes and status each saved record carries, as publish binds them
+    opts.marks = coverMarks(findings, { title, bands: opts.bands ?? [], recordsByUri });
+  }
+  const offices = readStore(runDir, '_driver/scope-facts.json').value?.register_reach?.offices;
+  if (Number.isInteger(offices) && offices > 0) opts.offices = offices;
+  return opts;
 }
 
 /** The run's band ladder for the email, from its frozen framework; nothing where it has none. */
@@ -1939,8 +1941,11 @@ export function coverNoteInputs(runDir) {
   let document = null;
   try { document = readJson(paths(runDir).reportDocument); } catch { /* a run published before the document */ }
   // A document written before it carried the verdict record as written is read from the files too.
-  if (!document || !('written' in (document.verdict ?? {}))) return { report: parseReport(join(runDir, 'report.md')), opts: coverNoteOptions(runDir) };
-  return { report: { fm: document.prose.frontMatter, secs: document.prose.sections }, opts: coverNoteOptionsOf(document) };
+  if (!document || !('written' in (document.verdict ?? {}))) {
+    const report = parseReport(join(runDir, 'report.md'));
+    return { report, opts: coverNoteOptions(runDir, { title: report.fm.title ?? '' }) };
+  }
+  return { report: { fm: document.prose.frontMatter, secs: document.prose.sections }, opts: coverNoteOptionsOf(document, readRecordArtifacts(runDir)) };
 }
 
 /**
@@ -1949,7 +1954,7 @@ export function coverNoteInputs(runDir) {
  * record, so a verdict saved from that assessment raises neither a rating nor the close-box, and leaves the run's status no
  * statement. Where there is a record, the statement is the record's as written, which the run's status keeps.
  */
-function coverNoteOptionsOf(document) {
+function coverNoteOptionsOf(document, recordsByUri = new Map()) {
   const opts = { productName: document.run.product.name ?? undefined };
   if (document.verdict.assessmentNotCompleted === true) opts.assessmentNotCompleted = true;
   const v = document.verdict.record;
@@ -1957,163 +1962,209 @@ function coverNoteOptionsOf(document) {
   opts.rating = clearanceRatingOf(document).word ?? null;
   const framework = document.framework.manifest;
   if (framework) opts.bands = framework.bands.map((b) => ({ label: b.label, tone: b.tone }));
+  // The marks the email lists and the offices the register reached, as the page reads them.
+  opts.marks = coverMarks(document.client?.findings ?? [], { title: document.prose.frontMatter?.title ?? '', bands: opts.bands ?? [], recordsByUri });
+  const offices = document.scope?.registerReach?.offices;
+  if (Number.isInteger(offices) && offices > 0) opts.offices = offices;
   return opts;
 }
 
 function composeEmailHtmlFrom({ fm, secs }, url, auditFile, names = [], delivery = NEUTRAL_DELIVERY, opts = {}) {
   EMAIL_BANDS = Array.isArray(opts?.bands) && opts.bands.length ? opts.bands : null;   // doc 50 — per-run vocabulary
   const auditUrl = auditUrlFor(url, auditFile);
+  const reportHref = hrefAttr(url);
+  const auditHref = reportHref ? hrefAttr(auditUrl) : '';
 
-  // 1) internal review headline — short: the bottom line, and nothing of the reviewer's own notes.
-  //
-  // THE SCRAPE THAT STOOD HERE IS GONE (owner ruling, 2026-10-01). It lifted a "Reviewer's open questions"
-  // block out of the report's own # Summary and reprinted it on the cover. Two ways that reached a client:
-  // a report that still carried an authored section of that name, and any archived report re-rendered
-  // later. Removing the producer is not enough while something downstream goes looking for the text, so
-  // this goes with it.
-  // The report link rides HIGH — right under the bottom line in the headline, not buried below the table.
-  const reportLink = hrefAttr(url)
-    ? `<p style="margin:0 0 10px"><a href="${hrefAttr(url)}" style="color:${EC.reportLink};font-weight:bold;font-size:12pt;text-decoration:none">${EMAIL.openReport}</a>`
-      + (hrefAttr(auditUrl) ? ` &nbsp;·&nbsp; <a href="${hrefAttr(auditUrl)}" style="color:${EC.auditLink};text-decoration:none">${EMAIL.downloadAudit}</a>` : '')
-      + `</p>`
-    : '';
-  // The search-scope signal leads the email. The 2026-06-12 "lint flags do not render on the email" rule
-  // was NARROWED by A10 (2026-07-30) to let the sink's surviving failures reach this cover note as an
-  // enumerated machine-check block, on the argument that a defect only a sink recorded was a flag nobody
-  // read (VENZY). RESTORES THE ORIGINAL RULE AND STATES ITS REASON: VENZY's problem was that no
-  // REVIEWER saw the flag, and the workbook and the run record answer that. The client is not the
-  // reviewer, and a failing internal check is not something the client can act on. See the block below.
-  // The scope line is a FIXED plain sentence, not the raw envelope_note: that note is the
-  // open-floor list in internal-axis codenames, which stays on the internal lane (report front-matter /
-  // status.json / run log). The reader gets the at-a-glance "searches did not finish" cue and nothing
-  // more —, and see the markdown path above for why the "listed under Coverage in the report"
-  // half of this sentence was removed rather than re-aimed. THE TWO PATHS MUST SAY THE SAME THING: they
-  // are one message in two renderings, and a client reading the HTML must not be told something the
-  // markdown does not say.
-  const flagBanner =
-    (fm.envelope_note ? `<p style="margin:0 0 6px"><b>${EMAIL.scopeLabel}</b> ${EMAIL.scopeOpen}</p>` : '');
-
-  // ONE report: the "Not client-ready — for your review only" block is deleted with
-  // the two-bit delivery it narrated. The cover note is a cover note — verdict, one-line summary, link —
-  // plus, since A10 (below), the surviving machine-check failures in the projection's own words. The
-  // "machine-QC lives on the workbook, never the email" rule that used to stand here was written when a
-  // second block carried them; it is superseded, not merely bent, and both delivery surfaces now
-  // enumerate the SAME projected lines.
-
-  // A10 (addendum 2026-07-30, two-bit gate doctrine) — predelivery machine-check failures reach the
-  // reviewing lawyer WITH the report: enumerated HERE, on the cover note, never only a sink flag
-  // nobody reads. The 2026-06-12 "lint flags do not render on the email" rule had one carve-out, the
-  // closed-gate "not client-ready" block — and ONE report (§6, above) deleted that block with the
-  // two-bit delivery it narrated. So every recorded failure, gate-closing or not, lived only in
-  // _driver/predelivery-lint.json — on VENZY the lawyer reviewed a report whose recorded defects no
-  // delivery surface ever showed. This block is now the SINGLE enumeration surface (the merge-train
-  // state the P4 PR was written for): unconditional, one enumeration, never two. The gate stays a
-  // gate: it WARNS beside the report link and never suppresses or delays the artifact.
-  //
-  // 2026-07-31 — the lines are deliveryFlagLines(), NOT flagLines(). This mail goes to
-  // job.forwarderEmail, and on a client-principal run that address IS the client (portal-service
-  // stamps clientPrincipal; pipeline's FAILURE mail sanitizes for that exact recipient, and
-  // docs/DELIVERY.md tells the courier to send this body verbatim). The checks' own `detail` is
-  // engine-side diagnosis — fetch causes, register URIs, field names, "(FIX)" instructions to
-  // whoever regenerates the run — and shipping it here was the same mistake the scope line above
-  // avoids by refusing to quote envelope_note. A10 wants the DEFECTS in front of the lawyer, not the
-  // engine's notes about them. Best-effort read: an absent sink (legacy callers/tests) means no
-  // block, byte-identical mail.
-  // ── — A FAILING MACHINE CHECK IS NOT A CLIENT NOTE, AND THE CHECK ITSELF SAID SO ──────────────
-  // This block shipped, in an amber box above the verdict, on a delivered production clearance:
-  //
-  //     Machine checks flagged 1 item for your review…
-  //     • The action list names parties that no finding in the report identifies. (2 occurrences)
-  //
-  // The failing check's own detail, in `_driver/predelivery-lint.json`, reads: "Card the on-point
-  // one(s) (FIX) or remove them; DO NOT SHIP A 'VERIFY WHO THIS IS' NOTE TO THE READER." The engine
-  // wrote that instruction and then did the opposite at the seam below it.
-  //
-  // It is at a seam nobody swept. "Add caveat" was banned in the corrective pass; delivery was
-  // never brought under the same rule. A failing internal check is NOT a coverage gap: it does not
-  // change what was searched, and the reader cannot act on it. Under the owner's standing rule —
-  // operational failures do not bleed into a client report — the block does not belong on any surface
-  // a client sees.
-  //
-  // NOTHING IS LOST. `deliveryFlagLines` still runs, and its projection still reaches the audit
-  // workbook's Machine Checks sheet and `_driver/predelivery-lint.json`. The reviewing lawyer and the
-  // run record keep every line; the client's mail carries none of them.
-
-  // A2 — the delivered verdict bound is a CODE-built row (from _driver/verdict.json passed by
-  // the driver), so the client-facing surface can never read as an unconditional "proceed" over a
-  // CONDITIONAL bound. Absent opts (legacy callers/tests) ⇒ no row, byte-identical behaviour.
-  // doc-52 — the cover banner speaks the SAME plain "Only you can close these" wording as the report, never
-  // the engine clamp reasons (opts.conditions = verdict.json reasons). Machinery-only clamps (no client
-  // item authored) degrade to one generic plain line — never raw engine jargon, never truncated mid-sentence.
-  // A BLOCKING RESULT KEEPS THE REPORT'S ITEMS TOO (ruled 2026-10-27). The box showed only on a CONDITIONAL result, so
-  // a blocking one lost the client's own actions the report lists. It shows them under the report's heading in the
-  // report's words, and only where the report names any: no empty box, no fallback line.
-  // AN ASSESSMENT THAT DID NOT COMPLETE HAS NO RESULT TO CONDITION (2026-11-19). Its box lists what the report lists under
-  // "Before you can rely on this result", under that heading, in the report's order, and is left out where the report
-  // names nothing there: a heading saying only the client can close these would claim more than the run knows.
-  const notCompleted = opts?.assessmentNotCompleted === true;
-  const emailConditions = emailConditionsOf(secs['Actions'], opts?.verdict, { assessmentNotCompleted: notCompleted });
-  // THE REPORT IS THE MASTER (ruled 2026-09-22). The banner used to print a second summary composed
-  // beside the report — "On hold — …" on a run the report called conditional, although nothing is ever
-  // held — and before that the delivery gate's word. It now quotes the report: the rating, then the
-  // report's own conclusion (below), and where the report names what only the client can close, those
-  // items under the report's own heading. Nothing here composes a sentence of its own.
-  const closeBox = (items, head = EMAIL.onlyYouCanClose) => `<p style="margin:0 0 8px;padding:8px 10px;background:${EC.closeBoxFill};border:1px solid ${EC.closeBoxLine};color:${EC.closeBoxText}"><b>${head}</b><br>${items.map((r) => `• ${cell(String(r))}`).join('<br>')}</p>`;
-  const verdictBound = notCompleted
-    ? (emailConditions.length ? closeBox(emailConditions, EMAIL.beforeYouCanRely) : '')
-    : opts?.verdict === 'CONDITIONAL'
-      ? closeBox(emailConditions.length ? emailConditions : [EMAIL.onlyYouCanCloseDefault])
-      : opts?.verdict === 'BLOCKING' && emailConditions.length ? closeBox(emailConditions) : '';
+  // THE EMAIL IS A CARD THAT QUOTES THE REPORT (owner, 2026-12-07, design A, neutral). It carries the report's rating,
+  // its conclusion, its marks with their bands, and the first of the items only the client can close, and links to the
+  // report for the rest. Every value is the report's own, read from the run's report document: no stage writes for the
+  // email, and nothing here composes a sentence about the matter. That is what the earlier rule protected when it kept
+  // findings off the cover (a second findings surface, re-voiced by a model, let per-conflict tiers drift from the
+  // report): a row here prints the band the page's chip prints, so the two cannot disagree. The Knockout's email is the
+  // same card (owner, 2026-12-07), drawn by deliveryCard below from the Knockout's own record.
 
   // The rating as the page states it where the options carry it (from the report document); otherwise the record's, then
   // the front matter's, as a run published before the document reads.
   const rating = opts && 'rating' in opts ? opts.rating : (opts?.tier ?? fm.overall_label);
-  const reviewHeadline = `<div style="${FONT};font-size:11pt;color:${EC.headline};margin:0 0 14px">`
-    + flagBanner
-    + verdictBound
-    + `<p style="margin:0 0 8px"><b>${[opts?.productName ? esc(String(opts.productName)) : '', esc(fm.title || '')].filter(Boolean).join(' — ')} (${esc(fm.matter || '')})</b></p>`
-    // T2 (H5): the derived tier (verdict sidecar, passed by the driver) outranks the
-    // model-authored fm label — one authority on every surface. The rating leads, then the report's own
-    // conclusion verbatim (ruling 244); with no rating recorded, the conclusion stands alone.
-    + (rating
-      ? `<p style="margin:0 0 6px"><b>${EMAIL.overallRisk} ${esc(rating)}.</b> ${cell(fm.overall_caption || '')}</p>`
-      : (fm.overall_caption ? `<p style="margin:0 0 6px">${cell(fm.overall_caption)}</p>` : ''))
-    + reportLink
-    + (fm.handling_note ? `<p style="margin:0 0 8px;color:${EC.warning}"><b>${EMAIL.handlingNote}</b> ${cell(fm.handling_note)}</p>` : '')
-    // No "Rated under" line: the report a client reads is cleaned of it, so the note covering it is too
-    // (2026-11-18). The scale stays named on the report's gauge and in the run's record.
-    // compute-don't-author (PR-4, review issue 2): the per-class register-coverage truth is computed
-    // by the driver (scope-facts.mjs) and stamped as `coverage_line:` front-matter — but the frozen
-    // report renderer only renders known keys, so without THIS line the join never reached a surface
-    // the lawyer reads. The cover note is that surface (driver-written fm, same lane as rated_under):
-    // "Class 30: 76 of 99 slices fully searched — the remaining 23 are non-Latin script forms" (the
-    // spec-B4 proportion form) rides beside the report link. Facts about what ran, never a caveat;
-    // absent on legacy runs ⇒ byte-identical mail.
-    + (fm.coverage_line ? `<p style="margin:0 0 6px;font-size:9.5pt;color:${EC.quiet}">${EMAIL.registerCoverage} ${cell(fm.coverage_line)}</p>` : '')
-    // The WS1c "Model failover:" line stood here and is DELETED: no code path writes `failover_note`
-    // into front-matter any more, because the model-failover chain that would have produced one never had a
-    // second rung on any shipped build. Nothing renders a failover note into a report.
-    // B5b checkpoint 4 — a customer named after the analysis was written ships as a delivery note, never silently.
-    + (fm.late_bind_note ? `<p style="margin:0 0 8px;color:${EC.warning}"><b>${EMAIL.applicantMidRun}</b> ${cell(fm.late_bind_note)}</p>` : '')
-    // The reviewer's open points stood here, from the run record. They do not ride the cover any more
-    // (owner ruling, 2026-10-01): the sentence naming the independent reviewer reads as a human declining
-    // to sign, and the points themselves are the engine's own vocabulary. Both stay on the run, beside the
-    // report, for the reviewing lawyer. Nothing is reworded and nothing replaces them.
-    // wp50: the two-bucket # Actions list no longer rides the email — it renders on the report itself
-    // (the single master document); the cover keeps only the headline, link, and surviving flags.
-    + `</div>`;
+  // The report's own conclusion, verbatim (ruling 244); with no rating recorded, it stands alone. A handling note, and a
+  // customer named after the analysis was written (B5b checkpoint 4), ride under it.
+  const blocks = [
+    fm.overall_caption ? cardText(cell(fm.overall_caption), { size: 15, lead: true }) : '',
+    fm.handling_note ? cardWarn(`<b>${EMAIL.handlingNote}</b> ${cell(fm.handling_note)}`) : '',
+    fm.late_bind_note ? cardWarn(`<b>${EMAIL.applicantMidRun}</b> ${cell(fm.late_bind_note)}`) : '',
+  ];
 
-  // 2) access note (the report link lives up in the headline, not buried here)
-  //
-  // There is no client body. The per-customer review-TABLE overlay (delivery.email === 'table') is
-  // GONE: a second full findings surface in the email was the seam that let
-  // per-conflict tiers diverge from the report, and it re-authored in a dialect nobody was checking. The
-  // report is the single client surface and this mail is a cover note pointing at it. A lawyer who wants
-  // a bespoke, forwardable client mail asks the assistant to draft one from the run's report-data.json —
-  // formatting is judgement, and it belongs where judgement lives, not in a profile enum.
-  const footerNote = accessNoteHtml(FONT);
+  // The line over the mark: the classes searched and the registers that searched them. WORLDWIDE NAMES THE SERVICE THAT
+  // SEARCHED IT (owner, 2026-09-18): the registers are the coverage line's own clause, "registers: <service>, <N> offices",
+  // as the email has always printed it, up to any market it names as not covered, which the "Left open" box carries with
+  // the whole line. A run whose coverage line names no registers states the offices the register reached, where known.
+  const classList = [...new Set(String(fm.classes ?? '').match(/\d+/g) ?? [])].map(Number).sort((a, b) => a - b);
+  const offices = Number.isInteger(opts?.offices) && opts.offices > 0 ? opts.offices : null;
+  const coverage = String(fm.coverage_line ?? '');
+  const registersAt = coverage.indexOf(' · registers: ');
+  const registers = registersAt < 0 ? '' : coverage.slice(registersAt + 3).split('; ')[0];
+  const eyebrow = [classList.length ? EMAIL.classList(classList) : '', registers || (offices ? EMAIL.offices(offices) : '')].filter(Boolean).join(' · ');
 
-  return `<div style="${FONT}">${reviewHeadline}${footerNote}</div>`;
+  // THE REPORT'S MARKS, most serious band first (cover-marks.mjs). A run published before the report document has none to
+  // read, and its email lists none.
+  const marks = opts?.marks && Array.isArray(opts.marks.rows) ? opts.marks : null;
+  const sections = [];
+  if (marks && marks.rows.length) {
+    const shown = marks.rows.slice(0, shownCount(marks.total, 4));
+    const more = marks.total - shown.length;
+    sections.push(cardSection(cardHeading(EMAIL.marks) + cardMarkRows(shown) + (more > 0 ? cardMoreLink(EMAIL.moreMarks(more), reportHref) : '')));
+  }
+
+  // THE ITEMS ONLY THE CLIENT CAN CLOSE, in the report's words and under its heading (doc-52), never the engine's clamp
+  // reasons. A conditional result always shows the list: where the report names no item, one plain line says the report
+  // sets them out. A blocking result shows the report's items where it names any (ruled 2026-10-27). An assessment that
+  // did not complete has no result to condition (2026-11-19): its list is what the report lists under "Before you can
+  // rely on this result", under that heading, and is left out where the report names nothing there. The delivery check
+  // reads the same list (email-conditions.mjs).
+  const notCompleted = opts?.assessmentNotCompleted === true;
+  const emailConditions = emailConditionsOf(secs['Actions'], opts?.verdict, { assessmentNotCompleted: notCompleted });
+  const actionList = (items, head) => {
+    const shown = items.slice(0, shownCount(items.length, 3));
+    const more = items.length - shown.length;
+    return cardSection(cardHeading(head) + cardNumbered(shown.map((r) => cell(String(r)))) + (more > 0 ? cardMoreLink(EMAIL.moreItems(more), reportHref) : ''));
+  };
+  sections.push(notCompleted
+    ? (emailConditions.length ? actionList(emailConditions, EMAIL.beforeYouCanRely) : '')
+    : opts?.verdict === 'CONDITIONAL'
+      ? (emailConditions.length
+        ? actionList(emailConditions, EMAIL.onlyYouCanClose)
+        : cardSection(cardHeading(EMAIL.onlyYouCanClose) + cardText(cell(EMAIL.onlyYouCanCloseDefault), { size: 14, last: true })))
+      : opts?.verdict === 'BLOCKING' && emailConditions.length ? actionList(emailConditions, EMAIL.onlyYouCanClose) : '');
+
+  // WHAT THE SEARCH LEFT OPEN. The scope line is a FIXED plain sentence, never the raw envelope_note: that note lists the
+  // open floor in internal codenames, which stay on the run record. The register coverage line is the driver's computed
+  // fact (scope-facts.mjs), quoted whole where it says some class or market was not fully searched; a line that says
+  // every class was searched is carried by the line over the mark. Facts about what ran, never a caveat. A failing
+  // internal check never rides here: the reader cannot act on it, and the reviewing lawyer has every line in the audit
+  // workbook's Machine Checks sheet and the run record.
+  const leftOpen = [
+    fm.envelope_note ? EMAIL.scopeOpen : '',
+    fm.coverage_line && !coverageLineComplete(fm.coverage_line) ? cell(fm.coverage_line) : '',
+  ];
+
+  // No "Rated under" line: the report a client reads is cleaned of it (2026-11-18). The reviewer's open points do not
+  // ride the cover (owner ruling, 2026-10-01): they stay on the run, beside the report, for the reviewing lawyer.
+  return deliveryCard({
+    searchAndMatter: [opts?.productName ? esc(String(opts.productName)) : '', esc(fm.matter || '')].filter(Boolean).join(' · '),
+    eyebrow, title: fm.title || '', pill: rating ? { text: `${EMAIL.overallRisk} ${rating}`, tone: ratingTone(rating) } : null,
+    blocks, report: reportHref ? { href: reportHref, label: EMAIL.openReportButton } : null,
+    audit: auditHref ? { href: auditHref, label: EMAIL.downloadAudit } : null, sections, leftOpen,
+  });
+}
+
+// ── THE DELIVERY CARD, shared by the clearance's email and the Knockout's ─────────────────────────────────────────────
+// Each piece draws its light colours inline and carries a class the style block (emailCardCss) gives a dark colour and a
+// phone layout. Values arrive as HTML the caller has escaped, except where a parameter says plain text.
+const C = EMAIL_CARD.light;
+/** A paragraph of the card's body text; `lead` is the conclusion under the pill. */
+export const cardText = (html, { size = 14, lead = false, last = false } = {}) =>
+  `<p class="ct-text" style="margin:0 0 ${last ? 0 : 14}px;font-size:${size}px;line-height:${lead ? 1.6 : 1.5};color:${C.text}">${html}</p>`;
+/** A quiet paragraph: a fact about the search, set smaller. */
+export const cardMuted = (html) => `<p class="ct-muted" style="margin:0 0 14px;font-size:13px;line-height:1.5;color:${C.muted}">${html}</p>`;
+/** A note the reader must not miss: the handling note, the late-bind note. */
+export const cardWarn = (html) => `<p class="ct-warn" style="margin:0 0 14px;font-size:14px;line-height:1.5;color:${C.warning}">${html}</p>`;
+/** A section's heading, small capitals. `text` is plain. */
+export const cardHeading = (text) => `<h2 class="ct-muted" style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:${C.muted};margin:0 0 8px">${esc(text)}</h2>`;
+/** A section of the card, padded as the card's other sections. */
+export const cardSection = (inner) => `<tr><td class="ct-pad" style="padding:18px 32px 4px">${inner}</td></tr>`;
+/** A link to the report for what the list leaves out, or the same words as text where there is no link. `text` is plain. */
+export const cardMoreLink = (text, href) => (href
+  ? `<a class="ct-link" href="${href}" style="display:inline-block;margin:8px 0 0;font-size:13px;font-weight:600;color:${C.accent};text-decoration:none">${esc(text)}</a>`
+  : `<div class="ct-muted" style="margin:8px 0 0;font-size:13px;font-weight:600;color:${C.muted}">${esc(text)}</div>`);
+/** A numbered list; each item is HTML. */
+export const cardNumbered = (items) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${items.map((html, i) =>
+  `<tr><td class="ct-accent" width="18" valign="top" style="width:18px;padding:0 10px 10px 0;color:${C.accent};font-weight:800;font-size:14px;line-height:1.5">${i + 1}</td>`
+  + `<td class="ct-text" valign="top" style="padding:0 0 10px;font-size:14px;line-height:1.5;color:${C.text}">${html}</td></tr>`).join('')}</table>`;
+/**
+ * The mark rows: each a band chip, the mark, and the line under it. `band`, `mark` and `detail` are plain; `tone` keys the
+ * chip's colours; `link`, where a row has one, is `{ href, label }` with an attribute-safe href and a plain label.
+ */
+export function cardMarkRows(rows) {
+  const body = rows.map((m) => {
+    const chip = EMAIL_CARD.chip.light[m.tone] ?? EMAIL_CARD.chip.light.unrated;
+    return `<tr><td class="ct-rule" style="padding:12px 0;border-bottom:1px solid ${C.rule}">`
+      + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>`
+      + `<td width="88" valign="middle" style="width:88px"><div class="ct-chip-${m.tone ?? 'unrated'}" style="background:${chip.fill};color:${chip.text};font-weight:700;font-size:12px;line-height:1.3;padding:4px 6px;border-radius:999px;text-align:center">${esc(m.band)}</div></td>`
+      + `<td valign="middle" style="padding:0 0 0 12px"><div class="ct-text" style="font-weight:700;font-size:15px;line-height:1.35;color:${C.text}">${esc(m.mark)}</div>`
+      + (m.detail ? `<div class="ct-muted" style="font-size:13px;line-height:1.45;color:${C.muted}">${esc(m.detail)}</div>` : '')
+      + (m.link?.href ? `<a class="ct-link" href="${m.link.href}" style="font-size:13px;font-weight:600;color:${C.accent};text-decoration:none">${esc(m.link.label)}</a>` : '')
+      + `</td></tr></table></td></tr>`;
+  }).join('');
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="ct-rule" style="border-top:1px solid ${C.rule};font-size:0;line-height:0">&nbsp;</td></tr>${body}</table>`;
+}
+
+/**
+ * THE CARD. `searchAndMatter` is HTML (escaped) for the header and, on a phone, the line over the mark; `eyebrow`, `title`
+ * and `pill.text` are plain; `blocks` are paragraphs under the pill; `report` and `audit` are `{ href, label }` with an
+ * attribute-safe href, either absent; `beside` is HTML set where the report button would stand when there is none;
+ * `sections` are cardSection rows; `leftOpen` are HTML lines for the "Left open" box, which is left out when none is set.
+ */
+export function deliveryCard({ searchAndMatter = '', eyebrow = '', title = '', pill = null, blocks = [], report = null, audit = null, beside = '', sections = [], leftOpen = [] }) {
+  const eyebrowStyle = `font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${C.muted};margin:0 0 4px`;
+  const pillHtml = pill
+    ? `<div style="margin:0 0 14px"><span class="ct-pill-${pill.tone ?? 'unrated'}" style="display:inline-block;background:${pillColours(pill.tone).bg};color:${pillColours(pill.tone).fg};font-weight:800;font-size:14px;line-height:1.2;padding:7px 14px;border-radius:999px">${esc(pill.text)}</span></div>`
+    : '';
+  const second = audit?.href ? `<a class="ct-link" href="${audit.href}" style="color:${C.accent};font-weight:600;font-size:14px;text-decoration:none">${esc(audit.label)}</a>` : '';
+  const buttons = report?.href || beside || second
+    ? `<table role="presentation" class="ct-cta" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;margin:4px 0 0"><tr>`
+      + (report?.href
+        ? `<td class="ct-btn" bgcolor="${C.button}" style="background:${C.button};border-radius:10px;text-align:center"><a class="ct-btn-a" href="${report.href}" style="display:block;padding:14px 22px;color:${C.buttonText};font-weight:700;font-size:15px;line-height:1.2;text-decoration:none">${esc(report.label)}</a></td>`
+        : (beside ? `<td class="ct-text" style="font-size:14px;line-height:1.5;color:${C.text}">${beside}</td>` : ''))
+      + (second ? `<td class="ct-second" style="padding:0 0 0 ${report?.href || beside ? 16 : 0}px;text-align:center">${second}</td>` : '')
+      + `</tr></table>`
+    : '';
+  // On a phone, the search and the matter stand above the line over the mark, as the header there carries the product
+  // name alone.
+  const hero = `<tr><td class="ct-pad" style="padding:28px 32px 8px">`
+    + (searchAndMatter ? `<div class="ct-muted ct-narrow" style="display:none;max-height:0;overflow:hidden;mso-hide:all;${eyebrowStyle}">${searchAndMatter}</div>` : '')
+    + (eyebrow ? `<div class="ct-muted" style="${eyebrowStyle}">${esc(eyebrow)}</div>` : '')
+    + `<h1 class="ct-text ct-h1" style="margin:0 0 14px;font-size:34px;line-height:1.1;font-weight:800;color:${C.text}">${esc(title)}</h1>`
+    + pillHtml + blocks.filter(Boolean).join('') + buttons
+    + `</td></tr>`;
+  const lines = leftOpen.filter(Boolean);
+  const leftOpenBox = lines.length
+    ? `<tr><td class="ct-pad" style="padding:18px 32px 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="ct-box" style="background:${C.box};border-radius:10px;padding:14px 16px">`
+      + `<div class="ct-muted" style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:${C.muted};margin:0 0 4px">${EMAIL.leftOpen}</div>`
+      + lines.map((t) => `<div class="ct-text" style="font-size:13px;line-height:1.5;color:${C.text}">${t}</div>`).join('')
+      + `</td></tr></table></td></tr>`
+    : `<tr><td style="height:24px;font-size:0;line-height:0">&nbsp;</td></tr>`;
+  const header = `<tr><td class="ct-bar" bgcolor="${C.bar}" style="height:4px;line-height:4px;font-size:0;background:${C.bar}">&nbsp;</td></tr>`
+    + `<tr><td class="ct-pad ct-rule" style="padding:14px 32px;border-bottom:1px solid ${C.rule}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>`
+    + `<td class="ct-text" style="font-weight:800;font-size:15px;letter-spacing:.02em;color:${C.text}">${esc(BRAND.name)}</td>`
+    + (searchAndMatter ? `<td class="ct-muted ct-wide" align="right" style="font-size:12px;color:${C.muted};text-align:right">${searchAndMatter}</td>` : '')
+    + `</tr></table></td></tr>`;
+  const card = `<table role="presentation" class="ct-card" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:${C.card};border:1px solid ${C.cardLine};border-radius:14px;border-collapse:separate;overflow:hidden">`
+    + header + hero + sections.filter(Boolean).join('') + leftOpenBox + `</table>`;
+  return `<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><style>${emailCardCss()}</style>`
+    + `<div class="ct-page" style="${CARD_FONT};color-scheme:light dark;background:${C.page};color:${C.text};margin:0;padding:24px 0">`
+    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" class="ct-outer" style="padding:0 12px">`
+    + card + accessNoteHtml(CARD_FONT)
+    + `</td></tr></table></div>`;
+}
+
+// The card's face, its style block and its pill's colours live with the other colours (shared/brand.mjs).
+const CARD_FONT = EMAIL_CARD_FONT;
+const pillColours = emailPillColours;
+
+/** A rating's tone: its band on the run's ladder (`bands`, else the ladder this compose set), and for a run with no ladder the tier its word names. */
+export function ratingTone(word, bands = EMAIL_BANDS) {
+  const u = String(word || '').toUpperCase();
+  if (Array.isArray(bands) && bands.length) {
+    const b = bands.find((x) => String(x?.label ?? '').toUpperCase() === u);
+    if (b && TONE_TIER[b.tone]) return b.tone;
+  }
+  if (/NO RATED CONFLICTS/.test(u)) return 'minimal';
+  if (/VERY[\s-]?HIGH/.test(u)) return 'severe';
+  if (/HIGH/.test(u)) return 'high';
+  if (/MEDIUM|MODERATE/.test(u)) return 'medium';
+  if (/MANAGEABLE/.test(u)) return 'low';
+  if (/LOW/.test(u)) return 'minimal';
+  return null;
 }
 
 // ── The office's own page for each fetched record, where the run's register publishes none of its own ──

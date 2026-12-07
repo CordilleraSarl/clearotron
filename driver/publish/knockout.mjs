@@ -13,17 +13,19 @@ import { plainDeferralReason, plainCause } from '../deferral-row.mjs'; import { 
 import { join, dirname } from 'node:path';
 import { recordFromSearchRow as signaSearchRow } from '../../providers/signa/src/core.js';   // a Signa search row is a whole record
 import { EMAIL_TIER } from '../../shared/brand.mjs';
-import { riskTier, TONE_TIER, regenIndex, regenSurfaces, auditRouteFor, markReportRouteFor, reportRouteFor } from './index.mjs';
+import { riskTier, TONE_TIER, regenIndex, regenSurfaces, auditRouteFor, markReportRouteFor, reportRouteFor, deliveryCard, cardText, cardMuted, cardHeading, cardSection, cardMarkRows, ratingTone } from './index.mjs';
 import { runKnockoutLint, deliveryFlagLines } from '../predelivery-lint.mjs';
 import { knockoutCorrectionChecks, readCorrectionRound } from '../knockout-correction-check.mjs';   // a corrected Knockout delivers its correction
 import { note } from '../log.mjs';
 import { addSheet } from './xlsx.mjs';
-import { KNOCKOUT_EMAIL as KO, KNOCKOUT_WORKBOOK as KW, KNOCKOUT_PAGE as KP } from './strings.mjs';
+import { KNOCKOUT_EMAIL as KO, KNOCKOUT_WORKBOOK as KW, KNOCKOUT_PAGE as KP, EMAIL } from './strings.mjs';
+import { hrefAttr } from './attr.mjs';   // an href is attribute-safe and http(s), or not a link
+import { knockoutLeftOpen, knockoutLeftOpenOf } from './knockout-left-open.mjs';   // what the run left open, as each name's page lists it
 import { COUNT_PREDICATES, COUNT_BASIS, countsForMark, countLine, countedMarks, variantFormsLine, disclosedFloor, moreThan, countNote } from '../register-count.mjs';
 import { noneCarriedForward, recordsForMark, recordsLine, normalizeRegisterRecordLinks } from '../register-records.mjs';
 import { reportIdentityFor, productCoverageNote, kebab } from '../search-policy.mjs';
 import { batchMarkName } from '../mark-name.mjs';
-import { DEGRADED_NOTE } from './render-knockout.mjs';
+import { DEGRADED_NOTE, territoriesLine } from './render-knockout.mjs';
 import { renderReport } from './render-report.mjs';   // the one report renderer: the document says which page it is
 import { knockoutReportDocument, knockoutReportDataOf, knockoutWorkbookOf } from './report-document.mjs';   // the run's report as one document, and what it carries
 import { readFrozenMethod, inputsLine, FROZEN_METHOD_FILE } from '../framework-method.mjs';
@@ -46,9 +48,6 @@ export function bandTier(framework, word) {
   if (tone && TONE_TIER[tone]) return { ...TONE_TIER[tone], label: String(word) };
   return riskTier(word) ?? { ...EMAIL_TIER.unrated, label: String(word ?? '—') };
 }
-// The email body is inline-styled and self-contained by contract (docs/DELIVERY.md: the courier sends
-// `emailBodyHtml` verbatim), so it keeps a mail-safe font stack. The report does not — it has a stylesheet.
-const FONT = `font-family:Calibri,sans-serif;font-size:11pt`;
 
 // badge tone → the index's b-l* classes (regenIndex renders <span class="b b-<badge>">): map by tone
 // so a customer ladder colours identically to the clearance rows.
@@ -416,53 +415,76 @@ export const knockoutRecordTitle = (searchPolicy, runId) =>
 export function composeKnockoutCoverNote(runDir, { findings, framework, overall, reports, auditUrl, job, registerCounts, qcFlags, productName }) {
   let document = null;
   try { document = readJson(paths(runDir).reportDocument); } catch { /* a run published before the document */ }
-  if (!document) return composeKnockoutEmail({ findings, framework, overall, reports, auditUrl, job, registerCounts, qcFlags, productName });
+  if (!document) return composeKnockoutEmail({ findings, framework, overall, reports, auditUrl, job, registerCounts, qcFlags, productName, leftOpen: knockoutLeftOpen(null, findings?.marks ?? []) });
   return composeKnockoutEmail({
     findings: document.client.findings, framework: document.framework.manifest, overall: document.verdict.overall,
     reports, auditUrl, job, registerCounts: document.client.registerCounts, qcFlags: document.reviewer.qcFlags, productName: document.run.product.name,
+    leftOpen: (document.client.findings?.marks ?? []).flatMap((_, at) => knockoutLeftOpenOf(document, at)),
   });
 }
 
-export function composeKnockoutEmail({ findings, framework, overall, reports = [], auditUrl = null, job, registerCounts = null, qcFlags = [], productName = null }) {
-  const t = bandTier(framework, overall);
-  const n = (findings.marks ?? []).length;
+export function composeKnockoutEmail({ findings, framework, overall, reports = [], auditUrl = null, job, registerCounts = null, qcFlags = [], productName = null, leftOpen = [] }) {
+  const marks = findings?.marks ?? [];
+  const n = marks.length;
+  const bands = framework?.bands ?? [];
   const urlByMark = new Map((reports ?? []).map((r) => [r.mark, r.url]).filter(([, u]) => u));
-  // ONE LINK PER NAME, ON THE NAME. A batch has no single document, so the head links nothing and
-  // says how to read the list instead: a "full report" link on a batch could only be one name standing
-  // for all of them. A single-mark run keeps its head link exactly as before — same bytes, same place.
-  const only = n === 1 ? urlByMark.get((findings.marks ?? [])[0]?.name) ?? null : null;
-  // The product's name and the reference, each where there is one: a part left out leaves no dash or colon behind it.
-  const lead = [productName, job?.ref].filter(Boolean).map((p) => esc(p)).join(' — ');
-  const head = `<p style="${FONT}">${lead ? `${lead}: ` : ''}<b>${KO.marks(n)}</b>, ${n === 1 ? KO.rating : KO.highestRating} <b style="color:${t.txt}">${esc(overall ?? '')}</b>.`
-    + (only ? ` <a href="${esc(only)}">${KO.openReport}</a>${auditUrl ? ` · <a href="${esc(auditUrl)}">${KO.auditWorkbook}</a>` : ''}.` : '')
-    + (!only && n > 1 ? ` ${KO.onePerName}${auditUrl ? KO.batchWorkbook(`<a href="${esc(auditUrl)}">${KO.auditWorkbook}</a>`) : ''}.` : '') + `</p>`;
-  // — THE FIRST NON-BLANK, never element 0. `?? fallback` catches null and undefined
-  // and not "", so an array whose first entry was an empty string put an empty italic line at the top of
-  // the requester's email. That array shape reaches here now that the lint no longer refuses it, and the
-  // fallback exists precisely so this line is never blank.
-  const firstCaveat = (findings.batch?.standardCaveats ?? []).map((c) => String(c ?? "").trim()).find(Boolean);
-  const caveat = `<p style="${FONT}"><i>${esc(firstCaveat || KO.defaultCaveat)}</i></p>`;
-  // One band and the classes behind it, or where the evidence divides them, each group's band and classes.
-  const oneBand = (band, qualifier, classes) => `<b style="color:${bandTier(framework, band).txt ?? 'black'}">${esc(band)}${qualifier ? ` (${esc(qualifier)})` : ''}</b>${classes?.length ? ` — ${KO.classes} ${esc(classes.join(', '))}` : ''}`;
-  const bandLine = (m) => (Array.isArray(m.classGroups) && m.classGroups.length
-    ? m.classGroups.map((g) => oneBand(g.band, g.ratingQualifier, g.classes)).join('; ')
-    : oneBand(m.rating, m.ratingQualifier, m.classesDriving));
-  const lines = (findings.marks ?? []).map((m) => {
-    const counted = registerCounts ? countLine(countsForMark(registerCounts, m.name)) : null;
-    const href = n > 1 ? urlByMark.get(m.name) ?? null : null;
-    return `<li><b>${esc(m.name)}</b>: ${bandLine(m)}${counted ? ` — ${esc(counted)}` : ''}${m.degraded ? ` — <i>${KO.manualCheck}</i>` : ''}${href ? ` — <a href="${esc(href)}">${KO.openThisReport}</a>` : ''}</li>`;
-  }).join('');
-  // A10, extended to this lane 2026-07-31 — the surviving machine-check flags reach the reviewing
-  // lawyer WITH the report, in the projection's own words, or they reach nobody. The gate stays a gate:
-  // this WARNS beside the report link and never suppresses, delays or re-orders the delivery. The lines
-  // are deliveryFlagLines() by contract (see the caller): this body is sent verbatim by the courier and
-  // on a client-principal run the recipient IS the client, so the checks' own `detail` never comes here.
-  // Empty ⇒ no block, byte-identical mail (the clean run and the archived republish).
-  // — the cover note carries NO machine-check block. A failing internal check is not a coverage
-  // gap and the reader cannot act on it; the projection reaches the workbook's Machine Checks sheet and
-  // the run record, both of which the reviewing lawyer has. `qcFlags` still arrives and is still what
-  // the workbook enumerates — this seam simply does not render it.
-  return [head, `<ul style="${FONT}">${lines}</ul>`, caveat].filter(Boolean).join('\n');
+  // THE KNOCKOUT'S EMAIL IS THE CLEARANCE'S CARD (owner, 2026-12-07: "its consistent behaviour"), drawn from what the
+  // Knockout's own record holds: each name's headline band and its class groups as its page prints them, the names
+  // ranked, the batch's caveat, the counted scope and what the run left open. A Knockout writes no next steps (design's
+  // rule, 2026-11-18), so the card has no items to close.
+  // ONE LINK PER NAME, ON THE NAME. A batch has no single document, so the card links nothing above the names and says
+  // how to read them instead: a "full report" link on a batch could only be one name standing for all of them.
+  // A link is an http(s) address or a path on the report's own site, as a run published without a pool address gives;
+  // anything else is not a link.
+  const linkOf = (u) => (u ? hrefAttr(u) ?? (/^\/(?!\/)/.test(String(u)) ? esc(String(u)) : '') : '');
+  const only = n === 1 ? linkOf(urlByMark.get(marks[0]?.name)) : '';
+  const audit = linkOf(auditUrl);
+  // — THE FIRST NON-BLANK caveat, never element 0: an array whose first entry is an empty string would put an empty line
+  // where the conclusion stands, and the default exists so that line is never blank.
+  const firstCaveat = (findings?.batch?.standardCaveats ?? []).map((c) => String(c ?? "").trim()).find(Boolean);
+  // One band and the classes searched, or where the evidence divides them, each group's band and classes, as the page's
+  // band column prints them (render-knockout.mjs bandColumn). The chip carries the headline band; a qualifier is the
+  // page's own words for it.
+  const classesOf = (classes) => (classes?.length ? KP.classes(classes.join(', ')) : '');
+  const qualifierWords = (q) => (q ? (KP.qualifier[q] ?? KP.qualifierOther(q)) : '');
+  const rank = { severe: 0, high: 1, medium: 2, low: 3, minimal: 4 };
+  const rows = marks.map((m, i) => ({ m, i, tone: ratingTone(m.rating, bands) }))
+    .sort((a, b) => (rank[a.tone] ?? 5) - (rank[b.tone] ?? 5) || a.i - b.i)
+    .map(({ m, tone }) => {
+      const groups = Array.isArray(m.classGroups) && m.classGroups.length
+        ? m.classGroups.map((g) => [`${g.band}${g.ratingQualifier ? ` (${qualifierWords(g.ratingQualifier)})` : ''}`, classesOf(g.classes)].filter(Boolean).join(' — ')).join('; ')
+        : [qualifierWords(m.ratingQualifier), classesOf(m.classesSearched)].filter(Boolean).join(' · ');
+      const counted = registerCounts ? countLine(countsForMark(registerCounts, m.name)) : null;
+      const href = n > 1 ? linkOf(urlByMark.get(m.name)) : '';
+      return {
+        band: String(m.rating ?? '\u2014'), tone, mark: String(m.name ?? ''),
+        detail: [groups, counted, m.degraded ? KO.manualCheck : ''].filter(Boolean).join(' · '),
+        link: href ? { href, label: KO.openThisReport } : null,
+      };
+    });
+  const classList = [...new Set(marks.flatMap((m) => (Array.isArray(m.classesSearched) ? m.classesSearched : [])).map(Number).filter((c) => Number.isInteger(c)))].sort((a, b) => a - b);
+  // What the run left open, as each name's page lists it, once per row however many names share it.
+  const seen = new Set();
+  const openLines = (leftOpen ?? []).filter((r) => r && r.note).filter((r) => {
+    const key = `${r.area}\u0000${r.note}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).map((r) => `<b>${esc(r.area)}</b>: ${esc(r.note)}`);
+  // A failing internal check is not a coverage gap and the reader cannot act on it: `qcFlags` reaches the workbook's
+  // Machine Checks sheet and the run record, which the reviewing lawyer has, and this card does not render it.
+  return deliveryCard({
+    searchAndMatter: [productName, job?.ref].filter(Boolean).map((p) => esc(p)).join(' · '),
+    eyebrow: classList.length ? EMAIL.classList(classList) : '',
+    title: n === 1 ? String(marks[0]?.name ?? '') : KO.marks(n),
+    pill: overall ? { text: `${EMAIL.overallRisk} ${overall}`, tone: ratingTone(overall, bands) } : null,
+    blocks: [cardText(esc(firstCaveat || KO.defaultCaveat), { size: 15, lead: true }), registerCounts ? cardMuted(esc(territoriesLine(registerCounts))) : ''],
+    report: only ? { href: only, label: KO.openReport } : null,
+    beside: n > 1 ? esc(KO.onePerName) : '',
+    audit: audit ? { href: audit, label: EMAIL.downloadAudit } : null,
+    sections: rows.length ? [cardSection(cardHeading(EMAIL.marks) + cardMarkRows(rows))] : [],
+    leftOpen: openLines,
+  });
 }
 
 // ── The publisher ────────────────────────────────────────────────────────────────────────────────────

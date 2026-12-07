@@ -88,7 +88,7 @@
     "assert-census": "node scripts/unexecuted-asserts.mjs"
   },
   "devDependencies": {
-    "@changesets/cli": "3.0.3",
+    "@changesets/cli": "3.1.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@types/node": "^26",
     "acorn": "^8.18.0",

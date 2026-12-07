@@ -26,7 +26,7 @@ test("the cover email carries no 'Rated under' line, though the report's record 
     writeFileSync(md, REPORT);
     const html = composeEmailHtml(md, "https://portal.example/portal/report/r1", "audit.xlsx", ["Invented Owner"]);
     assert.match(html, /QZXV/, "premise: the email rendered the report's title");
-    assert.match(html, /Overall risk: MEDIUM\./, "premise: the email rendered the rating");
+    assert.match(html, />Overall risk: MEDIUM</, "premise: the email rendered the rating");
     assert.doesNotMatch(html, /Rated under/i, "the email names the rating scale");
     assert.doesNotMatch(html, /invented-owner/, "the scale's key reached the email");
   } finally { rmSync(dir, { recursive: true, force: true }); }
