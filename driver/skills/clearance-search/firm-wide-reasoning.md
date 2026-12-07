@@ -273,7 +273,7 @@ thinness is a Stage-2 mitigant, never a reason to omit it. The staff lawyer deci
 
 ### Player-created content — surface as commercial context
 
-Player-created content on platforms like Fortnite Creative, Roblox experiences, Minecraft user-made worlds,
+Player-created content on platforms like Fortnite Creative, Roblox experiences,
 etc. is **almost never a legal blocker** (the platform terms typically vest no commercial rights in the
 creator for the named experience). It is still **useful commercial context** — where a lawyer would raise it, surface it in the
 Findings sheet and the narrative as Low priority / Of Interest; otherwise set it aside with its ground.

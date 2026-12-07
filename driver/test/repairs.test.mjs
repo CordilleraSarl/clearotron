@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // repairs.mjs — failure signatures, transient/deterministic classification, and the bounded repair
-// ledger (repair-first doctrine, 2026-07-05). The signature tests are seeded from the REAL Open Country
-// Bound (TMP8729) park reasons: three byte-identical parks must sign identically (the repeat-signature
+// ledger (repair-first doctrine). Three byte-identical parks must sign identically (the repeat-signature
 // terminal exists exactly for that shape), while genuinely different defects must sign apart.
 import { test } from "node:test";
 import { driverSource } from "./driver-source.mjs";
@@ -13,14 +12,14 @@ import { driverDir } from "../../shared/driver-dir.mjs";   //
 import { tmpdir } from "node:os";
 import { normalizeReason, bareStage, failureSignature, classifyFailureReason, createRepairLedger, decideRecovery, countTrailingStageStrikes, recoveryLaneOf, countRecoveryLanes, weatherCeilingFor, TRANSIENT_RE, DETERMINISTIC_RE, fanInMissingEvidence, STRUCTURAL_REFUSAL_RE, retryCannotHelpWith, unnamedStructuredFailure } from "../repairs.mjs";
 
-// The verbatim fan-in reason from the 2026-07-05 teal-causeway .failed sentinel.
-const OPEN_COUNTRY_REASON = "register plan unexecuted after followup — 2 dictated qid(s) own no band block: primary-sweep:exact:ailderness+form; primary-sweep:exact:aildernessbound+form (a clean can never ship over a slice the plan dictated and nothing ran)";
+// A fan-in park reason in the shape the planner writes: two dictated queries that own no band block.
+const FAN_IN_REASON = "register plan unexecuted after followup — 2 dictated qid(s) own no band block: primary-sweep:exact:vorquill+form; primary-sweep:exact:vorquillfield+form (a clean can never ship over a slice the plan dictated and nothing ran)";
 
 // ---- failureSignature: stability across attempts, separation across defects --------------------------
 
-test("signature: the three byte-identical Open Country parks sign identically", () => {
-  const a = failureSignature("fan-in", OPEN_COUNTRY_REASON);
-  const b = failureSignature("fan-in", OPEN_COUNTRY_REASON);
+test("signature: three byte-identical fan-in parks sign identically", () => {
+  const a = failureSignature("fan-in", FAN_IN_REASON);
+  const b = failureSignature("fan-in", FAN_IN_REASON);
   assert.equal(a.sig, b.sig);
   assert.match(a.sig, /^fan-in\|[0-9a-f]{12}$/);
 });
@@ -38,8 +37,8 @@ test("signature: volatile tokens (counts, hex ids, paths, timestamps) normalize 
 });
 
 test("signature: different stages and different defects sign apart", () => {
-  const fanIn = failureSignature("fan-in", OPEN_COUNTRY_REASON);
-  const other = failureSignature("screen-gate", OPEN_COUNTRY_REASON);
+  const fanIn = failureSignature("fan-in", FAN_IN_REASON);
+  const other = failureSignature("screen-gate", FAN_IN_REASON);
   assert.notEqual(fanIn.sig, other.sig);
   const collapsed = failureSignature("fan-in", "collapsed named band: slice searched but lost (total_hits>0, zero records)");
   assert.notEqual(fanIn.sig, collapsed.sig);
@@ -66,8 +65,8 @@ test("classify: gateway transient fail strings keep the full recovery ladder", (
 });
 
 test("classify: request-shape provider 4xx and the fan-in plan family are deterministic", () => {
-  assert.equal(classifyFailureReason(OPEN_COUNTRY_REASON), "deterministic");
-  assert.equal(classifyFailureReason("provider error (after one in-tool retry): ERROR: corsearch_search HTTP 414 for query==name:`ailderness`…"), "deterministic");
+  assert.equal(classifyFailureReason(FAN_IN_REASON), "deterministic");
+  assert.equal(classifyFailureReason("provider error (after one in-tool retry): ERROR: corsearch_search HTTP 414 for query==name:`vorquill`…"), "deterministic");
   assert.equal(classifyFailureReason("HTTP 404 record not found"), "deterministic");
   assert.equal(classifyFailureReason("collapsed named band: primary-sweep slice searched but lost"), "deterministic");
   assert.equal(classifyFailureReason("common-law grid_join_missing: 3 term×platform cells absent"), "deterministic");
@@ -126,7 +125,7 @@ test("decideRecovery: a repeated TRANSIENT consumes the next ladder rung instead
   const three = decideRecovery({ failClass: "transient", sig, reason, history: [{ sig }, { sig }, { sig }], priorAttempts: 3, recoveryMax: 3 });
   assert.equal(three.recoverable, false);
   assert.equal(three.terminalKind, "repeat-signature");
-  // and the Open Country case is untouched: HTTP 414 classifies deterministic, budget 0.
+  // and a request-shape 414 is untouched: HTTP 414 classifies deterministic, budget 0.
   assert.equal(classifyFailureReason("register_search failed: HTTP 414 uri too long"), "deterministic");
   assert.equal(decideRecovery({ failClass: "deterministic", sig, history: [], priorAttempts: 0, recoveryMax: 3 }).recoverable, false,
     "the pathology that motivated the repeat rule is caught by its CLASS, not by the repeat check");
@@ -171,10 +170,10 @@ test("decideRecovery: deterministic and factual never park — repairs already r
   assert.equal(fact.terminalKind, "factual");
 });
 
-test("decideRecovery: a repeating signature is terminal for every class EXCEPT transient — the Open Country backstop", () => {
+test("decideRecovery: a repeating signature is terminal for every class EXCEPT transient — the repeat-park backstop", () => {
   // CHANGED 2026-07-27 (audit): transient was moved OUT of the unconditional repeat-terminal because
-  // waiting is the literal remedy for an outage — see the ladder-rung test above. The backstop the
-  // Open Country case actually needs is its CLASS (HTTP 414 → deterministic → budget 0), which
+  // waiting is the literal remedy for an outage — see the ladder-rung test above. The backstop a
+  // repeating 414 park actually needs is its CLASS (HTTP 414 → deterministic → budget 0), which
   // is asserted there. Every other class still dies on the second identical failure:
   for (const failClass of ["unknown", "stale"]) {
     const d = decideRecovery({ failClass, sig: "fan-in|deadbeef1234", history: [{ sig: "fan-in|deadbeef1234", attempt: 1 }], priorAttempts: 1, recoveryMax: 3 });
@@ -260,7 +259,7 @@ test("decideRecovery: only OUTAGE-shaped transients may repeat — a wedged stag
   for (const reason of ["provider returned HTTP 503", "HTTP 429 rate limited", "connect ECONNREFUSED 10.0.0.1:443", "socket hang up"]) {
     assert.equal(decideRecovery({ failClass: "transient", sig, reason, history: hist, priorAttempts: 1, recoveryMax: 3 }).recoverable, true, `outage should re-park: ${reason}`);
   }
-  // wedge: it fails identically because it is STUCK — three parks over ~77 min is the Open Country shape
+  // wedge: it fails identically because it is STUCK — three identical parks in a row is the stuck shape
   for (const reason of ["nonzero_exit (exit 1)", "unparseable_json from the turn", "lane_wedge detected", "embedded_fallback transport"]) {
     const d = decideRecovery({ failClass: "transient", sig, reason, history: hist, priorAttempts: 1, recoveryMax: 3 });
     assert.equal(d.recoverable, false, `wedge must stay terminal: ${reason}`);
@@ -294,10 +293,10 @@ test("signature: the reason-drift evasion is closed — a reason LIST that grows
 });
 
 test("signature: empty/absent codes fall back to prose-normalized hashing byte-identically", () => {
-  const plain = failureSignature("fan-in", OPEN_COUNTRY_REASON);
-  assert.equal(failureSignature("fan-in", OPEN_COUNTRY_REASON, { codes: [] }).sig, plain.sig);
-  assert.equal(failureSignature("fan-in", OPEN_COUNTRY_REASON, { codes: undefined }).sig, plain.sig);
-  assert.equal(failureSignature("fan-in", OPEN_COUNTRY_REASON, {}).sig, plain.sig);
+  const plain = failureSignature("fan-in", FAN_IN_REASON);
+  assert.equal(failureSignature("fan-in", FAN_IN_REASON, { codes: [] }).sig, plain.sig);
+  assert.equal(failureSignature("fan-in", FAN_IN_REASON, { codes: undefined }).sig, plain.sig);
+  assert.equal(failureSignature("fan-in", FAN_IN_REASON, {}).sig, plain.sig);
 });
 
 // ---- A5 (2026-07-28 postmortem): invalid-artifact strikes — trailing consecutive content-shaped failures -------
@@ -496,7 +495,7 @@ test("classify: a CODELESS transport fault ('fetch failed', no errno) is weather
 //
 // Fixture strings are the SHAPES the code actually produces, not invented ones:
 //   axis outcome   — pipeline.mjs dispatchPlanQids: `threw: ${err.message}` / `failed: ${r.cause}`
-//   provider error — the band's error block `reason`, as quoted in the teal-causeway HTTP 414 park and
+//   provider error — the band's error block `reason`, as an HTTP 414 park quotes it, and
 //                    the  "HTTP 500 … Count Failed - IL - Near/Adj" comment in register-plan.mjs.
 
 const AXIS_THREW = "threw: ECONNRESET — transport failure on the search call (no response from the provider): socket hang up";
@@ -554,7 +553,7 @@ test("a slice's OWN provider error always wins, and classifies on its own merits
 
 test("ONE deterministic slice makes the whole park deterministic", () => {
   // `every` — the park is transient only if re-sampling could fix ALL of it. A mixed set that keeps
-  // buying the backoff ladder is the Open Country pathology TRANSIENT_RE's comment names.
+  // buying the backoff ladder is the pathology TRANSIENT_RE's comment names.
   const { failClass } = fanInMissingEvidence(["a", "b"], {
     ownError: new Map([["a", SLICE_500], ["b", SLICE_414]]),
     axisOutcome: new Map(), landedByAxis: new Map(), axisOf: () => "x",
@@ -604,8 +603,8 @@ test("a quoted transient axis outcome does NOT reach the lane through the text p
 test("DETERMINISTIC_RE already matched this throw's own words — the stamp was overriding a correct guess", () => {
   // Not a behaviour assertion on the fix: it pins WHY the defect was invisible. The text classifier had
   // it right and repairs.mjs's own note says an explicit stamp always wins over it.
-  assert.match(OPEN_COUNTRY_REASON, DETERMINISTIC_RE);
-  assert.equal(classifyFailureReason(OPEN_COUNTRY_REASON), "deterministic");
+  assert.match(FAN_IN_REASON, DETERMINISTIC_RE);
+  assert.equal(classifyFailureReason(FAN_IN_REASON), "deterministic");
 });
 
 // ──: a receipt states the outcome it is named for, or says it does not know ──────────────────
