@@ -2014,7 +2014,7 @@ function composeEmailHtmlFrom({ fm, secs }, url, auditFile, names = [], delivery
   // SEARCHED IT (owner, 2026-09-18): the registers are the coverage line's own clause, "registers: <service>, <N> offices",
   // as the email has always printed it, up to any market it names as not covered, which the "Left open" box carries with
   // the whole line. A run whose coverage line names no registers states the offices the register reached, where known.
-  // On a phone, the search and the matter take its place, as the header there carries the product name alone.
+  // On a phone, the search and the matter stand above it, as the header there carries the product name alone.
   const classList = [...new Set(String(fm.classes ?? '').match(/\d+/g) ?? [])].map(Number).sort((a, b) => a - b);
   const offices = Number.isInteger(opts?.offices) && opts.offices > 0 ? opts.offices : null;
   const coverage = String(fm.coverage_line ?? '');
@@ -2024,8 +2024,8 @@ function composeEmailHtmlFrom({ fm, secs }, url, auditFile, names = [], delivery
   const searchAndMatter = [opts?.productName ? esc(String(opts.productName)) : '', esc(fm.matter || '')].filter(Boolean).join(' · ');
   const eyebrowStyle = `font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${C.muted};margin:0 0 4px`;
   const hero = `<tr><td class="ct-pad" style="padding:28px 32px 8px">`
-    + (eyebrowWide ? `<div class="ct-muted ct-wide" style="${eyebrowStyle}">${esc(eyebrowWide)}</div>` : '')
     + (searchAndMatter ? `<div class="ct-muted ct-narrow" style="display:none;max-height:0;overflow:hidden;mso-hide:all;${eyebrowStyle}">${searchAndMatter}</div>` : '')
+    + (eyebrowWide ? `<div class="ct-muted" style="${eyebrowStyle}">${esc(eyebrowWide)}</div>` : '')
     + `<h1 class="ct-text ct-h1" style="margin:0 0 14px;font-size:34px;line-height:1.1;font-weight:800;color:${C.text}">${esc(fm.title || '')}</h1>`
     + pill + caption + notes + buttons
     + `</td></tr>`;
