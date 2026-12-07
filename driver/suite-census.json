@@ -8607,6 +8607,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-knockout-email-is-the-same-card.test.mjs": {
+          "tests": 4,
+          "asserts": 19,
+          "skips": 0,
+          "todos": 0
+        },
         "the-knockout-labels-read-as-the-clearances.test.mjs": {
           "tests": 2,
           "asserts": 8,
