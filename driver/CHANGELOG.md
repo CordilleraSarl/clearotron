@@ -1,5 +1,18 @@
 # clearotron-driver
 
+## 0.8.2-beta.0
+
+### Patch Changes
+
+- Fixed: A live registration that matches your name, or its first word, for the same goods is now rated on its own facts. The word's everyday meaning and other traders' use of it are weighed once, for the name as a whole, and a business the evidence links to the registered owner counts as the owner's own trade.
+- New: The delivery email is now a card that quotes the report. It shows the overall rating, the report's conclusion, its most serious marks with their bands, and the first items only you can close, with links to the full report and the audit workbook. A Knockout's email is the same card, listing each name with its band and classes, most serious first, and a link to each name's report. It reads in light and dark mode and on a phone.
+- Fixed: A conflict whose registrations stand in more than one country now names every one of them on its card and its chart dot, and the Rights-holders list beside the chart shows it under each of those countries.
+  
+  Fixed: The audit workbook's Country column now names, for each conflict, the countries its report card names, in the same order.
+- Fixed: After `npm install -g --prefix ~/.local`, the commands Clearotron prints name `~/.local/bin/clearotron` while that folder is not on your PATH, instead of a bare `clearotron` your shell cannot find.
+- Fixed: Setup no longer offers to build the local US index when no USPTO download key was given; without one, the build stopped at once while setup reported it running.
+- Fixed: Setup shows the local US index path as you type it, instead of hiding it like a key.
+
 ## 0.8.1
 
 ### Patch Changes
