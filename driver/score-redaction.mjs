@@ -401,7 +401,7 @@ const matcher = (name) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(name)}(?:['â
 /**
  * A redactor over rendered lines.
  *
- * Longest string first, always: `MC` and `MC MINECRAFT` both protected, shortest-first, leaves the tail
+ * Longest string first, always: `AB` and `AB XYZ` both protected, shortest-first, leaves the tail
  * of the longer one on the page next to a token that claims it was removed â€” a redaction that reports
  * itself as complete while it is not is worse than none, because the next reader trusts it.
  *

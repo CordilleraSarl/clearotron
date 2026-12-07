@@ -65,7 +65,7 @@ const foldMarks = (s) => String(s ?? "").normalize("NFKD").replace(/\p{M}+/gu, "
 export function normalizeJoinText(s) {
   return foldMarks(s)
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")     // camelCase seam: "IonLabs" → "Ion Labs"
-    .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2")   // PascalCASE seam: "ODELabs" → "ION Labs"
+    .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2")   // PascalCASE seam: "IONLabs" → "ION Labs"
     .replace(/[^A-Za-z0-9]+/g, " ")             // hyphen/space/dot (all punctuation) → single space
     .trim().toUpperCase();
 }

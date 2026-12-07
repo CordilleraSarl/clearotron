@@ -26,6 +26,8 @@ import { deliveryVocabViolations } from '../predelivery-lint.mjs';
 import { coverageUnitLabel } from '../coverage-ledger.mjs';
 import { leftOpenFold } from './render.mjs';   // the gaps the report lists under Left open, one list for every surface
 import { followUpKindsFrom } from '../follow-up-twins.mjs';
+import { keyCountryOrder, listedConflicts, placeCodes } from './conflict-countries.mjs';   // where a conflict stands, as the card says it
+import { regionName } from './regions.mjs';
 
 const HEAD_FILL = WB.headerFill;
 // plain-English coverage-state fills (the state words are relabelled for the reader; the fills key off them).
@@ -34,7 +36,7 @@ const WIDE = {
   // Summary
   'Field': 26, 'Value': 96,
   // Findings
-  '#': 5, 'Conflicting mark': 30, 'Owner': 40, 'Country': 10, 'Source': 14, 'Class': 12,
+  '#': 5, 'Conflicting mark': 30, 'Owner': 40, 'Country': 22, 'Source': 14, 'Class': 12,
   'Registration(s)': 30, 'Status & key dates': 26, 'Record retrieved?': 30, 'Risk band': 14,
   'How we treated it': 40, 'Mark similarity': 18, 'Goods proximity': 18, 'Use': 16, 'Enforcer': 18, 'Link': 40,
   // What was searched. 'Result' is also the Knockout's Negative Results column, which holds a sentence.
@@ -202,7 +204,7 @@ const FINDING_COLS = ['#', 'Conflicting mark', 'Owner', 'Country', 'Source', 'Cl
   'Status & key dates', 'Record retrieved?', 'Risk band', 'How we treated it',
   'Mark similarity', 'Goods proximity', 'Use', 'Enforcer', 'Link'];
 
-function findingRows(findings, fetchState, recordLinks = null, method = null) {
+function findingRows(findings, fetchState, recordLinks = null, method = null, countryOrder = []) {
   return (findings || []).map(f => {
     const regs = f?.owner?.registrations || [];
     const ctx = !!f.isContextNote;
@@ -210,7 +212,10 @@ function findingRows(findings, fetchState, recordLinks = null, method = null) {
       '#': f.ordinal ?? '',
       'Conflicting mark': f.mark || '',
       'Owner': f.owner?.name || '',
-      'Country': f.owner?.country || '',
+      // THE COUNTRY CELL NAMES WHAT THE CARD NAMES, in the report's Rights-holders order: every country the finding's own
+      // register records stand in, else the one place the card gives, and none for a common-law finding. A context note
+      // has no card and keeps its own country.
+      'Country': ctx ? (f.owner?.country || '') : placeCodes(f, countryOrder).map((c) => regionName(c)).join(' \u00b7 '),
       'Source': sourceWord(f.source?.source_type || ''),
       'Class': classCell(f),
       'Registration(s)': regs.length ? regs.map(r => recordLinks?.get(String(r.uri || '').toLowerCase())?.label || regLabel(r.uri)).join('; ') : (ctx ? '—' : W.commonLawRegistration),
@@ -680,6 +685,8 @@ export async function buildAudit(contract, auditParsed, outPath, mark = '', fm =
     isContextNote: true,
   }));
   const findings = [...(contract?.findings || []), ...contextNotes];
+  // The report's order of countries, read from the conflicts its Rights-holders list shows (conflict-countries.mjs).
+  const countryOrder = keyCountryOrder(listedConflicts(contract?.findings, fm?.title ?? mark));
 
   // The search rows are assembled BEFORE the Summary, because the Summary has to be able to say what
   // this sheet could not evidence: where the run's search log holds no per-term common-law rows the
@@ -702,7 +709,7 @@ export async function buildAudit(contract, auditParsed, outPath, mark = '', fm =
     (row, _d, kept) => { if (kept.has('Field')) row.getCell('Field').font = { bold: true }; });
 
   // 2 · Findings — one row per conflict; registrations joined; provenance folded into the driver tags.
-  addSheet(wb, 'Findings', FINDING_COLS, findingRows(findings, fetchState, contract?.recordLinks instanceof Map ? contract.recordLinks : null, contract?.frameworkMethod ?? null), (row, _d, kept) => {
+  addSheet(wb, 'Findings', FINDING_COLS, findingRows(findings, fetchState, contract?.recordLinks instanceof Map ? contract.recordLinks : null, contract?.frameworkMethod ?? null, countryOrder), (row, _d, kept) => {
     if (kept.has('Link')) {
       const link = row.getCell('Link');
       const url = String(link.value || '').trim();

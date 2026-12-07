@@ -10,7 +10,7 @@ import { findEngagementReceipts } from "../engagement-receipt.mjs";
 const ANCHORS = {
   owners: ["varnholt advokatpartnerselskab"],
   classes: ["9", "41"],
-  dominantElements: ["lumengarde", "ever", "light"],
+  dominantElements: ["lumengarde", "lumen", "garde"],
   marks: ["lumengarde"],
   jurisdictions: ["eu"],
   sector: "lighting",
