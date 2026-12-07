@@ -21,7 +21,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { invocationForm, invocationPrefix, invoke } from "../../shared/invocation.mjs";
 import { INSTALL_DIR, inspectShim, installShim, shimBody, shimPath } from "../../shared/verb-shim.mjs";
@@ -233,13 +233,19 @@ test("the reader who arrived by npx is told the bare verb once their own shim is
 });
 
 test("arriving BY the bare name needs no filesystem at all", () => {
-  // The strongest evidence there is about a reader's PATH is that they typed the bare name and it
-  // reached this code — from wherever they were standing. That branch must not be reachable by a
-  // missing HOME or an unreadable shim, so it is driven with a probe that throws if consulted.
+  // An executable named `clearotron` whose directory is on PATH is how a reader who typed the bare name
+  // reaches this code. That branch must not be reachable by a missing HOME or an unreadable shim, so it
+  // is driven with a probe that throws if consulted.
   const explode = { exists: () => { throw new Error("invocationPrefix consulted the filesystem"); } };
-  assert.equal(invocationPrefix("/usr/local/bin/clearotron", {}, explode), "");
-  assert.equal(invocationPrefix("/opt/x/bin/onboard.mjs", { CLEAROTRON_INVOKED_AS: "/usr/local/bin/clearotron" }, explode), "");
-  assert.equal(invoke("doctor", "/usr/local/bin/clearotron", {}, explode), "clearotron doctor");
+  const onPath = { PATH: ["/usr/local/bin", "/usr/bin"].join(delimiter) };
+  assert.equal(invocationPrefix("/usr/local/bin/clearotron", onPath, explode), "");
+  assert.equal(invocationPrefix("/opt/x/bin/onboard.mjs", { ...onPath, CLEAROTRON_INVOKED_AS: "/usr/local/bin/clearotron" }, explode), "");
+  assert.equal(invoke("doctor", "/usr/local/bin/clearotron", onPath, explode), "clearotron doctor");
+  // The same executable run by its path, its directory not on PATH (INSTALL.md §2's `--prefix ~/.local`
+  // route), is answered with that path, still without touching the disk. The bare name would not resolve.
+  assert.equal(invocationPrefix("/usr/local/bin/clearotron", { PATH: "/usr/bin" }, explode), `/usr/local/bin${sep}`);
+  assert.equal(invocationPrefix("/usr/local/bin/clearotron", {}, explode), `/usr/local/bin${sep}`, "no PATH at all resolves no bare name");
+  assert.equal(invoke("doctor", "/usr/local/bin/clearotron", { PATH: "/usr/bin" }, explode), `/usr/local/bin${sep}clearotron doctor`);
 });
 
 // ── THE SHIM ITSELF ────────────────────────────────────────────────────────────────────────────────

@@ -26,7 +26,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, readFileSync, ex
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
-import { join, dirname } from "node:path";
+import { join, dirname, delimiter } from "node:path";
 import { driverSource } from "./driver-source.mjs";
 import { BRAND } from "../../shared/brand.mjs";
 
@@ -2784,13 +2784,23 @@ test("the brief reader's off line sends the operator to the doctor this install 
     "brief reading OFF — no AI is chosen. Describe-it stays disabled; `npx clearotron@0.6.0-beta.0 doctor` reports the engine's auth state.");
   assert.ok(briefReadingOffLine("x").includes(`\`${reachableCommand("doctor")}\``), "the line names a command other than the one doctor prints");
   // THE CASE THE WALK MET: the supervisor was started through the `clearotron` on PATH and hands that down.
-  const was = process.env.CLEAROTRON_INVOKED_AS;
-  process.env.CLEAROTRON_INVOKED_AS = join(tmpdir(), "home", ".local", "bin", "clearotron");
+  const was = process.env.CLEAROTRON_INVOKED_AS, wasPath = process.env.PATH;
+  const bin = join(tmpdir(), "home", ".local", "bin");
+  process.env.CLEAROTRON_INVOKED_AS = join(bin, "clearotron");
   try {
+    process.env.PATH = [bin, wasPath].join(delimiter);
     assert.equal(briefReadingOffLine("no AI is chosen"),
       "brief reading OFF — no AI is chosen. Describe-it stays disabled; `clearotron doctor` reports the engine's auth state.",
       "an install started through its own `clearotron` was sent somewhere else");
-  } finally { if (was === undefined) delete process.env.CLEAROTRON_INVOKED_AS; else process.env.CLEAROTRON_INVOKED_AS = was; }
+    // The same `clearotron` run by its path, its directory not on PATH: the bare name would not resolve there.
+    process.env.PATH = wasPath;
+    assert.equal(briefReadingOffLine("no AI is chosen"),
+      `brief reading OFF — no AI is chosen. Describe-it stays disabled; \`${join(bin, "clearotron")} doctor\` reports the engine's auth state.`,
+      "an install started by its path, off PATH, was sent to a bare name");
+  } finally {
+    process.env.PATH = wasPath;
+    if (was === undefined) delete process.env.CLEAROTRON_INVOKED_AS; else process.env.CLEAROTRON_INVOKED_AS = was;
+  }
 });
 
 test("an unreadable profile store costs a name, never the door", async () => {
