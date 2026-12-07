@@ -47,4 +47,8 @@ export const REFUTATION_SENTENCES = Object.freeze({
   // A partner's open authority is a condition, never coexistence (design, 2026-12-04).
   flagPartnerCondition: "Flag instead a partner conflict placed among the marks that can coexist while that authority\n  is open → "
     + "**FLAG (partner-condition)**.",
+  // A registration of the title or its leading word is rated on what the record indicates (design, 2026-12-07).
+  rateEachInputOnTheRecord: "Rate each input on what the record indicates. Where the record gives a reason to connect a business trading under the mark with the registered owner — a source that credits the owner with the product, the owner’s name or domain on the product, a shared address — treat that trade as the owner’s for the rating. Use of the same mark by a business with nothing else to connect it to the owner is not a reason. Missing proof alone does not lower an input.",
+  belowLevelDNamesTheFact: "If a registration that reproduces the title or its leading word for the same goods or services is assessed below Level D, name the fact specific to that right that explains the result.",
+  ownersDescriptiveUseOfTheTitle: "When the registration reproduces the title or its leading word for the same goods or services, explain what the owner’s descriptive use establishes. Distinguish how the owner uses the word, the field in which it trades and whether the registration is vulnerable for non-use. If the likelihood is reduced, identify the evidence specific to the right and explain how it bears on the claim. Use of the word as a description of the owner’s own product in the client’s field shows that the owner trades in that field; it does not by itself reduce the likelihood.",
 });

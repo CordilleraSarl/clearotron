@@ -36,4 +36,8 @@ export const SYNTHESIS_SENTENCES = Object.freeze({
     + "the evidence: the use found, the goods, whether it is the same offering. The client's authority to use the ordered "
     + "title, and what the agreement covers, is a separate condition, stated as a condition action naming the finding, open "
     + "until the agreement is on the record. A partner's own permission to use the name is a different question.",
+  // A registration of the title or its leading word is rated on what the record indicates (design, 2026-12-07).
+  titleRegistrationMeaningOnce: "Where the registration reproduces the title or its leading word for the same goods or services, explain the ordinary meaning of the word and widespread unregistered use once, in the assessment of the proposed name, and weigh the client’s descriptive or in-product manner of use there too, not against that registration.",
+  nonUseAfterThePeriodOnTheRecord: "Where the period has ended and the record indicates no use for those goods by the owner or a business connected with it, say that the right may be vulnerable; that can lower the likelihood.",
+  belowLevelDNamesTheFact: "If a registration that reproduces the title or its leading word for the same goods or services is assessed below Level D, name the fact specific to that right that explains the result.",
 });
