@@ -272,7 +272,7 @@ export function runStreamingChild({
  * at every ask, before the arm, so a caller can record what it saw when the kill was decided. A spawn that throws
  * returns `{ spawnError }`.
  */
-export function startGovernedChild({ command, args, cwd, env, detached, input, runDir, platform = process.platform, endTree = killWindowsTreeNow, onKill = null }) {
+export function startGovernedChild({ command, args, cwd, env, detached, input, runDir, platform = process.platform, endTree = killWindowsTreeNow, onKill = null, starttimeOfAsync = undefined }) {
   let child;
   const spawnedAt = Date.now();   // before the spawn: what the turn starts is started after this
   try { child = spawn(command, args, { stdio: ["pipe", "pipe", "pipe"], cwd, env, detached }); }
@@ -282,7 +282,9 @@ export function startGovernedChild({ command, args, cwd, env, detached, input, r
   // — WRITE THE CHILD DOWN, so a stop can target this run's turn rather than hunt
   // for it. Best effort and never fatal: a dispatch that cannot write this must still run, because
   // failing here costs a stop that falls back to the boundary, and throwing here costs the run.
-  recordEngineChild(runDir, child.pid);
+  // On Windows the record is written when the child's start time has been read, without holding this turn
+  // (tracker issue 1588); a turn that has already exited by then is not written down.
+  recordEngineChild(runDir, child.pid, { platform, gone: () => exitedAt !== null, ...(starttimeOfAsync ? { starttimeOfAsync } : {}) });
   child.stdin.on("error", () => {});   // ignore EPIPE if the child already died (close/error settles)
   try { child.stdin.write(input ?? ""); child.stdin.end(); } catch { /* child gone — handled by close/error */ }
   // Group kill (C2): SIGTERM the whole process group, then group SIGKILL after the escalation grace.

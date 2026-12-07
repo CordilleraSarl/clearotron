@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
+//
+// On Windows every engine turn froze the driver for 0.4 to 1 s, right after the engine program started: writing the
+// child's `pid:starttime` record read the start time through a synchronous PowerShell start, measured on a Windows
+// runner as the longest event-loop stall in 38 of 40 turns. The record is now written when an asynchronous read
+// returns. These arms drive that with an injected slow stamp reader, on any platform:
+//   - the record call returns at once, and timers keep firing while the stamp is read;
+//   - until the stamp arrives there is no record, which a stop reads as "no immediate stop", as it always has;
+//   - when it arrives the record names the child and its stamp, and the stop can verify it;
+//   - a turn that ended before its stamp arrived is not written down;
+//   - startGovernedChild starts a real child on the Windows path without waiting for the stamp.
+// Elsewhere the read stays synchronous: /proc and `ps` take milliseconds.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, rmSync, existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { recordEngineChild, readEngineChild, engineChildIsLive, engineChildPath } from "../engine/child-record.mjs";
+import { startGovernedChild } from "../engine/common.mjs";
+import { procStarttime, procStarttimeAsync } from "../claim-liveness.mjs";
+
+const runDir = () => {
+  const d = mkdtempSync(join(tmpdir(), "win-stamp-"));
+  mkdirSync(join(d, "_driver"), { recursive: true });
+  return d;
+};
+/** A stamp reader that answers `stamp` after `ms`, as PowerShell does after it has started. */
+const slowStamp = (ms, stamp) => () => new Promise((r) => setTimeout(() => r(stamp), ms));
+
+test("the record call returns at once on Windows, and the event loop runs while the stamp is read", async () => {
+  const dir = runDir();
+  let timer = null;
+  try {
+    const t0 = performance.now();
+    const pending = recordEngineChild(dir, 4242, { platform: "win32", starttimeOfAsync: slowStamp(300, "1796600000000") });
+    const returnedIn = performance.now() - t0;
+    assert.ok(returnedIn < 50, `the call held the turn for ${Math.round(returnedIn)} ms`);
+    let ticked = 0;
+    timer = setInterval(() => { ticked++; }, 10);
+    timer.unref();
+    await new Promise((r) => setTimeout(r, 150));
+    assert.ok(ticked >= 5, `timers fired ${ticked} times in 150 ms while the stamp was read`);
+    assert.equal(existsSync(engineChildPath(dir)), false, "a record was written before its stamp existed");
+    assert.equal(readEngineChild(dir), null, "a stop before the stamp arrives finds nothing to target, and falls back");
+    assert.equal(await pending, true);
+    assert.deepEqual(readEngineChild(dir), { pid: 4242, starttime: "1796600000000" });
+    assert.equal(engineChildIsLive(readEngineChild(dir), { starttimeOf: () => "1796600000000" }), true, "the stop verifies it as before");
+    assert.equal(engineChildIsLive(readEngineChild(dir), { starttimeOf: () => "1796600009999" }), false, "and a reused pid is still refused");
+  } finally { clearInterval(timer); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("a turn that ended before its stamp arrived is not written down", async () => {
+  const dir = runDir();
+  try {
+    let ended = false;
+    const pending = recordEngineChild(dir, 4343, { platform: "win32", starttimeOfAsync: slowStamp(100, "1796600000001"), gone: () => ended });
+    ended = true;
+    assert.equal(await pending, false);
+    assert.equal(existsSync(engineChildPath(dir)), false, "a record names a turn that has already ended");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("a stamp that cannot be read is written as before, unverifiable, and a failing reader is never fatal", async () => {
+  const dir = runDir();
+  try {
+    assert.equal(await recordEngineChild(dir, 4444, { platform: "win32", starttimeOfAsync: async () => null }), true);
+    assert.equal(readFileSync(engineChildPath(dir), "utf8"), "4444:\n");
+    assert.equal(engineChildIsLive(readEngineChild(dir)), false, "a record with no stamp fails toward doing nothing");
+    assert.equal(await recordEngineChild(dir, 4545, { platform: "win32", starttimeOfAsync: async () => { throw new Error("powershell.exe not found"); } }), false);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("off Windows the record stays synchronous", () => {
+  const dir = runDir();
+  try {
+    assert.equal(recordEngineChild(dir, 4646, { platform: "linux", starttimeOf: () => "777" }), true);
+    assert.deepEqual(readEngineChild(dir), { pid: 4646, starttime: "777" });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("procStarttimeAsync reads the same stamp procStarttime does, through an asynchronous PowerShell", async () => {
+  // 2026-09-23T12:00:00Z as Windows prints it (100 ns ticks since 1601), in the row shape the shared parser reads.
+  const out = "700|4|134346384000000000|1|node C:\\clearotron\\driver\\runner.mjs --watch";
+  const expected = String(Date.parse("2026-09-23T12:00:00Z"));
+  assert.equal(await procStarttimeAsync(700, { platform: "win32", runPowerShellAsync: async () => ({ status: 0, stdout: out }) }), expected);
+  assert.equal(procStarttime(700, undefined, { platform: "win32", runPowerShell: () => ({ status: 0, stdout: out }) }), expected,
+    "the synchronous reader, which verifies the record, read another stamp");
+  assert.equal(await procStarttimeAsync(700, { platform: "win32", runPowerShellAsync: async () => ({ status: 1, stdout: "" }) }), null,
+    "a PowerShell that failed is no stamp");
+  assert.equal(await procStarttimeAsync(701, { platform: "win32", runPowerShellAsync: async () => ({ status: 0, stdout: out }) }), null,
+    "another process's stamp was taken for this one");
+  assert.equal(await procStarttimeAsync(-1, { platform: "win32" }), null);
+});
+
+test("startGovernedChild on the Windows path starts the child without waiting for its stamp", async () => {
+  const dir = runDir();
+  let timer = null, g = null;
+  try {
+    let ticked = 0;
+    timer = setInterval(() => { ticked++; }, 10);
+    timer.unref();
+    const t0 = performance.now();
+    g = startGovernedChild({
+      command: process.execPath, args: ["-e", "setTimeout(() => {}, 600)"], input: "", runDir: dir,
+      platform: "win32", endTree: () => 0, starttimeOfAsync: slowStamp(250, "1796600000002"),
+    });
+    const returnedIn = performance.now() - t0;
+    assert.ok(g.child, "no child was started");
+    assert.ok(returnedIn < 200, `starting the turn held the driver for ${Math.round(returnedIn)} ms`);
+    assert.equal(existsSync(engineChildPath(dir)), false);
+    await new Promise((r) => setTimeout(r, 400));
+    assert.ok(ticked >= 20, `timers fired ${ticked} times in about 400 ms`);
+    assert.deepEqual(readEngineChild(dir), { pid: g.child.pid, starttime: "1796600000002" });
+  } finally {
+    clearInterval(timer);
+    if (g?.child && g.child.exitCode === null) await new Promise((r) => { g.child.once("exit", r); g.child.kill(); });
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

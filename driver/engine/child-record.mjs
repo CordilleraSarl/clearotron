@@ -45,7 +45,7 @@
 import { writeFileSync, readFileSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { driverDir } from "../run-record.mjs";
-import { procStarttime, parseClaimSidecar } from "../claim-liveness.mjs";
+import { procStarttime, procStarttimeAsync, parseClaimSidecar } from "../claim-liveness.mjs";
 import { endWindowsTree } from "./engine-spawn.mjs";   // Windows has no process group to signal
 
 export const ENGINE_CHILD_FILE = "engine-child.pid";
@@ -61,10 +61,25 @@ export function engineChildPath(runDir) {
  * the boundary — the behaviour that shipped for a year — and the cost of throwing is a run that dies
  * for a bookkeeping error.
  */
-export function recordEngineChild(runDir, pid, { write = writeFileSync, starttimeOf = procStarttime } = {}) {
+export function recordEngineChild(runDir, pid, {
+  write = writeFileSync, starttimeOf = null, platform = process.platform,
+  starttimeOfAsync = procStarttimeAsync, gone = () => false,
+} = {}) {
   const p = engineChildPath(runDir);
   if (!p || !Number.isInteger(pid) || pid <= 0) return false;
-  try { write(p, `${pid}:${starttimeOf(pid) ?? ""}\n`); return true; }
+  // ON WINDOWS THE STAMP IS READ WITHOUT HOLDING THE TURN (tracker issue 1588). Reading it starts PowerShell, 0.4 to
+  // 1 s, and a synchronous read froze the driver at the start of every turn. So the record is written when the stamp
+  // arrives. Until then a stop finds no record and falls back to the boundary, the behaviour a missing record has
+  // always had (`readEngineChild`). A turn that ended before its stamp arrived is not written down at all: its
+  // record would name a process that is gone, and the settle that clears records has already run.
+  // Returns a promise there, which nothing awaits; an injected synchronous reader keeps the synchronous path.
+  if (platform === "win32" && !starttimeOf) {
+    return Promise.resolve()
+      .then(() => starttimeOfAsync(pid, { platform }))
+      .then((stamp) => { if (gone()) return false; write(p, `${pid}:${stamp ?? ""}\n`); return true; })
+      .catch(() => false);
+  }
+  try { write(p, `${pid}:${(starttimeOf ?? procStarttime)(pid) ?? ""}\n`); return true; }
   catch { return false; }
 }
 

@@ -42,7 +42,7 @@
 // true on the platform where the reader is a subprocess rather than a directory listing.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 
 /**
  * Every process on this box: `{ pid, cmd, startedAt }`, or `null` when the table could not be read.
@@ -187,7 +187,26 @@ const defaultRunPowerShell = (script) =>
   spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script],
     { encoding: "utf8", windowsHide: true, timeout: 30_000, maxBuffer: 16 * 1024 * 1024 });
 
+/**
+ * The same PowerShell run, without blocking the caller's event loop: resolves `{ status, stdout }` as
+ * `spawnSync` would have returned them, or `{ status: null, stdout: "" }` when it could not start or ran past
+ * its 30 s. For a caller that must not stall while PowerShell starts, which takes 0.4 to 1 s (tracker issue 1588).
+ */
+const defaultRunPowerShellAsync = (script) => new Promise((resolve) => {
+  let child;
+  try {
+    child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true });
+  } catch { resolve({ status: null, stdout: "" }); return; }
+  let stdout = "";
+  child.stdout?.setEncoding("utf8");
+  child.stdout?.on("data", (d) => { if (stdout.length < 16 * 1024 * 1024) stdout += d; });
+  const timer = setTimeout(() => { try { child.kill(); } catch { /* already gone */ } }, 30_000);
+  timer.unref?.();
+  child.once("error", () => { clearTimeout(timer); resolve({ status: null, stdout: "" }); });
+  child.once("close", (status) => { clearTimeout(timer); resolve({ status, stdout }); });
+});
+
 const defaultRunPs = () =>
   spawnSync("ps", ["-Ao", "pid=,uid=,lstart=,command="], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
 
-export { defaultRunPs, defaultRunPowerShell };
+export { defaultRunPs, defaultRunPowerShell, defaultRunPowerShellAsync };
