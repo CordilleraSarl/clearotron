@@ -1002,6 +1002,22 @@ function settleTuple({ r, ev, resumeRef, speed = { sent: "standard", standardBec
   };
 }
 
+// A START THAT LOST THE SANDBOX'S MOUNT RACE. Codex's sandbox sets up its view of each writable folder before the session
+// starts, placing and removing placeholders for the names it protects (.git, .aws, .agents). Two sessions starting in one
+// run folder can meet each other's placeholder in the moment it disappears, and the later start fails before its thread
+// exists: "bwrap: Can't mount tmpfs on /newroot<folder>/.agents", or "Can't remount readonly on /newroot<folder>". Measured
+// on codex-cli 0.172.0, 2026-12-07: 5 of 18 sessions failed this way when six at a time started in one shared folder, and
+// none of 6 did with a folder each. Nothing was spent and nothing was written, so the start is simply made again, at once,
+// inside the same turn: it costs the stage no attempt from its ladder and no retry delay.
+export const SANDBOX_START_RACE_RE = /bwrap: Can't (?:mount tmpfs on|remount readonly on) \/newroot/;
+export const SANDBOX_START_RETRIES = 2;
+/** A turn that failed at its sandbox's start: no thread, no usage, the race's own words, and nothing that stopped it. PURE. */
+export function lostSandboxStart(r, ev) {
+  return Boolean(r) && !r.spawnError && !r.killed && !r.overflow && !r.stallKill
+    && !ev?.threadId && !ev?.turnCompleted && ev?.usage == null
+    && SANDBOX_START_RACE_RE.test(`${r.stderr ?? ""}\n${ev?.turnFailed ?? ""}\n${ev?.streamError ?? ""}`);
+}
+
 function errResult(t0, e, resumeRef) {
   return {
     code: 1, killed: false, wall: (Date.now() - t0) / 1000, stdout: "",
@@ -1092,29 +1108,40 @@ export const openaiAgentEngine = {
 
       const input = absolutizeSkillRefs(message, skillsDir, resolveSkill);
       const { args, speed: sent } = buildCodexArgs({ model, thinking, speed, resumeRef, runDir });
-      // Stamped HERE, not at function entry: everything above is file writes that can take a moment, and
-      // a floor set too early would let a previous turn's rollout back in on a shared home.
-      const spawnedAtMs = Date.now();
-      // `timed`: this turn's lines are read with their arrival times, so its timing fields are measurements.
-      const ev = { threadId: null, usage: null, agentText: "", turnCompleted: false, turnFailed: null, streamError: null, model: null, mcpCalls: new Map(),
-        session: newSessionRecord(), timed: true };
-      // The raw stream, one file per session beside its dispatch; every line codex wrote on stdout.
-      const sink = streamSink(streamFile);
-      const r = await runStreamingChild({
-        bin: codexBin(), args, input, runDir,
-        // — the run dir, not a shared tmpdir. codex makes cwd a workspace root, writable under the
-        // stage's profile, so this tightens the writable surface onto the run rather than widening it.
-        cwd: resolveSpawnCwd({ cwd, runDir }),
-        env, stallSec, timeoutSec,
-        onStdoutLine: (line) => {
-          sink.write(`${line}\n`);
-          parseCodexEvent(line, ev, Date.now() - spawnedAtMs);
-          let e; try { e = JSON.parse(line); } catch { return; }
-          noteCodexEvent(ev.session, e, Date.now() - t0);
-        },
-        stderrIsLiveness: true,   // codex streams progress on STDERR → it is liveness for the stall watchdog
-      });
-      ev.stream = sink.close();
+      const startOnce = async () => {
+        // Stamped HERE, not at function entry: everything above is file writes that can take a moment, and
+        // a floor set too early would let a previous turn's rollout back in on a shared home.
+        const spawnedAtMs = Date.now();
+        // `timed`: this turn's lines are read with their arrival times, so its timing fields are measurements.
+        const ev = { threadId: null, usage: null, agentText: "", turnCompleted: false, turnFailed: null, streamError: null, model: null, mcpCalls: new Map(),
+          session: newSessionRecord(), timed: true };
+        // The raw stream, one file per session beside its dispatch; every line codex wrote on stdout. A start made
+        // again takes the next free name beside it (streamSink), so the failed one keeps what it wrote.
+        const sink = streamSink(streamFile);
+        const r = await runStreamingChild({
+          bin: codexBin(), args, input, runDir,
+          // — the run dir, not a shared tmpdir. codex makes cwd a workspace root, writable under the
+          // stage's profile, so this tightens the writable surface onto the run rather than widening it.
+          cwd: resolveSpawnCwd({ cwd, runDir }),
+          env, stallSec, timeoutSec,
+          onStdoutLine: (line) => {
+            sink.write(`${line}\n`);
+            parseCodexEvent(line, ev, Date.now() - spawnedAtMs);
+            let e; try { e = JSON.parse(line); } catch { return; }
+            noteCodexEvent(ev.session, e, Date.now() - t0);
+          },
+          stderrIsLiveness: true,   // codex streams progress on STDERR → it is liveness for the stall watchdog
+        });
+        ev.stream = sink.close();
+        return { r, ev, spawnedAtMs };
+      };
+      let { r, ev, spawnedAtMs } = await startOnce();
+      // A start that lost the sandbox's mount race is made again at once, up to twice (lostSandboxStart).
+      let startRetries = 0;
+      while (startRetries < SANDBOX_START_RETRIES && lostSandboxStart(r, ev)) {
+        startRetries += 1;
+        ({ r, ev, spawnedAtMs } = await startOnce());
+      }
       if (r.spawnError) return errResult(t0, r.spawnError, resumeRef);
       // The stream said no model (it never does — see readServedModel); the rollout under THIS run's
       // CODEX_HOME did. Read here, inside the try, because the finally below deletes that dir.
@@ -1123,7 +1150,10 @@ export const openaiAgentEngine = {
       if (!ev.usage) { ev.usage = readRolloutUsage(codexHome, spawnedAtMs); ev.usageFromRollout = ev.usage != null; }
       // A resumed turn's turn.completed states its thread's running total, earlier turns included. Its own share is in the same rollout; where that cannot be read the total stands, overstated and never understated.
       else if (resumeRef) ev.usage = readRolloutUsage(codexHome, spawnedAtMs) ?? ev.usage;
-      return settleTuple({ r, ev, resumeRef, speed: sent });
+      const settled = settleTuple({ r, ev, resumeRef, speed: sent });
+      // How many starts were made again, on the turn's record: a count of the race, which nothing else would show.
+      if (startRetries) settled.signals.sandboxStartRetries = startRetries;
+      return settled;
     } finally {
       // BEFORE the home can be deleted, here or by the ladder that owns it. A failed write-back leaves the
       // turn's result as it was; the next turn is seeded from the master either way.
