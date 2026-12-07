@@ -284,6 +284,21 @@ function buildCoverageLine(classes, per_class, { searched_jurisdictions = [], sc
   return `${groups.map((g) => `${head(g.classes)}: ${g.body}`).join("; ")}${jurisdictionTail({ searched_jurisdictions, scope_basis, instructedScope, register_service, register_reach })}`;
 }
 
+/**
+ * Whether a coverage line says every class was searched and no market was left uncovered: the one line the delivery
+ * email does not list under "Left open". Read from the forms this file writes (classClause, jurisdictionTail), beside
+ * them, so the two cannot drift apart unseen. An empty line is not complete. PURE.
+ */
+export function coverageLineComplete(line) {
+  const text = String(line ?? "").trim();
+  if (!text) return false;
+  const at = text.indexOf(" · registers: ");
+  const classes = at < 0 ? text : text.slice(0, at);
+  const tail = at < 0 ? "" : text.slice(at);
+  const searched = /^Class(?:es)? [^:]+: searched(?: · \d+ oversized result (?:set was|sets were) counted rather than listed)?$/;
+  return classes.split("; ").every((g) => searched.test(g)) && !/ not covered$/.test(tail);
+}
+
 // One plain-language clause per class, routed on the COUNTS (state-agnostic), not on the state label.
 // Crowd-context count descriptors (audit 2 (d)) leave the fully-searched denominator — they are
 // 'incomplete' by construction, so pooling them made bare "searched" unreachable and mis-narrated a

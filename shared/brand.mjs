@@ -298,6 +298,34 @@ export const EMAIL_COLOURS = Object.freeze({
   closeBoxText: '#6e1512',
 });
 
+/**
+ * The clearance delivery email's card, light and dark. The light set is inline on every element, so a mail client that
+ * drops the style block still draws the card; the dark set applies where the client honours prefers-color-scheme. Each
+ * light ground is pale and each text dark, so a client that inverts the colours itself keeps the contrast. A band's chip
+ * and the overall pill are keyed by the band's tone on the run's ladder.
+ */
+const cardChip = (fill, text) => Object.freeze({ fill, text });
+export const EMAIL_CARD = Object.freeze({
+  light: Object.freeze({
+    page: '#f2f2f0', card: '#ffffff', cardLine: '#e4e4e2', rule: '#e8e8e6', bar: PALETTE.crimson, text: '#1c1c1e',
+    muted: 'rgb(98,98,103)', accent: PALETTE.crimson, button: PALETTE.crimson, buttonText: '#ffffff', box: '#f6f6f4', warning: EMAIL_COLOURS.warning,
+  }),
+  dark: Object.freeze({
+    page: '#1b1b1c', card: 'rgb(38,38,40)', cardLine: 'rgb(51,51,54)', rule: '#38383b', bar: BAND_RAMP_DARK.high, text: '#ececee',
+    muted: '#a9a9ae', accent: '#f0a49b', button: BAND_RAMP.high, buttonText: '#ffffff', box: '#2f2f32', warning: '#f0a49b',
+  }),
+  chip: Object.freeze({
+    light: Object.freeze({
+      severe: cardChip(BAND_SOFT.high, BAND_TEXT.severe), high: cardChip(BAND_SOFT.high, BAND_SOFT_TEXT.high), medium: cardChip(BAND_SOFT.med, BAND_SOFT_TEXT.med),
+      low: cardChip('#E9EBD6', BAND_TEXT.low), minimal: cardChip(BAND_SOFT.clear, BAND_SOFT_TEXT.clear), unrated: cardChip('#ececec', 'rgb(85,85,85)'),
+    }),
+    dark: Object.freeze({
+      severe: cardChip('#561c16', '#f6c4bd'), high: cardChip('#4b2622', '#f4b9b2'), medium: cardChip('#4a3b1d', '#f1cd8c'),
+      low: cardChip('#3a3d24', '#d3d99f'), minimal: cardChip('#25362a', '#b6d3ba'), unrated: cardChip('#38383b', '#c4c4c8'),
+    }),
+  }),
+});
+
 /** The audit workbook's colours, as the spreadsheet library takes them: RRGGBB, or AARRGGBB where it asks for alpha. */
 export const WORKBOOK_COLOURS = Object.freeze({
   headerFill:   '11132A',

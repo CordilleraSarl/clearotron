@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { pinEnv, envFrom } from "../../shared/env-aliases.mjs";
 import { driverDir } from "../../shared/driver-dir.mjs";
 import { PART_NAMES } from "../degraded-parts.mjs";
+import { ratingIn } from "./helpers/cover-email.mjs";
 
 const TEMP_DIRS = [];
 after(() => { for (const d of TEMP_DIRS) rmSync(d, { recursive: true, force: true }); });
@@ -89,8 +90,9 @@ for (const engine of Object.keys(ENGINES)) {
     const html = readFileSync(join(pool, "report.html"), "utf8");
     assert.ok(html.includes('class="tb-risk"') && html.includes('class="panel gauge"'), "the page lost the band with the review");
     assert.ok(!html.includes('<span class="gk">Verdict</span>'), "the page states a verdict no review signed");
-    const mail = String(json(driverDir(rd, "delivery.json")).emailBodyHtml).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-    assert.ok(mail.includes(`Overall risk: ${verdict.tier}.`), "the email lost the band");
+    const body = String(json(driverDir(rd, "delivery.json")).emailBodyHtml);
+    const mail = body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    assert.equal(ratingIn(body), verdict.tier, "the email lost the band");
     assert.ok(!/Only you can close these/.test(mail), "the email carries a review's conditions");
     const parts = json(driverDir(rd, "degraded-parts.json")).parts;
     const checks = parts.find((d) => d.part === "checks");

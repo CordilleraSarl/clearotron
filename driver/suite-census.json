@@ -8181,6 +8181,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-delivery-email-quotes-the-reports-marks.test.mjs": {
+          "tests": 10,
+          "asserts": 40,
+          "skips": 0,
+          "todos": 0
+        },
         "the-demo-account-shows-a-configured-customer.test.mjs": {
           "tests": 4,
           "asserts": 24,
@@ -9167,7 +9173,7 @@
         },
         "the-report-document-carries-the-data-file.test.mjs": {
           "tests": 10,
-          "asserts": 45,
+          "asserts": 46,
           "skips": 0,
           "todos": 0
         },
