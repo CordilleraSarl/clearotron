@@ -902,6 +902,12 @@ export const usptoApiKeyQuestion = (prefix = invocationPrefix()) => "USPTO_API_K
 export async function offerUsptoSync(dbPath, io, deps = {}) {
   // `euHalf` false on a register with no EU half, which then hears nothing about the EU register.
   const { ask, say = () => {}, ok = () => {}, info = () => {}, warn = () => {}, problem = () => {}, euHalf = true, apiKey = null } = io;
+  // NO DOWNLOAD KEY, NO OFFER. The build downloads with USPTO_API_KEY: the key setup was given, or else the
+  // one it finds itself, in the environment it inherits or the settings file it reads as a CLI entry. With
+  // none, a yes started a build that stopped at its first listing while the wizard said it was building.
+  // The key question just before this told the reader how to build the index later, so nothing more is said.
+  const env = deps.env ?? { ...readEnvFile(ENV_PATH), ...process.env };
+  if (!present(apiKey) && !present(env.USPTO_API_KEY)) return { started: false, reason: "no download key" };
   let freeBytes = null;
   try {
     const statfs = deps.statfs ?? (await import("node:fs/promises")).statfs;

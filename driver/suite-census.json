@@ -6094,8 +6094,8 @@
           "todos": 0
         },
         "onboard-wizard.test.mjs": {
-          "tests": 78,
-          "asserts": 304,
+          "tests": 79,
+          "asserts": 309,
           "skips": 5,
           "todos": 0
         },
