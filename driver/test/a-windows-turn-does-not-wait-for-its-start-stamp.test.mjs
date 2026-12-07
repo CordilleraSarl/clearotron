@@ -30,6 +30,19 @@ const runDir = () => {
 /** A stamp reader that answers `stamp` after `ms`, as PowerShell does after it has started. */
 const slowStamp = (ms, stamp) => () => new Promise((r) => setTimeout(() => r(stamp), ms));
 
+// WHETHER THE DRIVER WAS FREE, measured as the longest stretch without a timer turn. A count of 10 ms ticks reads a
+// timer's granularity as much as a block: Windows schedules timers about every 15.6 ms, so a loaded runner fired 17 in
+// 400 ms with nothing blocked. A synchronous stamp read held the driver 0.4 to 1 s, one gap far longer than any
+// granularity or load leaves.
+const FREE_GAP_MS = 200;
+function watchTheLoop() {
+  const t0 = performance.now();
+  let last = t0, longest = 0;
+  const timer = setInterval(() => { const now = performance.now(); longest = Math.max(longest, now - last); last = now; }, 10);
+  timer.unref();
+  return { stop() { clearInterval(timer); return Math.round(Math.max(longest, performance.now() - last)); } };
+}
+
 test("the record call returns at once on Windows, and the event loop runs while the stamp is read", async () => {
   const dir = runDir();
   let timer = null;
@@ -38,18 +51,18 @@ test("the record call returns at once on Windows, and the event loop runs while 
     const pending = recordEngineChild(dir, 4242, { platform: "win32", starttimeOfAsync: slowStamp(300, "1796600000000") });
     const returnedIn = performance.now() - t0;
     assert.ok(returnedIn < 50, `the call held the turn for ${Math.round(returnedIn)} ms`);
-    let ticked = 0;
-    timer = setInterval(() => { ticked++; }, 10);
-    timer.unref();
+    const loop = watchTheLoop();
+    timer = loop;
     await new Promise((r) => setTimeout(r, 150));
-    assert.ok(ticked >= 5, `timers fired ${ticked} times in 150 ms while the stamp was read`);
+    const gap = loop.stop();
+    assert.ok(gap < FREE_GAP_MS, `the driver went ${gap} ms without a timer turn while the stamp was read`);
     assert.equal(existsSync(engineChildPath(dir)), false, "a record was written before its stamp existed");
     assert.equal(readEngineChild(dir), null, "a stop before the stamp arrives finds nothing to target, and falls back");
     assert.equal(await pending, true);
     assert.deepEqual(readEngineChild(dir), { pid: 4242, starttime: "1796600000000" });
     assert.equal(engineChildIsLive(readEngineChild(dir), { starttimeOf: () => "1796600000000" }), true, "the stop verifies it as before");
     assert.equal(engineChildIsLive(readEngineChild(dir), { starttimeOf: () => "1796600009999" }), false, "and a reused pid is still refused");
-  } finally { clearInterval(timer); rmSync(dir, { recursive: true, force: true }); }
+  } finally { timer?.stop(); rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("a turn that ended before its stamp arrived is not written down", async () => {
@@ -99,9 +112,8 @@ test("startGovernedChild on the Windows path starts the child without waiting fo
   const dir = runDir();
   let timer = null, g = null;
   try {
-    let ticked = 0;
-    timer = setInterval(() => { ticked++; }, 10);
-    timer.unref();
+    const loop = watchTheLoop();
+    timer = loop;
     const t0 = performance.now();
     g = startGovernedChild({
       command: process.execPath, args: ["-e", "setTimeout(() => {}, 600)"], input: "", runDir: dir,
@@ -112,10 +124,11 @@ test("startGovernedChild on the Windows path starts the child without waiting fo
     assert.ok(returnedIn < 200, `starting the turn held the driver for ${Math.round(returnedIn)} ms`);
     assert.equal(existsSync(engineChildPath(dir)), false);
     await new Promise((r) => setTimeout(r, 400));
-    assert.ok(ticked >= 20, `timers fired ${ticked} times in about 400 ms`);
+    const gap = loop.stop();
+    assert.ok(gap < FREE_GAP_MS, `the driver went ${gap} ms without a timer turn while the turn started`);
     assert.deepEqual(readEngineChild(dir), { pid: g.child.pid, starttime: "1796600000002" });
   } finally {
-    clearInterval(timer);
+    timer?.stop();
     if (g?.child && g.child.exitCode === null) await new Promise((r) => { g.child.once("exit", r); g.child.kill(); });
     rmSync(dir, { recursive: true, force: true });
   }
