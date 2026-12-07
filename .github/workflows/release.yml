@@ -1349,6 +1349,18 @@ jobs:
           test ! -e node_modules/exceljs/dist
           test -d node_modules/exceljs/lib
 
+      # EVERY BUNDLED PACKAGE DECLARES THE VERSION IT SHIPS WITH. The root overrides give some of the bundle's
+      # packages a newer dependency than they declare (glob 14 where archiver-utils asks for glob 7, for an
+      # advisory), and overrides are the root's alone: a consumer installs the bundle as shipped, so each such
+      # edge arrived invalid. This rewrites those bundled manifests to the version installed, refuses any other
+      # unsatisfied edge, and then asserts none is left. The root manifest and the lockfile are untouched, so the
+      # seal still strips the overrides it expects. In BOTH publishing jobs, after the prune, before the pack.
+      - name: Every bundled package declares the version it ships with
+        run: |
+          set -euo pipefail
+          node scripts/release-bundle-declares-what-it-carries.mjs
+          node scripts/release-bundle-declares-what-it-carries.mjs --check
+
       - name: Pack the exact bytes that will be published
         run: |
           set -euo pipefail
@@ -1872,6 +1884,18 @@ jobs:
           test ! -e node_modules/exceljs/README.md
           test ! -e node_modules/exceljs/dist
           test -d node_modules/exceljs/lib
+
+      # EVERY BUNDLED PACKAGE DECLARES THE VERSION IT SHIPS WITH. The root overrides give some of the bundle's
+      # packages a newer dependency than they declare (glob 14 where archiver-utils asks for glob 7, for an
+      # advisory), and overrides are the root's alone: a consumer installs the bundle as shipped, so each such
+      # edge arrived invalid. This rewrites those bundled manifests to the version installed, refuses any other
+      # unsatisfied edge, and then asserts none is left. The root manifest and the lockfile are untouched, so the
+      # seal still strips the overrides it expects. In BOTH publishing jobs, after the prune, before the pack.
+      - name: Every bundled package declares the version it ships with
+        run: |
+          set -euo pipefail
+          node scripts/release-bundle-declares-what-it-carries.mjs
+          node scripts/release-bundle-declares-what-it-carries.mjs --check
 
       - name: Pack the exact bytes that will be published
         run: |

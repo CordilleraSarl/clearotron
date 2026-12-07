@@ -218,6 +218,7 @@ row that names a file this folder does not hold.
 | `release-artifact-seal.mjs` | CI |
 | `release-await-cut.mjs` | CI |
 | `release-bench-replay-check.mjs` | CI |
+| `release-bundle-declares-what-it-carries.mjs` | CI |
 | `release-code-scanning-check.mjs` | CI |
 | `release-completeness-check.mjs` | CI |
 | `release-cut-decision.mjs` | CI |
