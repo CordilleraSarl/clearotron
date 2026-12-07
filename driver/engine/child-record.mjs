@@ -67,7 +67,7 @@ export function recordEngineChild(runDir, pid, {
 } = {}) {
   const p = engineChildPath(runDir);
   if (!p || !Number.isInteger(pid) || pid <= 0) return false;
-  // ON WINDOWS THE STAMP IS READ WITHOUT HOLDING THE TURN (tracker issue 1588). Reading it starts PowerShell, 0.4 to
+  // ON WINDOWS THE STAMP IS READ WITHOUT HOLDING THE TURN. Reading it starts PowerShell, 0.4 to
   // 1 s, and a synchronous read froze the driver at the start of every turn. So the record is written when the stamp
   // arrives. Until then a stop finds no record and falls back to the boundary, the behaviour a missing record has
   // always had (`readEngineChild`). A turn that ended before its stamp arrived is not written down at all: its

@@ -283,7 +283,7 @@ export function startGovernedChild({ command, args, cwd, env, detached, input, r
   // for it. Best effort and never fatal: a dispatch that cannot write this must still run, because
   // failing here costs a stop that falls back to the boundary, and throwing here costs the run.
   // On Windows the record is written when the child's start time has been read, without holding this turn
-  // (tracker issue 1588); a turn that has already exited by then is not written down.
+  // rather than through a synchronous PowerShell start; a turn that has already exited by then is not written down.
   recordEngineChild(runDir, child.pid, { platform, gone: () => exitedAt !== null, ...(starttimeOfAsync ? { starttimeOfAsync } : {}) });
   child.stdin.on("error", () => {});   // ignore EPIPE if the child already died (close/error settles)
   try { child.stdin.write(input ?? ""); child.stdin.end(); } catch { /* child gone — handled by close/error */ }

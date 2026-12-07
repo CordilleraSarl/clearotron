@@ -190,7 +190,7 @@ const defaultRunPowerShell = (script) =>
 /**
  * The same PowerShell run, without blocking the caller's event loop: resolves `{ status, stdout }` as
  * `spawnSync` would have returned them, or `{ status: null, stdout: "" }` when it could not start or ran past
- * its 30 s. For a caller that must not stall while PowerShell starts, which takes 0.4 to 1 s (tracker issue 1588).
+ * its 30 s. For a caller that must not stall while PowerShell starts, which takes 0.4 to 1 s (measured 2026-12-05).
  */
 const defaultRunPowerShellAsync = (script) => new Promise((resolve) => {
   let child;

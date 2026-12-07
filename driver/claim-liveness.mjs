@@ -116,7 +116,7 @@ function windowsStarttime(pid, runPowerShell) {
  *
  * ON WINDOWS EVERY READ STARTS POWERSHELL, which takes 0.4 to 1 s, and a synchronous start freezes everything the
  * process serves for that long: measured on a Windows runner, the longest event-loop stall in 38 of 40 driver turns
- * (tracker issue 1588). Elsewhere the read is /proc or `ps`, milliseconds, and stays as it is. The answer is the same
+ * (2026-12-05). Elsewhere the read is /proc or `ps`, milliseconds, and stays as it is. The answer is the same
  * stamp `procStarttime` gives, read by the same parser, so a record written from one is verified by the other.
  */
 export async function procStarttimeAsync(pid, { platform = process.platform, runPowerShellAsync = defaultRunPowerShellAsync } = {}) {
