@@ -33,6 +33,15 @@ export const EMAIL = Object.freeze({
   basis: 'Basis:',
   // `domain` arrives with its own emphasis: <b>…</b> in the HTML note, **…** in the markdown one.
   accessNote: (domain) => `Access-controlled — sign in with a ${domain} account. Reply to this email with any questions.`,
+  // The delivery email's card, as the approved design shows its words (2026-12-07). The class and office counts reuse
+  // the coverage line's own forms.
+  openReportButton: 'Open the full report',
+  marks: 'Marks',
+  moreMarks: (n) => `${n} more marks in the report →`,
+  moreItems: (n) => `${n} more in the report →`,
+  leftOpen: 'Left open',
+  classList: (list) => (list.length === 1 ? `Class ${list[0]}` : `Classes ${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`),
+  offices: (n) => `${n} office${n === 1 ? '' : 's'}`,
 });
 
 /** The cover note that carries a Knockout to the lawyer: one line per searched name under a head. */

@@ -277,6 +277,7 @@ test("each demo's cover email composed from its document is the one composed fro
     renameSync(`${paths(runDir).reportDocument}.aside`, paths(runDir).reportDocument);
     // The document's options carry the rating as the page states it, which the files have no form of.
     const { rating, ...documentOpts } = fromDocument.opts;
+    assert.ok(documentOpts.marks?.rows.length, `${name}: premise, the email lists the report's marks`);
     assert.deepEqual(documentOpts, fromFiles.opts, `${name}: the email's options differ`);
     assert.equal(rating, fromFiles.opts.tier, `${name}: the rating the email states is not the record's`);
     // A document written before it carried the verdict record as written is read from the files.

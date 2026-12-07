@@ -206,14 +206,14 @@ test("an answer by class group reaches the report and the email, a name with non
   assert.deepEqual(chips(name).slice(0, 2), [["Manageable", "9, 28"], ["Low", "3, 21"]], "the band column prints each group");
   assert.equal(chips(sibling).length, 1, "a name with no groups keeps its one chip");
   const mail = readFileSync(join(r.dir, "email-body.md"), "utf8");
-  assert.match(mail, /Manageable<\/b> — Classes 9, 28; <b[^>]*>Low<\/b> — Classes 3, 21/, "the email says each group's band and classes");
+  assert.match(mail, /Manageable — Classes 9, 28; Low — Classes 3, 21/, "the email says each group's band and classes");
 
   const moved = [{ band: "High", classes: [9] }, { band: "Moderate", classes: [28] }, { band: "Low", classes: [3, 21] }];
   const c = await knockout("resplit", { MOCK_KO_CLASS_GROUPS: JSON.stringify({ [NAME]: split }), MOCK_KO_MATERIAL: JSON.stringify([DEFECT]), MOCK_KO_CORRECTED_BAND: "High", MOCK_KO_CORRECTED_GROUPS: JSON.stringify(moved) });
   assert.equal(c.review.outcome, "corrected", JSON.stringify(c.review));
   assert.deepEqual(c.of(c.findings, NAME).classGroups.map((g) => g.band), ["High", "Moderate", "Low"]);
   assert.deepEqual(chips(reports("resplit").name).slice(0, 3), [["High", "9"], ["Moderate", "28"], ["Low", "3, 21"]], "the report reads the corrected split");
-  assert.match(readFileSync(join(c.dir, "email-body.md"), "utf8"), /High<\/b> — Classes 9; <b[^>]*>Moderate<\/b> — Classes 28; <b[^>]*>Low<\/b> — Classes 3, 21/);
+  assert.match(readFileSync(join(c.dir, "email-body.md"), "utf8"), /High — Classes 9; Moderate — Classes 28; Low — Classes 3, 21/);
 });
 
 test("a correction that moves the rating and leaves the groups behind is refused, so the two cannot disagree on the page", async () => {

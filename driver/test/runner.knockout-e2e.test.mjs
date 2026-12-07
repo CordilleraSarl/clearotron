@@ -20,6 +20,7 @@ import { variantForms } from "../register-variants.mjs";
 import { kebab } from "../search-policy.mjs";
 import { pinEnv } from "../../shared/env-aliases.mjs";   // — a fixture pins EVERY spelling
 import { refuseOnPreRunFailure } from "./precondition-refusal.mjs";
+import { headerIn, titleIn, markRowsIn, ratingIn } from "./helpers/cover-email.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLAUDE = join(HERE, "mock-claude.mjs");
@@ -303,7 +304,7 @@ test("a 3-mark knockout batch runs end to end: receipts, degrade, publish stamps
   const packet = JSON.parse(readFileSync(driverDir(rd, "delivery.json"), "utf8"));
   // The product is named as its report page names it, in the subject, the email's first line and the pool's record alike.
   assert.match(packet.subject, /^Knockout search — TMP9100 \(3 marks\)$/);
-  assert.match(packet.emailBodyHtml, /Knockout search — TMP9100: <b>3 marks<\/b>, highest rating/, "the email's first line names the product");
+  assert.ok(headerIn(packet.emailBodyHtml) === "Knockout search · TMP9100" && titleIn(packet.emailBodyHtml) === "3 marks", "the email's head names the product");
   assert.match(readFileSync(join(pool, poolRun.name, "report.md"), "utf8"), /^title: "KNOCKOUT SEARCH REPORT — /m, "the pool's record names it too");
   assert.ok(packet.emailBodyHtml.length > 100);
   assert.equal(packet.forwarder, "jordan");

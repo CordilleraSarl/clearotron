@@ -1349,7 +1349,7 @@
         },
         "a-knockout-email-names-the-product-its-report-names.test.mjs": {
           "tests": 3,
-          "asserts": 9,
+          "asserts": 12,
           "skips": 0,
           "todos": 0
         },
@@ -1409,7 +1409,7 @@
         },
         "a-knockout-name-can-answer-by-class-group.test.mjs": {
           "tests": 15,
-          "asserts": 50,
+          "asserts": 51,
           "skips": 0,
           "todos": 0
         },
@@ -8193,6 +8193,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-delivery-email-quotes-the-reports-marks.test.mjs": {
+          "tests": 10,
+          "asserts": 42,
+          "skips": 0,
+          "todos": 0
+        },
         "the-demo-account-shows-a-configured-customer.test.mjs": {
           "tests": 4,
           "asserts": 24,
@@ -8610,6 +8616,12 @@
         "the-knockout-adds-a-class-only-for-the-clients-goods.test.mjs": {
           "tests": 2,
           "asserts": 5,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-knockout-email-is-the-same-card.test.mjs": {
+          "tests": 4,
+          "asserts": 20,
           "skips": 0,
           "todos": 0
         },
@@ -9179,7 +9191,7 @@
         },
         "the-report-document-carries-the-data-file.test.mjs": {
           "tests": 10,
-          "asserts": 45,
+          "asserts": 46,
           "skips": 0,
           "todos": 0
         },

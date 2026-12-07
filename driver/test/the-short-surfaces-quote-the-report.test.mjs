@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { composeEmailHtml, regenIndex } from "../publish/index.mjs";
 import { riskStatement } from "../findings-model.mjs";
+import { ratingIn, conclusionIn } from "./helpers/cover-email.mjs";
 import { buildBrief } from "../../mcp-server/lib/brief.mjs";
 
 const SIGN_OFF = "BLOCKING";
@@ -39,7 +40,7 @@ test("the email leads with the rating, then the report's own conclusion", () => 
   writeFileSync(join(dir, "report.md"), REPORT);
   const html = composeEmailHtml(join(dir, "report.md"), "https://portal.example/report/r1", "audit.xlsx", ["Invented Owner"],
     { email: "table", privileged: true }, { verdict: SIGN_OFF, tier: TIER, statement: riskStatement({ tier: TIER, verdict: SIGN_OFF }), conditions: [] });
-  assert.ok(html.includes(`<b>Overall risk: ${TIER}.</b> ${CONCLUSION.replace(/'/g, "&#39;")}`) || html.includes(`<b>Overall risk: ${TIER}.</b> ${CONCLUSION}`),
+  assert.ok(ratingIn(html) === TIER && [CONCLUSION, CONCLUSION.replace(/'/g, "&#39;")].includes(conclusionIn(html)),
     "the banner is not the rating followed by the report's conclusion");
   noSecondOpinion(html, "the email");
 });
