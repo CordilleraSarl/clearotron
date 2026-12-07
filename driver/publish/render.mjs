@@ -488,16 +488,45 @@ function regionCode(f) {
   return COMMON_LAW;
 }
 
+// The office a registration's own record stands in: its jurisdiction field, else the office in its address. Null when
+// neither says.
+function registrationOffice(reg) {
+  if (reg?.jurisdiction) return normRegion(reg.jurisdiction);
+  const uri = reg?.uri || '';
+  const m = uri.match(/\/mark\/([a-z]{2,3})\//i) || uri.match(/\/([a-z]{2})\/[A-Za-z0-9]/);
+  return m ? normRegion(m[1]) : null;
+}
+
+// EVERY COUNTRY THE FINDING'S OWN REGISTER RECORDS STAND IN, in the order the finding cites them, each once. Only a
+// cited record puts a country here: the owner's address and a market where the name is used never do. Empty for a
+// finding that cites no record with an office.
+function registerRegionCodes(f) {
+  const out = new Set();
+  for (const reg of Array.isArray(f?.owner?.registrations) ? f.owner.registrations : []) {
+    const code = registrationOffice(reg);
+    if (code && code !== COMMON_LAW) out.add(code);
+  }
+  return [...out];
+}
+
+// What a reader sees beside a conflict for where it stands: every country its register records stand in, in full,
+// so a finding with rights in two countries names both before any record is opened. A finding with no such record
+// keeps the one place regionCode gives it.
+function whereNames(f) {
+  const codes = registerRegionCodes(f);
+  if (codes.length) return codes.map((c) => regionName(c) || c).join(' · ');
+  const code = regionCode(f);
+  return code && code !== COMMON_LAW ? (regionName(code) || code) : '';
+}
+
 // The country regionCode gives a finding, the one the cards file it under, and every other country it holds a
 // registration in, each read as regionCode reads the first. Starting from regionCode's answer means no country loses
 // the band it had: a first registration with no office in its address leaves regionCode on the owner's country.
 function registeredRegionCodes(f) {
   const codes = new Set([regionCode(f)]);
   for (const reg of Array.isArray(f.owner?.registrations) ? f.owner.registrations : []) {
-    if (reg?.jurisdiction) { codes.add(normRegion(reg.jurisdiction)); continue; }
-    const uri = reg?.uri || '';
-    const m = uri.match(/\/mark\/([a-z]{2,3})\//i) || uri.match(/\/([a-z]{2})\/[A-Za-z0-9]/);
-    if (m) codes.add(normRegion(m[1]));
+    const code = registrationOffice(reg);
+    if (code) codes.add(code);
   }
   return [...codes];
 }
@@ -505,12 +534,18 @@ function registeredRegionCodes(f) {
 // groupByRegion: ordered regions, each { code, name, count, hasOnField, chip, findings[] }. Region order =
 // ascending lowest ordinal in the region (preserves the run's exposure ranking). chip = fixed two-state
 // (C3 if the region holds an on-field finding, else C2) per the spec — NOT the literal max composite.
-function groupByRegion(findings) {
+// With everyRegisterCountry, a finding is listed under each country its register records stand in, once per country
+// however many records it cites there; one with no such record stays under regionCode's. The rights-holders list
+// uses it, so a reader looking under either country finds the conflict. The cards keep one group each, so a conflict
+// is drawn once.
+function groupByRegion(findings, { everyRegisterCountry = false } = {}) {
   const map = new Map();
   for (const f of findings) {
-    const code = regionCode(f);
-    if (!map.has(code)) map.set(code, []);
-    map.get(code).push(f);
+    const codes = everyRegisterCountry && registerRegionCodes(f).length ? registerRegionCodes(f) : [regionCode(f)];
+    for (const code of codes) {
+      if (!map.has(code)) map.set(code, []);
+      map.get(code).push(f);
+    }
   }
   const minOrd = g => g.reduce((m, f) => Math.min(m, f.ordinal ?? Infinity), Infinity);
   // doc-54 — in framework mode the region header chip speaks the group's WORST band word (the same
@@ -521,12 +556,15 @@ function groupByRegion(findings) {
     const ranks = g.filter((f) => f?.band != null).map(severityRank).filter((r) => r < FRAMEWORK.bands.length);
     return ranks.length ? esc(FRAMEWORK.bands[Math.min(...ranks)].label) : null;
   };
+  // Two groups can share their lowest finding when it is listed under every country it holds rights in; the country
+  // that finding is filed under elsewhere on the page comes first, so the group the list opens does not change.
+  const leads = (code, g) => { const first = g.find((f) => (f.ordinal ?? Infinity) === minOrd(g)); return first && regionCode(first) === code ? 0 : 1; };
   return [...map.entries()]
     .map(([code, g]) => {
       const hasOnField = g.some(isOnField);
-      return { code, name: regionName(code), count: g.length, hasOnField, chip: bandChip(g) || (hasOnField ? 'C3' : 'C2'), findings: g, _min: minOrd(g) };
+      return { code, name: regionName(code), count: g.length, hasOnField, chip: bandChip(g) || (hasOnField ? 'C3' : 'C2'), findings: g, _min: minOrd(g), _lead: leads(code, g) };
     })
-    .sort((a, b) => a._min - b._min || a.code.localeCompare(b.code));
+    .sort((a, b) => a._min - b._min || a._lead - b._lead || a.code.localeCompare(b.code));
 }
 
 // meter token → { pip class, caption }. Risk meters use the high/med/low ramp; use uses green; enforcer
@@ -734,17 +772,7 @@ function jurisdictionCodes(fm, coverage = [], findings = []) {
 // wp50: ALL of a finding's registration legs (jurisdiction field, else the uri office), not just leg 0 —
 // regionCode() answers "where does this finding group?", this answers "where does its risk live?".
 function findingRegions(f) {
-  const out = new Set();
-  for (const reg of f?.owner?.registrations ?? []) {
-    let code = null;
-    if (reg?.jurisdiction) code = normRegion(reg.jurisdiction);
-    else {
-      const uri = String(reg?.uri || '');
-      const m = uri.match(/\/mark\/([a-z]{2,3})\//i) || uri.match(/\/([a-z]{2})\/[A-Za-z0-9]/);
-      if (m) code = normRegion(m[1]);
-    }
-    if (code && code !== COMMON_LAW) out.add(code);
-  }
+  const out = new Set(registerRegionCodes(f));
   if (!out.size) { const c = regionCode(f); if (c && c !== COMMON_LAW) out.add(c); }
   return [...out];
 }
@@ -1509,7 +1537,8 @@ function keyFields(f, recordsByUri = new Map()) {
   const chip = (FRAMEWORK && f.composite == null) ? (f.band != null ? String(f.band) : '\u2014') : `C${f.composite}`;
   const holder = recordOwner(f, recordsByUri) || f.owner?.name || f.mark;   // doc-31 step 4: bound from the record
   const code = regionCode(f);
-  return { chip, holder, who: holder && !sameName(holder, f.mark) ? holder : '', where: code === COMMON_LAW ? R.key.commonLawGroup : (regionName(code) || code) };
+  const where = registerRegionCodes(f).length ? whereNames(f) : code === COMMON_LAW ? R.key.commonLawGroup : (regionName(code) || code);
+  return { chip, holder, who: holder && !sameName(holder, f.mark) ? holder : '', where };
 }
 
 function keyRow(f, recordsByUri) {
@@ -1537,7 +1566,7 @@ function keyPanel(findings, recordsByUri = new Map()) {
   // made marketplace/web findings read as a regional register grouping (VENZY). The C/L group renders
   // AFTER the region list, clearly labelled and cross-linked to the Common-law & marketplace section;
   // runs without common-law findings render byte-identically.
-  const all = groupByRegion(findings);
+  const all = groupByRegion(findings, { everyRegisterCountry: true });
   const regions = all.filter(g => g.code !== COMMON_LAW);
   const clGroup = all.find(g => g.code === COMMON_LAW);
   const detail = (g, label, sub, collapsed = false, cls = '') => {
@@ -2069,8 +2098,7 @@ function recordEntry(f, r, rec, numberOf) {
 function cardTitleParts(f, who) {
   const classes = [...new Set((f.owner?.registrations || []).flatMap((r) => Array.isArray(r.classes) ? r.classes : []))]
     .map(Number).filter((x) => !Number.isNaN(x)).sort((a, b) => a - b).join('/');
-  const code = regionCode(f);
-  const where = code && code !== COMMON_LAW ? (regionName(code) || code) : '';
+  const where = whereNames(f);
   const tail = [where, classes ? `Class ${classes}` : ''].filter(Boolean).join(' \u00b7 ');
   const title = `<h3 class="who mark-first">${esc(f.mark || who || '')}${tail ? ` <span class="where">\u2014 ${esc(tail)}</span>` : ''}</h3>`;
   const ownerLine = who ? `<div class="owner-line"><span class="ok">${R.card.owner}</span> ${esc(who)}</div>` : '';

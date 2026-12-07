@@ -477,6 +477,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-conflict-names-every-country-its-records-stand-in.test.mjs": {
+          "tests": 5,
+          "asserts": 21,
+          "skips": 0,
+          "todos": 0
+        },
         "a-conflict-number-opens-its-card-beside-the-claim.test.mjs": {
           "tests": 5,
           "asserts": 31,
