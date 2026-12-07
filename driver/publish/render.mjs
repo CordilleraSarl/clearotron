@@ -29,6 +29,7 @@ import { inputsLine } from '../framework-method.mjs';
 import { clientConditions } from '../terminal-clamp.mjs'; import { hrefAttr } from './attr.mjs';   // an href is attribute-safe and http(s), or not a link
 import { EXPORT_TOGGLE, exportPopover, EXPORT_MENU_JS } from './report-topbar.mjs';   // the export menu's shell and behaviour, shared with the knockout template   // the reader's clause per condition, shared with the cover note
 import { COMMON_LAW, normRegion, regionName, REGION_NAMES } from './regions.mjs';
+import { countriesInOrder, groupByCountry, isRuledOut as isRuledOutFinding, keyCountryOrder, regionCode, registerRegionCodes, registrationOffice } from './conflict-countries.mjs';
 import { webNameRow } from './search-depth.mjs';   // what a web name's `url` gives the page, read once for the page and the lint
 import { parseFindingsJson, bindRecommendation, sentenceCaseLead, CLIENT_TIER_BY_COMPOSITE, bandOf, compareBlockingPower, inDispositionMode, reasonedNegativeGroups, isGroupedWriteUp } from '../findings-model.mjs';
 import { REC, inPriorityWindow, ownerDisplayName } from '../registry-fidelity.mjs';
@@ -468,53 +469,21 @@ function evidenceChips(f) {
 const isOnField = f => DISPOSITION_MODE ? bandOf(f) === 1 : (f.composite || 0) >= 3;
 
 // ── region grouping (the redesign's only new derivation; everything else is reflow of existing data) ────
-// A finding's region/jurisdiction is DERIVED from existing fields, never invented: the first registration's
-// jurisdiction, else the office encoded in its uri (/mark/<cc>/…), else the owner country, else common-law.
-// Codes are normalized (GB→UK, EM/EUTM→EU) and mapped to a display name via publish/regions.mjs — the ONE
-// naming source; an unknown office keeps its raw uppercased code as both code and name, so a new register
-// surfaces correctly without a code change. The common-law sentinel is 'C/L' (CL is Chile).
+// A finding's region/jurisdiction is DERIVED from existing fields, never invented (conflict-countries.mjs, the one rule
+// the page and the audit workbook share): regionCode gives the one place a finding is filed, registerRegionCodes every
+// country its own register records stand in. Codes are normalized (GB→UK, EM/EUTM→EU) and mapped to a display name via
+// publish/regions.mjs — the ONE naming source; an unknown office keeps its raw uppercased code as both code and name,
+// so a new register surfaces correctly without a code change. The common-law sentinel is 'C/L' (CL is Chile).
 
-// regionCode(finding): registrations[0].jurisdiction → office from registrations[0].uri → owner.country → C/L.
-// The uri office is the path segment after `/mark/` (real shape) or the first 2-letter path segment before an
-// id (the test shape `/us/3396572`); a leading `/` anchor keeps it from matching a 2-letter token in the host.
-function regionCode(f) {
-  const reg = f.owner?.registrations?.[0];
-  if (reg?.jurisdiction) return normRegion(reg.jurisdiction);
-  const uri = reg?.uri || '';
-  const m = uri.match(/\/mark\/([a-z]{2,3})\//i) || uri.match(/\/([a-z]{2})\/[A-Za-z0-9]/);
-  if (m) return normRegion(m[1]);
-  if (/^common-law/.test(f.source?.source_type || '')) return COMMON_LAW;
-  if (f.owner?.country) return normRegion(f.owner.country);
-  return COMMON_LAW;
-}
+// The Rights-holders list's order of countries for this render, set once per page from the conflicts the list shows.
+let KEY_ORDER = [];
 
-// The office a registration's own record stands in: its jurisdiction field, else the office in its address. Null when
-// neither says.
-function registrationOffice(reg) {
-  if (reg?.jurisdiction) return normRegion(reg.jurisdiction);
-  const uri = reg?.uri || '';
-  const m = uri.match(/\/mark\/([a-z]{2,3})\//i) || uri.match(/\/([a-z]{2})\/[A-Za-z0-9]/);
-  return m ? normRegion(m[1]) : null;
-}
-
-// EVERY COUNTRY THE FINDING'S OWN REGISTER RECORDS STAND IN, in the order the finding cites them, each once. Only a
-// cited record puts a country here: the owner's address and a market where the name is used never do. Empty for a
-// finding that cites no record with an office.
-function registerRegionCodes(f) {
-  const out = new Set();
-  for (const reg of Array.isArray(f?.owner?.registrations) ? f.owner.registrations : []) {
-    const code = registrationOffice(reg);
-    if (code && code !== COMMON_LAW) out.add(code);
-  }
-  return [...out];
-}
-
-// What a reader sees beside a conflict for where it stands: every country its register records stand in, in full,
-// so a finding with rights in two countries names both before any record is opened. A finding with no such record
-// keeps the one place regionCode gives it.
+// What a reader sees beside a conflict for where it stands: every country its register records stand in, in full and
+// in the Rights-holders list's order, so a finding with rights in two countries names both before any record is
+// opened. A finding with no such record keeps the one place regionCode gives it.
 function whereNames(f) {
-  const codes = registerRegionCodes(f);
-  if (codes.length) return codes.map((c) => regionName(c) || c).join(' · ');
+  const codes = countriesInOrder(f, KEY_ORDER);
+  if (codes.length) return codes.map((c) => regionName(c) || c).join(' \u00b7 ');
   const code = regionCode(f);
   return code && code !== COMMON_LAW ? (regionName(code) || code) : '';
 }
@@ -531,23 +500,13 @@ function registeredRegionCodes(f) {
   return [...codes];
 }
 
-// groupByRegion: ordered regions, each { code, name, count, hasOnField, chip, findings[] }. Region order =
-// ascending lowest ordinal in the region (preserves the run's exposure ranking). chip = fixed two-state
-// (C3 if the region holds an on-field finding, else C2) per the spec — NOT the literal max composite.
-// With everyRegisterCountry, a finding is listed under each country its register records stand in, once per country
-// however many records it cites there; one with no such record stays under regionCode's. The rights-holders list
+// groupByRegion: ordered regions, each { code, name, count, hasOnField, chip, findings[] }, in groupByCountry's order
+// (ascending lowest ordinal in the region, which preserves the run's exposure ranking). chip = fixed two-state (C3 if
+// the region holds an on-field finding, else C2) per the spec — NOT the literal max composite. With
+// everyRegisterCountry, a finding is listed under each country its register records stand in; the Rights-holders list
 // uses it, so a reader looking under either country finds the conflict. The cards keep one group each, so a conflict
 // is drawn once.
 function groupByRegion(findings, { everyRegisterCountry = false } = {}) {
-  const map = new Map();
-  for (const f of findings) {
-    const codes = everyRegisterCountry && registerRegionCodes(f).length ? registerRegionCodes(f) : [regionCode(f)];
-    for (const code of codes) {
-      if (!map.has(code)) map.set(code, []);
-      map.get(code).push(f);
-    }
-  }
-  const minOrd = g => g.reduce((m, f) => Math.min(m, f.ordinal ?? Infinity), Infinity);
   // doc-54 — in framework mode the region header chip speaks the group's WORST band word (the same
   // vocabulary as the keyrow/card chips beneath it); the C3/C2 composite codes are internal engine
   // shorthand and stay legacy-render-only. A group with no banded finding falls back to the codes.
@@ -556,15 +515,10 @@ function groupByRegion(findings, { everyRegisterCountry = false } = {}) {
     const ranks = g.filter((f) => f?.band != null).map(severityRank).filter((r) => r < FRAMEWORK.bands.length);
     return ranks.length ? esc(FRAMEWORK.bands[Math.min(...ranks)].label) : null;
   };
-  // Two groups can share their lowest finding when it is listed under every country it holds rights in; the country
-  // that finding is filed under elsewhere on the page comes first, so the group the list opens does not change.
-  const leads = (code, g) => { const first = g.find((f) => (f.ordinal ?? Infinity) === minOrd(g)); return first && regionCode(first) === code ? 0 : 1; };
-  return [...map.entries()]
-    .map(([code, g]) => {
-      const hasOnField = g.some(isOnField);
-      return { code, name: regionName(code), count: g.length, hasOnField, chip: bandChip(g) || (hasOnField ? 'C3' : 'C2'), findings: g, _min: minOrd(g), _lead: leads(code, g) };
-    })
-    .sort((a, b) => a._min - b._min || a._lead - b._lead || a.code.localeCompare(b.code));
+  return groupByCountry(findings, { everyRegisterCountry }).map(({ code, findings: g }) => {
+    const hasOnField = g.some(isOnField);
+    return { code, name: regionName(code), count: g.length, hasOnField, chip: bandChip(g) || (hasOnField ? 'C3' : 'C2'), findings: g };
+  });
 }
 
 // meter token → { pip class, caption }. Risk meters use the high/med/low ramp; use uses green; enforcer
@@ -2893,6 +2847,7 @@ function clearanceContext(parsed, findings = [], coverage = [], opts = {}) {
   if (findings && !Array.isArray(findings)) { opts = findings; findings = []; coverage = []; }  // tolerate legacy (parsed, opts)
   AS_OF = opts.asOf ?? null;   // C2
   VERDICT_INFO = (opts.verdictInfo && opts.verdictInfo.tier != null) ? opts.verdictInfo : null;   // T2 — only an enriched sidecar is an authority
+  KEY_ORDER = [];
   FRAMEWORK = opts.framework ?? null;   // doc 50 — the frozen manifest; null on archived/legacy runs
   FRAMEWORK_METHOD = opts.frameworkMethod ?? null;
   AUDIT_HREF = hrefAttr(opts.auditFile, { relative: true }) || null;
@@ -2972,20 +2927,15 @@ function clearanceContext(parsed, findings = [], coverage = [], opts = {}) {
   // and OFF the conflict-landscape chart (the chart must plot every numbered finding). A token that
   // CONTAINS the other mark's token (≥4 chars) shares its word; only genuinely word-free neighbours
   // stay eligible for the quiet list.
-  const marksShareNoWord = (mk) => {
-    const toks = s => (String(s || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter(w => w.length > 2);
-    const a = toks(mk), b = toks(fm.title);
-    if (!a.length || !b.length) return false;
-    const shares = (x, y) => x === y || (y.length >= 4 && x.includes(y)) || (x.length >= 4 && y.includes(x));
-    return !a.some(w => b.some(v => shares(w, v)));
-  };
   // Explicit synthesis flag always wins. The fallback heuristic is deliberately narrow: a REGISTER
   // (not common-law — that layer keeps its own section) off-field finding whose mark shares no word
   // with ours. Anything sharing a word/sound, or not off-field, stays in the conflict bands (safe default).
-  const isRuledOut = f => f && (f.ruled_out === true || (f.disposition === 'off-field' && !/^common-law/i.test(f.source?.source_type || '') && marksShareNoWord(f.mark)));
+  // The rule is conflict-countries.mjs's, so the audit workbook leaves out the same findings when it orders countries.
+  const isRuledOut = (f) => isRuledOutFinding(f, fm.title);
   const sortedAll = [...findings].sort((a, b) => compareBlockingPower(a, b, DISPOSITION_MODE, FRAMEWORK));
   const ruledOut = sortedAll.filter(isRuledOut);
   const sorted = sortedAll.filter(f => !isRuledOut(f));
+  KEY_ORDER = keyCountryOrder(sorted);   // the Rights-holders list's order of countries; every surface lists a conflict's countries in it
   const onField = sorted.filter(isOnField), secondary = sorted.filter(f => !isOnField(f));
   // disposition-mode three-band split (band1 = the on-field set; band2/band3 carved from the secondary set).
   const band2 = DISPOSITION_MODE ? sorted.filter(f => bandOf(f) === 2) : [];
