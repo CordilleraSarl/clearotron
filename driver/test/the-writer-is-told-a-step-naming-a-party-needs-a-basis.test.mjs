@@ -15,7 +15,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DRIVER = join(dirname(fileURLToPath(import.meta.url)), "..");
-const BASIS = "An action naming a conflict party must have a basis in the surviving assessment, with that party introduced in a delivered finding or through the existing open identification route for an otherwise eligible unidentified-proprietor lead. Do not introduce a party only in the action, retain a demand whose basis you rejected, or create a finding solely to satisfy the reference check.";
+const BASIS = "An action naming a conflict party must be supported by the surviving assessment. Use a delivered finding that introduces the party. If the run holds independent evidence for an otherwise eligible lead but cannot identify its proprietor, use an open coverage[] row (\"state\": \"open\") whose \"area\" or \"note\" names the lead and its supporting source. Give that lead a run-level action (\"ordinals\": []) whose \"text\" names the same lead and says what must be identified. Do not introduce a party only in the action, retain a demand whose basis you rejected, or create a finding solely to satisfy the reference check.";
 
 test("the writer's actions register instruction carries the rule, after the rule that no named step is left out", () => {
   const dispatch = readFileSync(join(DRIVER, "stages.mjs"), "utf8");
