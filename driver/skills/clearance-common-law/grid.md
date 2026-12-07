@@ -116,7 +116,7 @@ forms (and the gap form):
 | Dusk: Tales of Thornmantle | Microsoft Store | No results |
 | Dusk: Tales of Thornmantle | itch.io | Similar listing(s) found — see Findings (2 candidates) |
 | Dusk: Tales of Thornmantle | web | No similar listings (8 candidates reviewed) |
-| エバーライト | Steam | not executed — coverage-limited (see ledger) |
+| ソーンマントル | Steam | not executed — coverage-limited (see ledger) |
 
 ### Coverage ledger (feeds synthesis coverage-honesty + skeptic audit)
 <!-- clearotron:section=coverage-ledger -->
