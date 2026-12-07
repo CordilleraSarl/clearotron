@@ -41,10 +41,10 @@
       "minimatch": "11.0.10"
     },
     "archiver-utils": {
-      "glob": "14.0.6"
+      "glob": "^14.0.6"
     },
     "rimraf": {
-      "glob": "14.0.6"
+      "glob": "^14.0.6"
     },
     "eslint": {
       "minimatch": "11.0.10"

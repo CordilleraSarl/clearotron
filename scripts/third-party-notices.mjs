@@ -141,9 +141,11 @@ export const DECLARED_LS_PROBLEMS = [
     reason:
       'npm reports glob as invalid for the same reason as uuid: the overrides move it under `exceljs`, a '
       + 'bundled dependency, out of the ranges its parents declare. Every glob through 14.0.5 carries an '
-      + 'advisory (GHSA-c6wh-w8c3-cv3g, 2026-12-04), so the overrides give archiver-utils and rimraf 14.0.6. '
-      + 'The workbook writer and reader, archiver-utils\' synchronous expansion and rimraf on a literal path '
-      + 'were measured working on it (2026-12-05). rimraf\'s callback pattern walk throws on 14.x; it is '
+      + 'advisory (GHSA-c6wh-w8c3-cv3g, 2026-12-04), so the overrides give archiver-utils and rimraf ^14.0.6. '
+      + 'The range is deliberate: npm 12 refuses to pack an override pinned to the exact version of a package '
+      + 'inside the bundle. The workbook writer and reader, archiver-utils\' synchronous expansion and rimraf '
+      + 'on a literal path were measured working on 14.0.6 (2026-12-05), and the workbook round trip on '
+      + '14.0.8 from the packed tarball (2026-12-07). rimraf\'s callback pattern walk throws on 14.x; it is '
       + 'reached only through fstream\'s writer, which only unzipper\'s extractor uses, and exceljs reads '
       + 'through unzipper\'s streaming parser, so nothing this package calls reaches it.',
   },
