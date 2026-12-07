@@ -149,16 +149,16 @@ silently narrows what was searched, and the deferred row is the honest outcome.
 | exact-element | DUSK | common element — single-word coverage hunt |
 | exact-element | TALES | common element — single-word coverage hunt |
 | plural-root | LEGEND | tokeniser superset |
-| phonetic | EVERLITE | homophone, distinctive element |
-| phonetic | EVRLIGHT | vowel drop |
-| numeric-substitution | EV3RLIGHT | leet on distinctive element |
-| compound | Lumengarde | tokenisation split |
-| translit-jp-katakana | エバーライト | distinctive element in JP |
-| translit-zh-phonetic | 艾佛莱特 | sound-alike (Ài fó lái tè) |
-| translit-zh-meaning | 永光 · 长明 · 恒光 | meaning SET — everyday-first, then literal/adjacent (never one guess); derive the set per concept (not a fixed list), and keep the everyday member even when its count is saturated — cf. COLORA → 色彩 in *Meaning-translation rules* |
-| translit-kr | 에버라이트 | hangul phonetic |
-| translit-ar | إيفرلايت | phonetic abjad |
-| translit-cy | Эверлайт | phonetic Cyrillic |
+| phonetic | LUMENGUARD | homophone, distinctive element |
+| phonetic | LMNGARDE | vowel drop |
+| numeric-substitution | LUM3NGARDE | leet on distinctive element |
+| compound | Lumen Garde | tokenisation split |
+| translit-jp-katakana | ルーメンガルド | distinctive element in JP |
+| translit-zh-phonetic | 卢门加德 | sound-alike (Lú mén jiā dé) |
+| translit-zh-meaning | 光 · 光卫 · 守光 | meaning SET — everyday-first, then literal/adjacent (never one guess); derive the set per concept (not a fixed list), and keep the everyday member even when its count is saturated — cf. COLORA → 色彩 in *Meaning-translation rules* |
+| translit-kr | 루멘가르드 | hangul phonetic |
+| translit-ar | لومنغارد | phonetic abjad |
+| translit-cy | Люменгард | phonetic Cyrillic |
 
 Every row of category transliteration needs human confirmation on a hit; there is no column to tick.
 
@@ -170,9 +170,9 @@ Every row of category transliteration needs human confirmation on a hit; there i
 |---|---|---|---|---|
 | variant | phonetic | applied | 2 variants — distinctive anchor LUMENGARDE carries the sound-alike axis | — |
 | variant | foreign-transliteration | applied | one per market the frame names whose buyers read a non-Latin script | — |
-| variant | numeric-substitution | applied | 1 variant — leet on the coined anchor (EV3RLIGHT) | — |
+| variant | numeric-substitution | applied | 1 variant — leet on the coined anchor (LUM3NGARDE) | — |
 | variant | visual-substitution | dropped | typographic-neighbour space yielded no real-word / famous look-alike worth a sweep | a look-alike of LUMENGARDE surfaces as a live mark in class 9/11 |
-| variant | compound | applied | 1 variant — tokenisation split (Lumengarde) | — |
+| variant | compound | applied | 1 variant — tokenisation split (Lumen Garde) | — |
 | variant | translation | applied | the everyday-first meaning SET on the `translit-zh-meaning` row (common word first, then technical/adjacent) — LUMENGARDE has clear semantic content; a saturated everyday word is narrowed downstream by class-scope, never dropped here | — |
 | variant | plural-root | dropped | LUMENGARDE is not a plural; the singular root IS the mark | a shortened or plural root of the dominant element collides in class 9/11 |
 | field | lighting / class-11 fixtures | dropped | class 11 is the incumbent's goods, not the client's | the client's goods include lighting |

@@ -2,7 +2,7 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // The CODE-authored failure packet: terminalKind-keyed honest copy, the
 // machine's reason quoted VERBATIM in a <pre>, the repairs-attempted list, and the reply-lane fields
-// (conversationId beside msgId). teal-causeway is the reference defect: its notice claimed a "systemic
+// (conversationId beside msgId). The defect it guards: a notice that claimed a "systemic
 // (credentials/provider/config)" cause for a deterministic 414 and never quoted the provider error.
 import { test } from "node:test";
 import { driverSource, onlyAt } from "./driver-source.mjs";
@@ -14,10 +14,10 @@ import { buildFailurePacket } from "../pipeline.mjs";
 import { fileURLToPath } from "node:url";
 
 const BASE = {
-  runId: "tmp8729-open-country-teal-causeway", agent: "mailagent",
-  job: { markName: "Open Country", forwarder: "requester", forwarderEmail: "r@example.com", msgId: "AAMkAGI2=", conversationId: "AAQkConv=" },
+  runId: "tmp0001-vorquill-sample", agent: "mailagent",
+  job: { markName: "Vorquill", forwarder: "requester", forwarderEmail: "r@example.com", msgId: "AAMkAGI2=", conversationId: "AAQkConv=" },
   failedStage: "fan-in", shortReason: "register plan unexecuted after direct dispatch + followup — 2 dictated qid(s) own no band block",
-  reasonVerbatim: "register plan unexecuted after direct dispatch + followup — 2 dictated qid(s) own no band block: primary-sweep:exact:ailderness+form ← provider error: corsearch_search HTTP 414 <URI Too Long>",
+  reasonVerbatim: "register plan unexecuted after direct dispatch + followup — 2 dictated qid(s) own no band block: primary-sweep:exact:vorquill+form ← provider error: corsearch_search HTTP 414 <URI Too Long>",
   sig: "fan-in|abc123def456", priorAttempts: 0,
 };
 
@@ -144,14 +144,14 @@ test("a single-name job still says the name the requester TYPED, never a derived
   // `markName` carries the typed one. A clearance admits one name (refused at the run door above one),
   // so this path must read byte-identically to what it did before.
   const p = buildFailurePacket({ ...BASE, terminalKind: "deterministic",
-    job: { ...BASE.job, product: "global-preliminary-search", marks: [{ name: "OPEN COUNTRY" }] } });
-  assert.match(p.subject, /^Global preliminary search — Open Country — search stopped/);
+    job: { ...BASE.job, product: "global-preliminary-search", marks: [{ name: "VORQUILL" }] } });
+  assert.match(p.subject, /^Global preliminary search — Vorquill — search stopped/);
   assert.doesNotMatch(p.subject, /\+\d+ more/);
   // And a job carrying no marks at all is unchanged — this is every clearance run in the archive.
   // BASE's job names no product either, so the subject leads with the mark alone, exactly as before.
   const bare = buildFailurePacket({ ...BASE, terminalKind: "deterministic" });
-  assert.equal(bare.subject, "Open Country — search stopped, nothing delivered");
-  assert.match(bare.whatsappText, /^The search for Open Country stopped before it finished/);
+  assert.equal(bare.subject, "Vorquill — search stopped, nothing delivered");
+  assert.match(bare.whatsappText, /^The search for Vorquill stopped before it finished/);
 });
 
 // ---- (enforcement check E11 in the family): the payload reaches the notice ------------------

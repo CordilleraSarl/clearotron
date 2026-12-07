@@ -75,7 +75,7 @@ const RULES = Object.freeze([
   { id: "i-to-y", label: "I → Y", apply: (s) => s.replace(/i/gi, "Y") },
   { id: "x-to-ks", label: "X → KS", apply: (s) => s.replace(/x/gi, "KS") },
   // The vowel swaps are FIRST-OCCURRENCE ONLY, unlike the consonant pairs above. A global A→E over
-  // BRIMSTONE yields CRYBEBY, which is not a form anyone has filed and not a form anyone would fear; the
+  // VARANTA yields VERENTE, which is not a form anyone has filed and not a form anyone would fear; the
   // near-miss a filer actually worries about is one vowel out (ARBORA/ERBORA). Same one-step bound as
   // the rest of the table, applied where a global rule would have broken it.
   { id: "e-to-a", label: "first E → A", apply: (s) => s.replace(/e/i, "A") },

@@ -20,8 +20,8 @@ For specific country lists, the driver passes the jurisdiction list through; thi
 ### Chinese (Hanzi / 汉字)
 
 - **Approach:** generate both a phonetic transliteration AND a meaning translation, since Chinese can use either
-- **Phonetic example:** "Lumengarde" → 艾佛莱特 (Ài fó lái tè) — sound-alike using common transliteration characters
-- **Meaning example (a SET, never one guess — see the rule below):** "Lumengarde" → 永光 · 长明 · 恒光 (everyday "everlasting light" first, then literal/adjacent) — derive the set from the concept, do not template these characters
+- **Phonetic example:** "Lumengarde" → 卢门加德 (Lú mén jiā dé) — sound-alike using common transliteration characters
+- **Meaning example (a SET, never one guess — see the rule below):** "Lumengarde" → 光 · 光卫 · 守光 (everyday "light" first, then literal/adjacent) — derive the set from the concept, do not template these characters
 - **When to use phonetic:** when the brand is itself a coined / non-translatable word (Nike, Aureon)
 - **When to use meaning:** when the brand has clear English semantic content (Apple, Lumengarde)
 - **Meaning = the everyday-word-first equivalence SET, never one technical guess** (this *supersedes* the earlier "specific concept only / drop the everyday word" rule). Generate the small deterministic SET of natural-language renderings of the concept, **common-usage first**, then technical, then adjacent — e.g. COLORA → CN **色彩, 颜色** (everyday "colour") · **色域** (technical "gamut") · **彩度 / 色相** (adjacent) — tagging each member's register (everyday | technical | adjacent). **Never drop the everyday word because it looks saturated.** A saturated everyday-word count is the signal to *narrow to the field*, not to abandon the word: the register layer scopes the saturated token to the matter's filed in-scope Nice classes (a structured class × region filter — the token stays the substring predicate; goods-vocabulary words are never ANDed into the search text) and enumerates that (see [`clearance-register` register-recipes.md](../clearance-register/register-recipes.md) saturated-field handling). The everyday word is exactly what local registrants file and what the reviewing lawyer searches, so a common word is never grounds to skip it — or to drop a live in-class hit behind it. (Dropping the everyday word dodges the saturation noise but discards the real conflict hiding in the crowd.)
@@ -31,7 +31,7 @@ For specific country lists, the driver passes the jurisdiction list through; thi
 ### Japanese (Katakana / カタカナ)
 
 - **Approach:** Katakana is THE script for foreign brand names in Japan. Hiragana / Kanji rare for non-Japanese marks
-- **Example:** "Lumengarde" → エバーライト (ebārait̄o)
+- **Example:** "Lumengarde" → ルーメンガルド (rūmengarudo)
 - **Example:** "Level" → レベル (reberu)
 - **Notes:** Katakana phonetic rules are predictable. Long vowels marked with ー. The "L" sound becomes "R" (and vice versa).
 - **Verification:** Flag for human confirmation on hits
@@ -39,7 +39,7 @@ For specific country lists, the driver passes the jurisdiction list through; thi
 ### Korean (Hangul / 한글)
 
 - **Approach:** phonetic transliteration following Korean Romanisation rules
-- **Example:** "Lumengarde" → 에버라이트 (ebeoraiteu)
+- **Example:** "Lumengarde" → 루멘가르드 (rumengareudeu)
 - **Example:** "Level" → 레벨 (rebel)
 - **Notes:** "V" → "ㅂ" (b sound). "L" maps to "ㄹ" mid-word, "ㄹㄹ" at consonant clusters. Final stops get the silent "ㅡ" vowel
 - **Verification:** flag for human confirmation on hits — Korean transliteration is less mechanical than Katakana
@@ -47,31 +47,28 @@ For specific country lists, the driver passes the jurisdiction list through; thi
 ### Arabic (الأبجدية العربية)
 
 - **Approach:** phonetic transliteration following Arabic abjad rules
-- **Example:** "Lumengarde" → إيفرلايت
-- **Example:** "Level" → إليفيت
+- **Example:** "Lumengarde" → لومنغارد
 - **Notes:** Arabic doesn't write short vowels in the abjad — transliterations include them via the long-vowel letters (ا ي و) and matres lectionis
 - **Verification:** Arabic transliteration has multiple valid spellings (same sound, different characters). Always flag for human confirmation; consider running multiple plausible transliterations
 
 ### Cyrillic (Кириллица)
 
 - **Approach:** phonetic transliteration following Russian Cyrillic conventions
-- **Example:** "Lumengarde" → Эверлайт
-- **Example:** "Level" → Элевейт
+- **Example:** "Lumengarde" → Люменгард
 - **Notes:** "W" → "В". "Th" → "С" or "Т". "H" sometimes silent, sometimes "Х". Bulgaria and other Cyrillic-using countries may have slight variations
 - **Verification:** flag for human confirmation on hits
 
 ### Devanagari (Hindi / देवनागरी)
 
 - **Approach:** phonetic transliteration following Hindi conventions
-- **Example:** "Lumengarde" → एवरलाइट
-- **Example:** "Level" → एलिवेट
+- **Example:** "Lumengarde" → लुमेनगार्ड
 - **Notes:** Vowels carried by matras attached to consonants. English "V" can be व or भ depending on regional preference
 - **Verification:** flag for human confirmation on hits
 
 ### Thai (อักษรไทย)
 
 - **Approach:** phonetic transliteration following Thai loanword orthography
-- **Example:** "Lumengarde" → เอเวอร์ไลท์
+- **Example:** "Lumengarde" → ลูเมนการ์ด
 - **Example:** "Level" → เลเวล
 - **Notes:** Thai is an abugida — vowel signs attach around the consonant (before, after, above or below it), so a transliteration is not a letter-for-letter mapping. Final consonants that are silent in the source word carry the ์ (thanthakhat) silencer, which is why English "-ght" and "-r" endings survive in the spelling but not the sound. Written without spaces between words; tone marks are conventionally omitted in brand transliterations
 - **Verification:** flag for human confirmation on hits — the same English sound admits several accepted Thai spellings, and Thai brand registrations frequently file more than one
@@ -79,7 +76,7 @@ For specific country lists, the driver passes the jurisdiction list through; thi
 ### Greek (Ελληνικό αλφάβητο)
 
 - **Approach:** phonetic transliteration following Modern Greek orthography
-- **Example:** "Lumengarde" → Εβερλάιτ
+- **Example:** "Lumengarde" → Λουμενγκάρντ
 - **Example:** "Level" → Λέβελ
 - **Notes:** Digraphs matter more than single letters. The "B" sound is **μπ** (β on its own is "V"); "D" is **ντ**; "G" is **γκ**. So a Latin "B" almost never maps to the visually similar β. English "-ight" → **-άιτ**. A Greek word carries **one** accent — don't stack them
 - **Verification:** flag for human confirmation on hits
@@ -108,7 +105,7 @@ Generate the script of each market the frame names; a market it does not name ge
 - Trade name vs trademark distinctions in non-Latin markets (handled by local counsel)
 - Honorific / corporate-suffix conventions (Pvt Ltd in India, AG in German, GmbH in German, K.K. in Japan)
 - Right-to-left text rendering for Arabic in the deliverable Excel — output handling is in `clearance-search`'s Excel writer
-- Native-language semantic equivalents that aren't transliterations (e.g., the Chinese meaning SET 永光 · 长明 is a TRANSLATION, not a transliteration — but we include both under this file's umbrella for practical reasons)
+- Native-language semantic equivalents that aren't transliterations (e.g., the Chinese meaning SET 光卫 · 守光 is a TRANSLATION, not a transliteration — but we include both under this file's umbrella for practical reasons)
 
 ## Open questions for the reviewing lawyer
 
