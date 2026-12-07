@@ -5,8 +5,9 @@
 //
 // It lists the report's marks with their bands, most serious first, and the first items only the client can close, and
 // points to the report for the rest. Every value is the report's own: the band a row prints is the finding's band, as
-// the page's chip prints it. What the search left open is the fixed scope sentence and the driver's coverage line, the
-// latter only where it says something was not fully searched. The card keeps its light colours inline and carries its
+// the page's chip prints it. The line over the mark names the registers that searched, in the coverage line's words. What
+// the search left open is the fixed scope sentence and the driver's coverage line, the latter only where it says something
+// was not fully searched. The card keeps its light colours inline and carries its
 // dark colours in a style block. Every mark, owner and figure is invented.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -104,12 +105,15 @@ test("the items list stops at three, and prints a fourth rather than point to th
 test("what the search left open is the fixed scope sentence and an incomplete coverage line, never a complete one", (t) => {
   const complete = "Classes 9 and 41: searched · registers: Invented Register Service, 186 offices";
   const partial = "Class 9: 183 of 234 searches completed — the remaining 51 returned more records than could be listed in full";
-  const none = email(t, { front: [`coverage_line: ${complete}`] });
+  const none = email(t, { front: [`coverage_line: ${complete}`], opts: { offices: 186 } });
   assert.ok(!none.includes(">Left open<"), "a complete search was listed as left open");
-  const open = email(t, { front: [`coverage_line: ${partial}`, "envelope_note: invented-axis / invented open floor"] });
+  assert.match(none, />Classes 9 and 41 · registers: Invented Register Service, 186 offices</, "the line over the mark does not name the service that searched");
+  const uncovered = `${partial} · registers: Invented Register Service, 15 offices; Japan and the Philippines not covered`;
+  const open = email(t, { front: [`coverage_line: ${uncovered}`, "envelope_note: invented-axis / invented open floor"] });
+  assert.match(open, />Classes 9 and 41 · registers: Invented Register Service, 15 offices</, "the line over the mark carries more than the registers");
   const box = open.slice(open.indexOf(">Left open<"));
   assert.ok(box.includes(">Some scoped searches remained open at delivery.<"), "the scope sentence is missing");
-  assert.ok(box.includes(partial), "the incomplete coverage line is missing");
+  assert.ok(box.includes(uncovered), "the incomplete coverage line is missing");
   assert.ok(!open.includes("invented-axis"), "the raw envelope note reached the email");
 });
 

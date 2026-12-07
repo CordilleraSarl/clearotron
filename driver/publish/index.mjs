@@ -2010,11 +2010,17 @@ function composeEmailHtmlFrom({ fm, secs }, url, auditFile, names = [], delivery
       + `</tr></table>`
     : '';
 
-  // The line over the mark: the classes searched and the offices the register reached. On a phone, the search and the
-  // matter take its place, as the header there carries the product name alone.
+  // The line over the mark: the classes searched and the registers that searched them. WORLDWIDE NAMES THE SERVICE THAT
+  // SEARCHED IT (owner, 2026-09-18): the registers are the coverage line's own clause, "registers: <service>, <N> offices",
+  // as the email has always printed it, up to any market it names as not covered, which the "Left open" box carries with
+  // the whole line. A run whose coverage line names no registers states the offices the register reached, where known.
+  // On a phone, the search and the matter take its place, as the header there carries the product name alone.
   const classList = [...new Set(String(fm.classes ?? '').match(/\d+/g) ?? [])].map(Number).sort((a, b) => a - b);
   const offices = Number.isInteger(opts?.offices) && opts.offices > 0 ? opts.offices : null;
-  const eyebrowWide = [classList.length ? EMAIL.classList(classList) : '', offices ? EMAIL.offices(offices) : ''].filter(Boolean).join(' · ');
+  const coverage = String(fm.coverage_line ?? '');
+  const registersAt = coverage.indexOf(' · registers: ');
+  const registers = registersAt < 0 ? '' : coverage.slice(registersAt + 3).split('; ')[0];
+  const eyebrowWide = [classList.length ? EMAIL.classList(classList) : '', registers || (offices ? EMAIL.offices(offices) : '')].filter(Boolean).join(' · ');
   const searchAndMatter = [opts?.productName ? esc(String(opts.productName)) : '', esc(fm.matter || '')].filter(Boolean).join(' · ');
   const eyebrowStyle = `font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${C.muted};margin:0 0 4px`;
   const hero = `<tr><td class="ct-pad" style="padding:28px 32px 8px">`

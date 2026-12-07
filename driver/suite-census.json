@@ -8183,7 +8183,7 @@
         },
         "the-delivery-email-quotes-the-reports-marks.test.mjs": {
           "tests": 10,
-          "asserts": 40,
+          "asserts": 42,
           "skips": 0,
           "todos": 0
         },
