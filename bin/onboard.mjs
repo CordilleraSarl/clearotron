@@ -869,6 +869,14 @@ export function usptoConsentPrompt(plan) {
     + `${plan.hours} hours in the background. Type "yes" to start`;
 }
 
+/**
+ * Whether a register's setting is asked with its answer masked. Every credential is; the local US index's
+ * path is not. It is a place on this machine, and masking it hid nothing: setup confirmed it as
+ * "received — N characters" and printed it on the next line anyway. A yes/no before it does not take a
+ * pasted path as the answer either, which would say a key was received.
+ */
+export const askedMasked = (spec, key) => key !== spec?.uspToLocalKey;
+
 /** Only an explicit affirmative. Empty input is NOT consent, and neither is "y". */
 export const isExplicitYes = (answer) => String(answer ?? "").trim().toLowerCase() === "yes";
 
@@ -4892,7 +4900,7 @@ try {
     // register: the reader is offered the US-only row below, and is told nothing is selected only if they
     // decline it.
     const freeTier = spec.id === "free-tier";
-    const v = await askValue(`${k}:`, { secret: true, skippable: true,
+    const v = await askValue(`${k}:`, { secret: askedMasked(spec, k), skippable: true,
       skipped: freeTier ? undefined : `${k} not set, so ${spec.id} cannot be configured — this install will have NO register selected.` });
     if (v === null) { registerSelected = false; break; }
     candidate[k] = v;
@@ -4908,7 +4916,7 @@ try {
       registerSelected = true;
       for (const k of spec.credentials) {
         if (present(candidate[k])) { ok(`${k} already adopted from your environment`); continue; }
-        const v = await askValue(`${k}:`, { secret: true, skippable: true,
+        const v = await askValue(`${k}:`, { secret: askedMasked(spec, k), skippable: true,
           skipped: `${k} not set, so ${spec.id} cannot be configured — this install will have NO register selected.` });
         if (v === null) { registerSelected = false; break; }
         candidate[k] = v;
@@ -4932,9 +4940,9 @@ try {
     info(`${k} is optional. Without it, the offices it serves are DISCLOSED as deferred coverage rather`);
     info("  than searched — the run still works and still tells the truth about what it did not reach.");
     // A VALUE PASTED AT THE YES/NO IS THE ANSWER (confirmOrKey), as at every question that leads to a secret.
-    const answer = await confirmOrKey(`Set ${k} now?`, false);
+    const answer = await confirmOrKey(`Set ${k} now?`, false, { key: askedMasked(spec, k) });
     if (answer.value) candidate[k] = answer.value;
-    else if (answer.yes) candidate[k] = await askValue(`${k}:`, { secret: true });
+    else if (answer.yes) candidate[k] = await askValue(`${k}:`, { secret: askedMasked(spec, k) });
     else info(`Skipped. Build the index later with: ${invocationPrefix()}clearotron sync`);
   }
   if (registerSelected) {
