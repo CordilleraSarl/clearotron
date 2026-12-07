@@ -31,5 +31,10 @@ test("doctor names a missing Perplexity key in the same words setup uses", () =>
     const r = spawnSync(process.execPath, [join(REPO, "bin", "clearotron.mjs"), "doctor"], { cwd: home, env, encoding: "utf8", timeout: 60_000 });
     const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
     assert.ok(out.includes(`PERPLEXITY_API_KEY is not set — ${LINE}`), `doctor did not say the line:\n${out.slice(0, 1500)}`);
-  } finally { rmSync(home, { recursive: true, force: true }); }
+  } finally {
+    // On Windows a process doctor started can still hold its working directory for a moment after doctor exits, and
+    // the delete then fails with EBUSY after the arm has passed. Retry for about three seconds; a temp home still
+    // there after that is not this arm's result.
+    try { rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* a stray temp home is not a result */ }
+  }
 });
