@@ -52,11 +52,18 @@ async function turnWith(lines) {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-/** The same turn when codex does not end it: the renewal lines, then silence until the stall watchdog stops it. */
+/**
+ * The same turn when codex does not end it: the renewal lines, then silence until the stall watchdog stops it.
+ *
+ * THE STUB'S START-UP IS NOT A STALL, as in engine-probe.test.mjs's stalled-renewal arm. Before its first byte the
+ * watchdog waits max(stall, spawn grace), 2 s by default. On a loaded Windows runner the stub took longer than that to
+ * start, was stopped before it wrote its renewal lines, and `refreshFailed` read false. A wide grace covers the start-up
+ * only; once the stub has spoken, the 1 s stall stops the turn as quickly as before.
+ */
 async function stoppedTurnWith(lines) {
   const dir = mkdtempSync(join(tmpdir(), "codex-renewal-stopped-"));
   try {
-    const env = { ...CODEX, MOCK_CODEX_RENEWAL_FAILED: join(dir, "failed"), MOCK_CODEX_RENEWAL_STALL: "1" };
+    const env = { ...CODEX, MOCK_CODEX_RENEWAL_FAILED: join(dir, "failed"), MOCK_CODEX_RENEWAL_STALL: "1", CLEAROTRON_SPAWN_GRACE_MS: "15000" };
     if (lines) { env.MOCK_CODEX_RENEWAL_LINES = join(dir, "lines.txt"); writeFileSync(env.MOCK_CODEX_RENEWAL_LINES, `${lines.join("\n")}\n`); }
     return await withEnv(env, () => openaiAgentEngine.runTurn({ message: "Reply with the word ok.", model: "haiku", thinking: "low", timeoutSec: 20, stallSec: 1, runDir: dir }));
   } finally { rmSync(dir, { recursive: true, force: true }); }
