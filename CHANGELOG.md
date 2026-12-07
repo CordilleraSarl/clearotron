@@ -4,6 +4,39 @@ What changed in each release of Clearotron, in plain English.
 
 Install or upgrade with `npm install -g clearotron`.
 
+## 0.8.1-beta.0
+
+### Before you upgrade
+
+- if you installed Codex yourself, update it to 0.166.0 or newer first. Older copies cannot use GPT-6.2 Sol, and searches on the OpenAI engine would stop at their first step.
+
+### New
+
+- On the Clearances list, a screen reader names each group as it enters it: a family's names, a name's search history, and the whole list when companies are combined. A name with one report now opens it from the keyboard.
+- A search checks what the proposed name means in the languages of every market the order covers, at a depth set by the report: a quick screen on a Knockout search, direct meanings on a Global preliminary search, and, where the native-language investigation applies, the name's meaning, local spellings of its sound and any established local name in each language. No extra register searches are made.
+- Searches on the OpenAI engine now use OpenAI's GPT-6.2 Sol where they used GPT-6.1 Sol.
+
+### Fixed
+
+- When a report's own review finds that a conflict set aside earlier in the search, or an unregistered right found on the web, should be kept, the report now includes it as a rated conflict instead of mentioning it only in the text.
+- `clearotron doctor` no longer marks the local US index as present when nothing has been built at its path; it prints the setup wizard's line with the command that builds it, and lists the index among what the install cannot do yet.
+- When one order names two titles that are searched as separate reports, each report leaves the other title's own words to the other report instead of searching them a second time.
+- An install that reaches the internet through a proxy now sends its register searches and its web research calls through it, as it already sent its AI requests. Set `HTTPS_PROXY`, and `NO_PROXY` for the hosts that go direct; loopback addresses (`localhost`, `127.0.0.1`, `::1`) never go through the proxy. Two kinds of call still connect directly: page reads on the OpenAI engine, and the pictures a report takes from web pages. With no proxy set, nothing changes.
+- Where there is evidence that buyers in a market use an established local name for the product, the script-form search for that market now asks that name in place of a phonetic rendering, without adding a search.
+- When a clearance searched only some forms in a script, such as Chinese characters, the report now says that script was only partly searched, rather than not searched.
+- On a Knockout search, a conflict held by the client's partner or affiliate is now explained for the proposed use, and where the evidence does not show permission, the report says that the use depends on the agreement covering it. The relationship alone is not a reason to lower the rating.
+- A live registration of a title's leading word for the ordered goods is now compared with the whole title under the rating framework in force. Its rating is no longer held lower only because the word is widely used; a crowded register is counted by its independent owners, and each word order the client proposes is assessed on its own.
+- The install no longer carries versions of minimatch or glob with published advisories (minimatch: GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75 and GHSA-3924-r96c-gp9w; glob: GHSA-c6wh-w8c3-cv3g). These cover slow or memory-hungry handling of long wildcard patterns, an escape that matched more or less than its input, a cache-key bypass, and an ignore pattern skipped under some folder names. It now uses minimatch 11.0.10 and glob 14.0.6.
+- On a report where one conflict sets a higher risk, the conflicts below it that the assessment writes up in full now keep their full cards. Only the conflicts it groups sit behind the folded heading, so the rights that change the advice are no longer hidden beneath a single higher-rated one.
+- Reports now rate a conflict held by the client's apparent partner on the evidence of whether the two businesses' markets overlap, and list the client's unconfirmed authority to use the name as a separate condition instead of placing it among marks that can coexist.
+- A report's summary now assesses only the names that were ordered; a spelling the search tried, such as a singular or plural, counts as evidence for an ordered name rather than as another name.
+- Reports exported as PDF now look as they do on screen, scaled to A4: the overall risk sits in one panel, the conflict chart sits beside its rights-holders key, and a panel that fits on a page is no longer split across two.
+- In an exported PDF, each goods list stays folded as on screen, showing its first terms and how many more there are, instead of printing every term.
+- An exported PDF no longer ends on a page that holds only the report's footer.
+- On a worldwide or multi-country search, the report now writes in full only the conflicts that change its advice. The other live conflicts keep their rating and appear in short form, after the full write-ups of the same rating. Before, every conflict in the ordered goods was written in full, so a crowded field could push the conflicts that decide the advice down the report.
+- When live registrations for the ordered goods cover a word of the name that the search first treated as descriptive, the assessment now reconsiders which word leads before it ranks the conflicts.
+- The Markdown report now orders conflicts by their rating within each section, as the web report does.
+
 ## 0.8.0
 
 ### Before you upgrade
