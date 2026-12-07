@@ -261,7 +261,7 @@ jobs:
         with:
           fetch-depth: 0      # tags included: the cut decision below reads them
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -722,7 +722,7 @@ jobs:
       # behaviour that makes this safe to change.
       - name: Make `origin/main` resolvable — it is the subject, not the instrument
         run: git fetch --no-tags --prune origin +refs/heads/main:refs/remotes/origin/main
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       # EVERY JOB IN THIS FILE RUNS THIS, and an arm counts them. The guard refuses if a credential, a
@@ -822,7 +822,7 @@ jobs:
       - name: Make `origin/main` resolvable — it is the subject, not the instrument
         run: git fetch --no-tags --prune origin +refs/heads/main:refs/remotes/origin/main
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -892,7 +892,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: This pipeline publishes only the way it was authorised to
@@ -1012,7 +1012,7 @@ jobs:
       - name: Make `origin/main` resolvable — it is the subject, not the instrument
         run: git fetch --no-tags --prune origin +refs/heads/main:refs/remotes/origin/main
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -1187,7 +1187,7 @@ jobs:
           ref: ${{ needs.pending.outputs.sha || github.sha }}
           fetch-depth: 0
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -1707,7 +1707,7 @@ jobs:
           ref: ${{ needs.awaited.outputs.sha }}
           fetch-depth: 0
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -2153,7 +2153,7 @@ jobs:
       # OIDC exchange mints for a trusted publish cannot make it: eleven deprecations attempted that way
       # came back 404 while reads through the same credential succeeded. Owner ruling 2026-09-17 — this one
       # job reads a granular token with write on this package alone, and publishing stays credential-less.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           registry-url: https://registry.npmjs.org
