@@ -24,21 +24,21 @@ import { parseFrameworkManifest } from "../framework.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const RUN = join(HERE, "..", "..", "demo", "global-preliminary-search", "run");
 const FRAMEWORK = parseFrameworkManifest(JSON.parse(readFileSync(join(RUN, "_driver", "framework.json"), "utf8")));
-const FM = { title: "TALLOWMERE", matter: "every-country", classes: "9, 41", overall_label: "Moderate" };
+const FM = { title: "TALLOWMERE", matter: "every-country", classes: "3, 5", overall_label: "Moderate" };
 const REPORT = (() => {
   const dir = mkdtempSync(join(tmpdir(), "every-country-"));
   try {
     writeFileSync(join(dir, "r.report.md"), ["---", "type: clearance-clearance", "matter: every-country", `title: ${FM.title}`,
-      "overall_label: MEDIUM", "overall_badge: l3", "classes: 9, 41", "jurisdiction: Worldwide", "run: 2026-12-07", "---", ""].join("\n"));
+      "overall_label: MEDIUM", "overall_badge: l3", "classes: 3, 5", "jurisdiction: Worldwide", "run: 2026-12-07", "---", ""].join("\n"));
     return parseReport(join(dir, "r.report.md"));
   } finally { rmSync(dir, { recursive: true, force: true }); }
 })();
 
-const US = regionName("US");
-const CA = regionName("CA");
-const UK = regionName("UK");
-const DE = regionName("DE");
-const FR = regionName("FR");
+const JP = regionName("JP");
+const BR = regionName("BR");
+const CH = regionName("CH");
+const NL = regionName("NL");
+const IT = regionName("IT");
 
 const meters = { mark_similarity: { token: "high", basis: "verified-from-record" }, goods_proximity: { token: "high", basis: "verified-from-record" },
   use: { token: "low", basis: "inferred-from-signal" }, enforcer: { token: "low", basis: "inferred-from-signal" } };
@@ -48,22 +48,22 @@ const finding = (ordinal, mark, owner, registrations, extra = {}) => ({
   ...(extra.use_check ? { use_check: extra.use_check } : {}),
 });
 
-// Finding 1 cites two U.S. records and one Canadian one. The order is the only difference between the two pages.
-const TWO_COUNTRIES = [{ uri: "/mark/us/7001", classes: ["9"] }, { uri: "/mark/ca/7002", classes: ["9", "41"] }, { uri: "/mark/us/7003", classes: ["41"] }];
+// Finding 1 cites two Japanese records and one Brazilian one. The order is the only difference between the two pages.
+const TWO_COUNTRIES = [{ uri: "/mark/jp/7001", classes: ["3"] }, { uri: "/mark/br/7002", classes: ["3", "5"] }, { uri: "/mark/jp/7003", classes: ["5"] }];
 const OTHERS = [
   // One country, named by the record's jurisdiction field.
-  finding(2, "TALLOWMEAD", "Quillfen Games Ltd", [{ uri: "/mark/gb/7004", jurisdiction: "GB", classes: ["9"] }]),
+  finding(2, "TALLOWMEAD", "Quillfen Apothecary SA", [{ uri: "/mark/ch/7004", jurisdiction: "CH", classes: ["5"] }]),
   // A marketplace finding: the owner's country is where the name is used, not a register.
-  finding(3, "TALLOWMERE", "Brisket Lane Studio", [], { owner: { country: "FR" }, source: "common-law-marketplace",
+  finding(3, "TALLOWMERE", "Brisket Lane Soapworks", [], { owner: { country: "IT" }, source: "common-law-marketplace",
     use_check: { source: "https://example.invalid/store/tallowmere" } }),
-  // The first record carries no office; the owner's address is in Germany. Only the Canadian record is a register entry.
-  finding(4, "TALLOW MERE", "Orrin Vale GmbH", [{ uri: "https://example.invalid/record/7005" }, { uri: "/mark/ca/7006" }], { owner: { country: "DE" } }),
-  // Cited U.K. first, then U.S.; the list puts the United States first (its first conflict is number 1), so every
-  // surface names the United States first.
-  finding(5, "TALLOWMARE", "Penhallow Interactive Ltd", [{ uri: "/mark/gb/7007", jurisdiction: "GB" }, { uri: "/mark/us/7008" }]),
+  // The first record carries no office; the owner's address is in the Netherlands. Only the Brazilian record is a register entry.
+  finding(4, "TALLOW MERE", "Orrin Vale BV", [{ uri: "https://example.invalid/record/7005" }, { uri: "/mark/br/7006" }], { owner: { country: "NL" } }),
+  // Cited Switzerland first, then Japan; the list puts Japan first (its first conflict is number 1), so every surface
+  // names Japan first.
+  finding(5, "TALLOWMARE", "Penhallow Skincare Ltda", [{ uri: "/mark/ch/7007", jurisdiction: "CH" }, { uri: "/mark/jp/7008" }]),
 ];
-const ORDERS = { "cited U.S. first": TWO_COUNTRIES, "cited Canada first": [TWO_COUNTRIES[1], TWO_COUNTRIES[0], TWO_COUNTRIES[2]] };
-const findingsFor = (regs) => [finding(1, "TALLOWMERE", "Hesketh Arcade Inc", regs), ...OTHERS];
+const ORDERS = { "cited Japan first": TWO_COUNTRIES, "cited Brazil first": [TWO_COUNTRIES[1], TWO_COUNTRIES[0], TWO_COUNTRIES[2]] };
+const findingsFor = (regs) => [finding(1, "TALLOWMERE", "Hesketh Botanicals KK", regs), ...OTHERS];
 const page = (regs) => renderHtml(REPORT, findingsFor(regs), [], { runId: "every-country", framework: FRAMEWORK });
 
 const count = (html, re) => (html.match(re) ?? []).length;
@@ -102,36 +102,36 @@ for (const [order, regs] of Object.entries(ORDERS)) {
   test(`${order}: the card heading names both countries before any record is opened`, () => {
     const h = cardHeading(html, 1);
     assert.ok(h, "card 1 has no heading");
-    assert.match(h, new RegExp(US), "the card heading leaves out the United States");
-    assert.match(h, new RegExp(CA), "the card heading leaves out Canada");
-    assert.equal(count(h, new RegExp(US, "g")), 1, "a country with two records is named twice");
+    assert.match(h, new RegExp(JP), "the card heading leaves out Japan");
+    assert.match(h, new RegExp(BR), "the card heading leaves out Brazil");
+    assert.equal(count(h, new RegExp(JP, "g")), 1, "a country with two records is named twice");
   });
 
   test(`${order}: the chart has one dot for the finding, and its tooltip and name give both countries`, () => {
     assert.equal(count(html, /<a href="#c1" aria-label=/g), 1, "the finding is not one dot");
     const [, name, sub] = dot(html, 1) ?? [];
     assert.ok(name, "the dot for finding 1 is missing");
-    for (const c of [US, CA]) {
+    for (const c of [JP, BR]) {
       assert.match(name, new RegExp(c), `the dot's accessible name leaves out ${c}`);
       assert.match(sub, new RegExp(c), `the dot's tooltip leaves out ${c}`);
     }
   });
 
   test(`${order}: the list beside the chart shows the finding once under each country, both linking to its one card`, () => {
-    for (const c of [US, CA]) {
+    for (const c of [JP, BR]) {
       const g = groupNamed(html, c);
       assert.ok(g, `the list has no ${c} group`);
       assert.equal(g.rows.filter((n) => n === 1).length, 1, `finding 1 is not listed exactly once under ${c}`);
     }
-    // Two U.S. records, one finding: the U.S. group counts it once.
-    const us = groupNamed(html, US);
-    assert.equal(us.n, us.rows.length, "the U.S. group's count is not the number of conflicts it lists");
+    // Two Japanese records, one finding: the Japan group counts it once.
+    const jp = groupNamed(html, JP);
+    assert.equal(jp.n, jp.rows.length, "the Japan group's count is not the number of conflicts it lists");
     assert.equal(count(html, /id="c1"/g), 1, "finding 1 is drawn as more than one card");
     assert.match(html, /Chart of 5 conflicts/, "the report's total counts a finding more than once");
   });
 
   test(`${order}: the card, the dot and the workbook name a conflict's countries in the list's order`, async () => {
-    for (const [n, names] of [[1, [US, CA]], [5, [US, UK]]]) {
+    for (const [n, names] of [[1, [JP, BR]], [5, [JP, CH]]]) {
       const want = listOrder(html, names);
       assert.equal(want.length, 2, `the list does not hold both of finding ${n}'s countries`);
       assert.deepEqual(namedInOrder(cardHeading(html, n), names), want, `card ${n} does not follow the list's order`);
@@ -140,25 +140,25 @@ for (const [order, regs] of Object.entries(ORDERS)) {
       assert.deepEqual(namedInOrder(sub ?? "", names), want, `dot ${n}'s tooltip does not follow the list's order`);
     }
     const book = await workbookCountries(regs);
-    assert.equal(book.get("1"), listOrder(html, [US, CA]).join(" · "), "the workbook's Findings row does not name finding 1's countries as the card does");
-    assert.equal(book.get("5"), listOrder(html, [US, UK]).join(" · "), "the workbook's Findings row does not name finding 5's countries as the card does");
-    assert.equal(book.get("2"), UK, "a one-country finding's workbook row changed");
-    assert.equal(book.get("3"), "FR", "a marketplace finding's workbook row lost its owner's country");
+    assert.equal(book.get("1"), listOrder(html, [JP, BR]).join(" · "), "the workbook's Findings row does not name finding 1's countries as the card does");
+    assert.equal(book.get("5"), listOrder(html, [JP, CH]).join(" · "), "the workbook's Findings row does not name finding 5's countries as the card does");
+    assert.equal(book.get("2"), CH, "a one-country finding's workbook row changed");
+    assert.equal(book.get("3"), "IT", "a marketplace finding's workbook row lost its owner's country");
   });
 
   test(`${order}: a one-country finding stays under its one country`, () => {
-    assert.match(cardHeading(html, 2), new RegExp(UK));
-    assert.deepEqual(groups(html).filter((g) => g.rows.includes(2)).map((g) => g.name), [UK]);
+    assert.match(cardHeading(html, 2), new RegExp(CH));
+    assert.deepEqual(groups(html).filter((g) => g.rows.includes(2)).map((g) => g.name), [CH]);
   });
 
   test(`${order}: a market of use or an owner's address never becomes a register entry`, () => {
     // The marketplace finding sits only in the common-law group, and its card names no country.
-    assert.equal(groupNamed(html, FR), undefined, "a market of use was listed as a register country");
-    assert.doesNotMatch(cardHeading(html, 3), new RegExp(FR));
-    // The finding whose only office is Canadian is under Canada, not under its owner's address.
-    assert.doesNotMatch(cardHeading(html, 4), new RegExp(DE), "an owner's address was named as a register country");
-    assert.match(cardHeading(html, 4), new RegExp(CA));
-    assert.equal(groupNamed(html, DE), undefined, "an owner's address was listed as a register country");
-    assert.equal(groupNamed(html, CA).rows.filter((n) => n === 4).length, 1);
+    assert.equal(groupNamed(html, IT), undefined, "a market of use was listed as a register country");
+    assert.doesNotMatch(cardHeading(html, 3), new RegExp(IT));
+    // The finding whose only office is Brazilian is under Brazil, not under its owner's address.
+    assert.doesNotMatch(cardHeading(html, 4), new RegExp(NL), "an owner's address was named as a register country");
+    assert.match(cardHeading(html, 4), new RegExp(BR));
+    assert.equal(groupNamed(html, NL), undefined, "an owner's address was listed as a register country");
+    assert.equal(groupNamed(html, BR).rows.filter((n) => n === 4).length, 1);
   });
 }
