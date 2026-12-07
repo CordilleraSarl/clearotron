@@ -3478,8 +3478,8 @@
           "todos": 0
         },
         "a-windows-turn-does-not-wait-for-its-start-stamp.test.mjs": {
-          "tests": 6,
-          "asserts": 26,
+          "tests": 9,
+          "asserts": 35,
           "skips": 0,
           "todos": 0
         },

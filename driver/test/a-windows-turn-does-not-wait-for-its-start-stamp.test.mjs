@@ -9,7 +9,9 @@
 //   - until the stamp arrives there is no record, which a stop reads as "no immediate stop", as it always has;
 //   - when it arrives the record names the child and its stamp, and the stop can verify it;
 //   - a turn that ended before its stamp arrived is not written down;
-//   - startGovernedChild starts a real child on the Windows path without waiting for the stamp.
+//   - startGovernedChild starts a real child on the Windows path without waiting for the stamp;
+//   - one driver process reads one stamp at a time, in the order its turns started, as the synchronous read did, and
+//     a turn that ended while it waited starts no read.
 // Elsewhere the read stays synchronous: /proc and `ps` take milliseconds.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -117,4 +119,46 @@ test("startGovernedChild on the Windows path starts the child without waiting fo
     if (g?.child && g.child.exitCode === null) await new Promise((r) => { g.child.once("exit", r); g.child.kill(); });
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("turns started together read their stamps one at a time, in the order they started", async () => {
+  const dirs = [runDir(), runDir(), runDir()];
+  try {
+    let inFlight = 0, most = 0;
+    const order = [];
+    const reader = (pid) => new Promise((r) => {
+      inFlight++; most = Math.max(most, inFlight); order.push(pid);
+      setTimeout(() => { inFlight--; r(`17966000${pid}`); }, 60);
+    });
+    const pending = dirs.map((d, i) => recordEngineChild(d, 5100 + i, { platform: "win32", starttimeOfAsync: reader }));
+    assert.deepEqual(await Promise.all(pending), [true, true, true]);
+    assert.equal(most, 1, `${most} stamp reads ran at once in one driver process`);
+    assert.deepEqual(order, [5100, 5101, 5102]);
+    dirs.forEach((d, i) => assert.deepEqual(readEngineChild(d), { pid: 5100 + i, starttime: `17966000${5100 + i}` }));
+  } finally { for (const d of dirs) rmSync(d, { recursive: true, force: true }); }
+});
+
+test("a turn that ended while an earlier read was running starts no read of its own", async () => {
+  const first = runDir(), second = runDir();
+  try {
+    const asked = [];
+    const reader = (pid) => { asked.push(pid); return new Promise((r) => setTimeout(() => r("1796600000003"), 80)); };
+    let secondEnded = false;
+    const a = recordEngineChild(first, 5200, { platform: "win32", starttimeOfAsync: reader });
+    const b = recordEngineChild(second, 5201, { platform: "win32", starttimeOfAsync: reader, gone: () => secondEnded });
+    secondEnded = true;
+    assert.deepEqual(await Promise.all([a, b]), [true, false]);
+    assert.deepEqual(asked, [5200], "a PowerShell was started for a turn that had already ended");
+    assert.equal(existsSync(engineChildPath(second)), false);
+  } finally { rmSync(first, { recursive: true, force: true }); rmSync(second, { recursive: true, force: true }); }
+});
+
+test("a read that fails does not stop the reads after it", async () => {
+  const first = runDir(), second = runDir();
+  try {
+    const a = recordEngineChild(first, 5300, { platform: "win32", starttimeOfAsync: async () => { throw new Error("powershell.exe not found"); } });
+    const b = recordEngineChild(second, 5301, { platform: "win32", starttimeOfAsync: async () => "1796600000004" });
+    assert.deepEqual(await Promise.all([a, b]), [false, true]);
+    assert.deepEqual(readEngineChild(second), { pid: 5301, starttime: "1796600000004" });
+  } finally { rmSync(first, { recursive: true, force: true }); rmSync(second, { recursive: true, force: true }); }
 });

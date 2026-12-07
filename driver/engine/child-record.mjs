@@ -50,6 +50,10 @@ import { endWindowsTree } from "./engine-spawn.mjs";   // Windows has no process
 
 export const ENGINE_CHILD_FILE = "engine-child.pid";
 
+// The Windows stamp reads of this driver process, chained so that one runs at a time (recordEngineChild). Each link
+// settles to true or false and never rejects, so a failed read never stops the ones after it.
+let stampReads = Promise.resolve();
+
 /** Where this run's engine-child record lives, or null when there is no run dir to write into. */
 export function engineChildPath(runDir) {
   return runDir ? driverDir(runDir, ENGINE_CHILD_FILE) : null;
@@ -73,11 +77,24 @@ export function recordEngineChild(runDir, pid, {
   // always had (`readEngineChild`). A turn that ended before its stamp arrived is not written down at all: its
   // record would name a process that is gone, and the settle that clears records has already run.
   // Returns a promise there, which nothing awaits; an injected synchronous reader keeps the synchronous path.
+  //
+  // ONE READ AT A TIME, IN THE ORDER THE TURNS STARTED. The synchronous read could never run two PowerShells at once
+  // in one driver process; reads that nothing waits for can, and turns started back to back then stack them while
+  // each new engine program starts. Once they could, the Windows test suite's quick turns began to pass the
+  // watchdog's start-up grace before their engine program had written anything. So each read waits for the one before
+  // it, as the synchronous read did, and a turn that has ended by the time its read would start starts none.
   if (platform === "win32" && !starttimeOf) {
-    return Promise.resolve()
-      .then(() => starttimeOfAsync(pid, { platform }))
-      .then((stamp) => { if (gone()) return false; write(p, `${pid}:${stamp ?? ""}\n`); return true; })
+    const turn = stampReads
+      .then(async () => {
+        if (gone()) return false;
+        const stamp = await starttimeOfAsync(pid, { platform });
+        if (gone()) return false;
+        write(p, `${pid}:${stamp ?? ""}\n`);
+        return true;
+      })
       .catch(() => false);
+    stampReads = turn;
+    return turn;
   }
   try { write(p, `${pid}:${(starttimeOf ?? procStarttime)(pid) ?? ""}\n`); return true; }
   catch { return false; }
