@@ -3549,6 +3549,12 @@
           "skips": 0,
           "todos": 0
         },
+        "after-a-stable-the-beta-tag-moves-up-to-it.test.mjs": {
+          "tests": 6,
+          "asserts": 22,
+          "skips": 0,
+          "todos": 0
+        },
         "alias-exact-floor.test.mjs": {
           "tests": 7,
           "asserts": 17,

@@ -3,7 +3,7 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 //
 // deprecate-below.mjs — put one warning on every published version below a named stable, or on a named
-// range of published versions.
+// range of published versions. Below a stable, it first moves `beta` up to that stable when `beta` sits below it.
 //
 //   node scripts/deprecate-below.mjs --below 0.3.1 [--dry-run]
 //   node scripts/deprecate-below.mjs --range "0.2.0..0.4.0-beta.0 except 0.3.3" [--dry-run]
@@ -149,6 +149,54 @@ export function refuseTagged(picked, distTags = {}, what = "the selection") {
   return picked;
 }
 
+// ── AFTER A STABLE, `beta` IS MOVED UP TO IT BEFORE THE SWEEP ───────────────────────────────────────
+//
+// A stable publishes to `latest` and moves no other tag, so `beta` stays on the last beta, which is now BELOW
+// the stable: `npm install clearotron@beta` gives an older build than `npm install clearotron`, and the sweep
+// below the stable refuses, because it would take the version `beta` points at. The publish job holds no
+// credential that can move a tag; this job holds the one write token. So the sweep below a stable first moves
+// `beta` to that stable, reads the tags back until the registry serves the move, and only then selects.
+//
+// A `beta` AT OR ABOVE THE STABLE IS LEFT ALONE: a beta of the next line has already been cut, and it is newer.
+// THE RANGE MODE NEVER MOVES A TAG. It names no stable to move `beta` to.
+
+/** Where `beta` must move before a sweep below `stable`: `{ from, to }`, or null when it stays. PURE. */
+export function betaTagMove(distTags, stable) {
+  const beta = distTags?.beta;
+  return beta && compareVersions(beta, stable) < 0 ? { from: beta, to: stable } : null;
+}
+
+/**
+ * Move `beta` up to `stable` when it sits below it, and return the tags the sweep must be refused on.
+ * Returns `{ tags }`, or `{ failed: <line> }` when the move was refused or is not yet served; then nothing
+ * may be deprecated, because the sweep would take the version `beta` still points at.
+ */
+export async function moveBetaUp({ stable, tags, dry, addTag, readTags, sleep, log = console.log, now = () => Date.now(),
+                                    budgetMs = CONFIRM_BUDGET_MS, stepMs = CONFIRM_STEP_MS }) {
+  const move = betaTagMove(tags, stable);
+  if (!move) return { tags };
+  if (dry) {
+    log(`deprecate-below: would move beta from ${move.from} to ${stable}`);
+    return { tags: { ...tags, beta: stable } };
+  }
+  try { addTag(stable, "beta"); }
+  catch (e) {
+    return { failed: `moving beta from ${move.from} to ${stable} FAILED — ${String(e.stderr ?? e.message).split("\n")[0]}` };
+  }
+  log(`deprecate-below: beta move from ${move.from} to ${stable} accepted`);
+  let served = null;
+  const r = await confirmWrites({
+    versions: ["beta"], sleep, now, budgetMs, stepMs,
+    read: () => { const t = readTags(); if (t?.beta === stable) served = t; return served ? stable : null; },
+  });
+  if (r.unconfirmed.length) {
+    return { failed: `the beta move to ${stable} was accepted and is not yet served after ${Math.round(r.waitedMs / 1000)}s. `
+      + `Re-running is safe: with beta at ${stable} the tag is left alone` };
+  }
+  log(`deprecate-below: beta is ${stable}, read back`);
+  return { tags: served };
+}
+
 const npm = (...args) => execFileSync("npm", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
 /** The registry's dist-tags, read in one place so every mode is refused on the same facts. */
@@ -232,10 +280,27 @@ async function main() {
     return 2;
   }
 
-  let candidates;
-  try { candidates = selectBelow(all, below, readDistTags()); }
+  let tags;
+  try { tags = readDistTags(); }
   catch (e) {
-    console.error(`deprecate-below: refusing — ${e.message}. Nothing was written.`);
+    console.error(`deprecate-below: the dist-tags could not be read (${String(e.message).split("\n")[0]}). Nothing was written.`);
+    return 2;
+  }
+  const moved = await moveBetaUp({
+    stable: below, tags, dry: DRY,
+    addTag: (version, tag) => npm("dist-tag", "add", `${PKG}@${version}`, tag),
+    readTags: readDistTags,
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  });
+  if (moved.failed) {
+    console.error(`deprecate-below: ${moved.failed}. Nothing was deprecated.`);
+    return 1;
+  }
+
+  let candidates;
+  try { candidates = selectBelow(all, below, moved.tags); }
+  catch (e) {
+    console.error(`deprecate-below: refusing — ${e.message}. Nothing was deprecated.`);
     return 2;
   }
   console.log(`deprecate-below: ${all.length} published version(s); ${candidates.length} below ${below}.`);
