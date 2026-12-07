@@ -1145,7 +1145,7 @@ test("the no-progress diagnostic carries the specimen, so a CI artifact needs no
 }));
 
 test("a STARVED SPAWN's specimen says NEVER — the branch that routes the diagnosis", timed(async () => {
-  // FOUND BY A PLANT, not by me: the specimen arm above uses a fixture that SPEAKS, so the `NEVER`
+  // FOUND BY A PLANT, not by me: the specimen arm above uses a fixture that SPEAKS, so the `firstByteMs=NEVER`
   // branch was never executed by any arm. Deleting it left 53/53 green (verified with
   // docs/instruments/mutate.mjs, sha e5236c189d3a → 87fbabb2efb2), and a future starved-spawn specimen
   // would then print a number where it means "never spoke" — routing the reader to the WRONG cause,
