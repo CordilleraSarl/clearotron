@@ -2043,7 +2043,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
 IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-## jose@6.2.18
+## jose@6.2.19
 
 - **Licence declared:** `MIT`
 - **Repository:** panva/jose
@@ -4760,7 +4760,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## undici@7.30.2
+## undici@7.30.3
 
 - **Licence declared:** `MIT`
 - **Repository:** https://github.com/nodejs/undici
