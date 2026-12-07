@@ -203,15 +203,38 @@ function batchTitle(marks) {
 // UNNUMBERED straight under the hero. Counts + per-name reads merge into ONE numbered section named
 // like the clearance spine ("On-field conflicts" — counts are the D2 form of "who is in the way"),
 // and "Scope & method" takes the clearance Scope name. Same names, same order, fewer rows.
-// A NAME'S BAND COLUMN: its one band and classes, or where the evidence divides them, a band and its classes per
-// group, in the order the merged gate left them, highest first. The same chip and the same line either way, so no
-// words are added. A mark with no groups, which is every archived run, keeps its markup byte for byte.
+// A NAME'S BAND COLUMN: its one band and the class lines under it (bandClassLines, which the email prints too), or
+// where the evidence divides them, a band and its classes per group, in the order the merged gate left them, highest
+// first.
 function bandColumn(m, framework) {
-  const chip = (band, qualifier, classes) => `<span class="ko-band" style="background:var(${bandStop(framework, band)});color:var(${bandStop(framework, band)}-on)">${esc(band ?? '—')}</span>
+  const chip = (band, qualifier, lines) => `<span class="ko-band" style="background:var(${bandStop(framework, band)});color:var(${bandStop(framework, band)}-on)">${esc(band ?? '—')}</span>
         ${qualifierHtml(qualifier)}
-        ${classes?.length ? `<p class="ko-classes">${esc(K.classes(classes.join(', ')))}</p>` : ''}`;
-  if (!Array.isArray(m.classGroups) || !m.classGroups.length) return chip(m.rating, m.ratingQualifier, m.classesSearched);
-  return m.classGroups.map((g) => chip(g.band, g.ratingQualifier, g.classes)).join('\n        ');
+        ${lines.map((line) => `<p class="ko-classes">${esc(line)}</p>`).join('')}`;
+  if (!Array.isArray(m.classGroups) || !m.classGroups.length) return chip(m.rating, m.ratingQualifier, bandClassLines(m));
+  return m.classGroups.map((g) => chip(g.band, g.ratingQualifier, g.classes?.length ? [K.classes(g.classes.join(', '))] : [])).join('\n        ');
+}
+
+/**
+ * The lines a name with one band prints under it, on the page and in the email alike: the classes its band applies
+ * to, and where those are fewer than the classes searched, the searched classes as the search's scope.
+ *
+ * - Driving classes recorded and the same as the classes searched (or none searched recorded): "Classes …", as before.
+ * - Driving classes recorded and fewer than the classes searched: the driving classes beside the band, then the scope.
+ * - No driving classes recorded (an older run, or a band below the material ones): no classes beside the band, and the
+ *   searched classes as scope. A class outside the driving list gets no band of its own; the record gives it none.
+ *
+ * Each list keeps the record's own order.
+ */
+export function bandClassLines(m) {
+  const list = (v) => (Array.isArray(v) ? v : []).filter((c) => c != null && String(c).trim() !== '');
+  const searched = list(m?.classesSearched), driving = list(m?.classesDriving);
+  const key = (c) => String(Number(c));
+  const scope = searched.length ? K.searchScope(searched.join(', ')) : null;
+  if (!driving.length) return scope ? [scope] : [];
+  const inSearched = new Set(searched.map(key));
+  const same = !searched.length || (new Set(driving.map(key)).size === inSearched.size && driving.every((c) => inSearched.has(key(c))));
+  if (same) return [K.classes((searched.length ? searched : driving).join(', '))];
+  return [K.drivingClasses(driving.join(', ')), scope];
 }
 
 function glanceSection(marks, framework, registerCounts) {
