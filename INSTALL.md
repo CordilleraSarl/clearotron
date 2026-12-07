@@ -125,7 +125,8 @@ run is [mcp-server/CONNECT.md](mcp-server/CONNECT.md), and why something is the 
   contract but a 41.5 GB build for the US half (§3a), and **Corsearch / Clarivate** are the widest
   coverage on a vendor-issued credential. Whatever the chosen register cannot reach becomes a disclosed
   deferred-coverage row rather than a silent gap, at every tier.
-- **Case law is optional and free** — a one-time OAuth login per source, no environment variable, no
+- **Case law is optional and free**, from CourtListener (US federal case law) and Legal Data Hunter (statutes
+  and case law, 108 countries): a one-time OAuth login per source, no environment variable, no
   token: [providers/oauth-mcp-bridge/README.md](providers/oauth-mcp-bridge/README.md). Unconfigured, the
   lane stays dark and the run's ledger records that it never dispatched, so no report can claim "no
   adverse case law" off a sweep that did not run. Carried by the Full country search only.
@@ -289,7 +290,9 @@ Runtime configuration is by environment variable, and there are two ways to supp
 **A `.env` at `~/.config/clearotron/.env`**, which the CLI entry points read for themselves — `driver/pipeline.mjs`,
 `runner.mjs`, `enqueue.mjs`, `dev-portal.mjs`, `bin/start.mjs`, `bin/uspto-sync.mjs` and both MCP
 servers. Nothing to source and nothing to remember; each command prints one line on stderr naming what
-it read. `npx clearotron install` writes it there for you, creating the directory at mode 700.
+it read. `clearotron doctor` reads the file to report on it without applying it, so it prints no such line,
+and a value it marks `(.env)` came from that file. `npx clearotron install` writes it there for you,
+creating the directory at mode 700.
 
 **It used to live inside the install directory, and that is why it moved.** On a packaged install that
 directory belongs to npm, so an ordinary `npm install -g clearotron` replaced the tree and deleted the
@@ -673,7 +676,8 @@ Use the demo to see what this system produces. Use `clearotron start` to run it.
   of the two you ran first, the other finds the same install. Move it with `clearotron start --base <dir>`.
   That does not move anything the env file already names: the saved-search lines above, and the data
   directories `npx clearotron install` wrote, keep pointing at the old place until you edit them.
-- Mints your sign-in passphrase and **prints it once**. Write it down. It is stored as a scrypt digest in
+- Mints your sign-in passphrase and **prints it once** when its output is a terminal; started any other way it
+  prints none, and `clearotron passphrase --reset`, run in a terminal, gives you one. Write it down. It is stored as a scrypt digest in
   `~/trademark/portal-local-credential.json`, nothing can read it back, and no later start reprints it. To
   get a new one, run `clearotron passphrase --reset`. An install that has been signing in with
   `~/.cordillera/portal-local-credential.json`, which earlier versions shared between installs, keeps it.
