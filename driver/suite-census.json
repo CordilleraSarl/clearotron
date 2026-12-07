@@ -429,6 +429,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-codex-start-that-loses-the-sandbox-race-starts-again.test.mjs": {
+          "tests": 4,
+          "asserts": 21,
+          "skips": 0,
+          "todos": 0
+        },
         "a-command-printed-from-npx-outlives-the-cache.test.mjs": {
           "tests": 4,
           "asserts": 16,

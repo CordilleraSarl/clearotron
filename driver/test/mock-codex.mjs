@@ -15,6 +15,8 @@
 //   MOCK_CODEX_RENEWAL_FAILED=<file> (+ MOCK_CODEX_RENEWAL_LINES) — once, a turn whose sign-in renewal did not get
 //                            through, as codex 0.162.0 reports it (its block follows `open` below)
 //   MOCK_CODEX_NOFILE=1    — do not write the output file (drives the missing_file ladder)
+//   MOCK_CODEX_SANDBOX_RACE=<file> (+ MOCK_CODEX_SANDBOX_RACE_TIMES=<n>) — the first <n> starts lose the sandbox's
+//                            mount race and fail before any thread (its block follows the call log below)
 //   MOCK_CODEX_RESULT=<t>  — the agent_message text (default "mock codex ok")
 //   MOCK_CODEX_SESSION=<id>— thread_id (default derived); a `resume <id>` echoes <id> back as the thread
 //   MOCK_CODEX_USAGE=<json>— turn.completed usage override (codex shape: input_tokens/cached_input_tokens/output_tokens)
@@ -179,6 +181,23 @@ if (process.env.MOCK_CODEX_AUTH_LEDGER && codexHomeDir) {
   const rotated = JSON.stringify({ ...login, tokens: { ...login.tokens, refresh_token: `${login.tokens.refresh_token}+` }, last_refresh: new Date().toISOString() });
   if (process.env.MOCK_CODEX_AUTH_WRITE === "rename") { writeFileSync(`${seat}.tmp`, rotated); renameSync(`${seat}.tmp`, seat); }
   else writeFileSync(seat, rotated);
+}
+
+// ── A START THAT LOSES THE SANDBOX'S MOUNT RACE. ──
+//   MOCK_CODEX_SANDBOX_RACE=<file>    the first MOCK_CODEX_SANDBOX_RACE_TIMES starts (default 1), counted in <file>, fail
+//                                  before any thread as codex 0.172.0 does when its sandbox loses the race: nothing
+//                                  on stdout, the error on stderr, exit 1. The two forms alternate. Later starts answer as usual.
+if (process.env.MOCK_CODEX_SANDBOX_RACE) {
+  const counter = process.env.MOCK_CODEX_SANDBOX_RACE;
+  const failed = existsSync(counter) ? Number(readFileSync(counter, "utf8")) || 0 : 0;
+  if (failed < Number(process.env.MOCK_CODEX_SANDBOX_RACE_TIMES || 1)) {
+    writeFileSync(counter, String(failed + 1));
+    const folder = process.cwd();
+    process.stderr.write(failed % 2 === 0
+      ? `Error: thread/start: thread/start failed: error creating thread: failed to load AGENTS.md instructions for environment \`local\`: fs sandbox helper failed with status exit status: 1: bwrap: Can't mount tmpfs on /newroot${folder}/.agents: No such file or directory (code -32603)\n`
+      : `Error: thread/start: thread/start failed: error creating thread: fs sandbox helper failed with status exit status: 1: bwrap: Can't remount readonly on /newroot${folder}: Unable to find "/newroot${folder}" in mount table (code -32603)\n`);
+    process.exit(1);
+  }
 }
 
 const send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
