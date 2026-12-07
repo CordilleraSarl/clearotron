@@ -2091,6 +2091,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-print-check-clean-up-never-changes-its-answer.test.mjs": {
+          "tests": 2,
+          "asserts": 8,
+          "skips": 0,
+          "todos": 0
+        },
         "a-printed-command-runs-from-where-the-reader-stands.test.mjs": {
           "tests": 15,
           "asserts": 65,
