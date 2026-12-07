@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pinEnv } from "../../shared/env-aliases.mjs";
+import { headerIn, titleIn, markRowsIn, ratingIn } from "./helpers/cover-email.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = mkdtempSync(join(tmpdir(), "knockout-late-count-"));
@@ -63,7 +64,7 @@ async function pass(dir, archiveDir) {
 
 const pageLine = (dir) => countLine(countsForMark(JSON.parse(readFileSync(paths(dir).reportDocument, "utf8")).client.registerCounts, "EMBERQUILL"));
 const savedLine = (dir) => countLine(countsForMark(JSON.parse(readFileSync(koPaths(dir).registerCounts, "utf8")), "EMBERQUILL"));
-const emailLine = (dir) => (readFileSync(koPaths(dir).emailBody, "utf8").match(/<b>EMBERQUILL<\/b>.*?<\/li>/)?.[0] ?? "");
+const emailLine = (dir) => markRowsIn(readFileSync(koPaths(dir).emailBody, "utf8")).find((r) => r.mark === "EMBERQUILL")?.detail ?? "";
 
 test("a Knockout resumed after publishing emails the counts its page states, not the ones the resume settled", async () => {
   const studio = join(ROOT, "studio", "ko-late-count", "clearance-search");

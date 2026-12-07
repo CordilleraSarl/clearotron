@@ -1,5 +1,5 @@
 {
-  "total": 306,
+  "total": 307,
   "files": {
     "driver/test/a-backgrounded-install-can-actually-run-a-clearance.test.mjs": [
       0,
@@ -304,6 +304,10 @@
     "driver/test/acknowledge-is-per-viewer.test.mjs": [
       1,
       0
+    ],
+    "driver/test/after-a-stable-the-beta-tag-moves-up-to-it.test.mjs": [
+      0,
+      1
     ],
     "driver/test/an-absent-portal-bundle-is-not-a-stale-one.test.mjs": [
       0,

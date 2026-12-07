@@ -867,12 +867,15 @@ const fakeSpawn = (calls) => (command, args, options) => {
   return { pid: 4242, unref() { this.unrefed = true; } };
 };
 const ROOMY = async () => ({ bavail: 9e11, bsize: 1 });
+// The arms below are about a reader who has the download key and answers the offer, so each is given one.
+// Without a key there is no offer at all: the arm after them.
+const KEYED = { apiKey: "a-download-key" };
 
 test("pressing Enter at the offer starts NOTHING", async () => {
   const r = recorder();
   const calls = [];
   const out = await offerUsptoSync("/tmp/definitely-not-here/us.db",
-    { ...r.io, ask: async () => "" }, { spawn: fakeSpawn(calls), statfs: ROOMY });
+    { ...r.io, ...KEYED, ask: async () => "" }, { spawn: fakeSpawn(calls), statfs: ROOMY });
   assert.equal(out.started, false);
   assert.equal(out.reason, "declined");
   assert.equal(calls.length, 0, "an empty answer must not spawn a 42 GB download");
@@ -887,7 +890,7 @@ test("'y' does not start it either — the affirmative is the whole gate", async
   for (const answer of ["y", "Y", "sure", "ok", "\n"]) {
     const calls = [];
     const out = await offerUsptoSync("/tmp/definitely-not-here/us.db",
-      { ...recorder().io, ask: async () => answer }, { spawn: fakeSpawn(calls), statfs: ROOMY });
+      { ...recorder().io, ...KEYED, ask: async () => answer }, { spawn: fakeSpawn(calls), statfs: ROOMY });
     assert.equal(out.started, false, `${JSON.stringify(answer)} must not start it`);
     assert.equal(calls.length, 0);
   }
@@ -899,7 +902,7 @@ test("an explicit yes spawns the build detached, and says where to watch it", as
   const dir = mkdtempSync(join(tmpdir(), "onboard-sync-"));
   try {
     const db = join(dir, "us.db");
-    const out = await offerUsptoSync(db, { ...r.io, ask: async () => "yes" },
+    const out = await offerUsptoSync(db, { ...r.io, ...KEYED, ask: async () => "yes" },
       { spawn: fakeSpawn(calls), statfs: ROOMY });
     assert.equal(out.started, true);
     assert.equal(out.pid, 4242);
@@ -917,7 +920,7 @@ test("a spawn that fails is reported, not swallowed into a false 'building…'",
   const r = recorder();
   const dir = mkdtempSync(join(tmpdir(), "onboard-sync-"));
   try {
-    const out = await offerUsptoSync(join(dir, "us.db"), { ...r.io, ask: async () => "yes" },
+    const out = await offerUsptoSync(join(dir, "us.db"), { ...r.io, ...KEYED, ask: async () => "yes" },
       { spawn: () => { throw new Error("ENOENT"); }, statfs: ROOMY });
     assert.equal(out.started, false);
     assert.equal(out.reason, "spawn-failed");
@@ -932,7 +935,7 @@ test("an index that already exists is never rebuilt behind the reader's back", a
     const db = join(dir, "us.db");
     writeFileSync(db, "not really a database");
     const calls = [];
-    const out = await offerUsptoSync(db, { ...recorder().io, ask: async () => "yes" },
+    const out = await offerUsptoSync(db, { ...recorder().io, ...KEYED, ask: async () => "yes" },
       { spawn: fakeSpawn(calls), statfs: ROOMY });
     assert.equal(out.started, false);
     assert.equal(calls.length, 0, "no prompt, no spawn — there is nothing to build");
@@ -942,11 +945,32 @@ test("an index that already exists is never rebuilt behind the reader's back", a
 test("a disk that cannot be measured still offers, and says the measurement failed", async () => {
   const r = recorder();
   await offerUsptoSync("/tmp/definitely-not-here/us.db",
-    { ...r.io, ask: async (q) => { r.lines.push(`? ${q}`); return ""; } },
+    { ...r.io, ...KEYED, ask: async (q) => { r.lines.push(`? ${q}`); return ""; } },
     { spawn: () => { throw new Error("must not be reached"); },
       statfs: async () => { throw new Error("statfs unavailable"); } });
   assert.match(r.text(), /could not be measured/);
   assert.match(r.text(), /Start it now\?/, "the offer is still made — the sync script runs the real check");
+});
+
+test("with no download key the build is not offered: no question, no spawn, nothing more said", async () => {
+  // The stranger walk of a beta: setup said the US index cannot be downloaded without USPTO_API_KEY, the key
+  // was skipped, and the next screen offered the 41.5 GB build. A yes there started a build that stopped at
+  // its first listing for want of the key, while the wizard said it was building.
+  const r = recorder();
+  const calls = [];
+  const out = await offerUsptoSync("/tmp/definitely-not-here/us.db",
+    { ...r.io, ask: async () => { throw new Error("the offer was made without a key"); } },
+    { spawn: fakeSpawn(calls), statfs: ROOMY, env: {} });
+  assert.deepEqual(out, { started: false, reason: "no download key" });
+  assert.equal(calls.length, 0);
+  assert.deepEqual(r.lines, [], "the key question already said how to build it later");
+  // Control: a key the build would find in its own environment, though setup was not given one, keeps the offer.
+  const asked = [];
+  const kept = await offerUsptoSync("/tmp/definitely-not-here/us.db",
+    { ...recorder().io, ask: async (q) => { asked.push(q); return ""; } },
+    { spawn: fakeSpawn(calls), statfs: ROOMY, env: { USPTO_API_KEY: "found-in-the-environment" } });
+  assert.equal(kept.reason, "declined");
+  assert.match(asked.join(""), /Start it now\?/);
 });
 
 // ── — what `--check` says about a default is DERIVED from the getters, never quoted ─────────────

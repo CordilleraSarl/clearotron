@@ -298,6 +298,71 @@ export const EMAIL_COLOURS = Object.freeze({
   closeBoxText: '#6e1512',
 });
 
+/**
+ * The clearance delivery email's card, light and dark. The light set is inline on every element, so a mail client that
+ * drops the style block still draws the card; the dark set applies where the client honours prefers-color-scheme. Each
+ * light ground is pale and each text dark, so a client that inverts the colours itself keeps the contrast. A band's chip
+ * and the overall pill are keyed by the band's tone on the run's ladder.
+ */
+const cardChip = (fill, text) => Object.freeze({ fill, text });
+export const EMAIL_CARD = Object.freeze({
+  light: Object.freeze({
+    page: '#f2f2f0', card: '#ffffff', cardLine: '#e4e4e2', rule: '#e8e8e6', bar: PALETTE.crimson, text: '#1c1c1e',
+    muted: 'rgb(98,98,103)', accent: PALETTE.crimson, button: PALETTE.crimson, buttonText: '#ffffff', box: '#f6f6f4', warning: EMAIL_COLOURS.warning,
+  }),
+  dark: Object.freeze({
+    page: '#1b1b1c', card: 'rgb(38,38,40)', cardLine: 'rgb(51,51,54)', rule: '#38383b', bar: BAND_RAMP_DARK.high, text: '#ececee',
+    muted: '#a9a9ae', accent: '#f0a49b', button: BAND_RAMP.high, buttonText: '#ffffff', box: '#2f2f32', warning: '#f0a49b',
+  }),
+  chip: Object.freeze({
+    light: Object.freeze({
+      severe: cardChip(BAND_SOFT.high, BAND_TEXT.severe), high: cardChip(BAND_SOFT.high, BAND_SOFT_TEXT.high), medium: cardChip(BAND_SOFT.med, BAND_SOFT_TEXT.med),
+      low: cardChip('#E9EBD6', BAND_TEXT.low), minimal: cardChip(BAND_SOFT.clear, BAND_SOFT_TEXT.clear), unrated: cardChip('#ececec', 'rgb(85,85,85)'),
+    }),
+    dark: Object.freeze({
+      severe: cardChip('#561c16', '#f6c4bd'), high: cardChip('#4b2622', '#f4b9b2'), medium: cardChip('#4a3b1d', '#f1cd8c'),
+      low: cardChip('#3a3d24', '#d3d99f'), minimal: cardChip('#25362a', '#b6d3ba'), unrated: cardChip('#38383b', '#c4c4c8'),
+    }),
+  }),
+});
+
+/** The delivery email card's face: the report's text face first, then the faces every mail client has. */
+export const EMAIL_CARD_FONT = "font-family:'Plus Jakarta Sans','Segoe UI',Calibri,Arial,sans-serif";
+
+/** The overall pill's fill and text for a band's tone, light or dark; a tone the ramp does not hold is unrated grey. */
+export const emailPillColours = (tone, dark = false) => {
+  const stop = BAND_BY_TONE[tone];
+  if (!stop) return dark ? { bg: EMAIL_CARD.chip.dark.unrated.fill, fg: EMAIL_CARD.chip.dark.unrated.text } : { bg: EMAIL_TIER.unrated.bg, fg: EMAIL_TIER.unrated.fg };
+  return dark ? { bg: BAND_RAMP_DARK[stop], fg: BAND_ON_DARK[stop] } : { bg: BAND_RAMP[stop], fg: BAND_ON[stop] };
+};
+
+// The style block: the dark colours, for a client that honours prefers-color-scheme (and Outlook's own dark-mode
+// markers), and the phone layout. Every rule overrides an inline light value, so it carries !important.
+export function emailCardCss() {
+  const D = EMAIL_CARD.dark;
+  const bg = [
+    ['.ct-page', D.page], ['.ct-card', D.card], ['.ct-bar', D.bar], ['.ct-btn', D.button], ['.ct-box', D.box],
+    ...Object.entries(EMAIL_CARD.chip.dark).map(([t, c]) => [`.ct-chip-${t}`, c.fill]),
+    ...['severe', 'high', 'medium', 'low', 'minimal', 'unrated'].map((t) => [`.ct-pill-${t}`, emailPillColours(t === 'unrated' ? null : t, true).bg]),
+  ];
+  const fg = [
+    ['.ct-page', D.text], ['.ct-text', D.text], ['.ct-muted', D.muted], ['.ct-accent', D.accent], ['.ct-link', D.accent], ['.ct-warn', D.warning], ['.ct-btn-a', D.buttonText],
+    ...Object.entries(EMAIL_CARD.chip.dark).map(([t, c]) => [`.ct-chip-${t}`, c.text]),
+    ...['severe', 'high', 'medium', 'low', 'minimal', 'unrated'].map((t) => [`.ct-pill-${t}`, emailPillColours(t === 'unrated' ? null : t, true).fg]),
+  ];
+  const lines = [['.ct-card', D.cardLine], ['.ct-rule', D.rule]];
+  const rules = (pre) => bg.map(([s, v]) => `${pre}${s}{background:${v}!important}`).join('')
+    + fg.map(([s, v]) => `${pre}${s}{color:${v}!important}`).join('')
+    + lines.map(([s, v]) => `${pre}${s}{border-color:${v}!important}`).join('');
+  return ':root{color-scheme:light dark;supported-color-schemes:light dark}'
+    + `@media (prefers-color-scheme:dark){${rules('')}}`
+    + rules('[data-ogsc] ').replace(/\[data-ogsc\] ([^{]+)\{background:/g, '[data-ogsb] $1{background:')
+    + '@media screen and (max-width:520px){.ct-pad{padding-left:20px!important;padding-right:20px!important}.ct-outer{padding:0 12px!important}'
+    + '.ct-wide{display:none!important}.ct-narrow{display:block!important;max-height:none!important;overflow:visible!important}'
+    + '.ct-h1{font-size:28px!important}.ct-cta,.ct-cta tbody,.ct-cta tr,.ct-cta td{display:block!important;width:100%!important}'
+    + '.ct-second{padding:12px 0 0!important}}';
+}
+
 /** The audit workbook's colours, as the spreadsheet library takes them: RRGGBB, or AARRGGBB where it asks for alpha. */
 export const WORKBOOK_COLOURS = Object.freeze({
   headerFill:   '11132A',

@@ -179,7 +179,8 @@ test("doctor does NOT say it when a register IS selected — the line is not unc
 });
 
 test("the register credential is skippable, and the skip says what it costs", () => {
-  assert.match(src, /askValue\(`\$\{k\}:`, \{ secret: true, skippable: true,/,
+  // Masked or not is askedMasked's to decide (a credential is, the index path is not); skippable is this arm's.
+  assert.match(src, /askValue\(`\$\{k\}:`, \{ secret: (?:true|askedMasked\(spec, k\)), skippable: true,/,
     "the required-credential prompt must offer a way out: a reader reaches it by picking a register, "
     + "never by choosing to supply a key, and the menu has no 'none' row");
   assert.match(src, /this install will have NO register selected\./,

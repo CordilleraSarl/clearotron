@@ -26,6 +26,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, w
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ratingIn, listUnder } from "./helpers/cover-email.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const { publishSource, demoChildren } = await import("../demo-container.mjs");
@@ -55,7 +56,6 @@ const clearanceEmail = (runDir) => {
   const cover = coverNoteInputs(runDir);
   return { cover, html: composeCoverNote(cover, { url: "https://reports.example.test/r/", auditFile: "r-audit.xlsx", productName: cover.opts.productName }) };
 };
-const ratingIn = (html) => html.match(/Overall risk: ([^.<]+)\./)?.[1] ?? null;
 
 // AN ASSESSMENT THAT DID NOT COMPLETE: no rating, and the box lists what the report lists under "Before you can rely on
 // this result", under that heading and in its order, or is left out where the report names nothing there. The same holds
@@ -66,10 +66,7 @@ const notCompleted = (dir) => {
   writeFileSync(join(dir, "_driver", "not-completed", "assessment.json"), JSON.stringify({ part: "assessment", stage: "assess", reason: "spent" }));
 };
 const RELY = "**Before you can rely on this result**";
-const relyBox = (html) => {
-  const box = html.match(/<b>Before you can rely on this result<\/b><br>(.*?)<\/p>/)?.[1];
-  return box == null ? null : box.split("<br>").map((l) => l.replace(/^• /, ""));
-};
+const relyBox = (html) => listUnder(html, "Before you can rely on this result");
 /** The email composed from the run's files alone, its document set aside. */
 const fromFiles = (runDir) => {
   renameSync(paths(runDir).reportDocument, `${paths(runDir).reportDocument}.aside`);

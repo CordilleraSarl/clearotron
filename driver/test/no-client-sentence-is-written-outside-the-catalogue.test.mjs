@@ -101,7 +101,6 @@ const ALLOWED = {
     "Clearance reports",
     "{…} shown · {…} retired · {…} report(s) total · access-controlled · noindex. Behind the deployment's auth proxy in production.",
     "{…} report(s) · access-controlled · noindex. Behind the deployment's auth proxy in production.",
-    "font-family:Calibri,'Segoe UI',Arial,sans-serif",
     // an error a publish throws
     "the report document could not be built, so the run record cannot be written",
   ],

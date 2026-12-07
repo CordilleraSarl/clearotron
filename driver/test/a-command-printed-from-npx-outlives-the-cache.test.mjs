@@ -11,7 +11,7 @@
 // and one control for each other layout, which must print exactly what it printed before.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { join } from "node:path";
+import { delimiter, join, sep } from "node:path";
 import { invocationForm, invocationPrefix, invoke, reachableCommand, standFrom } from "../../shared/invocation.mjs";
 import { INSTALL_DIR } from "../../shared/verb-shim.mjs";
 import { passphraseResetCommand } from "../../driver/portal-local-auth.mjs";
@@ -80,8 +80,10 @@ test("every other layout prints what it printed before", {
   assert.equal(invocationForm(NO_SHIM, srcDisk, SRC).form, "in-place", "an install outside npx's cache was pinned");
   // A CHECKOUT is not in npx's cache, so an npx arrival there keeps the checkout's own form.
   assert.equal(invocationPrefix(ARRIVAL, NPX_ENV, npxDisk(null), INSTALL_DIR), `cd ${standFrom(INSTALL_DIR)} && npx `);
-  // And a reader who typed the bare name is answered with it, whatever the disk says.
-  assert.equal(invocationPrefix("/usr/local/bin/clearotron", NO_SHIM, npxDisk("0.3.0-beta.9"), NPX), "");
+  // And a reader who typed the bare name is answered with it, whatever the disk says: the bare name, where the
+  // executable's directory is on PATH, and that directory where it is not, as for invocationForm above.
+  assert.equal(invocationPrefix("/usr/local/bin/clearotron", { ...NO_SHIM, PATH: ["/usr/local/bin", "/usr/bin"].join(delimiter) }, npxDisk("0.3.0-beta.9"), NPX), "");
+  assert.equal(invocationPrefix("/usr/local/bin/clearotron", NO_SHIM, npxDisk("0.3.0-beta.9"), NPX), `/usr/local/bin${sep}`);
 });
 
 test("a demo with its own program copy names that program in its lost-passphrase line", () => {

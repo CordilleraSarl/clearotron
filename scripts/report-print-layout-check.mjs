@@ -248,6 +248,18 @@ async function printReport(b, file, { breaksOff = false } = {}) {
   }
 }
 
+// A CLEAN-UP THAT FAILS AFTER THE CHECK HAS ANSWERED DOES NOT CHANGE THE ANSWER. The browser's main process has exited by
+// the time this runs (`close`), but the processes it started can still be writing into the profile for a moment, and
+// the delete then meets a directory that is not empty (`ENOTEMPTY`) or busy (`EBUSY`). Each delete retries for about
+// three seconds; a directory still there after that is named in one line and left to the exit sweep. The exit code
+// stays the layout's.
+export function removeLeftovers(dirs, { rm = rmSync, say = (line) => console.error(line) } = {}) {
+  for (const dir of dirs) {
+    try { rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+    catch (e) { say(`report-print-layout-check: could not remove ${dir} (${e?.code ?? e?.message ?? e}); it is left behind.`); }
+  }
+}
+
 export async function main() {
   const keep = process.argv.includes("--keep");
   const { root: work, env, profile, keep: keepRoot } = browserRun("report-print-layout-");
@@ -318,7 +330,7 @@ export async function main() {
     // Out of the exit sweep first, or --keep promises a directory that goes at exit anyway.
     if (keep) keepRoot();
     if (keep) console.log(`  kept: ${work} (and the fixture pool at ${pool})`);
-    else { rmSync(pool, { recursive: true, force: true }); rmSync(work, { recursive: true, force: true }); }
+    else removeLeftovers([pool, work]);
   }
 }
 
