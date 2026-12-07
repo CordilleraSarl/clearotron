@@ -11,7 +11,7 @@ import { headerIn, titleIn, markRowsIn, ratingIn } from "./helpers/cover-email.m
 
 const FW = { bands: [{ label: "High", tone: "high" }, { label: "Moderate", tone: "medium" }, { label: "Low", tone: "minimal" }] };
 const mark = (name, rating, extra = {}) => ({ name, rating, classesDriving: [9], classesSearched: [9, 41], ...extra });
-const BATCH = { marks: [mark("VELMORA", "Low"), mark("TARNVEL", "High", { classGroups: [{ band: "High", classes: [9] }, { band: "Moderate", classes: [41] }] }), mark("QUELLMARK", "Moderate", { degraded: true })], batch: { standardCaveats: ["", "An invented caveat for the batch."] } };
+const BATCH = { marks: [mark("VELMORA", "Low"), mark("TARNVEL", "High", { classGroups: [{ band: "High", classes: [9] }, { band: "Moderate", classes: [41] }] }), mark("QUELLMARK", "Moderate", { degraded: true, classesDriving: [41], classesSearched: [41, 9, 35] })], batch: { standardCaveats: ["", "An invented caveat for the batch."] } };
 const base = "https://reports.example.test/portal/report/";
 const reports = BATCH.marks.map((m) => ({ mark: m.name, url: `${base}${m.name.toLowerCase()}/` }));
 
@@ -23,6 +23,7 @@ test("a batch lists every name, most serious band first, each with its own repor
   assert.deepEqual(markRowsIn(html).map((r) => [r.mark, r.band]), [["TARNVEL", "High"], ["QUELLMARK", "Moderate"], ["VELMORA", "Low"]]);
   assert.match(markRowsIn(html)[0].detail, /^High — Classes 9; Moderate — Classes 41/, "a divided name does not say each group's band and classes");
   assert.match(markRowsIn(html)[1].detail, /manual verification recommended/, "a name whose research was unavailable does not say so");
+  assert.match(markRowsIn(html)[1].detail, /^Classes 41, 9, 35 · /, "a name with no groups does not print the classes its page prints: the classes searched, in their order");
   for (const m of BATCH.marks) assert.ok(html.includes(`href="${base}${m.name.toLowerCase()}/"`), `${m.name} has no link of its own`);
   assert.ok(!html.includes('class="ct-btn"'), "a batch carries one report button standing for every name");
   assert.ok(html.includes(">One report per name below<"), "the batch does not say how to read it");

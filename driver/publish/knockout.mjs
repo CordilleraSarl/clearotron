@@ -442,9 +442,10 @@ export function composeKnockoutEmail({ findings, framework, overall, reports = [
   // — THE FIRST NON-BLANK caveat, never element 0: an array whose first entry is an empty string would put an empty line
   // where the conclusion stands, and the default exists so that line is never blank.
   const firstCaveat = (findings?.batch?.standardCaveats ?? []).map((c) => String(c ?? "").trim()).find(Boolean);
-  // One band and the classes behind it, or where the evidence divides them, each group's band and classes, as the page
-  // prints them. The chip carries the headline band; a qualifier is the page's own words for it.
-  const classesOf = (classes) => (classes?.length ? `${KO.classes} ${classes.join(', ')}` : '');
+  // One band and the classes searched, or where the evidence divides them, each group's band and classes, as the page's
+  // band column prints them (render-knockout.mjs bandColumn). The chip carries the headline band; a qualifier is the
+  // page's own words for it.
+  const classesOf = (classes) => (classes?.length ? KP.classes(classes.join(', ')) : '');
   const qualifierWords = (q) => (q ? (KP.qualifier[q] ?? KP.qualifierOther(q)) : '');
   const rank = { severe: 0, high: 1, medium: 2, low: 3, minimal: 4 };
   const rows = marks.map((m, i) => ({ m, i, tone: ratingTone(m.rating, bands) }))
@@ -452,7 +453,7 @@ export function composeKnockoutEmail({ findings, framework, overall, reports = [
     .map(({ m, tone }) => {
       const groups = Array.isArray(m.classGroups) && m.classGroups.length
         ? m.classGroups.map((g) => [`${g.band}${g.ratingQualifier ? ` (${qualifierWords(g.ratingQualifier)})` : ''}`, classesOf(g.classes)].filter(Boolean).join(' — ')).join('; ')
-        : [qualifierWords(m.ratingQualifier), classesOf(m.classesDriving)].filter(Boolean).join(' · ');
+        : [qualifierWords(m.ratingQualifier), classesOf(m.classesSearched)].filter(Boolean).join(' · ');
       const counted = registerCounts ? countLine(countsForMark(registerCounts, m.name)) : null;
       const href = n > 1 ? linkOf(urlByMark.get(m.name)) : '';
       return {
