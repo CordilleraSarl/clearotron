@@ -2229,10 +2229,10 @@ const MARK_TOKEN_RE = /\b[A-Z][A-Z0-9]{2,}(?:[ ·-][A-Z][A-Z0-9]{1,})*\b/g;
 // unrecognised token joins no bucket and is reported `not-in-this-run`, which is true and costs a reader
 // one line. The list exists to keep the common ones out of the output, not to make the extraction sound.
 // Widen it when the noise becomes distracting; never rely on it for correctness.
-const STOPWORDS = new Set(["AND", "THE", "NOT", "BUT", "FOR", "WITH", "ONLY", "ALL", "ANY", "US", "EU", "CH",
-  "UK", "DE", "FR", "JP", "CN", "KR", "TW", "WIPO", "EUIPO", "USPTO", "IPO", "TM", "PDF", "URL", "API",
-  "BEFORE", "AFTER", "MUST", "NEVER", "ALWAYS", "EVERY", "NONE", "BOTH", "EACH", "THAN", "THEN", "THIS",
-  "THAT", "WHEN", "WHERE", "WHICH", "FIRST", "SECOND", "HIGH", "LOW", "MEDIUM", "CLEAR", "OPEN"]);
+const STOPWORDS = new Set(`AND THE NOT BUT FOR WITH ONLY ALL ANY US EU CH
+  UK DE FR JP CN KR TW WIPO EUIPO USPTO IPO TM PDF URL API
+  BEFORE AFTER MUST NEVER ALWAYS EVERY NONE BOTH EACH THAN THEN THIS
+  THAT WHEN WHERE WHICH FIRST SECOND HIGH LOW MEDIUM CLEAR OPEN`.split(/\s+/));
 
 /** Mark-shaped tokens a statement names, upper-cased and de-duped. PURE. */
 export function marksNamedIn(text) {
