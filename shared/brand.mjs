@@ -326,6 +326,43 @@ export const EMAIL_CARD = Object.freeze({
   }),
 });
 
+/** The delivery email card's face: the report's text face first, then the faces every mail client has. */
+export const EMAIL_CARD_FONT = "font-family:'Plus Jakarta Sans','Segoe UI',Calibri,Arial,sans-serif";
+
+/** The overall pill's fill and text for a band's tone, light or dark; a tone the ramp does not hold is unrated grey. */
+export const emailPillColours = (tone, dark = false) => {
+  const stop = BAND_BY_TONE[tone];
+  if (!stop) return dark ? { bg: EMAIL_CARD.chip.dark.unrated.fill, fg: EMAIL_CARD.chip.dark.unrated.text } : { bg: EMAIL_TIER.unrated.bg, fg: EMAIL_TIER.unrated.fg };
+  return dark ? { bg: BAND_RAMP_DARK[stop], fg: BAND_ON_DARK[stop] } : { bg: BAND_RAMP[stop], fg: BAND_ON[stop] };
+};
+
+// The style block: the dark colours, for a client that honours prefers-color-scheme (and Outlook's own dark-mode
+// markers), and the phone layout. Every rule overrides an inline light value, so it carries !important.
+export function emailCardCss() {
+  const D = EMAIL_CARD.dark;
+  const bg = [
+    ['.ct-page', D.page], ['.ct-card', D.card], ['.ct-bar', D.bar], ['.ct-btn', D.button], ['.ct-box', D.box],
+    ...Object.entries(EMAIL_CARD.chip.dark).map(([t, c]) => [`.ct-chip-${t}`, c.fill]),
+    ...['severe', 'high', 'medium', 'low', 'minimal', 'unrated'].map((t) => [`.ct-pill-${t}`, emailPillColours(t === 'unrated' ? null : t, true).bg]),
+  ];
+  const fg = [
+    ['.ct-page', D.text], ['.ct-text', D.text], ['.ct-muted', D.muted], ['.ct-accent', D.accent], ['.ct-link', D.accent], ['.ct-warn', D.warning], ['.ct-btn-a', D.buttonText],
+    ...Object.entries(EMAIL_CARD.chip.dark).map(([t, c]) => [`.ct-chip-${t}`, c.text]),
+    ...['severe', 'high', 'medium', 'low', 'minimal', 'unrated'].map((t) => [`.ct-pill-${t}`, emailPillColours(t === 'unrated' ? null : t, true).fg]),
+  ];
+  const lines = [['.ct-card', D.cardLine], ['.ct-rule', D.rule]];
+  const rules = (pre) => bg.map(([s, v]) => `${pre}${s}{background:${v}!important}`).join('')
+    + fg.map(([s, v]) => `${pre}${s}{color:${v}!important}`).join('')
+    + lines.map(([s, v]) => `${pre}${s}{border-color:${v}!important}`).join('');
+  return ':root{color-scheme:light dark;supported-color-schemes:light dark}'
+    + `@media (prefers-color-scheme:dark){${rules('')}}`
+    + rules('[data-ogsc] ').replace(/\[data-ogsc\] ([^{]+)\{background:/g, '[data-ogsb] $1{background:')
+    + '@media screen and (max-width:520px){.ct-pad{padding-left:20px!important;padding-right:20px!important}.ct-outer{padding:0 12px!important}'
+    + '.ct-wide{display:none!important}.ct-narrow{display:block!important;max-height:none!important;overflow:visible!important}'
+    + '.ct-h1{font-size:28px!important}.ct-cta,.ct-cta tbody,.ct-cta tr,.ct-cta td{display:block!important;width:100%!important}'
+    + '.ct-second{padding:12px 0 0!important}}';
+}
+
 /** The audit workbook's colours, as the spreadsheet library takes them: RRGGBB, or AARRGGBB where it asks for alpha. */
 export const WORKBOOK_COLOURS = Object.freeze({
   headerFill:   '11132A',

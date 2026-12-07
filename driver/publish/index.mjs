@@ -30,7 +30,7 @@ import { declaredRecordOrigins } from '../record-origins.mjs';
 import { NEUTRAL_DELIVERY, loadProfiles } from '../profiles.mjs';
 import { demoBannerMd } from './demo-marking.mjs';   // 2134 — every SURFACE
 import { readReportDocument } from './read-document.mjs';   // the one document reader: the reads every report makes, then the clearance's
-import { WARM_ROOT, WARM_ROOT_DARK, WARM_ROOT_DARK_EXPLICIT, THEME_INIT, THEME_INIT_EXPLICIT, FAVICON_LINK, BRAND, EMAIL_TIER, EMAIL_COLOURS as EC, EMAIL_CARD, BAND_BY_TONE, BAND_RAMP, BAND_RAMP_DARK, BAND_ON, BAND_ON_DARK } from '../../shared/brand.mjs'; import { TEXT_FONT_STYLE } from '../../shared/brand-fonts.mjs';   // the text face, carried in the page rather than fetched
+import { WARM_ROOT, WARM_ROOT_DARK, WARM_ROOT_DARK_EXPLICIT, THEME_INIT, THEME_INIT_EXPLICIT, FAVICON_LINK, BRAND, EMAIL_TIER, EMAIL_COLOURS as EC, EMAIL_CARD, EMAIL_CARD_FONT, emailCardCss, emailPillColours, BAND_BY_TONE } from '../../shared/brand.mjs'; import { TEXT_FONT_STYLE } from '../../shared/brand-fonts.mjs';   // the text face, carried in the page rather than fetched
 import { NAV_CSS, siteNav, siteFab } from '../../shared/site-nav.mjs';
 import { anonAssets, anonClient, anonMark } from '../../shared/anon-overlay.mjs';
 
@@ -1974,87 +1974,45 @@ function composeEmailHtmlFrom({ fm, secs }, url, auditFile, names = [], delivery
   const auditUrl = auditUrlFor(url, auditFile);
   const reportHref = hrefAttr(url);
   const auditHref = reportHref ? hrefAttr(auditUrl) : '';
-  const C = EMAIL_CARD.light;
 
   // THE EMAIL IS A CARD THAT QUOTES THE REPORT (owner, 2026-12-07, design A, neutral). It carries the report's rating,
   // its conclusion, its marks with their bands, and the first of the items only the client can close, and links to the
   // report for the rest. Every value is the report's own, read from the run's report document: no stage writes for the
   // email, and nothing here composes a sentence about the matter. That is what the earlier rule protected when it kept
   // findings off the cover (a second findings surface, re-voiced by a model, let per-conflict tiers drift from the
-  // report): a row here prints the band the page's chip prints, so the two cannot disagree.
-  //
-  // The light colours are inline on every element, so a client that drops the style block still draws the card. The
-  // dark set and the phone layout ride the style block, for the clients that honour it.
+  // report): a row here prints the band the page's chip prints, so the two cannot disagree. The Knockout's email is the
+  // same card (owner, 2026-12-07), drawn by deliveryCard below from the Knockout's own record.
 
   // The rating as the page states it where the options carry it (from the report document); otherwise the record's, then
   // the front matter's, as a run published before the document reads.
   const rating = opts && 'rating' in opts ? opts.rating : (opts?.tier ?? fm.overall_label);
-  const tone = rating ? ratingTone(rating) : null;
-  const pill = rating
-    ? `<div style="margin:0 0 14px"><span class="ct-pill-${tone ?? 'unrated'}" style="display:inline-block;background:${pillColours(tone).bg};color:${pillColours(tone).fg};font-weight:800;font-size:14px;line-height:1.2;padding:7px 14px;border-radius:999px">${EMAIL.overallRisk} ${esc(rating)}</span></div>`
-    : '';
-  // The report's own conclusion, verbatim (ruling 244); with no rating recorded, it stands alone.
-  const caption = fm.overall_caption
-    ? `<p class="ct-text" style="margin:0 0 14px;font-size:15px;line-height:1.6;color:${C.text}">${cell(fm.overall_caption)}</p>`
-    : '';
-  // A handling note, and a customer named after the analysis was written (B5b checkpoint 4), ride under the conclusion.
-  const notes = [
-    fm.handling_note ? `<b>${EMAIL.handlingNote}</b> ${cell(fm.handling_note)}` : '',
-    fm.late_bind_note ? `<b>${EMAIL.applicantMidRun}</b> ${cell(fm.late_bind_note)}` : '',
-  ].filter(Boolean).map((t) => `<p class="ct-warn" style="margin:0 0 14px;font-size:14px;line-height:1.5;color:${C.warning}">${t}</p>`).join('');
-  // The report link rides high, right under the conclusion.
-  const buttons = reportHref
-    ? `<table role="presentation" class="ct-cta" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;margin:4px 0 0"><tr>`
-      + `<td class="ct-btn" bgcolor="${C.button}" style="background:${C.button};border-radius:10px;text-align:center"><a class="ct-btn-a" href="${reportHref}" style="display:block;padding:14px 22px;color:${C.buttonText};font-weight:700;font-size:15px;line-height:1.2;text-decoration:none">${EMAIL.openReportButton}</a></td>`
-      + (auditHref ? `<td class="ct-second" style="padding:0 0 0 16px;text-align:center"><a class="ct-link" href="${auditHref}" style="color:${C.accent};font-weight:600;font-size:14px;text-decoration:none">${EMAIL.downloadAudit}</a></td>` : '')
-      + `</tr></table>`
-    : '';
+  // The report's own conclusion, verbatim (ruling 244); with no rating recorded, it stands alone. A handling note, and a
+  // customer named after the analysis was written (B5b checkpoint 4), ride under it.
+  const blocks = [
+    fm.overall_caption ? cardText(cell(fm.overall_caption), { size: 15, lead: true }) : '',
+    fm.handling_note ? cardWarn(`<b>${EMAIL.handlingNote}</b> ${cell(fm.handling_note)}`) : '',
+    fm.late_bind_note ? cardWarn(`<b>${EMAIL.applicantMidRun}</b> ${cell(fm.late_bind_note)}`) : '',
+  ];
 
   // The line over the mark: the classes searched and the registers that searched them. WORLDWIDE NAMES THE SERVICE THAT
   // SEARCHED IT (owner, 2026-09-18): the registers are the coverage line's own clause, "registers: <service>, <N> offices",
   // as the email has always printed it, up to any market it names as not covered, which the "Left open" box carries with
   // the whole line. A run whose coverage line names no registers states the offices the register reached, where known.
-  // On a phone, the search and the matter stand above it, as the header there carries the product name alone.
   const classList = [...new Set(String(fm.classes ?? '').match(/\d+/g) ?? [])].map(Number).sort((a, b) => a - b);
   const offices = Number.isInteger(opts?.offices) && opts.offices > 0 ? opts.offices : null;
   const coverage = String(fm.coverage_line ?? '');
   const registersAt = coverage.indexOf(' · registers: ');
   const registers = registersAt < 0 ? '' : coverage.slice(registersAt + 3).split('; ')[0];
-  const eyebrowWide = [classList.length ? EMAIL.classList(classList) : '', registers || (offices ? EMAIL.offices(offices) : '')].filter(Boolean).join(' · ');
-  const searchAndMatter = [opts?.productName ? esc(String(opts.productName)) : '', esc(fm.matter || '')].filter(Boolean).join(' · ');
-  const eyebrowStyle = `font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${C.muted};margin:0 0 4px`;
-  const hero = `<tr><td class="ct-pad" style="padding:28px 32px 8px">`
-    + (searchAndMatter ? `<div class="ct-muted ct-narrow" style="display:none;max-height:0;overflow:hidden;mso-hide:all;${eyebrowStyle}">${searchAndMatter}</div>` : '')
-    + (eyebrowWide ? `<div class="ct-muted" style="${eyebrowStyle}">${esc(eyebrowWide)}</div>` : '')
-    + `<h1 class="ct-text ct-h1" style="margin:0 0 14px;font-size:34px;line-height:1.1;font-weight:800;color:${C.text}">${esc(fm.title || '')}</h1>`
-    + pill + caption + notes + buttons
-    + `</td></tr>`;
-
-  const heading = (text) => `<h2 class="ct-muted" style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:${C.muted};margin:0 0 8px">${text}</h2>`;
-  const moreLink = (text) => (reportHref
-    ? `<a class="ct-link" href="${reportHref}" style="display:inline-block;margin:8px 0 0;font-size:13px;font-weight:600;color:${C.accent};text-decoration:none">${text}</a>`
-    : `<div class="ct-muted" style="margin:8px 0 0;font-size:13px;font-weight:600;color:${C.muted}">${text}</div>`);
-  const section = (inner) => `<tr><td class="ct-pad" style="padding:18px 32px 4px">${inner}</td></tr>`;
+  const eyebrow = [classList.length ? EMAIL.classList(classList) : '', registers || (offices ? EMAIL.offices(offices) : '')].filter(Boolean).join(' · ');
 
   // THE REPORT'S MARKS, most serious band first (cover-marks.mjs). A run published before the report document has none to
   // read, and its email lists none.
   const marks = opts?.marks && Array.isArray(opts.marks.rows) ? opts.marks : null;
-  let marksSection = '';
+  const sections = [];
   if (marks && marks.rows.length) {
     const shown = marks.rows.slice(0, shownCount(marks.total, 4));
-    const rows = shown.map((m) => {
-      const chip = EMAIL_CARD.chip.light[m.tone] ?? EMAIL_CARD.chip.light.unrated;
-      return `<tr><td class="ct-rule" style="padding:12px 0;border-bottom:1px solid ${C.rule}">`
-        + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>`
-        + `<td width="88" valign="middle" style="width:88px"><div class="ct-chip-${m.tone ?? 'unrated'}" style="background:${chip.fill};color:${chip.text};font-weight:700;font-size:12px;line-height:1.3;padding:4px 6px;border-radius:999px;text-align:center">${esc(m.band)}</div></td>`
-        + `<td valign="middle" style="padding:0 0 0 12px"><div class="ct-text" style="font-weight:700;font-size:15px;line-height:1.35;color:${C.text}">${esc(m.mark)}</div>`
-        + (m.detail ? `<div class="ct-muted" style="font-size:13px;line-height:1.45;color:${C.muted}">${esc(m.detail)}</div>` : '')
-        + `</td></tr></table></td></tr>`;
-    }).join('');
     const more = marks.total - shown.length;
-    marksSection = section(heading(EMAIL.marks)
-      + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="ct-rule" style="border-top:1px solid ${C.rule};font-size:0;line-height:0">&nbsp;</td></tr>${rows}</table>`
-      + (more > 0 ? moreLink(EMAIL.moreMarks(more)) : ''));
+    sections.push(cardSection(cardHeading(EMAIL.marks) + cardMarkRows(shown) + (more > 0 ? cardMoreLink(EMAIL.moreMarks(more), reportHref) : '')));
   }
 
   // THE ITEMS ONLY THE CLIENT CAN CLOSE, in the report's words and under its heading (doc-52), never the engine's clamp
@@ -2067,47 +2025,121 @@ function composeEmailHtmlFrom({ fm, secs }, url, auditFile, names = [], delivery
   const emailConditions = emailConditionsOf(secs['Actions'], opts?.verdict, { assessmentNotCompleted: notCompleted });
   const actionList = (items, head) => {
     const shown = items.slice(0, shownCount(items.length, 3));
-    const rows = shown.map((r, i) => `<tr><td class="ct-accent" width="18" valign="top" style="width:18px;padding:0 10px 10px 0;color:${C.accent};font-weight:800;font-size:14px;line-height:1.5">${i + 1}</td>`
-      + `<td class="ct-text" valign="top" style="padding:0 0 10px;font-size:14px;line-height:1.5;color:${C.text}">${cell(String(r))}</td></tr>`).join('');
     const more = items.length - shown.length;
-    return section(heading(head) + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows}</table>` + (more > 0 ? moreLink(EMAIL.moreItems(more)) : ''));
+    return cardSection(cardHeading(head) + cardNumbered(shown.map((r) => cell(String(r)))) + (more > 0 ? cardMoreLink(EMAIL.moreItems(more), reportHref) : ''));
   };
-  const actionsSection = notCompleted
+  sections.push(notCompleted
     ? (emailConditions.length ? actionList(emailConditions, EMAIL.beforeYouCanRely) : '')
     : opts?.verdict === 'CONDITIONAL'
       ? (emailConditions.length
         ? actionList(emailConditions, EMAIL.onlyYouCanClose)
-        : section(heading(EMAIL.onlyYouCanClose) + `<p class="ct-text" style="margin:0;font-size:14px;line-height:1.5;color:${C.text}">${cell(EMAIL.onlyYouCanCloseDefault)}</p>`))
-      : opts?.verdict === 'BLOCKING' && emailConditions.length ? actionList(emailConditions, EMAIL.onlyYouCanClose) : '';
+        : cardSection(cardHeading(EMAIL.onlyYouCanClose) + cardText(cell(EMAIL.onlyYouCanCloseDefault), { size: 14, last: true })))
+      : opts?.verdict === 'BLOCKING' && emailConditions.length ? actionList(emailConditions, EMAIL.onlyYouCanClose) : '');
 
   // WHAT THE SEARCH LEFT OPEN. The scope line is a FIXED plain sentence, never the raw envelope_note: that note lists the
   // open floor in internal codenames, which stay on the run record. The register coverage line is the driver's computed
   // fact (scope-facts.mjs), quoted whole where it says some class or market was not fully searched; a line that says
-  // every class was searched is carried by the classes and offices over the mark. Facts about what ran, never a caveat.
-  // A failing internal check never rides here: the reader cannot act on it, and the reviewing lawyer has every line in
-  // the audit workbook's Machine Checks sheet and the run record.
+  // every class was searched is carried by the line over the mark. Facts about what ran, never a caveat. A failing
+  // internal check never rides here: the reader cannot act on it, and the reviewing lawyer has every line in the audit
+  // workbook's Machine Checks sheet and the run record.
   const leftOpen = [
     fm.envelope_note ? EMAIL.scopeOpen : '',
     fm.coverage_line && !coverageLineComplete(fm.coverage_line) ? cell(fm.coverage_line) : '',
-  ].filter(Boolean);
-  const leftOpenBox = leftOpen.length
-    ? `<tr><td class="ct-pad" style="padding:18px 32px 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="ct-box" style="background:${C.box};border-radius:10px;padding:14px 16px">`
-      + `<div class="ct-muted" style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:${C.muted};margin:0 0 4px">${EMAIL.leftOpen}</div>`
-      + leftOpen.map((t) => `<div class="ct-text" style="font-size:13px;line-height:1.5;color:${C.text}">${t}</div>`).join('')
-      + `</td></tr></table></td></tr>`
-    : `<tr><td style="height:24px;font-size:0;line-height:0">&nbsp;</td></tr>`;
+  ];
 
   // No "Rated under" line: the report a client reads is cleaned of it (2026-11-18). The reviewer's open points do not
   // ride the cover (owner ruling, 2026-10-01): they stay on the run, beside the report, for the reviewing lawyer.
+  return deliveryCard({
+    searchAndMatter: [opts?.productName ? esc(String(opts.productName)) : '', esc(fm.matter || '')].filter(Boolean).join(' · '),
+    eyebrow, title: fm.title || '', pill: rating ? { text: `${EMAIL.overallRisk} ${rating}`, tone: ratingTone(rating) } : null,
+    blocks, report: reportHref ? { href: reportHref, label: EMAIL.openReportButton } : null,
+    audit: auditHref ? { href: auditHref, label: EMAIL.downloadAudit } : null, sections, leftOpen,
+  });
+}
+
+// ── THE DELIVERY CARD, shared by the clearance's email and the Knockout's ─────────────────────────────────────────────
+// Each piece draws its light colours inline and carries a class the style block (emailCardCss) gives a dark colour and a
+// phone layout. Values arrive as HTML the caller has escaped, except where a parameter says plain text.
+const C = EMAIL_CARD.light;
+/** A paragraph of the card's body text; `lead` is the conclusion under the pill. */
+export const cardText = (html, { size = 14, lead = false, last = false } = {}) =>
+  `<p class="ct-text" style="margin:0 0 ${last ? 0 : 14}px;font-size:${size}px;line-height:${lead ? 1.6 : 1.5};color:${C.text}">${html}</p>`;
+/** A quiet paragraph: a fact about the search, set smaller. */
+export const cardMuted = (html) => `<p class="ct-muted" style="margin:0 0 14px;font-size:13px;line-height:1.5;color:${C.muted}">${html}</p>`;
+/** A note the reader must not miss: the handling note, the late-bind note. */
+export const cardWarn = (html) => `<p class="ct-warn" style="margin:0 0 14px;font-size:14px;line-height:1.5;color:${C.warning}">${html}</p>`;
+/** A section's heading, small capitals. `text` is plain. */
+export const cardHeading = (text) => `<h2 class="ct-muted" style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:${C.muted};margin:0 0 8px">${esc(text)}</h2>`;
+/** A section of the card, padded as the card's other sections. */
+export const cardSection = (inner) => `<tr><td class="ct-pad" style="padding:18px 32px 4px">${inner}</td></tr>`;
+/** A link to the report for what the list leaves out, or the same words as text where there is no link. `text` is plain. */
+export const cardMoreLink = (text, href) => (href
+  ? `<a class="ct-link" href="${href}" style="display:inline-block;margin:8px 0 0;font-size:13px;font-weight:600;color:${C.accent};text-decoration:none">${esc(text)}</a>`
+  : `<div class="ct-muted" style="margin:8px 0 0;font-size:13px;font-weight:600;color:${C.muted}">${esc(text)}</div>`);
+/** A numbered list; each item is HTML. */
+export const cardNumbered = (items) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${items.map((html, i) =>
+  `<tr><td class="ct-accent" width="18" valign="top" style="width:18px;padding:0 10px 10px 0;color:${C.accent};font-weight:800;font-size:14px;line-height:1.5">${i + 1}</td>`
+  + `<td class="ct-text" valign="top" style="padding:0 0 10px;font-size:14px;line-height:1.5;color:${C.text}">${html}</td></tr>`).join('')}</table>`;
+/**
+ * The mark rows: each a band chip, the mark, and the line under it. `band`, `mark` and `detail` are plain; `tone` keys the
+ * chip's colours; `link`, where a row has one, is `{ href, label }` with an attribute-safe href and a plain label.
+ */
+export function cardMarkRows(rows) {
+  const body = rows.map((m) => {
+    const chip = EMAIL_CARD.chip.light[m.tone] ?? EMAIL_CARD.chip.light.unrated;
+    return `<tr><td class="ct-rule" style="padding:12px 0;border-bottom:1px solid ${C.rule}">`
+      + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>`
+      + `<td width="88" valign="middle" style="width:88px"><div class="ct-chip-${m.tone ?? 'unrated'}" style="background:${chip.fill};color:${chip.text};font-weight:700;font-size:12px;line-height:1.3;padding:4px 6px;border-radius:999px;text-align:center">${esc(m.band)}</div></td>`
+      + `<td valign="middle" style="padding:0 0 0 12px"><div class="ct-text" style="font-weight:700;font-size:15px;line-height:1.35;color:${C.text}">${esc(m.mark)}</div>`
+      + (m.detail ? `<div class="ct-muted" style="font-size:13px;line-height:1.45;color:${C.muted}">${esc(m.detail)}</div>` : '')
+      + (m.link?.href ? `<a class="ct-link" href="${m.link.href}" style="font-size:13px;font-weight:600;color:${C.accent};text-decoration:none">${esc(m.link.label)}</a>` : '')
+      + `</td></tr></table></td></tr>`;
+  }).join('');
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="ct-rule" style="border-top:1px solid ${C.rule};font-size:0;line-height:0">&nbsp;</td></tr>${body}</table>`;
+}
+
+/**
+ * THE CARD. `searchAndMatter` is HTML (escaped) for the header and, on a phone, the line over the mark; `eyebrow`, `title`
+ * and `pill.text` are plain; `blocks` are paragraphs under the pill; `report` and `audit` are `{ href, label }` with an
+ * attribute-safe href, either absent; `beside` is HTML set where the report button would stand when there is none;
+ * `sections` are cardSection rows; `leftOpen` are HTML lines for the "Left open" box, which is left out when none is set.
+ */
+export function deliveryCard({ searchAndMatter = '', eyebrow = '', title = '', pill = null, blocks = [], report = null, audit = null, beside = '', sections = [], leftOpen = [] }) {
+  const eyebrowStyle = `font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${C.muted};margin:0 0 4px`;
+  const pillHtml = pill
+    ? `<div style="margin:0 0 14px"><span class="ct-pill-${pill.tone ?? 'unrated'}" style="display:inline-block;background:${pillColours(pill.tone).bg};color:${pillColours(pill.tone).fg};font-weight:800;font-size:14px;line-height:1.2;padding:7px 14px;border-radius:999px">${esc(pill.text)}</span></div>`
+    : '';
+  const second = audit?.href ? `<a class="ct-link" href="${audit.href}" style="color:${C.accent};font-weight:600;font-size:14px;text-decoration:none">${esc(audit.label)}</a>` : '';
+  const buttons = report?.href || beside || second
+    ? `<table role="presentation" class="ct-cta" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;margin:4px 0 0"><tr>`
+      + (report?.href
+        ? `<td class="ct-btn" bgcolor="${C.button}" style="background:${C.button};border-radius:10px;text-align:center"><a class="ct-btn-a" href="${report.href}" style="display:block;padding:14px 22px;color:${C.buttonText};font-weight:700;font-size:15px;line-height:1.2;text-decoration:none">${esc(report.label)}</a></td>`
+        : (beside ? `<td class="ct-text" style="font-size:14px;line-height:1.5;color:${C.text}">${beside}</td>` : ''))
+      + (second ? `<td class="ct-second" style="padding:0 0 0 ${report?.href || beside ? 16 : 0}px;text-align:center">${second}</td>` : '')
+      + `</tr></table>`
+    : '';
+  // On a phone, the search and the matter stand above the line over the mark, as the header there carries the product
+  // name alone.
+  const hero = `<tr><td class="ct-pad" style="padding:28px 32px 8px">`
+    + (searchAndMatter ? `<div class="ct-muted ct-narrow" style="display:none;max-height:0;overflow:hidden;mso-hide:all;${eyebrowStyle}">${searchAndMatter}</div>` : '')
+    + (eyebrow ? `<div class="ct-muted" style="${eyebrowStyle}">${esc(eyebrow)}</div>` : '')
+    + `<h1 class="ct-text ct-h1" style="margin:0 0 14px;font-size:34px;line-height:1.1;font-weight:800;color:${C.text}">${esc(title)}</h1>`
+    + pillHtml + blocks.filter(Boolean).join('') + buttons
+    + `</td></tr>`;
+  const lines = leftOpen.filter(Boolean);
+  const leftOpenBox = lines.length
+    ? `<tr><td class="ct-pad" style="padding:18px 32px 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="ct-box" style="background:${C.box};border-radius:10px;padding:14px 16px">`
+      + `<div class="ct-muted" style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:${C.muted};margin:0 0 4px">${EMAIL.leftOpen}</div>`
+      + lines.map((t) => `<div class="ct-text" style="font-size:13px;line-height:1.5;color:${C.text}">${t}</div>`).join('')
+      + `</td></tr></table></td></tr>`
+    : `<tr><td style="height:24px;font-size:0;line-height:0">&nbsp;</td></tr>`;
   const header = `<tr><td class="ct-bar" bgcolor="${C.bar}" style="height:4px;line-height:4px;font-size:0;background:${C.bar}">&nbsp;</td></tr>`
     + `<tr><td class="ct-pad ct-rule" style="padding:14px 32px;border-bottom:1px solid ${C.rule}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>`
     + `<td class="ct-text" style="font-weight:800;font-size:15px;letter-spacing:.02em;color:${C.text}">${esc(BRAND.name)}</td>`
     + (searchAndMatter ? `<td class="ct-muted ct-wide" align="right" style="font-size:12px;color:${C.muted};text-align:right">${searchAndMatter}</td>` : '')
     + `</tr></table></td></tr>`;
-
   const card = `<table role="presentation" class="ct-card" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:${C.card};border:1px solid ${C.cardLine};border-radius:14px;border-collapse:separate;overflow:hidden">`
-    + header + hero + marksSection + actionsSection + leftOpenBox + `</table>`;
-
+    + header + hero + sections.filter(Boolean).join('') + leftOpenBox + `</table>`;
   return `<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><style>${emailCardCss()}</style>`
     + `<div class="ct-page" style="${CARD_FONT};color-scheme:light dark;background:${C.page};color:${C.text};margin:0;padding:24px 0">`
     + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" class="ct-outer" style="padding:0 12px">`
@@ -2115,14 +2147,15 @@ function composeEmailHtmlFrom({ fm, secs }, url, auditFile, names = [], delivery
     + `</td></tr></table></div>`;
 }
 
-// The card's face: the report's text face first, then the faces every mail client has.
-const CARD_FONT = "font-family:'Plus Jakarta Sans','Segoe UI',Calibri,Arial,sans-serif";
+// The card's face, its style block and its pill's colours live with the other colours (shared/brand.mjs).
+const CARD_FONT = EMAIL_CARD_FONT;
+const pillColours = emailPillColours;
 
-// The overall rating's tone: its band on the run's ladder, and for a run with no ladder the tier its word names.
-function ratingTone(word) {
+/** A rating's tone: its band on the run's ladder (`bands`, else the ladder this compose set), and for a run with no ladder the tier its word names. */
+export function ratingTone(word, bands = EMAIL_BANDS) {
   const u = String(word || '').toUpperCase();
-  if (EMAIL_BANDS) {
-    const b = EMAIL_BANDS.find((x) => String(x.label).toUpperCase() === u);
+  if (Array.isArray(bands) && bands.length) {
+    const b = bands.find((x) => String(x?.label ?? '').toUpperCase() === u);
     if (b && TONE_TIER[b.tone]) return b.tone;
   }
   if (/NO RATED CONFLICTS/.test(u)) return 'minimal';
@@ -2132,38 +2165,6 @@ function ratingTone(word) {
   if (/MANAGEABLE/.test(u)) return 'low';
   if (/LOW/.test(u)) return 'minimal';
   return null;
-}
-const pillColours = (tone, dark = false) => {
-  const stop = BAND_BY_TONE[tone];
-  if (!stop) return dark ? { bg: EMAIL_CARD.chip.dark.unrated.fill, fg: EMAIL_CARD.chip.dark.unrated.text } : { bg: EMAIL_TIER.unrated.bg, fg: EMAIL_TIER.unrated.fg };
-  return dark ? { bg: BAND_RAMP_DARK[stop], fg: BAND_ON_DARK[stop] } : { bg: BAND_RAMP[stop], fg: BAND_ON[stop] };
-};
-
-// The style block: the dark colours, for a client that honours prefers-color-scheme (and Outlook's own dark-mode
-// markers), and the phone layout. Every rule overrides an inline light value, so it carries !important.
-function emailCardCss() {
-  const D = EMAIL_CARD.dark;
-  const bg = [
-    ['.ct-page', D.page], ['.ct-card', D.card], ['.ct-bar', D.bar], ['.ct-btn', D.button], ['.ct-box', D.box],
-    ...Object.entries(EMAIL_CARD.chip.dark).map(([t, c]) => [`.ct-chip-${t}`, c.fill]),
-    ...['severe', 'high', 'medium', 'low', 'minimal', 'unrated'].map((t) => [`.ct-pill-${t}`, pillColours(t === 'unrated' ? null : t, true).bg]),
-  ];
-  const fg = [
-    ['.ct-page', D.text], ['.ct-text', D.text], ['.ct-muted', D.muted], ['.ct-accent', D.accent], ['.ct-link', D.accent], ['.ct-warn', D.warning], ['.ct-btn-a', D.buttonText],
-    ...Object.entries(EMAIL_CARD.chip.dark).map(([t, c]) => [`.ct-chip-${t}`, c.text]),
-    ...['severe', 'high', 'medium', 'low', 'minimal', 'unrated'].map((t) => [`.ct-pill-${t}`, pillColours(t === 'unrated' ? null : t, true).fg]),
-  ];
-  const lines = [['.ct-card', D.cardLine], ['.ct-rule', D.rule]];
-  const rules = (pre) => bg.map(([s, v]) => `${pre}${s}{background:${v}!important}`).join('')
-    + fg.map(([s, v]) => `${pre}${s}{color:${v}!important}`).join('')
-    + lines.map(([s, v]) => `${pre}${s}{border-color:${v}!important}`).join('');
-  return ':root{color-scheme:light dark;supported-color-schemes:light dark}'
-    + `@media (prefers-color-scheme:dark){${rules('')}}`
-    + rules('[data-ogsc] ').replace(/\[data-ogsc\] ([^{]+)\{background:/g, '[data-ogsb] $1{background:')
-    + '@media screen and (max-width:520px){.ct-pad{padding-left:20px!important;padding-right:20px!important}.ct-outer{padding:0 12px!important}'
-    + '.ct-wide{display:none!important}.ct-narrow{display:block!important;max-height:none!important;overflow:visible!important}'
-    + '.ct-h1{font-size:28px!important}.ct-cta,.ct-cta tbody,.ct-cta tr,.ct-cta td{display:block!important;width:100%!important}'
-    + '.ct-second{padding:12px 0 0!important}}';
 }
 
 // ── The office's own page for each fetched record, where the run's register publishes none of its own ──
