@@ -35,7 +35,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";   // — the birth stamp where there is no /proc
 import { join } from "node:path";
 import { config } from "./driver.config.mjs";
-import { windowsProcessScript, parseWindowsRows, defaultRunPowerShell, defaultRunPowerShellAsync } from "../shared/process-table.mjs";   // the birth stamp on Windows
+import { windowsProcessScript, parseWindowsRows, defaultRunPowerShell } from "../shared/process-table.mjs";   // the birth stamp on Windows
 
 // ── B2 — fail-safe claim liveness ────────────────────────────────────────────────────────────────────
 // The .pid sidecar records "<pid>:<starttime>" (starttime = field 22 of /proc/<pid>/stat, the kernel's
@@ -109,24 +109,6 @@ function windowsStarttime(pid, runPowerShell) {
   const stamp = row && Number.isFinite(row.startedAt) ? String(row.startedAt) : null;
   if (own && stamp) ownWindowsStamp = stamp;
   return stamp;
-}
-
-/**
- * `procStarttime`, answered without blocking the event loop where reading it means starting another program.
- *
- * ON WINDOWS EVERY READ STARTS POWERSHELL, which takes 0.4 to 1 s, and a synchronous start freezes everything the
- * process serves for that long: measured on a Windows runner, the longest event-loop stall in 38 of 40 driver turns
- * (2026-12-05). Elsewhere the read is /proc or `ps`, milliseconds, and stays as it is. The answer is the same
- * stamp `procStarttime` gives, read by the same parser, so a record written from one is verified by the other.
- */
-export async function procStarttimeAsync(pid, { platform = process.platform, runPowerShellAsync = defaultRunPowerShellAsync } = {}) {
-  if (platform !== "win32") return procStarttime(pid, undefined, { platform });
-  if (!Number.isInteger(pid) || pid <= 0) return null;
-  try {
-    const r = await runPowerShellAsync(windowsProcessScript(pid));
-    const row = r && r.status === 0 ? parseWindowsRows(r.stdout).find((p) => p.pid === pid) ?? null : null;
-    return row && Number.isFinite(row.startedAt) ? String(row.startedAt) : null;
-  } catch { return null; }
 }
 
 /** `ps` is POSIX and is on macOS. Empty stdout (no such pid) parses to NaN above, which is `null`. */
