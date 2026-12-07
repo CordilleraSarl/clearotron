@@ -1215,7 +1215,7 @@ function wireStreams(st) {
         // reached `toolCalls`, which is a progress-accounting fault and has nothing to do with
         // startup. Those want different fixes and the artifact now says which.
         ? (st.stderr + `\nrequest timed out (anthropic-agent no-progress watchdog: no token movement / agent-loop step / artifact write for ${Math.round(st.NOPROG / 1000)}s — a STALL, not a slow turn)`
-          + `\nanthropic-agent no-progress specimen: firstByteMs=${st.firstOutputAt === null ? "NEVER" : Math.round(st.firstOutputAt - st.t0)}`
+          + (st.firstOutputAt === null ? "\nanthropic-agent no-progress specimen: firstByteMs=NEVER" : `\nanthropic-agent no-progress specimen: firstByteMs=${Math.round(st.firstOutputAt - st.t0)}`)
           + ` toolCalls=${st.toolCalls} noProgressMs=${st.NOPROG} graceMs=${st.GRACE}`)
       : st.trickleKill
         // ITS OWN SENTENCE, because "0 streamed tokens" is the one thing this kill is not. A reader

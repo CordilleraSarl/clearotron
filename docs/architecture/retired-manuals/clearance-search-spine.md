@@ -86,7 +86,7 @@ the driver's outbox contract (`../../docs/DELIVERY.md`).
 
 Before Phase 1, scan the forwarded email body for **per-mark guidance** from the reviewing lawyer. They may flag things like:
 
-- "Treat ROYALE as non-distinctive in this gaming context."
+- "Treat VARNOK as non-distinctive in this gaming context."
 - "Don't bother with transliteration sweeps — English-only product."
 - "Watch for [specific competitor] — they are aggressive in this space."
 - "This mark is coined / highly distinctive — light funnel only."
@@ -94,7 +94,7 @@ Before Phase 1, scan the forwarded email body for **per-mark guidance** from the
 **Rules:**
 
 1. If upfront instructions are present, treat them as overriding defaults for this run — not suggestions. Apply them in Phase 1 (template), Phase 2 (variant manifest + search execution + synthesis), and Phase 3 (narrative framing).
-2. Log every upfront instruction in the Audit Trail with the action taken (e.g. "Reviewer: 'ROYALE non-distinctive' → downgraded weighting on ROYALE-element findings; no Composite 3+ rating assigned on ROYALE alone").
+2. Log every upfront instruction in the Audit Trail with the action taken (e.g. "Reviewer: 'VARNOK non-distinctive' → downgraded weighting on VARNOK-element findings; no Composite 3+ rating assigned on VARNOK alone").
 3. If an upfront instruction conflicts with the skill's default rules in `risk-framework.md` or `synthesis-rules.md`, **the reviewing lawyer's instruction wins.** Note the conflict in the Audit Trail.
 4. If there are no upfront instructions, run defaults.
 
