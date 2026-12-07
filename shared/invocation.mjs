@@ -37,7 +37,7 @@
 // earlier on PATH demotes the bare form rather than confirming it. Identity, not availability. A later
 // sweep tempted to simplify this into `command -v` would be reintroducing the defect, not tidying it.
 import { existsSync, readFileSync } from "node:fs";
-import { basename, delimiter, join, sep } from "node:path";
+import { basename, delimiter, dirname, join, sep } from "node:path";
 import { INSTALL_DIR, inspectShim, pathPosition, shimDir, shimPath } from "./verb-shim.mjs";
 import { chdirPrefix } from "./os-advice.mjs";
 
@@ -302,12 +302,22 @@ export function invocationPrefix(argv1 = process.argv[1] ?? "", env = process.en
   if (/[\\/]_npx[\\/]/.test(s)) return invocationForm(env, io, installDir).prefix;
   // ── THE ONE CASE THAT NEEDS NO FILESYSTEM AT ALL ────────────────────────────────────────────────
   //
-  // Started through a bin shim named `clearotron` — a global install, or our own shim on PATH. The
-  // reader typed the bare name and it worked, FROM WHEREVER THEY WERE STANDING WHEN THEY TYPED IT.
-  // That is not an inference about their PATH; it is the strongest possible evidence about it, and it
-  // is why this branch is not routed through invocationForm() and cannot be weakened by a missing HOME
-  // or an unreadable shim.
-  if (basename(s) === "clearotron") return "";
+  // Started through a bin shim named `clearotron`: a global install, or our own shim. This used to read
+  // that as proof the reader typed the bare name and it worked. It is not: node's argv[1] is the same
+  // absolute path whether the shell found the shim on PATH or the reader typed that path. INSTALL.md §2's
+  // answer to `EACCES` is exactly that: `npm install -g --prefix ~/.local`, then `~/.local/bin/clearotron
+  // install`, in a shell whose PATH does not hold `~/.local/bin` yet. Every command printed after it said
+  // a bare `clearotron` the shell could not find (measured in a stranger walk of a beta, 2026-12-05).
+  //
+  // So the bare name is given only when the shim's own directory is on this environment's PATH. Otherwise
+  // the answer is that directory, the path the reader ran. Both read the PATH string and nothing on disk,
+  // so a missing HOME or an unreadable shim still cannot weaken this branch. A full path where the bare
+  // name would have worked still runs; a bare name that does not resolve is the failure.
+  if (basename(s) === "clearotron") {
+    const dir = dirname(s);
+    if (dir === "." || pathPosition(dir, readerEnv(env)).onPath) return "";
+    return `${dir}${sep}`;
+  }
   // `node bin/clearotron.mjs`, a direct file run, a spawned verb with no handed-down argv. The bare name
   // is not what got them here, so ask what would.
   return invocationForm(env, io, installDir).prefix;
