@@ -32,11 +32,13 @@ const rowFor = (pid) => {
   return `${pid}|${process.pid}|${BigInt(stamp) * 10000n + FILETIME_EPOCH}|1|invented stand-in ${pid}`;
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// The row is read when the request arrives, as the real reader's query is, and the reply may come later.
 async function answer(id, pid) {
+  const asked = env.FAKE_STAMP_WRONG_PID ? pid + 1 : pid;
+  const row = Number.isInteger(pid) && pid > 0 ? rowFor(asked) : "";
   if (holdDir) while (!existsSync(join(holdDir, String(pid)))) await sleep(10);
   if (delay) await sleep(delay);
-  const asked = env.FAKE_STAMP_WRONG_PID ? pid + 1 : pid;
-  process.stdout.write(`${id}:${Number.isInteger(pid) && pid > 0 ? rowFor(asked) : ""}\n`);
+  process.stdout.write(`${id}:${row}\n`);
 }
 
 let count = 0;

@@ -21,6 +21,7 @@ import { tmpdir } from "node:os";
 import { recordEngineChild, readEngineChild, engineChildIsLive, engineChildPath } from "../engine/child-record.mjs";
 import { startGovernedChild } from "../engine/common.mjs";
 import { procStarttime, procStarttimeAsync } from "../claim-liveness.mjs";
+import { createWindowsStampReader } from "../../shared/process-table.mjs";
 
 const runDir = () => {
   const d = mkdtempSync(join(tmpdir(), "win-stamp-"));
@@ -138,24 +139,27 @@ test("startGovernedChild on the Windows path starts the child without waiting fo
   }
 });
 
-test("turns started together read their stamps one at a time, in the order they started", async () => {
+// TURNS STARTED TOGETHER NEVER START SEVERAL POWERSHELLS AT ONCE. They ask one reader; where it cannot run, its one-shot
+// reads start one PowerShell at a time, in the order the turns started (shared/process-table.mjs).
+test("turns started together, where the reader cannot run, read their stamps one at a time, in the order they started", async () => {
   const dirs = [runDir(), runDir(), runDir()];
   try {
     let inFlight = 0, most = 0;
     const order = [];
-    const reader = (pid) => new Promise((r) => {
+    const oneShot = (pid) => new Promise((r) => {
       inFlight++; most = Math.max(most, inFlight); order.push(pid);
       setTimeout(() => { inFlight--; r(`17966000${pid}`); }, 60);
     });
-    const pending = dirs.map((d, i) => recordEngineChild(d, 5100 + i, { platform: "win32", starttimeOfAsync: reader }));
+    const reader = createWindowsStampReader({ spawnReader: () => { throw new Error("powershell.exe not found"); }, oneShot });
+    const pending = dirs.map((d, i) => recordEngineChild(d, 5100 + i, { platform: "win32", starttimeOfAsync: (pid) => reader.read(pid) }));
     assert.deepEqual(await Promise.all(pending), [true, true, true]);
-    assert.equal(most, 1, `${most} stamp reads ran at once in one driver process`);
+    assert.equal(most, 1, `${most} PowerShells ran at once in one driver process`);
     assert.deepEqual(order, [5100, 5101, 5102]);
     dirs.forEach((d, i) => assert.deepEqual(readEngineChild(d), { pid: 5100 + i, starttime: `17966000${5100 + i}` }));
   } finally { for (const d of dirs) rmSync(d, { recursive: true, force: true }); }
 });
 
-test("a turn that ended while an earlier read was running starts no read of its own", async () => {
+test("a turn that has ended by the time its read would start asks nothing", async () => {
   const first = runDir(), second = runDir();
   try {
     const asked = [];
@@ -165,7 +169,7 @@ test("a turn that ended while an earlier read was running starts no read of its 
     const b = recordEngineChild(second, 5201, { platform: "win32", starttimeOfAsync: reader, gone: () => secondEnded });
     secondEnded = true;
     assert.deepEqual(await Promise.all([a, b]), [true, false]);
-    assert.deepEqual(asked, [5200], "a PowerShell was started for a turn that had already ended");
+    assert.deepEqual(asked, [5200], "a stamp was asked for a turn that had already ended");
     assert.equal(existsSync(engineChildPath(second)), false);
   } finally { rmSync(first, { recursive: true, force: true }); rmSync(second, { recursive: true, force: true }); }
 });

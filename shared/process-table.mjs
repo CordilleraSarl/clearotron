@@ -260,7 +260,15 @@ export function createWindowsStampReader({ spawnReader = defaultSpawnStampReader
   let child = null, buffer = "", broken = false;
   const pending = new Map();   // request number → { pid, child, resolve, timer }
   const stats = { started: 0, answered: 0, fellBack: 0 };
-  const fallBack = (pid) => { stats.fellBack++; return oneShot(pid).catch(() => null); };
+  // Read the one-shot way, one at a time in the order asked: each starts a PowerShell, and several at once stacked them
+  // on a loaded machine while each turn's engine program started.
+  let oneShots = Promise.resolve();
+  const fallBack = (pid) => {
+    stats.fellBack++;
+    const next = oneShots.then(() => oneShot(pid)).catch(() => null);
+    oneShots = next;
+    return next;
+  };
   const settle = (id, stamp) => {
     const p = pending.get(id);
     if (!p) return;
