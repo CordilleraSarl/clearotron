@@ -1,5 +1,14 @@
 # clearotron-driver
 
+## 0.8.2-beta.1
+
+### Patch Changes
+
+- Fixed: On the Codex engine, a session whose sandbox fails to start because another session is starting in the same run folder now starts again at once. Before, the stage spent one of its attempts and waited before retrying, and a stage that met the failure twice could wait up to an hour.
+- Fixed: A Knockout name with one rating now shows which classes that rating rests on, on its report page and in the email alike.
+- Fixed: A later word of your name is no longer treated as the name itself.
+- Fixed: A conflict outside your name's own words is again weighed with the ordinary defences, such as a weak or descriptive earlier mark or an owner's non-use, and each conflict's goods are compared with what you will actually offer.
+
 ## 0.8.2-beta.0
 
 ### Patch Changes
