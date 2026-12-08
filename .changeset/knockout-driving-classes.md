@@ -2,4 +2,4 @@
 "clearotron-driver": patch
 ---
 
-Fixed: A Knockout name rated with one band now shows which classes drive that rating, both on its report page and in the email, and shows every class searched as the search's scope. Before, the page listed every class searched under the band, as if the band applied to each of them.
+Fixed: A Knockout name with one rating now shows which classes that rating rests on, on its report page and in the email alike, with the classes searched listed apart. Before, the page listed all searched classes under the rating.
