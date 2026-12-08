@@ -26,6 +26,7 @@ import { fileURLToPath } from "node:url";
 import { driverDir } from "../../shared/driver-dir.mjs";
 import { pinEnv } from "../../shared/env-aliases.mjs";
 import { readEngineChild } from "../engine/child-record.mjs";
+import { windowsStampReader } from "../../shared/process-table.mjs";
 import { reapPidfile, reapNow } from "./reap-fixture.mjs";   // the owner reaps the tree, on every exit path
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -69,6 +70,10 @@ const rows = (f) => readFileSync(f, "utf8").trim().split("\n").map((l) => JSON.p
 
 /** One dispatch of an invented stage on `engine`, cut off by the watchdog: what it returned, recorded and left behind. */
 async function cutOff(t, engine, env) {
+  // On Windows the turn's record waits for its start stamp, which the driver's stamp reader answers. A worker starts
+  // that reader when it starts (runner.mjs), long before its first turn; this process is not a worker, so it starts the
+  // reader here, before the turn, as a worker that has been up for a while would have it.
+  if (process.platform === "win32") assert.equal(await windowsStampReader().warm(), true, "the stamp reader did not answer");
   const dir = mkdtempSync(join(tmpdir(), "cut-mid-stream-"));
   // reaped before the folder holding its pidfile goes, or a tree the kill missed would be left running
   t.after(() => { reapNow(); rmSync(dir, { recursive: true, force: true }); });
