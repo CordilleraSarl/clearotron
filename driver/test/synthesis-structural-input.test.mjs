@@ -320,8 +320,8 @@ test("synthesis's sandbox manifest carries the receipt, the frozen plan and the 
   ]) assert.ok(held.has(path), `synthesis's sandbox must hold ${path} — ${why}`);
 
   const ids = DISPATCH_EXTRAS.filter((x) => x.stage === "synthesis").map((x) => x.id);
-  assert.deepEqual(ids, ["synthesis-plan-audit", "synthesis-coverage-ledger"],
-    "both blocks are DECLARED; the import-time guard in pipeline.mjs binds each to a builder in the same commit");
+  assert.deepEqual(ids, ["synthesis-plan-audit", "synthesis-coverage-ledger", "synthesis-title-position"],
+    "every block is DECLARED; the import-time guard in pipeline.mjs binds each to a builder in the same commit");
 });
 
 // ── 6. AND THE DISPATCH ACTUALLY CARRIES THEM ──────────────────────────────────────────────────────

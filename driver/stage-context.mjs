@@ -554,7 +554,23 @@ export const DISPATCH_EXTRAS = [
       { path: P.registerFindings, why: "loadCoverageLedger's prose fallback when the machine ledger is absent" },
     ],
   },
+  // Where each placed registration sits in the title, for the writer and for the reviewer. Both files are already what
+  // moves these stages: the positions are written in the same pass as the named band, and placements.json is declared.
+  {
+    id: "synthesis-title-position", stage: "synthesis",
+    reads: (P) => titlePositionReads(P),
+  },
+  {
+    id: "refute-title-position", stage: "narrative-refutation",
+    reads: (P) => titlePositionReads(P),
+  },
 ];
+function titlePositionReads(P) {
+  return [
+    { path: P.titlePosition, why: "titlePositionExtra lists each placed registration's computed position from it; absent, every placed registration is listed unknown" },
+    { path: P.placementModel, why: "the placement rows whose registrations the block lists" },
+  ];
+}
 
 // ── context the driver passes INLINE ─────────────────────────────────────────────────────────────────
 //

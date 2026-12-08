@@ -34,6 +34,7 @@ import { rebaseSynthesis } from "./synthesis-record.mjs";
 import { parseVerdict } from "./verify.mjs";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { titlePositionExtra } from "./title-position-block.mjs";
 
 /**
  * — derive every meter's `basis` from the machine evidence and write the record. NEVER-KILL.
@@ -155,6 +156,10 @@ export const DISPATCH_EXTRA_BUILDERS = {
   // the builder delegates, so there is one derivation and one set of graded classes.
   "synthesis-plan-audit": (ctx) => planAuditExtra(ctx, { stage: "synthesis" }),
   "synthesis-coverage-ledger": (ctx) => coverageLedgerExtra(ctx),
+  // Where each placed registration sits in the title (title-position-block.mjs): one derivation, two ids, so the receipt
+  // says which stage carried it.
+  "synthesis-title-position": (ctx) => titlePositionExtra(ctx),
+  "refute-title-position": (ctx) => titlePositionExtra(ctx),
 };
 
 /**
