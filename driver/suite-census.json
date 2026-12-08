@@ -9573,6 +9573,12 @@
           "skips": 2,
           "todos": 0
         },
+        "the-title-position-rides-every-merge-of-the-named-band.test.mjs": {
+          "tests": 2,
+          "asserts": 11,
+          "skips": 0,
+          "todos": 0
+        },
         "the-totals-block-counts-a-step-that-said-nothing.test.mjs": {
           "tests": 4,
           "asserts": 8,
@@ -9705,6 +9711,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-writer-and-the-reviewer-are-told-where-each-placed-registration-sits-in-the-title.test.mjs": {
+          "tests": 6,
+          "asserts": 21,
+          "skips": 0,
+          "todos": 0
+        },
         "the-writer-is-told-a-step-naming-a-party-needs-a-basis.test.mjs": {
           "tests": 1,
           "asserts": 2,
@@ -9756,6 +9768,12 @@
         "third-party-notices.test.mjs": {
           "tests": 14,
           "asserts": 25,
+          "skips": 0,
+          "todos": 0
+        },
+        "title-position.test.mjs": {
+          "tests": 12,
+          "asserts": 64,
           "skips": 0,
           "todos": 0
         },
