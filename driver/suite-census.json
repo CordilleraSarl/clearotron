@@ -9712,8 +9712,8 @@
           "todos": 0
         },
         "the-writer-and-the-reviewer-are-told-where-each-placed-registration-sits-in-the-title.test.mjs": {
-          "tests": 6,
-          "asserts": 21,
+          "tests": 7,
+          "asserts": 24,
           "skips": 0,
           "todos": 0
         },

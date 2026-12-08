@@ -36,10 +36,10 @@ test("the block lists each placed registration's position, and says an unlisted 
   assert.equal(lines[0], TITLE_POSITION_HEADING, "the heading comes first, character for character");
   assert.deepEqual(lines.slice(1), [
     '- "Velkoran Mirrowen": begins — /mark/xx/A1 "VELKORAN", in the placement row "VELKORAN" (Dunmere Ltd)',
-    '- "Velkoran Mirrowen": later — /mark/xx/B2 "Mirrowen", in the placement row "MIRROWEN" (Pellam GmbH)',
     '- "Velkoran Mirrowen": unknown — /mark/xx/D4 "维尔科兰", in the placement row "VELKORAN" (Dunmere Ltd)',
-  ]);
-  assert.ok(!text.includes("/mark/xx/C3"), "a computed none is not listed: the heading says what an unlisted row is");
+    '- "Velkoran Mirrowen": later — the placement row "MIRROWEN" (Pellam GmbH), its 1 registration',
+  ], "a row whose registrations differ lists each; a row that agrees is one line");
+  assert.ok(!text.includes("SAFFREL"), "a row that is none throughout is not listed: the heading says what an unlisted row is");
 });
 
 test("each form of the title is listed on its own", () => {
@@ -47,16 +47,22 @@ test("each form of the title is listed on its own", () => {
   const lines = titlePositionBlock(doc, ROWS).split("\n").slice(1);
   assert.ok(lines.includes('- "Velkoran: Mirrowen": begins — /mark/xx/A1 "VELKORAN", in the placement row "VELKORAN" (Dunmere Ltd)'));
   assert.ok(lines.includes('- "Mirrowen: Velkoran": part — /mark/xx/A1 "VELKORAN", in the placement row "VELKORAN" (Dunmere Ltd)'));
-  assert.ok(lines.includes('- "Mirrowen: Velkoran": begins — /mark/xx/B2 "Mirrowen", in the placement row "MIRROWEN" (Pellam GmbH)'));
+  assert.ok(lines.includes('- "Mirrowen: Velkoran": begins — the placement row "MIRROWEN" (Pellam GmbH), its 1 registration'));
+});
+
+test("a row whose registrations all hold one position is one line with its count", () => {
+  const records = [{ record_id: "/mark/xx/A1", mark_text: "VELKORAN" }, { record_id: "/mark/xx/A2", mark_text: "Velkoran" }, { record_id: "/mark/xx/A3", mark_text: "VEL KORAN" }];
+  const lines = titlePositionBlock(titlePositions(records, ["Velkoran Mirrowen"]), [{ mark: "VELKORAN", owner: "Dunmere Ltd", records: ["/mark/xx/A1", "/mark/xx/A2", "/mark/xx/A3"] }]).split("\n").slice(1);
+  assert.deepEqual(lines, ['- "Velkoran Mirrowen": begins — the placement row "VELKORAN" (Dunmere Ltd), all 3 of its registrations']);
 });
 
 test("with no computed positions every placed registration is listed unknown, never left to read as none", () => {
   for (const doc of [null, titlePositions(RECORDS, [])]) {
     const lines = titlePositionBlock(doc, ROWS).split("\n").slice(1);
-    assert.equal(lines.length, 4, "every placed registration is listed");
+    assert.equal(lines.length, 3, "every placement row is listed");
     assert.ok(lines.every((l) => /^- unknown — /.test(l)), lines.join("\n"));
     assert.ok(lines.every((l) => !l.includes("no mark text")), "a record whose mark is not known here is not said to have none");
-    assert.ok(lines.includes('- unknown — /mark/xx/A1, in the placement row "VELKORAN" (Dunmere Ltd)'), lines.join("\n"));
+    assert.ok(lines.includes('- unknown — the placement row "VELKORAN" (Dunmere Ltd), all 2 of its registrations'), lines.join("\n"));
   }
 });
 
