@@ -10256,6 +10256,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-stop-meets-a-turn-whose-stamp-the-reader-reads.test.mjs": {
+          "tests": 4,
+          "asserts": 26,
+          "skips": 4,
+          "todos": 0
+        },
         "a-tool-the-listing-hides-cannot-be-called-by-name.test.mjs": {
           "tests": 4,
           "asserts": 10,
