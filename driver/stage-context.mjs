@@ -63,6 +63,11 @@ const bareStage = (label) => String(label).replace(/:.*$/, "");
 // Keyed on the paths() KEY, not the string, so a path rename cannot silently drop a classification.
 // Anything not named here is `agent-reads-file` — the common case and the one the declaration means.
 const DECLARED_KIND = {
+  "narrative-refutation": {
+    // As synthesis: the product the client stated, from the facts read from the order and the order as sent.
+    statedFacts: ["conditional", "named by the manual; written only where the order states a labelled fact"],
+    inboundRequest: ["conditional", "the prompt names it only when job.rawRequest exists (CLIENT_REQUEST_AVAILABLE)"],
+  },
   "blind-frame": {
     inboundRequest: ["conditional",
       "the prompt names it ONLY when job.rawRequest exists (stages.mjs blind-frame message); on a run with no raw forward this edge is a staleness dependency and nothing more"],
@@ -101,6 +106,13 @@ const DECLARED_KIND = {
   },
   synthesis: {
     registerNamedBand: ["tool-mediated", "same — the band tools are this stage's reading layer"],
+    // The product the client stated: the manual sends the seat to the facts read from the order, and the message names the
+    // order as sent only where the order archived one. Both are declared in stageInputs, with the review's: they are written
+    // at intake, and again on a resume, from the job, so they move only when the order does. An amended request stales the
+    // writer and the reviewer; an older stamp, which records neither, is not made stale by the declaration
+    // (stage-freshness.mjs diffFingerprint reads recorded inputs only). Design, 2026-12-08.
+    statedFacts: ["conditional", "named by the manual; written only where the order states a labelled fact"],
+    inboundRequest: ["conditional", "the prompt names it only when job.rawRequest exists (CLIENT_REQUEST_AVAILABLE)"],
     // — declared for staleness, DELIVERED as data. Neither file is something the agent has to
     // open: `planAuditExtra` (stage:"synthesis") and `coverageLedgerExtra` read both driver-side and
     // hand the stage the rows. The prompt names the paths as the authority, exactly as the skeptic's
