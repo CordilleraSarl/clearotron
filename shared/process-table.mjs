@@ -285,7 +285,7 @@ export function createWindowsStampReader({ spawnReader = defaultSpawnStampReader
     if (!c || !c.stdin || !c.stdout) { broken = true; return null; }
     stats.started++;
     let answeredOnce = false;
-    c.stdout.setEncoding?.("utf8");
+    c.stdout.setEncoding("utf8");
     c.stdout.on("data", (d) => {
       if (child !== c) return;
       buffer += d;

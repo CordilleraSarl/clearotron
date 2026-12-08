@@ -13,10 +13,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { driverDir } from "../../shared/driver-dir.mjs";
 import { createWindowsStampReader, windowsStampReader, windowsStampReaderScript, oneShotWindowsStamp } from "../../shared/process-table.mjs";
 import { procStarttime, procStarttimeAsync } from "../claim-liveness.mjs";
 import { readEngineChild, engineChildPath, endEngineChild, engineChildIsLive } from "../engine/child-record.mjs";
@@ -94,6 +95,7 @@ test("the reader holds nothing open: a process that has nothing left to do exits
     process.stdout.write("read " + (r.pid !== null) + "\\n");`;
   const p = spawn(process.execPath, ["--input-type=module", "-e", src], { stdio: ["ignore", "pipe", "inherit"] });
   let out = "";
+  p.stdout.setEncoding("utf8");
   p.stdout.on("data", (d) => { out += d; });
   const code = await Promise.race([new Promise((r) => p.once("exit", (c) => r(c))), sleep(10000).then(() => "still running")]);
   if (code === "still running") p.kill();
@@ -131,6 +133,7 @@ test("Windows: the reader's stamp is the stamp the stop verifies, for this proce
 test("Windows: under two turns, the reader answers both without stalling the driver, and a stop after the stamps arrive ends its own turn and leaves the other running", { skip: !WINDOWS && "the real reader and the real stop run only on Windows" }, async () => {
   assert.equal(await windowsStampReader().warm(), true, "the reader did not answer");
   const dirs = [mkdtempSync(join(tmpdir(), "stamp-a-")), mkdtempSync(join(tmpdir(), "stamp-b-"))];
+  for (const d of dirs) mkdirSync(driverDir(d), { recursive: true });   // a run's record lives in its _driver folder
   const turns = [];
   try {
     for (const runDir of dirs) turns.push(startGovernedChild({ command: process.execPath, args: ["-e", "setTimeout(() => {}, 60000)"], input: "", runDir }));
