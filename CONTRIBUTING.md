@@ -398,11 +398,12 @@ later and that the entry EXISTS. A lockfile with no `uuid` entry also reports `f
 
 ### One advisory `npm audit` reports is recorded, not fixed
 
-`npm audit` reports `unzipper` under GHSA-2756-j7rr-9464, and `exceljs` through it. The advisory is a path
-check an archive can slip past when `unzipper` extracts it to disk. `exceljs` reads a workbook with
-`unzipper`'s streaming parser and never extracts one. The fixed `unzipper`, 0.12.4, sits outside the range
-`exceljs` 4.4.0 asks for, and pinning it forward the way `uuid` is pinned sends the npm that ships with
-Node.js 22 into a dependency-resolution loop.
+`npm audit` reports `unzipper` under GHSA-2756-j7rr-9464, and `exceljs` through it. The advisory is a
+path check an archive can slip past when `unzipper` extracts it to disk. `unzipper` reaches this product
+only through `exceljs`'s streaming workbook reader, which this product never uses: `exceljs`'s ordinary
+reader uses JSZip, and this product writes workbooks and reads back only its own. The fixed `unzipper`,
+0.12.4, sits outside the range `exceljs` 4.4.0 asks for, and pinning it forward the way `uuid` is pinned
+sends the npm that ships with Node.js 22 into a dependency-resolution loop.
 
 So the advisory is recorded in `scripts/audit-exceptions.json`, with its reason and a date to look at it
 again, and CI runs `node scripts/npm-audit.mjs` in place of the bare audit. That check fails on any

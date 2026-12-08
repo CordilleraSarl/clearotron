@@ -4,7 +4,7 @@
     {
       "advisory": "GHSA-2756-j7rr-9464",
       "package": "unzipper",
-      "reason": "The advisory is a path check an archive can slip past when unzipper extracts it to disk. unzipper reaches this product only through exceljs, which reads a workbook with unzipper's streaming parser into memory and never calls its extractor; this product writes workbooks and reads back only its own. The fixed release, 0.12.4, sits outside the range exceljs 4.4.0 asks for, and pinning it sends the npm that ships with Node.js 22 into a dependency-resolution loop.",
+      "reason": "The advisory is a path check an archive can slip past when unzipper extracts it to disk. unzipper reaches this product only through exceljs's streaming workbook reader, which this product never uses; exceljs's ordinary reader uses JSZip, and this product writes workbooks and reads back only its own. The fixed release, 0.12.4, sits outside the range exceljs 4.4.0 asks for, and pinning it sends the npm that ships with Node.js 22 into a dependency-resolution loop.",
       "until": "2026-12-31"
     }
   ]
