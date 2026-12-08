@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 //
-// A KNOCKOUT NAME WITH ONE BAND SAYS WHICH CLASSES DRIVE IT, AND THE PAGE AND THE EMAIL SAY THE SAME. Where a name's
-// record names fewer driving classes than it was searched in, the page printed the classes searched under the band
-// and the email once printed the driving ones, so a reader saw one band applied to two different sets. Both surfaces
-// now print the same lines: the driving classes beside the band when they are fewer, and every class searched as the
-// search's scope. A record with no driving classes shows its band alone, with the searched classes as scope; a class
-// outside the driving list gets no band of its own. Every name and the framework are invented.
+// A KNOCKOUT NAME WITH ONE BAND SAYS WHICH CLASSES ARE BEHIND IT, AND THE PAGE AND THE EMAIL SAY THE SAME. Where a
+// name's record names fewer driving classes than it was searched in, the page printed the classes searched under the
+// band and the email once printed the driving ones, so a reader saw one band applied to two different sets. Both
+// surfaces now print one line from one function: the classes behind the rating when they are fewer than the classes
+// searched, the class list as before when they are the same, and nothing beside the band when the record names none.
+// The classes searched stay on the card's line above the title and in the report's About panel. A class outside the
+// driving list gets no band of its own. Every name and the framework are invented.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { markRowsIn } from "./helpers/cover-email.mjs";
@@ -21,13 +22,15 @@ const name = (n, classesSearched, classesDriving) => ({ name: n, rating: BAND, c
 
 const CASES = [
   { why: "fewer driving classes than searched", m: name("QUORVANE", [3, 9, 28, 41], [9, 41]),
-    lines: ["Driving this rating: classes 9, 41", "Search scope: classes 3, 9, 28, 41"] },
+    lines: ["Classes behind this rating: 9 and 41"] },
+  { why: "one driving class of several searched", m: name("BRELLOWAN", [9, 41, 42], [9]),
+    lines: ["Classes behind this rating: 9"] },
+  { why: "three driving classes, in the record's order", m: name("CASTRIMEL", [3, 9, 28, 41], [41, 3, 9]),
+    lines: ["Classes behind this rating: 41, 3 and 9"] },
   { why: "every searched class drives the band, in another order", m: name("ZELTRIM", [9, 41], [41, 9]),
     lines: ["Classes 9, 41"] },
-  { why: "no driving classes recorded", m: name("PELLAQUIN", [9, 41], []),
-    lines: ["Search scope: classes 9, 41"] },
-  { why: "an older record with no driving field at all", m: { ...name("MORVESSA", [12], undefined) },
-    lines: ["Search scope: classes 12"] },
+  { why: "no driving classes recorded", m: name("PELLAQUIN", [9, 41], []), lines: [] },
+  { why: "an older record with no driving field at all", m: { ...name("MORVESSA", [12], undefined) }, lines: [] },
   { why: "no classes recorded either way", m: name("TALLOWIN", [], []), lines: [] },
 ];
 
@@ -57,7 +60,7 @@ for (const c of CASES) {
 test("on a batch each name's email row carries its own page's lines", () => {
   const marks = CASES.map((c) => c.m);
   const rows = new Map(emailRowOf(marks).map((r) => [r.mark, r.detail]));
-  const html = renderKnockoutHtml({ marks, batch: { executiveSummary: "Five names.", standardCaveats: [] } }, FW,
+  const html = renderKnockoutHtml({ marks, batch: { executiveSummary: "Seven names.", standardCaveats: [] } }, FW,
     { runId: "r", overall: BAND, identity: { identity: "Knockout search" } });
   for (const c of CASES) assert.equal(rows.get(c.m.name), pageLines(html, c.m.name).lines.join(" · "), `${c.m.name}: the email and the page disagree`);
 });
@@ -67,10 +70,10 @@ test("a qualifier still leads the email's line, before the class lines", () => {
   assert.equal(row.detail, ["at the low end of this band", ...CASES[0].lines].join(" · "));
 });
 
-test("a divided name keeps a band and its classes per group: no driving or scope line beside the groups", () => {
+test("a divided name keeps a band and its classes per group, and no line of the classes behind its rating", () => {
   const m = { ...name("QUORVANE", [3, 9, 28, 41], [9, 41]), classGroups: [{ band: BAND, classes: [9, 41] }, { band: MANIFEST.bands[0].label, classes: [3, 28] }] };
   const { lines, chips } = pageLines(pageOf(m), m.name);
   assert.deepEqual(lines, ["Classes 9, 41", "Classes 3, 28"]);
   assert.equal(chips, 2);
-  assert.doesNotMatch(emailRowOf([m])[0].detail, /Driving this rating|Search scope/);
+  assert.doesNotMatch(emailRowOf([m])[0].detail, /Classes behind this rating/);
 });

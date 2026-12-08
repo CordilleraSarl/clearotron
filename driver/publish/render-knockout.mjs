@@ -215,26 +215,24 @@ function bandColumn(m, framework) {
 }
 
 /**
- * The lines a name with one band prints under it, on the page and in the email alike: the classes its band applies
- * to, and where those are fewer than the classes searched, the searched classes as the search's scope.
+ * The line a name with one band prints under it, on the page and in the email alike. The classes searched are on the
+ * card's line above the title and in the report's About panel, so the band's own line says only what is behind it.
  *
  * - Driving classes recorded and the same as the classes searched (or none searched recorded): "Classes …", as before.
- * - Driving classes recorded and fewer than the classes searched: the driving classes beside the band, then the scope.
- * - No driving classes recorded (an older run, or a band below the material ones): no classes beside the band, and the
- *   searched classes as scope. A class outside the driving list gets no band of its own; the record gives it none.
- *
- * Each list keeps the record's own order.
+ * - Driving classes recorded and fewer than the classes searched: "Classes behind this rating: …", in the record's order.
+ * - No driving classes recorded (an older run, or a band below the material ones): the band alone. A class outside the
+ *   driving list gets no band of its own; the record gives it none.
  */
 export function bandClassLines(m) {
   const list = (v) => (Array.isArray(v) ? v : []).filter((c) => c != null && String(c).trim() !== '');
   const searched = list(m?.classesSearched), driving = list(m?.classesDriving);
+  if (!driving.length) return [];
   const key = (c) => String(Number(c));
-  const scope = searched.length ? K.searchScope(searched.join(', ')) : null;
-  if (!driving.length) return scope ? [scope] : [];
   const inSearched = new Set(searched.map(key));
   const same = !searched.length || (new Set(driving.map(key)).size === inSearched.size && driving.every((c) => inSearched.has(key(c))));
   if (same) return [K.classes((searched.length ? searched : driving).join(', '))];
-  return [K.drivingClasses(driving.join(', ')), scope];
+  const words = driving.map(String);
+  return [K.classesBehind(words.length > 1 ? K.listEnd(words.slice(0, -1).join(', '), words.at(-1)) : words[0])];
 }
 
 function glanceSection(marks, framework, registerCounts) {

@@ -369,11 +369,9 @@ export const KNOCKOUT_PAGE = Object.freeze({
   qualifierOther: (word) => `${word} within this band`,
   names: (n) => `${n} names`,
   classes: (list) => `Classes ${list}`,
-  // A name with one band and fewer driving classes than it was searched in: the classes behind the band, beside it,
-  // and every class searched, as the search's scope. A name whose record names no driving classes shows its band
-  // alone, with the searched classes as scope.
-  drivingClasses: (list) => `Driving this rating: classes ${list}`,
-  searchScope: (list) => `Search scope: classes ${list}`,
+  // A name with one band whose record names fewer classes behind it than it was searched in: those classes, beside the
+  // band. `list` arrives as the list words make it ("9 and 41").
+  classesBehind: (list) => `Classes behind this rating: ${list}`,
   // Registers that are not countries, in the two forms English needs: "the United States" and "United States application".
   registerNames: Object.freeze({
     EM: Object.freeze({ bare: 'European Union', phrase: 'the European Union' }),
