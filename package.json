@@ -37,6 +37,7 @@
     "uuid": "^11.1.1",
     "browserslist": "^4.28.8",
     "hono": "^4.13.11",
+    "unzipper": "0.12.4",
     "readdir-glob": {
       "minimatch": "11.0.10"
     },
