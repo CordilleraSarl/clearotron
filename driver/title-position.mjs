@@ -21,13 +21,15 @@
 //   later   — the mark is a word or words inside the form that neither open it nor make a whole part;
 //   none    — anything else: a near spelling, or a mark with any further word;
 //   unknown — not computed: the record carries no mark text, the order no title, or the mark has text in a script the
-//             form does not use. Code cannot tell the word written in another script from other words in that script;
+//             form does not use, or in a script this module does not name. Code cannot tell the word written in another script from other words in that script;
 //             the writer can, so such a mark is left to it rather than called `none`.
 // The first that holds wins, in that order. A position is a fact about two strings; it assigns no level.
 //
 // EQUALITY ignores case, spacing, punctuation, styling and accents. Where mark and form are in Latin letters both are
-// folded as the band folds a mark (form-neighbourhood.mjs normalizeElement), after compatibility folding, so a mark held
-// as one word, as two words, stylised or in full-width letters is the word. Where the form uses another script, both are
+// lowercased and folded as the band folds a letter (form-neighbourhood.mjs foldDiacritics), after compatibility folding,
+// so a mark held as one word, as two words, stylised or in full-width letters is the word. Unlike the band's own fold,
+// a letter the fold cannot map is kept, not dropped: dropping it made a different mark equal (a mark with `đ` read as
+// the word without it), and lowercasing after the fold left a capital sharp s unfolded (design review, 2026-12-08). Where the form uses another script, both are
 // compared as written, less case, spacing and punctuation. It is narrower than the band's `identical` tier on purpose:
 // a record whose mark lists several names (`A & B`, `A, B`) is not split into them; it is one longer mark, and none.
 // Only the title's own words and parts are compared, never the variants the search ran.
@@ -36,7 +38,7 @@
 // `unknown` for every registration through `positionOf`, never `none`.
 //
 // PURE: strings in, positions out.
-import { normalizeElement } from "./form-neighbourhood.mjs";
+import { foldDiacritics } from "./form-neighbourhood.mjs";
 
 /** The title as the order names it: every mark name it holds, else its one mark name. PURE. */
 export function titleNamesOf(job) {
@@ -77,23 +79,29 @@ export function formWords(form) {
   return String(form ?? "").replace(/[:|()[\]]/g, " ").split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
 }
 
-// The scripts a string's letters are written in. A letter in none of these counts as "other", so two strings in
-// scripts this list does not name never pass for one script. A letter Unicode gives to no one script (a modifier
-// apostrophe, a length mark shared by two scripts) says nothing about the script and is not counted.
-const SCRIPTS = ["Latin", "Cyrillic", "Greek", "Armenian", "Georgian", "Hebrew", "Arabic", "Devanagari", "Bengali", "Tamil",
-  "Thai", "Han", "Hiragana", "Katakana", "Hangul"];
+/** A letter Unicode gives to no one script (a modifier apostrophe) says nothing about the script, and is styling. */
+const NO_SCRIPT = /[\p{Script=Common}\p{Script=Inherited}]/u;
+
+// The scripts a string's letters are written in. A letter in none of these counts as "other", and a mark with an "other"
+// letter is never compared: two unnamed scripts are not known to be one (design review, 2026-12-08). A letter Unicode
+// gives to no one script (a modifier apostrophe, a length mark shared by two scripts) says nothing about the script and
+// is not counted.
+const SCRIPTS = ["Latin", "Cyrillic", "Greek", "Armenian", "Georgian", "Hebrew", "Arabic", "Syriac", "Thaana", "Devanagari",
+  "Bengali", "Gurmukhi", "Gujarati", "Oriya", "Tamil", "Telugu", "Kannada", "Malayalam", "Sinhala", "Thai", "Lao", "Tibetan",
+  "Myanmar", "Khmer", "Mongolian", "Ethiopic", "Han", "Hiragana", "Katakana", "Bopomofo", "Hangul"];
 const SCRIPT_TESTS = SCRIPTS.map((s) => [s, new RegExp(`\\p{Script=${s}}`, "u")]);
 function scriptsOf(s) {
   const out = new Set();
   for (const ch of String(s ?? "").normalize("NFKC")) {
-    if (!/\p{L}/u.test(ch) || /[\p{Script=Common}\p{Script=Inherited}]/u.test(ch)) continue;
+    if (!/\p{L}/u.test(ch) || NO_SCRIPT.test(ch)) continue;
     out.add(SCRIPT_TESTS.find(([, re]) => re.test(ch))?.[0] ?? "other");
   }
   return out;
 }
 
-/** The band's fold, after compatibility folding: a full-width or stylised letter is its plain letter. */
-const fold = (s) => normalizeElement(String(s ?? "").normalize("NFKC"));
+/** The Latin comparison: compatibility-folded, lowercased, accents and special letters folded, every letter and digit kept. */
+const fold = (s) => foldDiacritics(String(s ?? "").normalize("NFKC").toLowerCase()).toLowerCase()
+  .replace(/[^\p{L}\p{N}]/gu, "").replace(/\p{L}/gu, (c) => (NO_SCRIPT.test(c) ? "" : c));
 /** As written, less case, spacing, punctuation and symbols: the comparison for a form in another script. */
 const asWritten = (s) => String(s ?? "").normalize("NFKC").toLowerCase().replace(/[\s\p{P}\p{S}]/gu, "");
 
@@ -117,7 +125,8 @@ export function prepareForm(form) {
 export function positionIn(mark, prepared) {
   const m = String(mark ?? "").trim();
   if (!m) return "unknown";
-  if (![...scriptsOf(m)].every((s) => prepared.scripts.has(s))) return "unknown";
+  const ms = scriptsOf(m);
+  if (ms.has("other") || ![...ms].every((s) => prepared.scripts.has(s))) return "unknown";
   const k = prepared.key(m);
   if (!k) return "unknown";
   for (const p of ["whole", "begins", "part", "later"]) if (prepared[p].has(k)) return p;

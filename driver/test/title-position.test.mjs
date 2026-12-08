@@ -79,6 +79,22 @@ test("a mark with text in a script the title does not use is unknown: code canno
   assert.equal(at("ВЕЛКОРАН", "Велкоран Мирровен"), "begins", "case is folded in another script too");
 });
 
+test("no letter is dropped from the comparison, and a capital sharp s folds as the small one does (design review, 2026-12-08)", () => {
+  assert.equal(at("AẞA", "AßA"), "whole", "ẞ and ß are one letter in two cases");
+  assert.equal(at("AẞA", "ASSA"), "whole", "both fold to ss");
+  assert.equal(at("AẞA", "AA"), "none", "the sharp s is a letter, not nothing");
+  assert.equal(at("AđA", "AA"), "none", "a letter the fold cannot map is kept");
+  assert.equal(at("Velkorađ", "Velkorad Mirrowen"), "none");
+  assert.equal(at("ÆLKORAN", "aelkoran Mirrowen"), "begins", "a special letter still folds");
+});
+
+test("a mark in a script the module does not name is unknown, even against a title in another unnamed script", () => {
+  assert.equal(at("ក", "ሀ"), "unknown", "Khmer against Ethiopic: two scripts, now both named");
+  assert.equal(at("ក", "ក"), "whole", "the same named script compares as written");
+  assert.equal(at("Ꭰ", "Ꮃ"), "unknown", "two letters of a script the list does not name are not known to be one script");
+  assert.equal(at("Ꭰ", "Ꭰ"), "unknown", "even the same unnamed letters are left to the writer");
+});
+
 test("a record with no mark text is unknown, never none", () => {
   assert.equal(at("", "Velkoran Mirrowen"), "unknown");
   assert.equal(at(null, "Velkoran Mirrowen"), "unknown");
