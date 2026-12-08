@@ -36,6 +36,7 @@ import { blocksByQidOf, crowdNarrowing, deferExhaustedProviderErrors, deriveCove
 import { readBandAccount, renderUnitNote } from "./register-unit-record.mjs";
 import { registerCapabilities } from "./register-unreachable.mjs";
 import { normalizeRecordUri } from "./registry-fidelity.mjs";
+import { POSITIONS, titleNamesOf, titlePositions } from "./title-position.mjs";
 import { retryCannotHelpWith } from "./repairs.mjs";
 import { StageFailure, stageWallFields } from "./run-outcome.mjs";
 import { atomicWrite } from "./run-record.mjs";
@@ -47,7 +48,7 @@ import { parseVariantManifestModel } from "./variant-manifest-model.mjs";
 import { validators } from "./verify.mjs";
 import { readWithheldFamilies, releasedFamilyQids } from "./withheld-families.mjs";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 // The plan join's options, one place: the families the reading turn released, the follow-ups the run's
@@ -592,7 +593,33 @@ export function deriveNamedBand(ctx, merged = null) {   // @internal — driven 
   // It is a projection of the band and nothing else, so a list older than its band would be a list that
   // disagrees with the archive about what was enumerated.
   deriveHitList(ctx, band);
+  // — AND WHERE EACH REGISTERED MARK SITS IN THE TITLE, for the same reason: it is a function of the band and the order's
+  // title, so it is written with the band, and a resumed copy that merges again writes it again.
+  deriveTitlePosition(ctx, band);
   return band;
+}
+
+/**
+ * — write `_driver/title-position.json`: where each enumerated record's mark sits in the order's title (title-position.mjs),
+ * per form of the title. Computed, never judged: a position assigns no level. Best-effort like its siblings: a failure
+ * removes the file, and a missing file reads `unknown` for every registration (positionOf), never `none`.
+ */
+export function deriveTitlePosition(ctx, band) {   // @internal — driven by its test
+  const P = ctx.paths;
+  try {
+    const doc = titlePositions(band?.enumerated ?? [], titleNamesOf(ctx.job));
+    atomicWrite(P.titlePosition, `${JSON.stringify(doc, null, 2)}\n`);
+    // counts only — never a mark, never a client identity (telemetry contract)
+    const counts = Object.fromEntries(POSITIONS.filter((p) => p !== "none").map((p) => [p, 0]));
+    for (const r of Object.values(doc.records)) for (const p of Object.values(r.positions)) if (p in counts) counts[p] += 1;
+    runLog(P.runDir, { event: "title-position-derived", state: doc.state, forms: doc.forms.length, records: (band?.enumerated ?? []).length, ...counts });
+    return doc;
+  } catch (e) {
+    try { rmSync(P.titlePosition, { force: true }); } catch { /* the reader takes an absent file as unknown */ }
+    runLog(P.runDir, { event: "title-position-failed", fail: String(e?.message ?? e).slice(0, 160) });
+    note(`title-position derivation failed (non-fatal — every registration reads unknown): ${String(e?.message ?? e).slice(0, 100)}`);
+    return null;
+  }
 }
 
 /**
