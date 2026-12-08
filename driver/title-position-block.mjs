@@ -88,8 +88,8 @@ export function titlePositionExtra(ctx) {
 //
 // Knockout has no placement: a name's rating reads the filings the run fetched for it, and the earlier rights the order's
 // other searches tie to it (ko-earlier-rights.mjs). Every such filing is positioned against that name, by the same helper.
-// The heading is proposed wording, not yet ruled.
-export const KNOCKOUT_TITLE_POSITION_HEADING = "WHERE EACH FILING HANDED TO YOU SITS IN THE NAME IT IS FOR, computed from the name as ordered and the record's mark, for each form of the name: `whole`, `begins`, `part` or `later`, as the manual defines them. A filing in the register file or the earlier rights above that is not listed here is `none`. `unknown` means the position was not computed: the record carries no mark, or the mark has text in another script.";
+// The heading is ruled wording, character for character.
+export const KNOCKOUT_TITLE_POSITION_HEADING = "WHERE EACH FILING HANDED TO YOU SITS IN THE NAME IT IS FOR, computed from the name as ordered and the record's mark, for each form of the name: `whole`, `begins`, `part` or `later`, as the manual defines them for a title. A filing in the register file or the earlier rights above that is not listed here is `none`. `unknown` means the position was not computed: the record carries no mark, or the mark has text in another script.";
 
 const nameKey = (s) => String(s ?? "").trim().toLowerCase();
 
