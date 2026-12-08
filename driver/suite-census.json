@@ -3597,6 +3597,12 @@
           "skips": 0,
           "todos": 0
         },
+        "an-advisory-in-what-ships-is-recorded-or-it-fails.test.mjs": {
+          "tests": 7,
+          "asserts": 14,
+          "skips": 0,
+          "todos": 0
+        },
         "an-answer-shows-one-line-and-folds-the-rest.test.mjs": {
           "tests": 3,
           "asserts": 19,
