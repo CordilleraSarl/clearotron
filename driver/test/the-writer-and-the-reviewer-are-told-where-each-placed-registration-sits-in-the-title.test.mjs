@@ -55,6 +55,8 @@ test("with no computed positions every placed registration is listed unknown, ne
     const lines = titlePositionBlock(doc, ROWS).split("\n").slice(1);
     assert.equal(lines.length, 4, "every placed registration is listed");
     assert.ok(lines.every((l) => /^- unknown — /.test(l)), lines.join("\n"));
+    assert.ok(lines.every((l) => !l.includes("no mark text")), "a record whose mark is not known here is not said to have none");
+    assert.ok(lines.includes('- unknown — /mark/xx/A1, in the placement row "VELKORAN" (Dunmere Ltd)'), lines.join("\n"));
   }
 });
 

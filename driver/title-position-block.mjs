@@ -13,8 +13,8 @@
 // computed positions (no file, or an order with no title) every placed registration is listed as unknown, so no absence
 // reads as `none`. A registration in no placement row is not listed at all: the manual has the writer work it out.
 //
-// The heading is the design role's text, character for character. Each line is data: the form, the position, the record id,
-// the mark, and the placement row the registration sits in.
+// The heading is ruled wording, character for character. Each line is data: the form, the position, the record id, the mark
+// where the run holds it, and the placement row the registration sits in.
 import { readFileSync } from "node:fs";
 import { POSITIONS, positionOf, titlePositions } from "./title-position.mjs";
 
@@ -41,13 +41,15 @@ export function titlePositionBlock(doc, rows) {
   if (!placed.length) return "";
   const computed = doc?.state === "computed" && Array.isArray(doc?.forms) && doc.forms.length > 0;
   const rowOf = (row) => `in the placement row ${quoted(row?.mark)}${row?.owner ? ` (${String(row.owner).replace(/\s+/g, " ").trim()})` : ""}`;
+  // Only a computed document holds the record's mark; where it says none, the record carries none. With no computed
+  // document the mark is not known here, so the line names the record and its row and says nothing of its mark.
   const markOf = (id) => {
     const m = doc?.records?.[id.toLowerCase()]?.mark;
     return String(m ?? "").trim() ? quoted(m) : "(no mark text)";
   };
   const lines = [];
   if (!computed) {
-    for (const { id, row } of placed) lines.push(`- unknown — ${id} ${markOf(id)}, ${rowOf(row)}`);
+    for (const { id, row } of placed) lines.push(`- unknown — ${id}, ${rowOf(row)}`);
   } else {
     for (const f of doc.forms) {
       for (const pos of POSITIONS.filter((p) => p !== "none")) {
@@ -73,7 +75,7 @@ export function titlePositionExtra(ctx) {
 //
 // Knockout has no placement: a name's rating reads the filings the run fetched for it, and the earlier rights the order's
 // other searches tie to it (ko-earlier-rights.mjs). Every such filing is positioned against that name, by the same helper.
-// The heading is proposed to the design role and is not final until it says so.
+// The heading is proposed wording, not yet ruled.
 export const KNOCKOUT_TITLE_POSITION_HEADING = "WHERE EACH FILING HANDED TO YOU SITS IN THE NAME IT IS FOR, computed from the name as ordered and the record's mark, for each form of the name: `whole`, `begins`, `part` or `later`, as the manual defines them. A filing in the register file or the earlier rights above that is not listed here is `none`. `unknown` means the position was not computed: the record carries no mark, or the mark has text in another script.";
 
 const nameKey = (s) => String(s ?? "").trim().toLowerCase();
