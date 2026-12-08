@@ -23,7 +23,8 @@ test("a batch lists every name, most serious band first, each with its own repor
   assert.deepEqual(markRowsIn(html).map((r) => [r.mark, r.band]), [["TARNVEL", "High"], ["QUELLMARK", "Moderate"], ["VELMORA", "Low"]]);
   assert.match(markRowsIn(html)[0].detail, /^High — Classes 9; Moderate — Classes 41/, "a divided name does not say each group's band and classes");
   assert.match(markRowsIn(html)[1].detail, /manual verification recommended/, "a name whose research was unavailable does not say so");
-  assert.match(markRowsIn(html)[1].detail, /^Classes 41, 9, 35 · /, "a name with no groups does not print the classes its page prints: the classes searched, in their order");
+  assert.match(markRowsIn(html)[1].detail, /^Classes behind this rating: 41 · /,
+    "a name with no groups does not print the line its page prints: the classes behind its rating, where they are fewer than the classes searched");
   for (const m of BATCH.marks) assert.ok(html.includes(`href="${base}${m.name.toLowerCase()}/"`), `${m.name} has no link of its own`);
   assert.ok(!html.includes('class="ct-btn"'), "a batch carries one report button standing for every name");
   assert.ok(html.includes(">One report per name below<"), "the batch does not say how to read it");
