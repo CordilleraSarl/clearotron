@@ -1419,6 +1419,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-knockout-name-shows-the-classes-driving-its-band.test.mjs": {
+          "tests": 4,
+          "asserts": 11,
+          "skips": 0,
+          "todos": 0
+        },
         "a-knockout-names-the-same-failed-reader-on-every-run.test.mjs": {
           "tests": 4,
           "asserts": 7,
@@ -3594,6 +3600,12 @@
         "an-account-is-never-created-unable-to-start.test.mjs": {
           "tests": 7,
           "asserts": 26,
+          "skips": 0,
+          "todos": 0
+        },
+        "an-advisory-in-what-ships-is-recorded-or-it-fails.test.mjs": {
+          "tests": 7,
+          "asserts": 14,
           "skips": 0,
           "todos": 0
         },

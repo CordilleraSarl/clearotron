@@ -133,8 +133,8 @@ test("on a batch the glance panel says the same as the name's own row", () => {
   for (const line of ["Classes 3, 21</p>", "Classes 9, 28</p>"]) assert.equal(html.split(`<p class="ko-classes">${line}`).length - 1, 2, `${line} is not in both places`);
 });
 
-test("a name with no groups keeps its one chip and its whole class list, byte for byte", () => {
-  const html = page({ ...NAMED(), classesSearched: [3, 9] });
+test("a name with no groups whose band every searched class drives keeps its one chip and its class list, byte for byte", () => {
+  const html = page({ ...NAMED(), classesSearched: [3, 9], classesDriving: [9, 3] });
   const stop = "--med";
   assert.ok(html.includes(`<span class="ko-band" style="background:var(${stop});color:var(${stop}-on)">Notable</span>\n        \n        <p class="ko-classes">Classes 3, 9</p>`), "the band column's markup moved");
 });
