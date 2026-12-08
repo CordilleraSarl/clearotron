@@ -19,6 +19,7 @@
 // stages whose output already validates) — or consumes it as .done when the run already delivered.
 
 import "../shared/env-local.mjs";   // side effect: apply <repo>/.env when THIS file is the CLI entry (never on library import)
+import { windowsStampReader } from "../shared/process-table.mjs";   // a Windows turn's start stamp, without starting PowerShell each time
 import "./engine/mcp/http-dispatcher.mjs";   // side effect: raise undici headersTimeout (code-side fetches)
 import { readdirSync, renameSync, existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, rmSync, statSync, watch as watchFolder } from "node:fs";
 import { join, dirname, basename } from "node:path"; import { studioDirFor } from "../shared/pre-rename-spellings.mjs";
@@ -2585,6 +2586,11 @@ if (isEntrypoint(import.meta.url)) {
     checkout: join(dirname(fileURLToPath(import.meta.url)), ".."),
     argv: process.argv.slice(1).join(" "),
   });
+
+  // ON WINDOWS THE STAMP READER STARTS NOW, before the first claim, so the first turn's record does not wait while
+  // PowerShell starts (shared/process-table.mjs). Not awaited, and never fatal: a reader that cannot start leaves each
+  // read to start PowerShell for itself, as before.
+  if (process.platform === "win32") windowsStampReader().warm();
 
   // An earlier version's outbox files hold only their notice and routing before anything is delivered (design,
   // 2026-11-27): the file leaves the engine, and an upgrade must not hand on the words it would no longer write.

@@ -35,7 +35,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";   // — the birth stamp where there is no /proc
 import { join } from "node:path";
 import { config } from "./driver.config.mjs";
-import { windowsProcessScript, parseWindowsRows, defaultRunPowerShell, defaultRunPowerShellAsync } from "../shared/process-table.mjs";   // the birth stamp on Windows
+import { windowsProcessScript, parseWindowsRows, defaultRunPowerShell, oneShotWindowsStamp, windowsStampReader } from "../shared/process-table.mjs";   // the birth stamp on Windows
 
 // ── B2 — fail-safe claim liveness ────────────────────────────────────────────────────────────────────
 // The .pid sidecar records "<pid>:<starttime>" (starttime = field 22 of /proc/<pid>/stat, the kernel's
@@ -114,19 +114,19 @@ function windowsStarttime(pid, runPowerShell) {
 /**
  * `procStarttime`, answered without blocking the event loop where reading it means starting another program.
  *
- * ON WINDOWS EVERY READ STARTS POWERSHELL, which takes 0.4 to 1 s, and a synchronous start freezes everything the
- * process serves for that long: measured on a Windows runner, the longest event-loop stall in 38 of 40 driver turns
- * (2026-12-05). Elsewhere the read is /proc or `ps`, milliseconds, and stays as it is. The answer is the same
- * stamp `procStarttime` gives, read by the same parser, so a record written from one is verified by the other.
+ * ON WINDOWS A READ GOES THROUGH POWERSHELL, which takes 0.4 to 1 s to start, and a synchronous start froze everything
+ * the process serves for that long: measured on a Windows runner, the longest event-loop stall in 38 of 40 driver turns
+ * (2026-12-05). So the read is asked of this process's one stamp reader, which stays up and answers in the time a
+ * process-list query takes once it has started (shared/process-table.mjs). Elsewhere the read is /proc or `ps`,
+ * milliseconds, and stays as it is. The answer is the stamp `procStarttime` gives, printed and parsed the same way, so a
+ * record written from one is verified by the other. An injected `runPowerShellAsync` reads it with one PowerShell
+ * started for it, the way every read did before the reader; `reader` replaces this process's reader.
  */
-export async function procStarttimeAsync(pid, { platform = process.platform, runPowerShellAsync = defaultRunPowerShellAsync } = {}) {
+export async function procStarttimeAsync(pid, { platform = process.platform, runPowerShellAsync = null, reader = null } = {}) {
   if (platform !== "win32") return procStarttime(pid, undefined, { platform });
   if (!Number.isInteger(pid) || pid <= 0) return null;
-  try {
-    const r = await runPowerShellAsync(windowsProcessScript(pid));
-    const row = r && r.status === 0 ? parseWindowsRows(r.stdout).find((p) => p.pid === pid) ?? null : null;
-    return row && Number.isFinite(row.startedAt) ? String(row.startedAt) : null;
-  } catch { return null; }
+  if (runPowerShellAsync) return oneShotWindowsStamp(pid, runPowerShellAsync);
+  return (reader ?? windowsStampReader()).read(pid);
 }
 
 /** `ps` is POSIX and is on macOS. Empty stdout (no such pid) parses to NaN above, which is `null`. */

@@ -76,12 +76,14 @@ test("a turn that ended before its stamp arrived is not written down", async () 
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("a stamp that cannot be read is written as before, unverifiable, and a failing reader is never fatal", async () => {
+// A RECORD WITHOUT A STAMP IS NOT WRITTEN. It could not be verified, and a stop reading it told the person who pressed
+// it that the turn had already exited, of a turn still running; with no record the stop says no turn is recorded.
+test("a stamp that cannot be read writes no record, and a failing reader is never fatal", async () => {
   const dir = runDir();
   try {
-    assert.equal(await recordEngineChild(dir, 4444, { platform: "win32", starttimeOfAsync: async () => null }), true);
-    assert.equal(readFileSync(engineChildPath(dir), "utf8"), "4444:\n");
-    assert.equal(engineChildIsLive(readEngineChild(dir)), false, "a record with no stamp fails toward doing nothing");
+    assert.equal(await recordEngineChild(dir, 4444, { platform: "win32", starttimeOfAsync: async () => null }), false);
+    assert.equal(existsSync(engineChildPath(dir)), false, "a record with no stamp was written");
+    assert.equal(readEngineChild(dir), null, "a stop finds nothing to target, and falls back to the boundary");
     assert.equal(await recordEngineChild(dir, 4545, { platform: "win32", starttimeOfAsync: async () => { throw new Error("powershell.exe not found"); } }), false);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

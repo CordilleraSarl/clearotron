@@ -142,12 +142,16 @@ function fromPs(runPs) {
 // The script holds no double quote, so no rule about quoting an argument can change what PowerShell
 // receives. The output encoding is asked for inside a try: a machine locked to PowerShell's constrained
 // mode refuses that line, and only a command line with non-ASCII characters in it suffers for it.
+// One process as one row: the expression both the one-shot listing and the stamp reader below print, so a stamp read
+// by either is the stamp the other reads.
+const WINDOWS_ROW = "ForEach-Object { $c = $_.CreationDate; "
+  + "'{0}|{1}|{2}|{3}|{4}' -f $_.ProcessId, $_.ParentProcessId, $(if ($c) { $c.ToFileTimeUtc() } else { '' }), "
+  + "$_.SessionId, ($_.CommandLine -replace '\\s+', ' ') }";
+const UTF8_OUT = "try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}; ";
+
 export function windowsProcessScript(pid = null) {
   const only = Number.isInteger(pid) && pid > 0 ? ` -Filter 'ProcessId=${pid}'` : "";
-  return "try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}; "
-    + `Get-CimInstance Win32_Process${only} | ForEach-Object { $c = $_.CreationDate; `
-    + "'{0}|{1}|{2}|{3}|{4}' -f $_.ProcessId, $_.ParentProcessId, $(if ($c) { $c.ToFileTimeUtc() } else { '' }), "
-    + "$_.SessionId, ($_.CommandLine -replace '\\s+', ' ') }";
+  return UTF8_OUT + `Get-CimInstance Win32_Process${only} | ` + WINDOWS_ROW;
 }
 
 /** Windows file time (100 ns ticks since 1601-01-01 UTC) to epoch milliseconds; NaN for anything else. */
@@ -205,6 +209,124 @@ const defaultRunPowerShellAsync = (script) => new Promise((resolve) => {
   child.once("error", () => { clearTimeout(timer); resolve({ status: null, stdout: "" }); });
   child.once("close", (status) => { clearTimeout(timer); resolve({ status, stdout }); });
 });
+
+// ── WINDOWS: ONE POWERSHELL THAT STAYS UP, FOR THE START STAMP OF EACH ENGINE TURN ────────────────────────────────────
+//
+// A turn's record names its program by pid and start stamp, and on Windows the stamp is read through PowerShell. Started
+// once per read, PowerShell costs 0.4 to 1 s before it answers, and longer on a loaded machine: long enough that a turn
+// cut off early ended before its stamp was read, so nothing named the program while it ran. This keeps one PowerShell up
+// for the life of the process and asks it, a line per stamp, so only the first read pays the start.
+//
+// The reader prints the row `windowsProcessScript` prints, behind the request's number, and the row is read by the same
+// parser: a stamp from the reader is the stamp a stop verifies against. A reply is taken only for the request whose
+// number it carries, from the reader that request was sent to, and for the pid that request named; a number never
+// repeats in one process, so a reply that arrives after its request was given up answers nothing.
+//
+// Where the reader cannot run (a machine that refuses its loop, or no PowerShell at all), it exits without answering, and
+// every read from then on starts PowerShell once per read, as before. A reader that stops answering is ended and its
+// unanswered reads are read that way; the next read starts a new reader. The script holds no double quote, for the
+// reason `windowsProcessScript` gives.
+export function windowsStampReaderScript() {
+  return UTF8_OUT + "$rd = [Console]::In; $wr = [Console]::Out; "
+    + "while ($null -ne ($line = $rd.ReadLine())) { $f = $line.Trim().Split(' '); $p = 0; $row = ''; "
+    + "if ($f.Length -ge 2 -and [int]::TryParse($f[1], [ref]$p) -and $p -gt 0) { "
+    + "try { $row = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $p) | " + WINDOWS_ROW + " | Select-Object -First 1 } "
+    + "catch { $row = '' } }; $wr.WriteLine($f[0] + ':' + $row); $wr.Flush() }";
+}
+
+const defaultSpawnStampReader = () =>
+  spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", windowsStampReaderScript()],
+    { windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
+
+/** One pid's stamp from a PowerShell started for it alone: the read before the reader, and the reader's fallback. */
+export async function oneShotWindowsStamp(pid, runPowerShellAsync = defaultRunPowerShellAsync) {
+  if (!Number.isInteger(pid) || pid <= 0) return null;
+  try {
+    const r = await runPowerShellAsync(windowsProcessScript(pid));
+    const row = r && r.status === 0 ? parseWindowsRows(r.stdout).find((p) => p.pid === pid) ?? null : null;
+    return row && Number.isFinite(row.startedAt) ? String(row.startedAt) : null;
+  } catch { return null; }
+}
+
+// Request numbers rise across every reader this process starts.
+let lastStampRequest = 0;
+
+/**
+ * A stamp reader: `read(pid)` resolves the pid's start stamp as `procStarttime` gives it, or null; it never rejects and
+ * never blocks the event loop. `warm()` starts the reader and resolves true once it has answered. An idle reader holds
+ * the process open for nothing: it and its pipes are unreferenced, and it ends when this process does.
+ */
+export function createWindowsStampReader({ spawnReader = defaultSpawnStampReader, oneShot = (pid) => oneShotWindowsStamp(pid), timeoutMs = 15_000 } = {}) {
+  let child = null, buffer = "", broken = false;
+  const pending = new Map();   // request number → { pid, child, resolve, timer }
+  const stats = { started: 0, answered: 0, fellBack: 0 };
+  const fallBack = (pid) => { stats.fellBack++; return oneShot(pid).catch(() => null); };
+  const settle = (id, stamp) => {
+    const p = pending.get(id);
+    if (!p) return;
+    pending.delete(id); clearTimeout(p.timer); p.resolve(stamp);
+  };
+  // The reads a reader was given and will not answer are read the one-shot way.
+  const rescue = (owner) => {
+    for (const [id, p] of [...pending]) if (p.child === owner) { pending.delete(id); clearTimeout(p.timer); fallBack(p.pid).then(p.resolve); }
+  };
+  const retire = (c) => { if (child === c) { child = null; buffer = ""; } try { c.kill(); } catch { /* already gone */ } rescue(c); };
+  function start() {
+    let c;
+    try { c = spawnReader(); } catch { broken = true; return null; }
+    if (!c || !c.stdin || !c.stdout) { broken = true; return null; }
+    stats.started++;
+    let answeredOnce = false;
+    c.stdout.setEncoding?.("utf8");
+    c.stdout.on("data", (d) => {
+      if (child !== c) return;
+      buffer += d;
+      for (let nl = buffer.indexOf("\n"); nl >= 0; nl = buffer.indexOf("\n")) {
+        const line = buffer.slice(0, nl).replace(/\r$/, "");
+        buffer = buffer.slice(nl + 1);
+        const m = /^(\d+):(.*)$/.exec(line);
+        const p = m ? pending.get(Number(m[1])) : null;
+        if (!p || p.child !== c) continue;
+        answeredOnce = true; stats.answered++;
+        const row = parseWindowsRows(m[2]).find((r) => r.pid === p.pid);
+        settle(Number(m[1]), row && Number.isFinite(row.startedAt) ? String(row.startedAt) : null);
+      }
+    });
+    const ended = () => { if (child === c) { child = null; buffer = ""; if (!answeredOnce) broken = true; } rescue(c); };
+    c.once("exit", ended);
+    c.once("error", ended);
+    c.stdin.on("error", () => { /* a reader that has gone; its exit rescues the reads */ });
+    c.stderr?.resume?.();
+    c.unref?.(); c.stdin.unref?.(); c.stdout.unref?.(); c.stderr?.unref?.();
+    child = c; buffer = "";
+    return c;
+  }
+  function read(pid) {
+    if (!Number.isInteger(pid) || pid <= 0) return Promise.resolve(null);
+    if (broken) return fallBack(pid);
+    const c = child ?? start();
+    if (!c) return fallBack(pid);
+    const id = ++lastStampRequest;
+    return new Promise((resolve) => {
+      // The read's own timer is what holds the process open while the read is outstanding; it is cleared the moment
+      // the read is answered, so an idle reader holds nothing.
+      const timer = setTimeout(() => retire(c), timeoutMs);
+      pending.set(id, { pid, child: c, resolve, timer });
+      try { c.stdin.write(`${id} ${pid}\n`); } catch { retire(c); }
+    });
+  }
+  return {
+    read,
+    warm: () => read(process.pid).then((stamp) => stamp !== null),
+    close: () => { if (child) retire(child); },
+    get pid() { return child?.pid ?? null; },
+    stats,
+  };
+}
+
+let sharedStampReader = null;
+/** This process's one Windows stamp reader, started on first use. */
+export const windowsStampReader = () => (sharedStampReader ??= createWindowsStampReader());
 
 const defaultRunPs = () =>
   spawnSync("ps", ["-Ao", "pid=,uid=,lstart=,command="], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });

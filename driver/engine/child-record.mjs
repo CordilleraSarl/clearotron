@@ -71,11 +71,14 @@ export function recordEngineChild(runDir, pid, {
 } = {}) {
   const p = engineChildPath(runDir);
   if (!p || !Number.isInteger(pid) || pid <= 0) return false;
-  // ON WINDOWS THE STAMP IS READ WITHOUT HOLDING THE TURN. Reading it starts PowerShell, 0.4 to
-  // 1 s, and a synchronous read froze the driver at the start of every turn. So the record is written when the stamp
-  // arrives. Until then a stop finds no record and falls back to the boundary, the behaviour a missing record has
-  // always had (`readEngineChild`). A turn that ended before its stamp arrived is not written down at all: its
-  // record would name a process that is gone, and the settle that clears records has already run.
+  // ON WINDOWS THE STAMP IS READ WITHOUT HOLDING THE TURN. A synchronous read started PowerShell, 0.4 to 1 s, and froze
+  // the driver at the start of every turn. So the stamp is asked of the process's one stamp reader, which answers in the
+  // time a process-list query takes once it is up, and the record is written when the stamp arrives. Until then a stop
+  // finds no record and falls back to the boundary, the behaviour a missing record has always had (`readEngineChild`).
+  // A turn that ended before its stamp arrived is not written down at all: its record would name a process that is
+  // gone, and the settle that clears records has already run. NOR IS A TURN WHOSE STAMP COULD NOT BE READ: a record
+  // without a stamp cannot be verified, and a stop reading one would tell the person who pressed it that the turn had
+  // already exited, of a turn still running; with no record it says what is true, that no turn is recorded.
   // Returns a promise there, which nothing awaits; an injected synchronous reader keeps the synchronous path.
   //
   // ONE READ AT A TIME, IN THE ORDER THE TURNS STARTED. The synchronous read could never run two PowerShells at once
@@ -88,8 +91,8 @@ export function recordEngineChild(runDir, pid, {
       .then(async () => {
         if (gone()) return false;
         const stamp = await starttimeOfAsync(pid, { platform });
-        if (gone()) return false;
-        write(p, `${pid}:${stamp ?? ""}\n`);
+        if (gone() || !stamp) return false;
+        write(p, `${pid}:${stamp}\n`);
         return true;
       })
       .catch(() => false);
