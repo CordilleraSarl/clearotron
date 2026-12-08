@@ -1844,7 +1844,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
 IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-## glob@14.0.8
+## glob@14.0.9
 
 - **Licence declared:** `BlueOak-1.0.0`
 - **Repository:** git@github.com:isaacs/node-glob
