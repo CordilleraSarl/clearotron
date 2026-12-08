@@ -2952,7 +2952,7 @@ export const STAGES = {
       // verdict's launch-shape reasoning must quote the client's stated facts, never re-invent a shape
       // (house-brand attachment / seasonality / scale). Context, never a rule that decides a finding.
       job?.campaignShape ? `Stated campaign shape (verbatim from intake — how the mark will be deployed; facts, not judgment): ${job.campaignShape}` : "",
-      `Inputs: register findings ${P.registerFindings}${registerOnly ? "" : `; common-law ${P.commonLaw}`}; placements ${P.placement} (structured tiers + reasons: ${P.placementModel}); matter frame ${P.matterContext}; manifest ${P.variantManifest}.`,
+      `Inputs: register findings ${P.registerFindings}${registerOnly ? "" : `; common-law ${P.commonLaw}`}; placements ${P.placement} (structured tiers + reasons: ${P.placementModel}); matter frame ${P.matterContext}; manifest ${P.variantManifest}.`, job?.rawRequest ? CLIENT_REQUEST_AVAILABLE(P.inboundRequest) : "",
       placementSetAsideBlock(placementSetAsides), WRITER_STARTS_FROM_THE_WORK, WRITER_RECORDS_AS_IT_GOES,
       // The skeptic's shipped sentence, word for word: a granted tool is named, or the seat cannot know it holds it.
       `Re-read any of this run's own artifacts with the \`search_run_artifacts\` tool — ONE file per call, named relative to the run directory (e.g. "register-findings.md"), with \`terms\` as literal substrings OR-matched per line.`,
@@ -3413,7 +3413,7 @@ export const STAGES = {
       // the seat to judge: unlisted work is never asked for. Empty when every finding is profiled —
       // which is the one-country product always, and any run whose cut keeps everything.
       profileSelectionDirective(profileSelection),
-      `Adversarially refute the narrative ${P.narrative} against the source files: register findings ${P.registerFindings}${registerOnly ? "" : `, common-law ${P.commonLaw}`}, placements ${P.placement} (structured tiers + reasons: ${P.placementModel}), matter frame ${P.matterContext}.`,
+      `Adversarially refute the narrative ${P.narrative} against the source files: register findings ${P.registerFindings}${registerOnly ? "" : `, common-law ${P.commonLaw}`}, placements ${P.placement} (structured tiers + reasons: ${P.placementModel}), matter frame ${P.matterContext}.`, job?.rawRequest ? CLIENT_REQUEST_AVAILABLE(P.inboundRequest) : "",
       ...refutationStandingLines({ registerOnly, job, floorDecisions: placementFloorDecisions, writerExclusions, addressLines: reviewAddressLines }),
       // PR-8: the reviewer verifies register claims against the RECORD, on the record — the same
       // read-only band tools the drafting stages used, every lookup logged to the reading audit.
@@ -4369,9 +4369,9 @@ export function stageInputs(name, P, { axes = [], axis = null, registerOnly = fa
     // digest-funnel's settlement flush restamps the skeptic against both files and deliberately does
     // NOT restamp synthesis — "their staleness recompute is the contract" — which is the behaviour
     // this declaration extends, not a new one it introduces.
-    synthesis: [P.registerFindings, P.commonLaw, P.placement, P.placementModel, P.placementDecisions, P.registerNamedBand, P.matterContext, P.variantManifest, P.skepticFlags, P.frameReopenReceipt, P.crowdContext, P.crowdContextMd, P.planExecution, P.registerCoverageLedger],   // A3/F8;
+    synthesis: [P.registerFindings, P.commonLaw, P.placement, P.placementModel, P.placementDecisions, P.registerNamedBand, P.matterContext, P.variantManifest, P.skepticFlags, P.frameReopenReceipt, P.crowdContext, P.crowdContextMd, P.planExecution, P.registerCoverageLedger, P.statedFacts, P.inboundRequest],   // A3/F8; the stated product: stage-context.mjs DECLARED_KIND says why
     "case-law": [P.narrative],
-    "narrative-refutation": [P.narrative, P.registerFindings, P.commonLaw, P.placement, P.placementModel, P.placementDecisions, P.matterContext, P.skepticFlags, P.frameReopenReceipt],   // A3/F8
+    "narrative-refutation": [P.narrative, P.registerFindings, P.commonLaw, P.placement, P.placementModel, P.placementDecisions, P.matterContext, P.skepticFlags, P.frameReopenReceipt, P.statedFacts, P.inboundRequest],   // A3/F8; the stated product, as synthesis
     // P2 clause 4 — P.findings joins the declared inputs of every stage that READS it. All three read it
     // today and none declared it, which is exactly how copper-vault's delivery gate came to be evaluated
     // over a findings set that had moved: findings.json is authored by synthesis but rewritten afterwards
@@ -4729,6 +4729,11 @@ export function languageAnglesLine(plan) {
 // evidence for one of them, never a title of its own. Empty when the run holds no name, and then no line is sent.
 export const orderedTitlesLine = (titles, scope, rule) =>
   Array.isArray(titles) && titles.length ? `THE ORDERED TITLES (${scope}): ${titles.join("; ")}. ${rule}` : "";
+
+// The writer and the reviewer judge every right for the product the client stated, and a request can state it in an ordinary
+// sentence that no labelled fact carries (stated-facts.mjs). So both are handed the archived request where the order has one.
+// Ruled wording (design, 2026-12-08).
+export const CLIENT_REQUEST_AVAILABLE = (path) => `The client’s original request is available at \`${path}\`.`;
 
 // A local name the order itself gives for a market is evidence the variants stage holds when the plan is formed, and it decides
 // that market's script question (registration-scripts.mjs). Named only where the order archived its request. Ruled wording.
