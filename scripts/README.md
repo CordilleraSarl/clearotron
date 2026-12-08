@@ -141,6 +141,7 @@ row that names a file this folder does not hold.
 | `added-reference-check.mjs` | CI |
 | `ai-page-render-check.mjs` | CI |
 | `ask-ai-render-check.mjs` | CI |
+| `audit-exceptions.json` | by hand |
 | `authority-boundary-probe.mjs` | by hand, `npm run authority-probe` |
 | `backfill-started-at.mjs` | by hand |
 | `backup-recall-stores.mjs` | by hand |
@@ -202,6 +203,7 @@ row that names a file this folder does not hold.
 | `mint-writing-standard-backlog.mjs` | by hand |
 | `nightly-notice.mjs` | by hand |
 | `no-test-account-reaches-the-package.mjs` | CI |
+| `npm-audit.mjs` | CI |
 | `pack-publishable.mjs` | by hand |
 | `package-size-budget.mjs` | CI |
 | `placement-diff.mjs` | by hand |

@@ -365,8 +365,8 @@ Do not open an issue for a security problem. [SECURITY.md](SECURITY.md) has the 
 ### `npm audit` reports nothing, and one pin is why
 
 `npm audit` is the second command this file gives a new reader, so it should not end in a number that
-needs a paragraph. It ends in `found 0 vulnerabilities`, and the reason is one line in the root
-`package.json`:
+needs a paragraph. Apart from the one advisory recorded below, it ends in `found 0 vulnerabilities`, and
+the reason is one line in the root `package.json`:
 
 ```json
 "overrides": { "uuid": "^11.1.1" }
@@ -395,6 +395,20 @@ advisory reaches, so it **fails on that day** and its message says to delete the
 **If you are re-checking this:** the claim to test is that the lockfile RESOLVES `uuid` at 11.1.1 or
 later and that the entry EXISTS. A lockfile with no `uuid` entry also reports `found 0 vulnerabilities`
 — over a tree missing a dependency. That is why the guard asserts presence before version.
+
+### One advisory `npm audit` reports is recorded, not fixed
+
+`npm audit` reports `unzipper` under GHSA-2756-j7rr-9464, and `exceljs` through it. The advisory is a
+path check an archive can slip past when `unzipper` extracts it to disk. `unzipper` reaches this product
+only through `exceljs`'s streaming workbook reader, which this product never uses: `exceljs`'s ordinary
+reader uses JSZip, and this product writes workbooks and reads back only its own. The fixed `unzipper`,
+0.12.4, sits outside the range `exceljs` 4.4.0 asks for, and pinning it forward the way `uuid` is pinned
+sends the npm that ships with Node.js 22 into a dependency-resolution loop.
+
+So the advisory is recorded in `scripts/audit-exceptions.json`, with its reason and a date to look at it
+again, and CI runs `node scripts/npm-audit.mjs` in place of the bare audit. That check fails on any
+advisory at moderate or above that is not recorded, on a record past its date, and on a record the audit
+no longer reports, so the exception leaves with the advisory.
 
 ## Changing a production dependency
 
