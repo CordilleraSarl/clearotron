@@ -108,27 +108,29 @@ test("procStarttimeAsync reads the same stamp procStarttime does, through an asy
   assert.equal(await procStarttimeAsync(-1, { platform: "win32" }), null);
 });
 
+// THE TURN DOES NOT WAIT FOR ITS STAMP, shown by holding the stamp back until the arm lets it go: a turn that waited could
+// not return at all, and a synchronous read would have written the record before it returned. No clock is read here.
+// Starting a child on Windows can itself stall a loaded runner for half a second (a measured 536 ms on one run), which
+// says nothing about the stamp, so this arm asks the code rather than the runner.
 test("startGovernedChild on the Windows path starts the child without waiting for its stamp", async () => {
   const dir = runDir();
-  let timer = null, g = null;
+  let g = null, release = null, asked = 0;
+  const held = new Promise((r) => { release = r; });
   try {
-    const loop = watchTheLoop();
-    timer = loop;
-    const t0 = performance.now();
     g = startGovernedChild({
-      command: process.execPath, args: ["-e", "setTimeout(() => {}, 600)"], input: "", runDir: dir,
-      platform: "win32", endTree: () => 0, starttimeOfAsync: slowStamp(250, "1796600000002"),
+      command: process.execPath, args: ["-e", "setTimeout(() => {}, 30000)"], input: "", runDir: dir,
+      platform: "win32", endTree: () => 0, starttimeOfAsync: () => { asked++; return held; },
     });
-    const returnedIn = performance.now() - t0;
     assert.ok(g.child, "no child was started");
-    assert.ok(returnedIn < 200, `starting the turn held the driver for ${Math.round(returnedIn)} ms`);
-    assert.equal(existsSync(engineChildPath(dir)), false);
-    await new Promise((r) => setTimeout(r, 400));
-    const gap = loop.stop();
-    assert.ok(gap < FREE_GAP_MS, `the driver went ${gap} ms without a timer turn while the turn started`);
+    assert.equal(existsSync(engineChildPath(dir)), false, "a record was written before its stamp existed: the stamp was read synchronously");
+    for (let i = 0; i < 100 && asked === 0; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(asked, 1, "the turn never asked for its stamp the asynchronous way");
+    assert.equal(existsSync(engineChildPath(dir)), false, "a record was written while its stamp was still held back");
+    release("1796600000002");
+    for (let i = 0; i < 100 && !existsSync(engineChildPath(dir)); i++) await new Promise((r) => setTimeout(r, 20));
     assert.deepEqual(readEngineChild(dir), { pid: g.child.pid, starttime: "1796600000002" });
   } finally {
-    timer?.stop();
+    release?.(null);
     if (g?.child && g.child.exitCode === null) await new Promise((r) => { g.child.once("exit", r); g.child.kill(); });
     rmSync(dir, { recursive: true, force: true });
   }
