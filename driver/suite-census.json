@@ -574,8 +574,8 @@
           "todos": 0
         },
         "a-count-only-question-keeps-the-registers-per-office-counts.test.mjs": {
-          "tests": 4,
-          "asserts": 12,
+          "tests": 5,
+          "asserts": 15,
           "skips": 0,
           "todos": 0
         },

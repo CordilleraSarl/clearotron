@@ -58,3 +58,14 @@ test("only finite, non-negative numbers are kept; an answer of nothing else give
   assert.deepEqual(perOfficeCountsOf({}), {});
   assert.deepEqual(perOfficeCountsOf({ per_office_counts: { EM: 2 } }), { per_office_counts: { EM: 2 } }, "a provider that names the field as the block does");
 });
+
+test("each word's counts read the kept per-office counts as the register's own, office by office", async () => {
+  const { questionsOf, wordCrowding } = await import("../word-crowding.mjs");
+  const { block } = await run({ total_hits: 64, per_office: { EM: 40, US: 24 }, results: [] });
+  const plan = { nice_classes: ["9"], regions: ENTRY.regions, entries: [ENTRY] };
+  const doc = wordCrowding({ names: [{ name: "Qzxv Lantern", classes: ["9"] }], questions: questionsOf({ plan, bands: [[block]] }) });
+  const [count] = doc.names[0].words.find((w) => w.word === "Qzxv").inClasses.counts;
+  assert.equal(count.what, "register");
+  assert.deepEqual(count.offices, [{ office: "EM", n: 40 }, { office: "US", n: 24 }], "per office, where it read as one total over every office before");
+  assert.equal(count.together, undefined);
+});
