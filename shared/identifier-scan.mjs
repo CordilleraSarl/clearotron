@@ -392,10 +392,13 @@ export function readForNames(bytes, depth = 0) {
   return { text: buf.toString("utf8"), kind: buf.includes(0) ? "whole" : "text", inside: [] };
 }
 
-// WOFF2, WOFF, TrueType and OpenType (and their collections), by their own signatures.
+// WOFF2, WOFF, TrueType and OpenType (and their collections), by their own signatures. Every font header holds a NUL
+// byte in its first twelve (a table count or a version), and a text file never does, so a text file that happens to
+// begin "true" or "OTTO" is still read as text rather than passed over as a font.
 const FONT_SIGNATURES = ["wOF2", "wOFF", "OTTO", "ttcf", "true"].map((s) => Buffer.from(s, "latin1"));
-const isFont = (buf) => buf.length >= 12 && (FONT_SIGNATURES.some((sig) => buf.subarray(0, 4).equals(sig))
-  || (buf.readUInt32BE(0) === 0x00010000 && buf.readUInt16BE(4) > 0 && buf.readUInt16BE(4) < 256));
+const isFont = (buf) => buf.length >= 12 && buf.subarray(0, 12).includes(0)
+  && (FONT_SIGNATURES.some((sig) => buf.subarray(0, 4).equals(sig))
+    || (buf.readUInt32BE(0) === 0x00010000 && buf.readUInt16BE(4) > 0 && buf.readUInt16BE(4) < 256));
 
 // An archive is unpacked at most this deep, so a crafted nest cannot recurse without end; deeper, it is read whole.
 const ARCHIVE_DEPTH = 4;

@@ -100,6 +100,14 @@ test("a font is passed over and said to be, never read and never called clean", 
   }
 });
 
+test("a text file that begins with a font's signature is read as text, not passed over", () => {
+  for (const sig of ["true", "OTTO", "ttcf", "wOFF", "wOF2"]) {
+    const text = Buffer.from(`${sig} is how this invented note begins, and it names ${PLANTED}.\n`, "utf8");
+    assert.equal(readForNames(text).kind, "text", `a text file beginning "${sig}" was taken for a font`);
+    assert.deepEqual(hitFiles(sweep(new Map([[`invented/${sig}.txt`, text]]))), [`invented/${sig}.txt`], `the name in a file beginning "${sig}" passed unread`);
+  }
+});
+
 test("every tracked archive parses and every tracked font is recognised", () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
   const tracked = ["providers/uspto-local/test/fixtures/commented.zip", "providers/uspto-local/test/fixtures/daily-deflate.zip",
