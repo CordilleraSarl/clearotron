@@ -1332,8 +1332,8 @@ function surfaceProseLabel(surface) {
 //            and would false-trip. Requiring the owner too matches the report head test and disambiguates.
 // A hit is keyed per-ordinal (`correction-consistency:<ord>`). The pipeline routes these to the
 // report-OVERVIEW redo (the residue lives in prose/heads, not in a findings card — re-assembly
-// after a successful redo drops the withdrawn card); residue that survives the redo ships flagged
-// AND closes the client gate (publish/index.mjs evaluateClientGate, prefix-matched).
+// after a successful redo drops the withdrawn card); residue that survives the redo ships flagged, and the machine QC
+// (publish/index.mjs evaluateClientGate, prefix-matched) records it. That record withholds nothing: the report ships.
 /**
  * — a factual assertion about a named party must resolve to a source this run holds, of a KIND
  * that can support it. The partition and the rule live in party-facts.mjs; this is the delivery seam.

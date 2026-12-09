@@ -407,7 +407,7 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
       const shellFixable = [...targets.overview, ...(overviewCites ? [overviewCites] : [])];
       if (reportFixable.length || overviewCites) runLog(run.runDir, { event: "report-repair-targets", cards: [...targets.cards.keys()],
         overview: shellFixable.map((f) => f.id), stamped: targets.stamped.map((f) => f.id), record: targets.record.map((f) => f.id),
-        unlocated: targets.unlocated.map((f) => f.id) });
+        unlocated: targets.unlocated.map((f) => f.id), flagged: targets.flagged.map((f) => f.id) });
       const badOrdinals = [...targets.cards.keys()];
       for (const ord of badOrdinals) {
         const f = findingsForCards.find((x) => x.ordinal === ord);

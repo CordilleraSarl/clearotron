@@ -17,7 +17,9 @@
 // part, keeps the overview's repair it always had.
 //
 // Two faults are placed by what they cite. A citation held in a register of the record (the four answers' findings, a
-// forward step's, an open coverage row's) is the writer's, since no card or overview repair can change the record. A citation of a withdrawn or absent finding in
+// forward step's, an open coverage row's) is the writer's, since no card or overview repair can change the record. So
+// is a fault of a check that judges a register and names none on its failure (RECORD_OWNED below): an ask that joins
+// no answer, and a forward step the register must re-author. A fault no repair can write ships as its flag. A citation of a withdrawn or absent finding in
 // the overview's own prose is the overview's: a check of its own reads the overview as its writer wrote it.
 import { readFileSync } from "node:fs";
 import { prescriptionProseChecks, scopeNumberProseChecks, wipoLanguageChecks, countingChecks, countsFromFindings, OVERVIEW_CITATION_ID } from "./predelivery-lint.mjs";
@@ -33,6 +35,30 @@ const ON_A_PART = {
 };
 export const LOCATED_CHECKS = Object.freeze(Object.keys(ON_A_PART));
 
+// A CHECK OF THE WRITER'S RECORD SENDS ITS FAULT TO THE WRITER, AND SAYS SO HERE. A fault that names no finding and no
+// register used to fall through to the overview's repair, which can write none of the writer's record. Three checks
+// judge a register of that record and set no `register` on their failure: an ask the client stated that joins no
+// answer (its fix is an `ask_answers` entry, and a delivered report shipped without its answers section because the
+// overview's repair could not write one), and two of the forward steps (their own details say to fix the step in the
+// register, never the rendered prose). Each is the writer's, beside the register faults that already reach it.
+export const RECORD_OWNED = Object.freeze([
+  [/^intake-ask:\d+:register$/, "ask_answers"],
+  [/^action-fits-bound-line$/, "actions"],
+  [/^actions-reachability$/, "actions"],
+]);
+const recordOwnerOf = (id) => RECORD_OWNED.find(([re]) => re.test(String(id ?? "")))?.[1] ?? null;
+
+// WHERE THIS STOPS SHORT. Eight prose checks (record verification, competitor claims, coverage claims, the owner screen,
+// dead record links, party facts, the registry's arithmetic and record match) and permission prose that names no
+// finding are not re-run on each part, because each needs the run's records or owner screen, which this router is
+// not given. Their fault goes to the overview's repair even where its text sits in a card. Each is named, with why the
+// overview may hold it, in test/a-fault-of-the-writers-record-reaches-the-writer.test.mjs.
+
+// A FAULT NO DELIVERY REPAIR CAN WRITE ships as the flag it already is. The verdict's own conditions are composed from
+// the run's reasons by code: neither the overview's repair nor the writer's can change them, and sending them to the
+// overview rewrote it for nothing. They are counted as `flagged`, so the run record still shows them.
+export const UNREPAIRABLE = Object.freeze([/^client-condition-(?:voice|dropped)$/]);
+
 /**
  * Give each report fault the part that holds it. PURE. A fault whose check named its finding goes to that finding's
  * card, as it always did; one that names none is located.
@@ -45,20 +71,24 @@ export const LOCATED_CHECKS = Object.freeze(Object.keys(ON_A_PART));
  * with that card's ordinal and the detail its check gives on that card alone; `overview` holds the faults the
  * overview's repair is given, those it holds (with its own detail) and those no part holds alone; `stamped` the faults
  * only lines composed from the record hold, each with `parts`, the finding of each line that holds it and the detail
- * its check gives on that line; `record` the faults a register of the record holds, each naming it as `register`;
- * `unlocated` the faults no part holds alone, already counted in `overview`.
+ * its check gives on that line; `record` the faults a register of the record holds, each naming it as `register`
+ * (a check that sets none is given its register by RECORD_OWNED); `unlocated` the faults no part holds alone, already
+ * counted in `overview`; `flagged` the faults no delivery repair can write (UNREPAIRABLE), which ship as flags.
  */
 export function locateReportFaults(failures, { cards = [], overview = null, stamped = [], findings = [] } = {}) {
-  const out = { cards: new Map(), overview: [], stamped: [], record: [], unlocated: [] };
+  const out = { cards: new Map(), overview: [], stamped: [], record: [], unlocated: [], flagged: [] };
   const fails = (rerun, text) => {
     if (!String(text ?? "").trim()) return null;
     const c = rerun(text, findings);
     return c && c.pass === false ? c : null;
   };
   const toCard = (ordinal, fault) => out.cards.set(ordinal, [...(out.cards.get(ordinal) ?? []), fault]);
-  for (const f of failures ?? []) {
+  for (const raw of failures ?? []) {
+    const owner = raw?.ordinal == null && !raw?.register ? recordOwnerOf(raw?.id) : null;
+    const f = owner ? { ...raw, register: owner } : raw;
     if (f?.ordinal != null) { toCard(f.ordinal, f); continue; }   // the check named its finding: that card, as it always was
     if (f?.register) { out.record.push(f); continue; }            // a register of the record holds it: the writer's
+    if (UNREPAIRABLE.some((re) => re.test(String(f?.id ?? "")))) { out.flagged.push(f); continue; }   // no repair writes it
     const rerun = ON_A_PART[f?.id];
     if (!rerun) { out.overview.push(f); out.unlocated.push(f); continue; }
     let held = false;

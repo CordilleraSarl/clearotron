@@ -62,13 +62,14 @@ function issuedTime(r) {
   } catch { return ''; }
 }
 
-// W-3 — the client-export gate: the ONE allowed hard structural refusal. Pure + exported so
-// it is unit-tested in isolation. Returns { released, reasons }. The judgment "could the thing that failed
-// realistically change the answer we give the client?" is encoded as DETERMINISTIC structural signals —
-// any one firing CLOSES the client export (a loud CLOSE-BEFORE-FILING banner is stamped on it; the
-// internal report always ships untouched). Honestly-DISCLOSED gaps (coverage-limited / deferred / open /
-// envelope_note / unverified-URL) are flag-only and NEVER close — closing on a disclosed partial would
-// fire on every routine run. Caller FAILS CLOSED: any throw here ⇒ closed with "gate-evaluation-error".
+// W-3 — the machine QC checks (the historical name is the client-export gate). Pure + exported so it is unit-tested in
+// isolation. Returns { released, reasons }. The judgment "could the thing that failed realistically change the answer
+// we give the client?" is encoded as DETERMINISTIC structural signals, and any one firing sets released: false.
+// THAT RESULT IS RECORDED, NOT ENFORCED: nothing is withheld and no banner is stamped. The caller writes it to the audit
+// workbook's QC row and to meta.json, where the staff index shows a QC pill, and the report ships as written. It once
+// closed the client export; that hold is gone, and nothing here should be read as one. Honestly-DISCLOSED gaps
+// (coverage-limited / deferred / open / envelope_note / unverified-URL) are flag-only and never set it. A throw here is
+// recorded as "gate-evaluation-error".
 export function evaluateClientGate({ coverage = [], lintFailingIds = [], escalationFailed = [], findingsError = null, quarantined = [], findingsStale = [], inputsAbsent = [] } = {}) {
   const reasons = [];
   // A4 (2026-07-28 postmortem): every push site pairs its prose reason with a STABLE MACHINE CODE. The codes are
