@@ -15,6 +15,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { paths } from "./run-record.mjs";
 import { knockoutAssessChunkFile } from "./knockout-assess-record.mjs";
+import { knockoutOwnerUse, ownerUseLine, OWNER_USE_ANSWER_CHARS } from "./owner-use.mjs";
 
 const readJson = (p) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return null; } };
 const key = (s) => String(s ?? "").trim().toLowerCase();
@@ -30,7 +31,7 @@ export const UNBANDED_READ_CHARS = 300;
 // A reason the rating or the reading gave for setting something aside, past this length, is cut, and says so.
 export const REASON_CHARS = 200;
 const cut = (s, n) => { const t = one(s); return t.length > n ? `${t.slice(0, n)}… (cut)` : t; };
-export const OWNER_ANSWER_CHARS = 1500;
+export const OWNER_ANSWER_CHARS = OWNER_USE_ANSWER_CHARS;
 
 /** The classes a name asks for: the plan's classes and its belt-and-braces classes. null when the plan does not say. PURE. */
 function classesAsked(plan, name) {
@@ -90,7 +91,7 @@ export function heldSources(runDir) {
     }
   }
   const checks = readJson(paths(runDir).ownerChecks)?.checks ?? [];
-  return { filings, market, owners, checks };
+  return { filings, market, owners, checks, register };
 }
 
 /** What a rated record cites, per name: each finding's sources and each register read's filing, by the finding or read that cites it. PURE. */
@@ -131,17 +132,13 @@ function sourceLine(ref, held, { runDir, plan, name, goods = true }) {
   return null;
 }
 
-/** The owner checks behind a name's filings, each with its question and its answer. */
+/**
+ * What each owner of a name's filings does with its mark, as the run found it (owner-use.mjs): one line per owner, the
+ * lookup made for it with its question and answer where there is one, else `not looked for`.
+ */
 function ownerCheckLines(held, names) {
-  const want = new Set([...names].map(key));
-  const seen = new Set();
-  return held.checks.filter((c) => want.has(key(c?.mark)) && !seen.has(c.query) && seen.add(c.query)).map((c) => {
-    const o = held.owners.find((x) => x.file === c.payloadFile && !x.prose);
-    const answer = c.ok && o ? one(o.text) : "the lookup did not answer";
-    const cut = answer.length > OWNER_ANSWER_CHARS ? `${answer.slice(0, OWNER_ANSWER_CHARS)}… (cut; whole answer in research/${c.payloadFile})` : answer;
-    const marks = list(c.filingMarks).map((x) => `"${x.mark}"`).join(", ");
-    return `- ${one(c.owner)}${marks ? ` (proprietor of the filings for ${marks})` : ""}, filings ${list(c.recordIds).join(", ")}: ${cut}`;
-  });
+  const answerOf = (file) => held.owners.find((x) => x.file === file && !x.prose)?.text ?? null;
+  return knockoutOwnerUse({ recordsDoc: held.register, checksDoc: { checks: held.checks }, names: [...names], answerOf }).map(ownerUseLine);
 }
 
 /**

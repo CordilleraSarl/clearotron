@@ -41,7 +41,7 @@ import { logTurnaroundReconciliation } from "./run-quote.mjs";
 import { RunCancelled, assertNotCancelledBeforePublish, isCancelled, readCancel, stopsWithTheRun } from "./cancel.mjs";   // stop-by-user: never the failure lane below
 import { attachFramework } from "./run-attachments.mjs";   // the one framework freeze, both products'
 import { stampKnockoutPlainLanguage } from "./knockout-plain-language.mjs";
-import { KO_STAGES, KO_STEPS, KO_STEP_REGISTER_COUNT, koSteps, koPaths, kebab, knockoutGridSpec, KNOCKOUT_WEB, KNOCKOUT_MINUTES_BAR, knockoutBarVerdict, koChunks, groupRecordsDoc, filingsOnce, expandFilingsOnce, sameRecord, calibrationExcerptOf, readerProviderDoc } from "./stages-knockout.mjs";
+import { ownerUseRecords, KO_STAGES, KO_STEPS, KO_STEP_REGISTER_COUNT, koSteps, koPaths, kebab, knockoutGridSpec, KNOCKOUT_WEB, KNOCKOUT_MINUTES_BAR, knockoutBarVerdict, koChunks, groupRecordsDoc, filingsOnce, expandFilingsOnce, sameRecord, calibrationExcerptOf, readerProviderDoc } from "./stages-knockout.mjs";
 import { workedExamplesFor } from "./framework.mjs";   // which worked examples the rating's calibration comes from
 import { familiesDefect } from "./knockout-frame-record.mjs";
 import { registerTable, writeRegisterTable } from "./ko-register-tables.mjs";
@@ -84,6 +84,7 @@ import { recordRunConsumption } from "./consumption-ledger.mjs";
 // The scoped owner lookup a promoted register filing is owed. Bounded, deduplicated
 // per owner, and structurally unable to withhold a report.
 import { composeOwnerQuery, ownerPayloadFile, ownersOwedACheck, runOwnerChecks } from "./owner-use-check.mjs";
+import { ownerUseDocument } from "./owner-use.mjs";
 import { isResearchAnswer } from "./research-answers.mjs";
 
 const DRIVER_DIR = dirname(fileURLToPath(import.meta.url));
@@ -1386,6 +1387,10 @@ export async function knockoutInner(ctx, job, opts = {}) {
                 runLog(run.runDir, { event: "knockout-owner-checks", owners: 0, answered: 0, unanswered: 0,
                   detail: "no promoted filing names a proprietor to search" });
               }
+              // The run's record of what each owner of a held filing does with its mark, as the lookups found it
+              // (owner-use.mjs): the same records the rating and review blocks are built from.
+              const ownerUse = ownerUseRecords(K);
+              if (ownerUse.length) atomicWrite(paths(run.runDir).ownerUse, JSON.stringify(ownerUseDocument(ownerUse, { level: "knockout" }), null, 1) + "\n");
             } catch (e) {
               // Structural only — runOwnerChecks itself never throws. Non-fatal by the same rule as the
               // listing above: a report is never withheld for a check that could not run.
