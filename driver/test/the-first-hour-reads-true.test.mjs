@@ -18,7 +18,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { browserCommand, invoke, reachableCommand } from "../../shared/invocation.mjs";
 import { handRunEnv } from "./drive-env.mjs";
-import { npmInvocation } from "../../shared/npm-cli.mjs";
+import { npmInvocation, packedPackage } from "../../shared/npm-cli.mjs";
 import { driverSource } from "./driver-source.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -44,7 +44,7 @@ test("the example clearance the install prints names its job by a path that exis
   const npm = npmInvocation(["pack", "--dry-run", "--json", "--ignore-scripts"]);
   const out = execFileSync(npm.command, npm.args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
     maxBuffer: 64 * 1024 * 1024, env: { ...process.env, npm_config_offline: "true" } });
-  const files = (JSON.parse(out)[0]?.files ?? []).map((f) => f.path);
+  const files = (packedPackage(out)?.files ?? []).map((f) => f.path);
   assert.ok(files.length > 500, `npm listed ${files.length} file(s); this arm needs the real list`);
   assert.ok(files.includes("examples/job.knockout.json"), "the example job the install names is not in the package");
   // And a package has no npm scripts where its reader stands, so the install says the old way to a checkout only.
@@ -57,7 +57,7 @@ test("every page the README, INSTALL.md and QUICKSTART.md link by a relative pat
   const npm = npmInvocation(["pack", "--dry-run", "--json", "--ignore-scripts"]);
   const out = execFileSync(npm.command, npm.args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
     maxBuffer: 64 * 1024 * 1024, env: { ...process.env, npm_config_offline: "true" } });
-  const files = (JSON.parse(out)[0]?.files ?? []).map((f) => f.path);
+  const files = (packedPackage(out)?.files ?? []).map((f) => f.path);
   assert.ok(files.length > 500, `npm listed ${files.length} file(s); this arm needs the real list`);
   const carried = (p) => files.includes(p) || files.some((f) => f.startsWith(`${p.replace(/\/$/, "")}/`));
   for (const page of ["README.md", "INSTALL.md", "QUICKSTART.md"]) {

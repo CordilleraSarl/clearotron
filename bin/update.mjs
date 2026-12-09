@@ -232,23 +232,27 @@ export function meetsFloor(version, floor) {
 
 // The floor the upstream's package.json names, after a quiet fetch; null when there is none or it cannot be read.
 function upstreamNpmFloor() {
-  if (spawnSync("git", ["fetch", "--quiet"], { cwd: REPO, stdio: "ignore" }).status !== 0) return null;
-  const r = spawnSync("git", ["show", "@{upstream}:package.json"], { cwd: REPO, encoding: "utf8" });
+  if (inCheckout("git", ["fetch", "--quiet"], { quiet: true }).status !== 0) return null;
+  const r = inCheckout("git", ["show", "@{upstream}:package.json"], { quiet: true });
   return r.status === 0 ? npmFloorOf(r.stdout) : null;
 }
 
-// This machine's npm version, asked outside the checkout; null when npm does not answer.
+// This machine's npm version; null when npm does not answer. `--version` is answered under any devEngines floor.
 function npmVersion() {
-  const run = npmInvocation(["--version"]);
-  const r = spawnSync(run.command, run.args, { encoding: "utf8" });
-  return r.status === 0 ? r.stdout.trim() : null;
+  const r = inCheckout("npm", ["--version"], { quiet: true });
+  return r.status === 0 ? String(r.stdout).trim() : null;
+}
+
+// THE ONE SPAWN, and it pins the checkout. `quiet` captures what the command prints instead of showing it.
+function inCheckout(cmd, args, { quiet = false } = {}) {
+  // npm is a batch file on Windows, which Node will not start without a shell (shared/npm-cli.mjs).
+  const run = cmd === "npm" ? npmInvocation(args) : { command: cmd, args };
+  return spawnSync(run.command, run.args, { cwd: REPO, ...(quiet ? { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] } : { stdio: "inherit" }) });
 }
 
 function runInCheckout(cmd, args) {
   say(`\n  $ ${cmd} ${args.join(" ")}`);
-  // npm is a batch file on Windows, which Node will not start without a shell (shared/npm-cli.mjs).
-  const run = cmd === "npm" ? npmInvocation(args) : { command: cmd, args };
-  const r = spawnSync(run.command, run.args, { cwd: REPO, stdio: "inherit" });
+  const r = inCheckout(cmd, args);
   if (r.error) { console.error(`  could not run ${cmd}: ${r.error.message}`); return 70; }
   if (r.signal) { console.error(`  ${cmd} was killed by ${r.signal}`); return 70; }
   return r.status ?? 0;

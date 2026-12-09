@@ -105,51 +105,12 @@ export function npmTree(root = ROOT, run = execFileSync) {
 // WAYS: a declaration matching nothing npm reports fails as stale, because an excuse that outlives its
 // condition is how a declared exception becomes a permanent blind spot. That pair is publication-scrub's
 // shape, deliberately — one direction alone rots.
-export const DECLARED_LS_PROBLEMS = [
-  {
-    match: /^invalid: uuid@/,
-    // THE NEAR-MISS CONTROL ( /, one ruling). A canonical problem ONE STEP BROADER than what
-    // this declaration was written for, asserted NOT to match. Widening the matcher to `/^invalid:/`
-    // leaves the suite green today — not stale, not empty, and silently accepting every future invalid
-    // resolution in the tree. Both directions already checked that the exception still APPLIES; neither
-    // checked that it still applies NARROWLY, and that is the hole.
-    //
-    // It is a FIELD rather than one hand-written arm so a declaration added later cannot skip it: the
-    // guard walks this table, and an entry without a `nearMiss` fails by name.
-    nearMiss: "invalid: other@1.2.3",
-    reason:
-      'npm reports uuid as invalid because #1722 pins it through the root `overrides` while #1725 '
-      + 'bundles `exceljs`, whose own declared range it no longer satisfies. Isolated with the installed '
-      + 'tree held constant and only the manifest swapped underneath it, `bundleDependencies` is the '
-      + 'trigger. The resolution is what #1722 intended and the bundle carries it: `npm pack` puts '
-      + 'node_modules/uuid inside the tarball, and verify-publishable installs and runs it.',
-  },
-  {
-    match: /^invalid: minimatch@11\./,
-    nearMiss: "invalid: minimatch@10.2.6",
-    reason:
-      'npm reports minimatch as invalid for the same reason as uuid: the root `overrides` move it under '
-      + '`exceljs`, a bundled dependency, out of the ranges its parents declare. Every minimatch before 11.0.1 '
-      + 'carries a denial-of-service advisory (GHSA-g3hv-75wg-m249, 2026-10-30) and none is patched, so the '
-      + 'overrides give readdir-glob and archiver-utils\' glob 11.x. The workbook writer, archiver\'s '
-      + 'directory walk and rimraf on a literal path were measured working on it. eslint\'s own 10.x is a '
-      + 'development dependency and stays as it is.',
-  },
-  {
-    match: /^invalid: glob@14\./,
-    nearMiss: "invalid: glob@13.0.6",
-    reason:
-      'npm reports glob as invalid for the same reason as uuid: the overrides move it under `exceljs`, a '
-      + 'bundled dependency, out of the ranges its parents declare. Every glob through 14.0.5 carries an '
-      + 'advisory (GHSA-c6wh-w8c3-cv3g, 2026-12-04), so the overrides give archiver-utils and rimraf ^14.0.6. '
-      + 'The range is deliberate: npm 12 refuses to pack an override pinned to the exact version of a package '
-      + 'inside the bundle. The workbook writer and reader, archiver-utils\' synchronous expansion and rimraf '
-      + 'on a literal path were measured working on 14.0.6 (2026-12-05), and the workbook round trip on '
-      + '14.0.8 from the packed tarball (2026-12-07). rimraf\'s callback pattern walk throws on 14.x; it is '
-      + 'reached only through fstream\'s writer, which only unzipper\'s extractor uses, and exceljs reads '
-      + 'through unzipper\'s streaming parser, so nothing this package calls reaches it.',
-  },
-];
+// EMPTY, AND THAT IS THE MEASURED STATE. npm 10 called three deliberate resolutions invalid: uuid, minimatch 11 and
+// glob 14, each moved by the root `overrides` under `exceljs`, a bundled dependency, out of the ranges its parents
+// declare. This repository installs with npm 12 (package.json devEngines), which reports no problem with that tree
+// (measured 2026-12-09), so each declaration excused a condition that no longer occurs. A problem npm reports again is
+// declared here, with its reason and a near-miss, and the arms in driver/test/third-party-notices.test.mjs hold it.
+export const DECLARED_LS_PROBLEMS = [];
 
 /** Problems npm reported that nothing here declares. PURE. */
 export function undeclaredProblems(problems, declared = DECLARED_LS_PROBLEMS) {

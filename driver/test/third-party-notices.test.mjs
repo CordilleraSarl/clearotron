@@ -152,9 +152,13 @@ test("a declaration that matches nothing npm reports is stale and says so", () =
     "npm reporting a DIFFERENT problem leaves this declaration matching nothing — still stale");
 });
 
-test("the shipped table is not empty — the live arms below need something to check", () => {
-  assert.ok(DECLARED_LS_PROBLEMS.length > 0,
-    "DECLARED_LS_PROBLEMS is empty, so the live arms below assert over no declarations at all");
+// THE SHIPPED TABLE IS EMPTY because npm 12 reports no problem with this tree, and that is held rather than assumed:
+// the live arm below fails on any problem npm reports that nothing declares, and the pure arms above drive a fixture
+// table, so none of them asserts over nothing.
+test("the shipped table declares exactly the problems npm reports: none, on npm 12", () => {
+  assert.deepEqual((tree.problems ?? []).filter((p) => !String(p).startsWith("extraneous:")), [],
+    "npm now reports a problem with the production tree; declare it in DECLARED_LS_PROBLEMS, with its reason and a near-miss");
+  assert.deepEqual(DECLARED_LS_PROBLEMS, [], "a declaration stands while npm reports nothing for it to excuse");
 });
 
 test("every declaration still describes THIS tree — the excuse cannot outlive its condition", () => {
@@ -185,13 +189,16 @@ test("the row set is never empty — an attributions file over nothing is not co
 // typed; the next declaration is added without one and nothing says so. The guard walks the table, so an
 // entry with no `nearMiss` fails by name.
 
-test("every declaration carries a near-miss, and does not match it", () => {
-  const table = nonEmpty(DECLARED_LS_PROBLEMS, "DECLARED_LS_PROBLEMS");
+test("every declaration carries a near-miss, and does not match it", (ctx) => {
+  // While the shipped table is empty (held by the arm above), the guard walks the fixture a declaration would take.
+  const table = DECLARED_LS_PROBLEMS.length ? DECLARED_LS_PROBLEMS
+    : nonEmpty([{ match: /^invalid: uuid@/, nearMiss: "invalid: other@1.2.3", reason: "fixture" }], "the fixture declaration");
+  if (!DECLARED_LS_PROBLEMS.length) ctx.diagnostic("the shipped table is empty; this arm walked the fixture declaration");
   for (const d of table)
     assert.equal(typeof d.nearMiss, "string",
       `/${d.match.source}/ has no \`nearMiss\`. Without one, widening it is invisible: the entry stays `
       + "un-stale and non-empty while accepting everything the widening admits.");
-  assert.deepEqual(overbroadDeclarations(), [],
+  assert.deepEqual(overbroadDeclarations(table), [],
     "a declaration matches its own near-miss, so it now accepts more than it was written for");
 });
 

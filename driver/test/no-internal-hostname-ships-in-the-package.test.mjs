@@ -19,7 +19,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { npmInvocation } from "../../shared/npm-cli.mjs";
+import { npmInvocation, packedPackage } from "../../shared/npm-cli.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -36,7 +36,7 @@ function shippedFiles() {
   const npm = npmInvocation(["pack", "--dry-run", "--json", "--ignore-scripts"]);
   const out = execFileSync(npm.command, npm.args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024,
     env: { ...process.env, npm_config_offline: "true" } });
-  const [pack] = JSON.parse(out);
+  const pack = packedPackage(out);
   // AND ONLY WHAT THE COMMIT CARRIES. The package is packed from a clean checkout of a commit, so a file
   // that is not in HEAD's tree is not in it, however npm lists the working tree today. That matters where
   // a working tree holds more than the commit: a checking tree that stages files over a clone of this one

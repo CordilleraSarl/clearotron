@@ -23,7 +23,7 @@ import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { nonEmpty } from "../../shared/vacuous-pass.mjs";
-import { npmInvocation } from "../../shared/npm-cli.mjs";
+import { npmInvocation, packedPackage } from "../../shared/npm-cli.mjs";
 
 /** npm as this machine starts it: `npm` itself, or on Windows its npm-cli.js through this Node, since
  *  Windows' npm is a batch file a spawn without a shell cannot start. The environment rides unchanged. */
@@ -58,7 +58,7 @@ const FIXTURES_ONLY = Object.freeze(["zephyr", "petcary"]);
 test("94/F13 the package's customer roster is the two accounts a reader is meant to see", { timeout: 120_000 }, () => {
   const out = npm(["pack", "--dry-run", "--json"],
     { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], env: PACK_ENV });
-  const files = JSON.parse(out)[0].files.map((f) => f.path);
+  const files = packedPackage(out).files.map((f) => f.path);
   // AN EMPTY FILE LIST WOULD SATISFY EVERY ASSERTION BELOW. npm printing nothing, or printing its
   // manifest to stderr where this cannot see it, is a could-not-look and not a clean roster.
   nonEmpty(files, "the packed file list");

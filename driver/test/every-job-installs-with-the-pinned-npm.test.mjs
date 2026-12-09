@@ -15,6 +15,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { npmFloorOf, meetsFloor } from "../../bin/update.mjs";
+import { nonEmpty } from "../../shared/vacuous-pass.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (...p) => readFileSync(join(ROOT, ...p), "utf8");
@@ -26,28 +27,38 @@ test("release.yml pins one npm, and package.json's devEngines floor is that pin"
   assert.deepEqual(pm, { name: "npm", version: `>=${PIN}`, onFail: "error" });
 });
 
-test("every job that sets up Node installs the pinned npm as its next step", () => {
+// The jobs of one workflow, each as its name and its lines, read from the file's `jobs:` block.
+function jobsOf(text) {
+  const lines = text.split("\n");
+  const j0 = lines.indexOf("jobs:");
+  if (j0 < 0) return [];
+  const starts = [];
+  for (let i = j0 + 1; i < lines.length; i++) if (/^ {2}[A-Za-z0-9_-]+:\s*$/.test(lines[i])) starts.push(i);
+  return starts.map((a, k) => ({ name: lines[a].trim().slice(0, -1), start: a, lines: lines.slice(a, starts[k + 1] ?? lines.length) }));
+}
+const NPM_COMMAND = /(?:^|[\s|;&(`$])(?:npm\s+(?:ci|install|i|run|run-script|test|exec|pack|publish|view|ls|config|audit|version|dist-tag|deprecate|whoami|access|token|cache|prune|rebuild)\b|npx\s+\S)/;
+const PIN_STEP = (f) => (l) => l.includes(`npm install -g npm@${PIN}`) || (f === "release.yml" && l.includes('npm install -g "npm@${NPM_VERSION}"'));
+
+test("every job that sets up Node and runs npm installs the pinned npm as its next step", () => {
   const missing = [];
-  let seen = 0;
-  for (const f of readdirSync(join(ROOT, ".github", "workflows")).filter((n) => n.endsWith(".yml"))) {
-    const lines = read(".github", "workflows", f).split("\n");
-    lines.forEach((line, i) => {
-      const m = line.match(/^(\s*)- uses: actions\/setup-node@/);
-      if (!m) return;
-      seen++;
-      // the step's own `with:` block, then the next step
-      let j = i + 1;
-      while (j < lines.length && (lines[j].trim() === "" || lines[j].trim().startsWith("#") || lines[j].search(/\S/) > m[1].length)) {
-        if (lines[j].trim().startsWith("- ") && lines[j].search(/\S/) === m[1].length) break;
-        j++;
-      }
-      const next = lines.slice(j, j + 5).join(" ");   // its name, `run: |` and a `set` line may come first
-      const ok = next.includes(`npm install -g npm@${PIN}`) || (next.includes('npm install -g "npm@${NPM_VERSION}"') && f === "release.yml");
-      if (!ok) missing.push(`${f}:${i + 1}`);
-    });
+  let checked = 0;
+  for (const f of nonEmpty(readdirSync(join(ROOT, ".github", "workflows")).filter((n) => n.endsWith(".yml")), "the workflows")) {
+    for (const job of jobsOf(read(".github", "workflows", f))) {
+      const code = job.lines.filter((l) => !l.trim().startsWith("#"));
+      // An npm COMMAND, not the word: a step named "once npm serves a version" runs none.
+      const usesNpm = code.some((l) => NPM_COMMAND.test(l) && !PIN_STEP(f)(l)) || code.some((l) => /cache:\s*npm/.test(l));
+      job.lines.forEach((line, i) => {
+        const m = line.match(/^(\s*)- uses: actions\/setup-node@/);
+        if (!m || !usesNpm) return;
+        checked++;
+        let j = i + 1;   // past the step's own `with:` and `env:`, to the next step
+        while (j < job.lines.length && !(job.lines[j].search(/\S/) === m[1].length && job.lines[j].trim().startsWith("- "))) j++;
+        if (!job.lines.slice(j, j + 5).some(PIN_STEP(f))) missing.push(`${f}:${job.start + i + 1} (${job.name})`);
+      });
+    }
   }
-  assert.ok(seen >= 15, `only ${seen} setup-node steps were found: the reader is not reading the workflows`);
-  assert.deepEqual(missing, [], "these setup-node steps are not followed by the pinned npm's install");
+  assert.ok(checked >= 12, `only ${checked} setup-node steps in jobs that run npm were found: the reader is not reading the workflows`);
+  assert.deepEqual(missing, [], "these jobs run npm, and their setup-node step is not followed by the pinned npm's install");
 });
 
 test("the recipes a person follows install npm 12 before the first install", () => {

@@ -24,6 +24,7 @@
 //   node scripts/package-size-budget.mjs --check    …and exit non-zero when it is past the margin
 //   node scripts/package-size-budget.mjs --apply    re-record the baseline as it is now
 
+import { packedPackage } from "../shared/npm-cli.mjs";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -44,7 +45,7 @@ export function measure({ root = ROOT } = {}) {
   const out = execFileSync("npm", ["pack", "--dry-run", "--json"], {
     cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024,
   });
-  const p = JSON.parse(out)[0];
+  const p = packedPackage(out);
   return {
     size: p.size,
     unpackedSize: p.unpackedSize,

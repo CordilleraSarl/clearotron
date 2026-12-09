@@ -21,3 +21,13 @@ export function npmInvocation(args = [], { platform = process.platform, env = pr
   if (exists(beside)) return { command: execPath, args: [beside, ...args] };
   return { command: "npm", args };
 }
+
+/**
+ * The one package `npm pack --json` describes, from what it printed. npm 10 prints a list of packages and npm 12 an
+ * object keyed by package name, so a reader that took the first of a list read nothing from npm 12; this takes either.
+ * Returns the package's entry (`files`, `size`, `unpackedSize`, `entryCount`, …), or undefined when there is none. PURE.
+ */
+export function packedPackage(printed) {
+  const j = typeof printed === "string" ? JSON.parse(printed) : printed;
+  return Array.isArray(j) ? j[0] : (j && typeof j === "object" ? Object.values(j)[0] : undefined);
+}
