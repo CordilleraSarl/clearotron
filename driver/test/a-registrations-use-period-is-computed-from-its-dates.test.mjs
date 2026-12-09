@@ -164,3 +164,14 @@ test("the reference date is the order's own date where the run kept its order, e
     assert.deepEqual(referenceDate(dir), { date: "2026-06-12", which: "the date the order was placed" });
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("a sandbox is handed both sources of the reference date, so a first attempt reads the date the live run reads", async () => {
+  const SC = await import("../stage-context.mjs");
+  const { ACCEPTED_ORDER_FILE } = await import("../accepted-order.mjs");
+  const P = paths(join(tmpdir(), "use-period-sandbox-run"));
+  for (const id of ["synthesis-use-period", "refute-use-period"]) {
+    const reads = SC.DISPATCH_EXTRAS.find((x) => x.id === id).reads(P).map((r) => r.path);
+    assert.ok(reads.includes(join(P.runDir, "_driver", ACCEPTED_ORDER_FILE)), `${id} declares the kept order`);
+    assert.ok(reads.includes(P.run), `${id} declares the run's log`);
+  }
+});
