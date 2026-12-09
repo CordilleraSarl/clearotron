@@ -10,6 +10,7 @@
 // and the label's source. The heading is design's wording, character for character.
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { driverDir } from "../shared/driver-dir.mjs";
 import { FORM_LABELS, nameForms } from "./name-forms.mjs";
 import { titleNamesOf } from "./title-position.mjs";
 import { atomicWrite } from "./run-record.mjs";
@@ -101,7 +102,7 @@ export function nameFormsFromRun(runDir) {
       for (const b of Array.isArray(doc) ? doc : doc?.blocks ?? []) if (b?.state === "enumerated") for (const r of b.records ?? []) if (r && typeof r === "object") records.push(r);
     }
   }
-  const order = readJsonOr(join(runDir, "_driver", "accepted-order.json"))?.order ?? readJsonOr(join(runDir, "status.json"));
+  const order = readJsonOr(driverDir(runDir, "accepted-order.json"))?.order ?? readJsonOr(join(runDir, "status.json"));
   return nameForms(records, titleNamesOf(order), readJsonOr(join(runDir, "variant-manifest.json")));
 }
 
