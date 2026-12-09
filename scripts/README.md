@@ -252,6 +252,7 @@ row that names a file this folder does not hold.
 | `report-theme-render-check.mjs` | CI |
 | `retire-bare-refs.mjs` | by hand |
 | `revisit-render-check.mjs` | CI |
+| `rule-candidates.mjs` | CI |
 | `score.mjs` | by hand |
 | `seat-retry-report.mjs` | by hand, `npm run retry-report` |
 | `secret-scanner-fetch.mjs` | CI |
