@@ -8,11 +8,13 @@
 // another script `unknown`. This module labels the forms that are the name itself, from the two strings and the run's
 // variants manifest, and nothing else:
 //   same         — equal once case, spacing, punctuation and accents are folded (the position fact's `whole`);
-//   plural       — one word in the singular where the name has the plural, or the reverse: English rules here, and another
-//                  language's only where the variants manifest lists the plural root and one word is the other plus an
-//                  ending of at most three letters;
+//   plural       — one word in the singular where the name has the plural, or the reverse, by English rules. Another
+//                  language's plural is not labelled until design rules which endings count: the manifest's plural root
+//                  is written in any language, English included, and a root plus any short ending labelled different
+//                  words as the name (review, 2026-12-09);
 //   reversed     — the same words in another order;
-//   conjunction  — one conjunction from the closed list below swapped for another;
+//   conjunction  — one conjunction from the closed list below swapped for another, between two words: a one-letter word
+//                  first or last is a near spelling, never a conjunction;
 //   script       — the name's form in another script, where the variants manifest lists that form with its romanisation
 //                  and the romanisation is the name;
 //   translation  — only where the variants manifest lists the mark as a translation of the name: an entry of a whole-name
@@ -30,7 +32,6 @@ export const FORM_LABELS = Object.freeze(["same", "plural", "reversed", "conjunc
 // The conjunctions a name may swap, by word: English, and the languages whose word for "and" is a whole word. Closed on purpose:
 // a word outside it is a different word, and the comparison of two names is the writer's.
 export const CONJUNCTIONS = Object.freeze(["and", "&", "+", "und", "et", "y", "e", "en", "och", "og", "и"]);
-const MAX_ENDING = 3;
 // The manifest categories whose entry is the whole name rather than one of its elements.
 const WHOLE_NAME_CATEGORIES = new Set(["core", "exact-phrase"]);
 // The symbols a name writes "and" with. Folding drops them, so a word list keeps them as they are.
@@ -47,30 +48,29 @@ function englishPluralOf(a, b) {
   return b.length > 2 && b.endsWith("y") && isConsonant(b[b.length - 2]) && a === `${b.slice(0, -1)}ies`;
 }
 
-/** The manifest's own entries a label may rest on: plural roots, forms in another script, translations. */
+/** The manifest's own entries a label may rest on: forms in another script, and translations. */
 export function manifestForms(manifest) {
   const variants = Array.isArray(manifest?.variants) ? manifest.variants : [];
-  const roots = [], scripts = [], translations = [];
+  const scripts = [], translations = [];
   for (const v of variants) {
     const value = String(v?.value ?? "").trim();
     if (!value) continue;
     const says = String(v?.rationale ?? "");
-    if (v?.category === "plural-root") roots.push({ value: value.replace(/\*+$/, "") });
     const translation = /\btranslat/i.test(says) && !/\bnot (?:a |an )?(?:literal )?translat/i.test(says);
     if (translation) translations.push({ value, romanization: v?.romanization ?? null, category: v?.category ?? null });
     else if (v?.category === "transliteration" && v?.romanization) scripts.push({ value, romanization: String(v.romanization) });
   }
-  return { roots, scripts, translations };
+  return { scripts, translations };
 }
 
-/** Each word pair differing between two word lists of one length, folded. */
-const differing = (a, b) => a.map((w, i) => [w, b[i]]).filter(([x, y]) => x !== y);
+/** Each word pair differing between two word lists of one length, folded, with its position. */
+const differing = (a, b) => a.map((w, i) => [w, b[i], i]).filter(([x, y]) => x !== y);
 
 /**
  * The label of one registered mark against one form of the name, or null. `prepared` is prepareForm(form); `fromManifest`
  * is manifestForms(manifest). PURE.
  */
-export function formLabelOf(mark, prepared, fromManifest = { roots: [], scripts: [], translations: [] }) {
+export function formLabelOf(mark, prepared, fromManifest = { scripts: [], translations: [] }) {
   const m = String(mark ?? "").trim();
   if (!m) return null;
   const key = prepared.key;
@@ -98,17 +98,10 @@ export function formLabelOf(mark, prepared, fromManifest = { roots: [], scripts:
   }
   const diff = differing(words, name);
   if (diff.length !== 1) return null;
-  const [[mw, nw]] = diff;
-  if (CONJUNCTIONS.includes(mw) && CONJUNCTIONS.includes(nw)) return { label: "conjunction", source: `"${nw}" swapped for "${mw}", from the closed list of conjunctions` };
+  const [[mw, nw, at]] = diff;
+  const between = at > 0 && at < name.length - 1;
+  if (between && CONJUNCTIONS.includes(mw) && CONJUNCTIONS.includes(nw)) return { label: "conjunction", source: `"${nw}" swapped for "${mw}", from the closed list of conjunctions` };
   if (englishPluralOf(mw, nw) || englishPluralOf(nw, mw)) return { label: "plural", source: `English plural rule: "${nw}" and "${mw}"` };
-  for (const r of fromManifest.roots) {
-    const root = key(r.value);
-    if (!root || !mw.startsWith(root) || !nw.startsWith(root)) continue;
-    const [long, short] = mw.length > nw.length ? [mw, nw] : [nw, mw];
-    if (long.startsWith(short) && long.length - short.length <= MAX_ENDING) {
-      return { label: "plural", source: `the variants manifest's plural root "${r.value}": "${nw}" and "${mw}"` };
-    }
-  }
   return null;
 }
 

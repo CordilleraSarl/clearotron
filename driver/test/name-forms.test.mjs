@@ -36,8 +36,8 @@ test("each label names its source, the rule or the manifest entry", () => {
   const at = (mark, name = NAME, manifest = MANIFEST) => formLabelOf(mark, prepareForm(name), manifestForms(manifest));
   assert.match(at("VELKORAN-MIRROWEN").source, /folded/);
   assert.match(at("Velkoran Mirrowens").source, /English plural rule: "mirrowen" and "mirrowens"/);
-  assert.match(at("Velkoran Mirrowenor").source, /the variants manifest's plural root "mirrow"/, "another language's plural only through the manifest's root");
-  assert.equal(label("Velkoran Mirrowenor"), null, "with no manifest the same word is not labelled");
+  assert.equal(at("Velkoran Mirrowenor"), null, "a root plus an ending that is not a plural is a different word, manifest or not");
+  assert.equal(at("Velkoran Mirrowe"), null, "another language's plural waits on design's rule: the manifest's root labels nothing");
   assert.match(at("维尔科兰 米罗文").source, /lists "维尔科兰 米罗文" as the name in another script, romanised "Velkoran Mirrowen"/);
   assert.match(at("Fjellvind Sky").source, /lists "Fjellvind Sky" as a translation of the whole name/);
 });
@@ -65,6 +65,9 @@ test("conjunctions come from a closed list; a word outside it is a different wor
   assert.ok(CONJUNCTIONS.includes("&") && CONJUNCTIONS.includes("und"));
   assert.equal(label("Velkoran und Mirrowen", "Velkoran and Mirrowen"), "conjunction");
   assert.equal(label("Velkoran or Mirrowen", "Velkoran and Mirrowen"), null);
+  assert.equal(label("Velkoran Y", "Velkoran E"), null, "a one-letter word last is a near spelling, not a conjunction");
+  assert.equal(label("Y Velkoran", "E Velkoran"), null, "nor first");
+  assert.equal(label("Velkoran y Mirrowen", "Velkoran e Mirrowen"), "conjunction", "between two words it is one");
 });
 
 test("nameForms lists only labelled records, per form of the title", () => {
