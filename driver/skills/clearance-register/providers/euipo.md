@@ -77,7 +77,7 @@ the classifier knows them. The plugin drops an unqueryable token from the filter
 
 - on a **fetched record**, an empty list means *none are recorded* — a real answer, and this
   provider's edge over the other two registers, which cannot answer the question at all;
-- on a **search row**, the absence means *nothing whatsoever*. Never report it.
+- on a **search row**, the absence means *nothing whatsoever*. Do not report it.
 
 ## Status vocabulary — what gets dropped, and what does not
 

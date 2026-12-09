@@ -15,7 +15,8 @@
 // --block  print the block the writer and the reviewer read, instead of the JSON.
 // --gap    per run, for each column, how many word-and-office pairs have a count of their own and how many read `not
 //          counted` (an office the order searched with no count for that word), and how many word cells read `not counted`
-//          or hold only a count over the offices together. Counts only: no word, no mark, no question id is printed.
+//          or hold only a count over the offices together. Counts only: no word, no mark, no question id is printed, and
+//          each run is named by its place among the --run arguments, since a run's path can carry the mark.
 import { writeFileSync } from "node:fs";
 import { resolve, relative, isAbsolute } from "node:path";
 import { COLUMNS, wordCrowdingFromRun } from "../driver/word-crowding.mjs";
@@ -71,9 +72,9 @@ function gapOf(doc) {
 }
 
 if (argv.includes("--gap")) {
-  for (const r of runs) {
+  for (const [i, r] of runs.entries()) {
     let line;
-    try { line = { run: r, ...gapOf(wordCrowdingFromRun(r)) }; } catch (e) { line = { run: r, error: String(e?.message ?? e).slice(0, 200) }; }
+    try { line = { run: i + 1, ...gapOf(wordCrowdingFromRun(r)) }; } catch (e) { line = { run: i + 1, error: String(e?.message ?? e).slice(0, 200).split(r).join("<run>") }; }
     process.stdout.write(`${JSON.stringify(line)}\n`);
   }
   process.exit(0);

@@ -67,6 +67,7 @@ import { knockoutAssessSourceDefects } from "./knockout-assess-record.mjs";
 import { EARLIER_RIGHTS_FILE, earlierRights, earlierRightsGroupDoc, earlierRightsGroupFile, earlierRightsLines, earlierRightsOutcome, earlierRightsReviewLines } from "./ko-earlier-rights.mjs";
 import { knockoutTitlePositionBlock } from "./title-position-block.mjs";
 import { deriveKnockoutWordCrowding, wordCrowdingBlockFor } from "./word-crowding-block.mjs";
+import { knockoutNameFormsBlock } from "./name-forms-block.mjs";
 import { unresolvedFlags } from "./corrections-feedforward.mjs";
 import { knockoutRegisterChunkFile, knockoutRegisterChunksFile, settledKnockoutReading } from "./knockout-register-record.mjs";
 import { stripNextStepSections } from "./knockout-next-step.mjs";
@@ -222,7 +223,9 @@ async function knockoutReviewingPass({ ctx, run, K, merged, plan, chunks, compos
         // The review is handed the same positions the ratings were, for every name it reviews (title-position-block.mjs).
         titlePositionBlock: knockoutTitlePositionBlock(readJsonOrNull(K.registerRecords), rightsDoc, merged.marks.map((m) => m.name)),
         // ...and the same counts per word the ratings were (word-crowding-block.mjs), from the file written before them.
-        wordCrowdingBlock: wordCrowdingBlockFor(readJsonOrNull(paths(run.runDir).wordCrowding), merged.marks.map((m) => m.name)) },
+        wordCrowdingBlock: wordCrowdingBlockFor(readJsonOrNull(paths(run.runDir).wordCrowding), merged.marks.map((m) => m.name)),
+        // ...and the same labels of the name's other forms (name-forms-block.mjs).
+        nameFormsBlock: knockoutNameFormsBlock(readJsonOrNull(K.registerRecords), rightsDoc, merged.marks.map((m) => m.name), readJsonOrNull(paths(run.runDir).variantManifestModel)) },
     });
   } catch (e) {
     return keep("stage-failed", { reason: String(e?.message ?? e).slice(0, 200) });
@@ -1107,7 +1110,7 @@ export async function knockoutInner(ctx, job, opts = {}) {
             // per-mark detail (classes/ref from the request, e.g. the cockpit's "NAME [9, 42]" rows) — the
             // frame reads THIS file, so without it those classes silently vanished (review 2026-07-17)
             marksDetailed: markRows.map((m) => ({ name: String(m.name), ...(Array.isArray(m.classes) && m.classes.length ? { classes: m.classes } : {}), ...(m.ref ? { ref: m.ref } : {}) })),
-          }, null, 2) + "\n"); writeStatedFacts(paths(run.runDir), job);   // what the order states, kept with its source (stated-facts.mjs)
+          }, null, 2) + "\n"); writeStatedFacts(paths(run.runDir), job); writeOrderWords(paths(run.runDir), job, { level: "knockout" });   // what the order states, kept with its source (stated-facts.mjs)
         } catch (e) { note(`instructed-scope write failed (non-fatal): ${e.message}`); }
         // THE LANGUAGES THE MEANING SCREEN OWES, frozen from the order before the frame runs, as the clearance lane
         // freezes them (scope-languages.mjs). Written once, so a resume frames against the list it started with.
@@ -1536,10 +1539,14 @@ export async function knockoutInner(ctx, job, opts = {}) {
         // HOW OFTEN EACH WORD OF EACH NAME APPEARS ON THE REGISTERS SEARCHED (word-crowding-block.mjs): written once for every
         // name, from the counts the run holds, before the first rating; each group reads its own names' lines.
         const crowding = deriveKnockoutWordCrowding(run.runDir, registerCounts ?? readJsonOrNull(K.registerCounts), chunks.flat().map((m) => m.name));
+        // WHICH OF THOSE FILINGS ARE THE NAME IN ANOTHER FORM (name-forms-block.mjs): labelled against each name, from the same
+        // filings, and the run's variants manifest where it has one.
+        const manifest = readJsonOrNull(paths(run.runDir).variantManifestModel);
         const positionCtx = (c) => {
           const block = knockoutTitlePositionBlock(heldRecords, rightsDoc, chunks[c].map((m) => m.name));
           const counts = wordCrowdingBlockFor(crowding, chunks[c].map((m) => m.name));
-          return { ...(block ? { titlePositionBlock: block } : {}), ...(counts ? { wordCrowdingBlock: counts } : {}) };
+          const forms = knockoutNameFormsBlock(heldRecords, rightsDoc, chunks[c].map((m) => m.name), manifest);
+          return { ...(block ? { titlePositionBlock: block } : {}), ...(counts ? { wordCrowdingBlock: counts } : {}), ...(forms ? { nameFormsBlock: forms } : {}) };
         };
         const assessFailures = [];
         await runBatched(chunks.map((_, c) => c), KO_CONCURRENT_TURNS, async (c) => {
@@ -1820,3 +1827,4 @@ export async function knockoutInner(ctx, job, opts = {}) {
   ] });
 }
 import { writeStatedFacts } from "./stated-facts.mjs";
+import { writeOrderWords } from "./order-words.mjs";

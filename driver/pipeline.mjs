@@ -786,7 +786,7 @@ async function pipelineInner(job, opts = {}) {
   // frame validator compares against THIS file, never against the frame's own paraphrase) —
   // paraphrase drift between the request and the frame is a defect, not a style choice.
   try {
-    const scope = instructedScopeToWrite(job, { jobRebuiltFromStatus: opts.jobRebuiltFromStatus, scopeOnDisk: existsSync(P.instructedScope) }); if (scope) { writeFileSync(P.instructedScope, JSON.stringify(scope, null, 2) + "\n"); writeStatedFacts(P, job); }   // what the order states, kept with its source (stated-facts.mjs)
+    const scope = instructedScopeToWrite(job, { jobRebuiltFromStatus: opts.jobRebuiltFromStatus, scopeOnDisk: existsSync(P.instructedScope) }); if (scope) { writeFileSync(P.instructedScope, JSON.stringify(scope, null, 2) + "\n"); writeStatedFacts(P, job); writeOrderWords(P, job, { level: "clearance" }); }   // what the order states, kept with its source (stated-facts.mjs, order-words.mjs)
   } catch (e) { note(`instructed-scope write failed (non-fatal): ${e.message}`); }
   // THE LANGUAGES THE MEANING CHECK OWES, frozen from the order before the frame runs (scope-languages.mjs):
   // the order's markets, the languages their buyers read and the depth the report type sets. Written once:
@@ -1095,7 +1095,7 @@ function resolveRun(job, opts) {
  * field the resume does not need: the frozen profile governs either way. So the key is left off there,
  * as it was before it was restored, and the caller says so. `roster` null means not checked.
  *
- * THE PRODUCT COMES FROM THE FROZEN SEARCH POLICY, `searchPolicy` here, only when the order named it
+ * THE PRODUCT COMES FROM THE SEARCH POLICY AS FROZEN, `searchPolicy` here, only when the order named it
  * (`origins.level` is `job.product`). A product resolved from a saved search, the account's default or
  * the scope was never on the order, so a job carrying it would be a different order.
  *
@@ -2215,3 +2215,4 @@ export function instructedScopeToWrite(job, { jobRebuiltFromStatus = false, scop
 import { commandLineRefusal } from "./run-requirements.mjs";
 import { runTables } from "./order-tables.mjs";
 import { writeStatedFacts } from "./stated-facts.mjs";
+import { writeOrderWords } from "./order-words.mjs";

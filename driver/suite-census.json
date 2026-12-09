@@ -2457,6 +2457,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-registrations-use-period-is-computed-from-its-dates.test.mjs": {
+          "tests": 10,
+          "asserts": 47,
+          "skips": 0,
+          "todos": 0
+        },
         "a-rehearsal-dry-runs-the-version-a-cut-would-publish.test.mjs": {
           "tests": 10,
           "asserts": 41,
@@ -6015,6 +6021,12 @@
           "skips": 0,
           "todos": 0
         },
+        "name-forms.test.mjs": {
+          "tests": 12,
+          "asserts": 57,
+          "skips": 0,
+          "todos": 0
+        },
         "named-band-missing.test.mjs": {
           "tests": 8,
           "asserts": 30,
@@ -8832,6 +8844,12 @@
         "the-operator-is-told-where-failure-notices-go.test.mjs": {
           "tests": 7,
           "asserts": 42,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-orders-own-words-reach-rating-on-both-levels.test.mjs": {
+          "tests": 10,
+          "asserts": 34,
           "skips": 0,
           "todos": 0
         },
