@@ -2974,8 +2974,8 @@
           "todos": 0
         },
         "a-sentence-that-reads-like-a-rule-is-listed-for-the-reviewer.test.mjs": {
-          "tests": 8,
-          "asserts": 36,
+          "tests": 9,
+          "asserts": 38,
           "skips": 0,
           "todos": 0
         },
@@ -3618,6 +3618,12 @@
         "an-answer-shows-one-line-and-folds-the-rest.test.mjs": {
           "tests": 3,
           "asserts": 19,
+          "skips": 0,
+          "todos": 0
+        },
+        "an-archive-is-swept-entry-by-entry.test.mjs": {
+          "tests": 7,
+          "asserts": 13,
           "skips": 0,
           "todos": 0
         },
@@ -8567,7 +8573,7 @@
         },
         "the-identifier-sweep-fires-on-its-sentinels.test.mjs": {
           "tests": 14,
-          "asserts": 42,
+          "asserts": 43,
           "skips": 2,
           "todos": 0
         },
