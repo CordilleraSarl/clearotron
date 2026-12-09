@@ -75,8 +75,11 @@ jobs:
 
       # THIS REPOSITORY INSTALLS WITH NPM 12 (package.json devEngines), and Node 22 ships npm 10, which
       # refuses every npm command here. The pin is release.yml's NPM_VERSION; a test holds every copy to it.
+      # ON WINDOWS INTO NODE'S OWN FOLDER. A global install there lands in another prefix, and a test run outside npm
+      # starts the npm-cli.js beside node.exe (shared/npm-cli.mjs), which would stay npm 10.
       - name: Use npm 12, which this repository installs with
-        run: npm install -g npm@12.0.2
+        shell: pwsh
+        run: npm install -g npm@12.0.2 --prefix (Split-Path (Get-Command node).Source)
 
       - run: npm ci
 
@@ -291,8 +294,11 @@ jobs:
 
       # THIS REPOSITORY INSTALLS WITH NPM 12 (package.json devEngines), and Node 22 ships npm 10, which
       # refuses every npm command here. The pin is release.yml's NPM_VERSION; a test holds every copy to it.
+      # ON WINDOWS INTO NODE'S OWN FOLDER. A global install there lands in another prefix, and a test run outside npm
+      # starts the npm-cli.js beside node.exe (shared/npm-cli.mjs), which would stay npm 10.
       - name: Use npm 12, which this repository installs with
-        run: npm install -g npm@12.0.2
+        shell: pwsh
+        run: npm install -g npm@12.0.2 --prefix (Split-Path (Get-Command node).Source)
 
       - run: npm ci
 
@@ -359,8 +365,11 @@ jobs:
 
       # THIS REPOSITORY INSTALLS WITH NPM 12 (package.json devEngines), and Node 22 ships npm 10, which
       # refuses every npm command here. The pin is release.yml's NPM_VERSION; a test holds every copy to it.
+      # ON WINDOWS INTO NODE'S OWN FOLDER. A global install there lands in another prefix, and a test run outside npm
+      # starts the npm-cli.js beside node.exe (shared/npm-cli.mjs), which would stay npm 10.
       - name: Use npm 12, which this repository installs with
-        run: npm install -g npm@12.0.2
+        shell: pwsh
+        run: npm install -g npm@12.0.2 --prefix (Split-Path (Get-Command node).Source)
 
       - run: npm ci
 
