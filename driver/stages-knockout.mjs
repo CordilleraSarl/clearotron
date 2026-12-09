@@ -33,6 +33,7 @@ import { queryKey } from "./connotation-search.mjs";
 import { readMeaningLanguagePlan, languageListText, unlistedMarkets, listSourceClause } from "./scope-languages.mjs";
 import { paths as runPathsOf } from "./run-record.mjs";
 import { OWNER_USE_HEADING, knockoutOwnerUse, ownerUseLine } from "./owner-use.mjs";
+import { knockoutUsePeriodBlock } from "./use-period-block.mjs";
 
 // The Knockout's validators by the names its stages declare: the lane's own table, and the three records' own checks.
 const KO_VALIDATORS = { ...koValidators, validateKnockoutRegisterFile, validateKnockoutReviewFile, validateKnockoutCorrectionFile };
@@ -631,6 +632,8 @@ export const KO_STAGES = {
           ] : []),
         ].join("\n")
         : "",
+      // Whether each filing held for these names is still inside its owner's period to start using it (use-period-block.mjs).
+      knockoutUsePeriodBlock(K, chunkMarks.map((m) => m.name)),
       // ── THE READ REACHES THE PAGE ────────────────────────────────────────────
       //
       // Until now nothing this seat concluded about an INDIVIDUAL filing could reach a reader. A filing
@@ -783,6 +786,7 @@ export const KO_STAGES = {
       digestLines.length ? [`THE OPINION SUMMARIES, as rated, one block a name. Findings carry their ordinals; their sources are named by record ID or address.`, ...digestLines].join("\n") : "",
       sourceLines.length ? [`THEIR CITED EVIDENCE, each source once, with what this run holds of it and the opinion that cites it:`, ...sourceLines].join("\n") : "",
       ownerCheckRows.length ? [OWNER_USE_HEADING, ...ownerCheckRows].join("\n") : "",
+      knockoutUsePeriodBlock(K),
       searchedRows.length ? [`WHAT WAS SEARCHED, per name: each register question with its count, and what the reading read or left unread:`,
         `The report states each name's register coverage itself. Raise a search here only where a claim on the page depends on it.`, ...searchedRows].join("\n") : "",
       setAsideRows.length ? [`THE WEB LEADS THE RATING SET ASIDE, with its reason for each:`, ...setAsideRows].join("\n") : "",

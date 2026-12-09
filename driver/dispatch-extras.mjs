@@ -37,6 +37,7 @@ import { join } from "node:path";
 import { titlePositionExtra } from "./title-position-block.mjs";
 import { ownerUseExtra } from "./owner-use-block.mjs";
 import { wordCrowdingExtra } from "./word-crowding-block.mjs";
+import { usePeriodExtra } from "./use-period-block.mjs";
 
 /**
  * — derive every meter's `basis` from the machine evidence and write the record. NEVER-KILL.
@@ -168,6 +169,9 @@ export const DISPATCH_EXTRA_BUILDERS = {
   // How often each word of the title appears on the registers searched (word-crowding-block.mjs): the same two seats.
   "synthesis-word-crowding": (ctx) => wordCrowdingExtra(ctx),
   "refute-word-crowding": (ctx) => wordCrowdingExtra(ctx),
+  // Whether each registration is still inside its owner's period to start using it (use-period-block.mjs).
+  "synthesis-use-period": (ctx) => usePeriodExtra(ctx, { stage: "synthesis" }),
+  "refute-use-period": (ctx) => usePeriodExtra(ctx, { stage: "refute" }),
 };
 
 /**
