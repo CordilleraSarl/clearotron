@@ -153,6 +153,8 @@ test("a saved run folder gives the same fact offline, read from the files the ru
     assert.equal(wordOf(doc, "Velkoran").inClasses.counts[0].exact, true);
     assert.deepEqual(doc.names[0].offices, ["EM", "US"], "the offices the order searched: the plan's regions");
     assert.deepEqual(wordOf(doc, "Velkoran").inClasses.counts[0].covered, ["EM", "US"], "a question with no regions of its own asked the plan's");
+    const leftOut = questionsOf({ plan: plan([entry("c", "default", "Velkoran")]), bands: [[{ qid: "c", state: "enumerated", total_hits: 0, records: [], offices_without_goods_field: ["us"] }]] });
+    assert.deepEqual(leftOut[0].regions, ["EM"], "an office the register left out of the question was not covered by it");
     assert.deepEqual(wordOf(doc, "Mirrowen").alone.counts[0].offices.map((o) => [o.office, o.n]), [["US", 1]], "a supplemental question counts like a planned one");
     rmSync(join(d, "_driver", "accepted-order.json"));
     assert.equal(wordCrowdingFromRun(d).state, "unknown", "no kept order and no status: no title");

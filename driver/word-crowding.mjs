@@ -115,9 +115,12 @@ export function questionsOf({ plan = null, supplemental = [], bands = [], crowdP
     const narrowed = Boolean(e?.goods_text || e?.narrows || e?.owner || (Array.isArray(e?.terms) && e.terms.length > 1));
     // An entry with no regions of its own asks the plan's (the executor's inheritance); the offices a question covered are
     // what an exhausted enumeration's zero is exact for.
+    // An office the register left out of the question (a goods-narrowed list names them) was not covered by it.
     const ownRegions = officeList(e?.regions);
+    const asked = ownRegions.length ? ownRegions : planRegions.length ? planRegions : null;
+    const leftOut = new Set(officeList(blocks.get(qid)?.offices_without_goods_field));
     out.push({ from: qid, predicate, term: Array.isArray(e?.terms) ? (e.terms.length === 1 ? e.terms[0] : null) : e?.term ?? null,
-      classes, narrowed, regions: ownRegions.length ? ownRegions : planRegions.length ? planRegions : null, answer: answerOfBlock(blocks.get(qid)) });
+      classes, narrowed, regions: asked ? asked.filter((o) => !leftOut.has(o)) : null, answer: answerOfBlock(blocks.get(qid)) });
   };
   for (const e of plan?.entries ?? []) add(e, { anyClassWhenEmpty: false });
   for (const doc of supplemental) for (const e of (Array.isArray(doc) ? doc : doc?.entries) ?? []) add(e, { anyClassWhenEmpty: false });
