@@ -3616,8 +3616,8 @@
           "todos": 0
         },
         "an-archive-is-swept-entry-by-entry.test.mjs": {
-          "tests": 5,
-          "asserts": 9,
+          "tests": 6,
+          "asserts": 11,
           "skips": 0,
           "todos": 0
         },
