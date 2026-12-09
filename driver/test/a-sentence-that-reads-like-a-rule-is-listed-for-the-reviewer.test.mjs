@@ -10,7 +10,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { isCandidateRule, manualUnits, sentences, sourceStrings } from "../../scripts/rule-candidates.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scripts", "rule-candidates.mjs");
@@ -118,6 +118,15 @@ const section = (out, heading) => {
 test("a sentence is split as a reader meets it: abbreviations and decimals end nothing", () => {
   assert.deepEqual(sentences("Read the goods, e.g. a drink. Weigh 2.5 points. Then decide.").map(([, s]) => s),
     ["Read the goods, e.g. a drink.", "Weigh 2.5 points.", "Then decide."]);
+});
+
+test("a long run of closing marks after a stop is read in linear time", () => {
+  // In a child with a hard limit: a pattern that backtracks blocks the event loop, so no timer here could stop it.
+  const r = spawnSync(process.execPath, ["--input-type=module", "-e",
+    `import { sentences } from ${JSON.stringify(pathToFileURL(SCRIPT).href)}; process.stdout.write(String(sentences("A." + "*".repeat(50000) + " x").length));`],
+  { encoding: "utf8", timeout: 10_000 });
+  assert.equal(r.signal, null, "a pattern that can match a run of asterisks in many ways backtracks exponentially");
+  assert.equal(r.stdout, "1");
 });
 
 test("a manual's units: the description, every sentence and body row, and no heading, header row or code", () => {
