@@ -29,6 +29,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { formWords, positionIn, prepareForm, titleForms } from "./title-position.mjs";
+import { driverDir } from "../shared/driver-dir.mjs";
 
 export const WORD_CROWDING_SCHEMA = 1;
 export const NOT_COUNTED = "not counted";
@@ -270,7 +271,7 @@ const filesIn = (dir, suffix) => { try { return readdirSync(dir).filter((f) => f
  * plan's classes. Reads only files the run wrote; no network call.
  */
 export function wordCrowdingFromRun(runDir, names = null) {
-  const driver = join(runDir, "_driver");
+  const driver = driverDir(runDir);
   const units = join(runDir, "register-units");
   const plan = readJsonOrNull(join(driver, "register-plan.json"));
   const nameCounts = readJsonOrNull(join(driver, "register-counts.json"));
