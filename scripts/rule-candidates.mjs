@@ -56,7 +56,9 @@ export const CANDIDATE_RULE = Object.freeze({ outcome: OUTCOME, forcing: FORCING
 // ── units of a manual ────────────────────────────────────────────────────────────────────────────────────
 const ABBR = "(?:e\\.g|i\\.e|cf|etc|vs|v|No|Art|U\\.S|U\\.K|E\\.U|Inc|Ltd|Co|St|Mr|Ms|Dr|approx|incl|esp|viz|al|Nos|para|pp|p|ch|sec|s|ss|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)";
 const HOLD = "․";   // stands in for a full stop that ends no sentence, while splitting
-const SENTENCE_END = /(?<=[.!?])(?:\*\*|\*|_|["”’')\]])*\s+(?=["“‘(\[*_`]*[A-Z0-9À-ɏ(“"])/g;
+// The closing marks after a stop are one character class. Written as `**` beside `*`, a run of asterisks could be
+// matched in many ways, and a long one backtracked exponentially.
+const SENTENCE_END = /(?<=[.!?])[*_"”’')\]]*\s+(?=["“‘(\[*_`]*[A-Z0-9À-ɏ(“"])/g;
 
 /** A paragraph's sentences, each with its offset in the paragraph. PURE. */
 export function sentences(text) {
