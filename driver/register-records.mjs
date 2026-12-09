@@ -249,7 +249,7 @@ export function recordsLine(entry) {
     // A failed search's own text is not printed: it is a provider's or the program's words, and it stays in
     // the run's filings record and its ledger, where the listing wrote it.
     //
-    // — A SEARCH NEVER ASKED IS NOT A SEARCH THAT FOUND NOTHING, and this branch could not tell them
+    // — A SEARCH NOT ASKED IS NOT A SEARCH THAT FOUND NOTHING, and this branch could not tell them
     // apart. `failed` deliberately excludes `notAsked`, and the loop above is equally deliberate about
     // recording it ("the term was never asked, and saying so is the difference"). With the record cap at
     // zero EVERY term comes back notAsked, so `failed` is empty, and the sentence that came out was the
