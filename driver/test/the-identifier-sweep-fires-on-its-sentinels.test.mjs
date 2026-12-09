@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync, crc32 } from "node:zlib";
-import { scanCorpus, firesOn, scannableText, PINNED_DICTIONARIES, CLOUD_ROUTE_CONTEXT } from "../../shared/identifier-scan.mjs";
+import { scanCorpus, firesOn, scannableText, readForNames, PINNED_DICTIONARIES, CLOUD_ROUTE_CONTEXT } from "../../shared/identifier-scan.mjs";
 import { SENTINELS, SUFFIXABLE, SENTINEL_MODE_MARKER, TABLE_MODE_MARKER } from "../../shared/identifier-sentinels.mjs";
 import { trackedFiles, skipReason } from "../../shared/tracked-files.mjs";
 
@@ -74,7 +74,16 @@ test("the tracked tree names no sentinel", (ctx) => {
   for (const f of DECLARES_THEM) {
     assert.ok(files.includes(f), `${f} is not a tracked file — the sentinel exemption names a path that is gone`);
   }
-  const read = (f) => { try { return scannableText(readFileSync(join(ROOT, f))); } catch { return null; } };
+  // WHAT THE SWEEP PASSES OVER IS NAMED, never folded into the clean result: a font is not read, and a picture or a
+  // font inside an archive is not read either. Each is listed here, and a new one fails this arm until it is named.
+  const passedOver = [];
+  const read = (f) => {
+    let r;
+    try { r = readForNames(readFileSync(join(ROOT, f))); } catch { return null; }
+    if (r.kind === "font") passedOver.push(`${f} (a font)`);
+    for (const i of r.inside) if (i.kind !== "picture") passedOver.push(`${f}/${i.entry} (${i.kind === "font" ? "a font" : "a binary"})`);
+    return r.text;
+  };
   const swept = files.filter((f) => !DECLARES_THEM.includes(f));
   // AND A FLOOR ON WHAT SURVIVES THE EXEMPTION, not just on what the tree offered. The floor above is
   // measured before the two paths come out; an exemption that grew to cover the tree would pass it and
@@ -85,7 +94,13 @@ test("the tracked tree names no sentinel", (ctx) => {
     "a synthetic sentinel appears in the tracked tree — it was invented for the two files above and "
     + "should be nowhere else, so either somebody used it as a fixture name or the table has drifted "
     + "into real use");
+  ctx.diagnostic(`passed over, not read: ${passedOver.join(", ") || "nothing"}`);
+  assert.deepEqual(passedOver.sort(), PASSED_OVER,
+    "the sweep passed over a file it does not name: a font is not read, so each one is listed in PASSED_OVER");
 });
+// The tracked files the sweep does not read, by name. Fonts carry glyphs and their own name and licence, not this
+// product's text; shared/fonts/README.md records where each came from.
+const PASSED_OVER = ["shared/fonts/fira-code.woff2 (a font)", "shared/fonts/plus-jakarta-sans.woff2 (a font)"];
 
 // THIS CONTROL DOES NOT SKIP, AND THAT IS THE POINT OF IT. The arm above skips when the tree cannot be
 // listed, and a control that skipped on the same condition would be absent from exactly the run where
