@@ -18,6 +18,7 @@
 // platform tokens ALLOWED_CONTEXT has to spell out, which is why it declares itself in
 // DECLARATION_SOURCES.
 import { createHash } from "node:crypto";
+import { inflateSync, inflateRawSync } from "node:zlib";
 
 // ── the platform and public-register exemption ────────────────────────────────────────────────────
 //
@@ -309,11 +310,247 @@ export function isPinnedDictionary(file, text) {
   return Boolean(pin) && createHash("sha256").update(String(text)).digest("hex") === pin.sha256;
 }
 
+// ── A PICTURE IS SWEPT FOR THE TEXT IT CARRIES, NOT FOR ITS PIXELS ───────────────────────────────
+//
+// Decoded as utf8, a screenshot's compressed image data is a few hundred kilobytes of random-looking
+// characters, and a short entry, matched case-insensitively between two non-letters, turns up in it by
+// chance. By arithmetic, a three-letter entry does so in about one picture of 300 KB in twelve. The
+// sweep then reports a name nobody wrote, and while the guard is red for that reason a real hit beside
+// it goes unseen. A utf8 decode never throws, so a reader that meant to skip binary files by catching
+// the decode skipped nothing.
+//
+// Skipping pictures outright would be the opposite mistake: a picture carries text, and a name can sit
+// in its author, caption or title fields. So for the two picture formats the tree carries, the sweep
+// reads every part of the file except the compressed bytes:
+//   PNG   every chunk but the image data (IDAT, and fdAT for animation frames). Compressed text (zTXt,
+//         and iTXt when flagged) is inflated and read. An ICC profile (iCCP) is read for its name; its
+//         compressed body is skipped.
+//   JPEG  every marker segment, which includes the EXIF, XMP and ICC metadata and any comment. The
+//         entropy-coded image data after each start-of-scan marker is skipped.
+// Bytes after a picture's end marker are read: a file can carry an appendix.
+//
+// A ZIP ARCHIVE IS READ ENTRY BY ENTRY: each entry's name, and each entry
+// decompressed and read as the file it is, so an archive inside an archive is unpacked the same way and a picture
+// inside one is read for its text. An archive's compressed bytes are never read as text: they matched a short
+// roster entry by chance the way a picture's did.
+//
+// A FONT IS PASSED OVER. It carries glyphs and its own name and licence, not this product's text, and its compressed
+// tables would only raise chance matches. It is not read, and `readForNames` says so, so a sweep can count it and
+// name it as passed over: an absence stays a finding, never a clean read.
+//
+// A FILE THAT DOES NOT PARSE IS READ WHOLE, as every file was before. A truncated or mislabelled picture or
+// archive can then still raise a chance match, which costs a red. Reading less on a parse failure would let a
+// name pass unread, and that is the failure this sweep exists to prevent. Another compressed format is read
+// whole for the same reason.
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const PNG_IMAGE_DATA = new Set(["IDAT", "fdAT"]);
+// A compressed text chunk inflates to at most this, so a crafted chunk cannot exhaust memory; a larger
+// one throws, and the file is then read whole.
+const INFLATE_LIMIT = 1 << 26;
+
+/**
+ * The text of a tracked file, as the sweep reads it.
+ *
+ * Every reader that feeds `scanCorpus` from bytes on disk goes through this, so the corpus sweeps agree
+ * on what a picture and an archive are read for.
+ *
+ * @param {Uint8Array|string} bytes  the file's bytes; a string is already text and is returned as is
+ * @returns {string} the whole file decoded as utf8; for a PNG or JPEG the text it carries ("" if none); for a zip
+ *   archive its entries' names and texts; for a font "" (see readForNames, which says it was passed over)
+ */
+export function scannableText(bytes) {
+  return readForNames(bytes).text;
+}
+
+/**
+ * How a file is read for names: `{ text, kind, inside }`. `kind` is "text", "picture" (its text, not its pixels),
+ * "archive" (its entries), "font" (passed over: `text` is ""), or "whole" (a binary read whole, as before). For an
+ * archive, `inside` names each entry, at any depth, that was not read as plain text, as `{ entry, kind }` with the
+ * same kinds, so a sweep can say what in an archive it did not read; for any other file it is empty.
+ */
+export function readForNames(bytes, depth = 0) {
+  if (typeof bytes === "string") return { text: bytes, kind: "text", inside: [] };
+  const buf = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (isFont(buf)) return { text: "", kind: "font", inside: [] };
+  let parts = null;
+  try { parts = pictureText(buf); } catch { parts = null; }
+  if (parts !== null) return { text: parts.join("\n"), kind: "picture", inside: [] };
+  if (depth < ARCHIVE_DEPTH) {
+    let entries = null;
+    try { entries = zipEntries(buf); } catch { entries = null; }
+    if (entries !== null) {
+      const texts = [], inside = [];
+      for (const e of entries) {
+        const r = readForNames(e.data, depth + 1);
+        texts.push(`${e.name}\n${r.text}`);
+        if (r.kind !== "text" && r.kind !== "archive") inside.push({ entry: e.name, kind: r.kind });
+        for (const i of r.inside) inside.push({ entry: `${e.name}/${i.entry}`, kind: i.kind });
+      }
+      return { text: texts.join("\n"), kind: "archive", inside };
+    }
+  }
+  return { text: buf.toString("utf8"), kind: buf.includes(0) ? "whole" : "text", inside: [] };
+}
+
+// WOFF2, WOFF, TrueType and OpenType (and their collections), by their own signatures. Every font header holds a NUL
+// byte in its first twelve (a table count or a version), and a text file never does, so a text file that happens to
+// begin "true" or "OTTO" is still read as text rather than passed over as a font.
+const FONT_SIGNATURES = ["wOF2", "wOFF", "OTTO", "ttcf", "true"].map((s) => Buffer.from(s, "latin1"));
+const isFont = (buf) => buf.length >= 12 && buf.subarray(0, 12).includes(0)
+  && (FONT_SIGNATURES.some((sig) => buf.subarray(0, 4).equals(sig))
+    || (buf.readUInt32BE(0) === 0x00010000 && buf.readUInt16BE(4) > 0 && buf.readUInt16BE(4) < 256));
+
+// An archive is unpacked at most this deep, so a crafted nest cannot recurse without end; deeper, it is read whole.
+const ARCHIVE_DEPTH = 4;
+
+/** A zip archive's file entries, `{name, data}`, read through its central directory; null for any other file. */
+function zipEntries(buf) {
+  if (buf.length < 22 || buf.readUInt32LE(0) !== 0x04034b50) return null;
+  // The end-of-central-directory record is in the last 22 bytes plus a comment of up to 65,535.
+  let end = -1;
+  for (let at = buf.length - 22; at >= Math.max(0, buf.length - 22 - 65535); at--) {
+    if (buf.readUInt32LE(at) === 0x06054b50) { end = at; break; }
+  }
+  if (end < 0) return null;
+  let count = buf.readUInt16LE(end + 10);
+  let dir = buf.readUInt32LE(end + 16);
+  if (dir === 0xffffffff || count === 0xffff) {   // ZIP64: the record before it says where its directory is
+    const loc = end - 20;
+    if (loc < 0 || buf.readUInt32LE(loc) !== 0x07064b50) return null;
+    const z64 = Number(buf.readBigUInt64LE(loc + 8));
+    if (buf.readUInt32LE(z64) !== 0x06064b50) return null;
+    count = Number(buf.readBigUInt64LE(z64 + 32));
+    dir = Number(buf.readBigUInt64LE(z64 + 48));
+  }
+  const out = [];
+  let at = dir;
+  for (let i = 0; i < count; i++) {
+    if (buf.readUInt32LE(at) !== 0x02014b50) return null;
+    const method = buf.readUInt16LE(at + 10);
+    let size = buf.readUInt32LE(at + 20), plain = buf.readUInt32LE(at + 24), local = buf.readUInt32LE(at + 42);
+    const nameLen = buf.readUInt16LE(at + 28), extraLen = buf.readUInt16LE(at + 30), commentLen = buf.readUInt16LE(at + 32);
+    const name = buf.toString("utf8", at + 46, at + 46 + nameLen);
+    // ZIP64 sizes and offset, in the order the fields that overflowed appear.
+    let x = at + 46 + nameLen;
+    const xEnd = x + extraLen;
+    while (x + 4 <= xEnd) {
+      const id = buf.readUInt16LE(x), len = buf.readUInt16LE(x + 2);
+      if (id === 0x0001) {
+        let f = x + 4;
+        if (plain === 0xffffffff) { plain = Number(buf.readBigUInt64LE(f)); f += 8; }
+        if (size === 0xffffffff) { size = Number(buf.readBigUInt64LE(f)); f += 8; }
+        if (local === 0xffffffff) { local = Number(buf.readBigUInt64LE(f)); }
+      }
+      x += 4 + len;
+    }
+    at = xEnd + commentLen;
+    if (name.endsWith("/")) continue;   // a directory holds no bytes; its name is read with its files'
+    if (buf.readUInt32LE(local) !== 0x04034b50) return null;
+    const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+    const raw = buf.subarray(start, start + size);
+    if (raw.length !== size) return null;
+    if (method === 0) out.push({ name, data: raw });
+    else if (method === 8) out.push({ name, data: inflateRawSync(raw, { maxOutputLength: INFLATE_LIMIT }) });
+    else return null;   // another method: the archive is read whole, as before
+    if (plain && out[out.length - 1].data.length !== plain) return null;
+  }
+  return out;
+}
+
+/** The text parts of a PNG or JPEG, or null for any other file or a picture that does not parse. */
+function pictureText(buf) {
+  if (buf.length >= 8 && buf.subarray(0, 8).equals(PNG_SIGNATURE)) return pngText(buf);
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return jpegText(buf);
+  return null;
+}
+
+function pngText(buf) {
+  const out = [];
+  let at = 8;
+  while (at + 12 <= buf.length) {
+    const len = buf.readUInt32BE(at);
+    const type = buf.toString("latin1", at + 4, at + 8);
+    if (!/^[A-Za-z]{4}$/.test(type) || at + 12 + len > buf.length) return null;
+    const data = buf.subarray(at + 8, at + 8 + len);
+    at += 12 + len;
+    if (type === "IEND") {
+      if (at < buf.length) out.push(buf.subarray(at).toString("utf8"));
+      return out;
+    }
+    if (!PNG_IMAGE_DATA.has(type)) out.push(pngChunkText(type, data));
+  }
+  return null;   // no IEND: truncated, so read whole
+}
+
+function pngChunkText(type, data) {
+  const nul = (from) => {
+    const i = data.indexOf(0, from);
+    if (i < 0) throw new Error(`${type} chunk has no separator`);
+    return i;
+  };
+  const inflate = (b) => inflateSync(b, { maxOutputLength: INFLATE_LIMIT });
+  if (type === "tEXt") return data.toString("latin1").replace(/\0/g, "\n");
+  if (type === "zTXt") {
+    const k = nul(0);
+    if (data[k + 1] !== 0) throw new Error("zTXt uses an unknown compression method");
+    return `${data.toString("latin1", 0, k)}\n${inflate(data.subarray(k + 2)).toString("latin1")}`;
+  }
+  if (type === "iTXt") {
+    const k = nul(0);
+    const compressed = data[k + 1] === 1;
+    if (compressed && data[k + 2] !== 0) throw new Error("iTXt uses an unknown compression method");
+    const lang = nul(k + 3);
+    const translated = nul(lang + 1);
+    const body = data.subarray(translated + 1);
+    return [
+      data.toString("latin1", 0, k),
+      data.toString("latin1", k + 3, lang),
+      data.toString("utf8", lang + 1, translated),
+      (compressed ? inflate(body) : body).toString("utf8"),
+    ].join("\n");
+  }
+  if (type === "iCCP") return data.toString("latin1", 0, nul(0));
+  return data.toString("utf8");
+}
+
+function jpegText(buf) {
+  const out = [];
+  let at = 2;
+  while (at + 1 < buf.length) {
+    if (buf[at] !== 0xff) return null;
+    const marker = buf[at + 1];
+    if (marker === 0xff) { at += 1; continue; }                        // a fill byte before a marker
+    if (marker === 0xd9) {                                             // end of image
+      if (at + 2 < buf.length) out.push(buf.subarray(at + 2).toString("utf8"));
+      return out;
+    }
+    if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { at += 2; continue; }
+    if (at + 4 > buf.length) return null;
+    const len = buf.readUInt16BE(at + 2);
+    if (len < 2 || at + 2 + len > buf.length) return null;
+    out.push(buf.subarray(at + 4, at + 2 + len).toString("utf8"));
+    at += 2 + len;
+    if (marker === 0xda) at = endOfScan(buf, at);
+  }
+  return null;   // no end-of-image marker: truncated, so read whole
+}
+
+/** Where a scan's entropy-coded data ends: the next marker that is not a stuffed byte, fill or restart. */
+function endOfScan(buf, at) {
+  for (let i = at; i + 1 < buf.length; i++) {
+    if (buf[i] !== 0xff) continue;
+    const next = buf[i + 1];
+    if (next === 0x00 || next === 0xff || (next >= 0xd0 && next <= 0xd7)) continue;
+    return i;
+  }
+  return buf.length;
+}
+
 /**
  * Sweep a corpus for retired identities.
  *
  * The file list and the reader are injected so the same code path serves three corpora: the tracked
- * tree (`git ls-files` + readFileSync), a planted canary (a Map), and every blob in the history
+ * tree (`git ls-files` + `scannableText` over the file's bytes), a planted canary (a Map), and every blob in the history
  * (`git cat-file --batch`). A canary that fires therefore proves THIS sweep fires, not that a
  * freshly-built regex would.
  *

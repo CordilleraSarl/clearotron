@@ -14,7 +14,8 @@ import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { scanCorpus, firesOn, PINNED_DICTIONARIES, CLOUD_ROUTE_CONTEXT } from "../../shared/identifier-scan.mjs";
+import { deflateSync, crc32 } from "node:zlib";
+import { scanCorpus, firesOn, scannableText, readForNames, PINNED_DICTIONARIES, CLOUD_ROUTE_CONTEXT } from "../../shared/identifier-scan.mjs";
 import { SENTINELS, SUFFIXABLE, SENTINEL_MODE_MARKER, TABLE_MODE_MARKER } from "../../shared/identifier-sentinels.mjs";
 import { trackedFiles, skipReason } from "../../shared/tracked-files.mjs";
 
@@ -73,7 +74,16 @@ test("the tracked tree names no sentinel", (ctx) => {
   for (const f of DECLARES_THEM) {
     assert.ok(files.includes(f), `${f} is not a tracked file — the sentinel exemption names a path that is gone`);
   }
-  const read = (f) => { try { return readFileSync(join(ROOT, f), "utf8"); } catch { return null; } };
+  // WHAT THE SWEEP PASSES OVER IS NAMED, never folded into the clean result: a font is not read, and a picture or a
+  // font inside an archive is not read either. Each is listed here, and a new one fails this arm until it is named.
+  const passedOver = [];
+  const read = (f) => {
+    let r;
+    try { r = readForNames(readFileSync(join(ROOT, f))); } catch { return null; }
+    if (r.kind === "font") passedOver.push(`${f} (a font)`);
+    for (const i of r.inside) if (i.kind !== "picture") passedOver.push(`${f}/${i.entry} (${i.kind === "font" ? "a font" : "a binary"})`);
+    return r.text;
+  };
   const swept = files.filter((f) => !DECLARES_THEM.includes(f));
   // AND A FLOOR ON WHAT SURVIVES THE EXEMPTION, not just on what the tree offered. The floor above is
   // measured before the two paths come out; an exemption that grew to cover the tree would pass it and
@@ -84,7 +94,13 @@ test("the tracked tree names no sentinel", (ctx) => {
     "a synthetic sentinel appears in the tracked tree — it was invented for the two files above and "
     + "should be nowhere else, so either somebody used it as a fixture name or the table has drifted "
     + "into real use");
+  ctx.diagnostic(`passed over, not read: ${passedOver.join(", ") || "nothing"}`);
+  assert.deepEqual(passedOver.sort(), PASSED_OVER,
+    "the sweep passed over a file it does not name: a font is not read, so each one is listed in PASSED_OVER");
 });
+// The tracked files the sweep does not read, by name. Fonts carry glyphs and their own name and licence, not this
+// product's text; shared/fonts/README.md records where each came from.
+const PASSED_OVER = ["shared/fonts/fira-code.woff2 (a font)", "shared/fonts/plus-jakarta-sans.woff2 (a font)"];
 
 // THIS CONTROL DOES NOT SKIP, AND THAT IS THE POINT OF IT. The arm above skips when the tree cannot be
 // listed, and a control that skipped on the same condition would be absent from exactly the run where
@@ -96,7 +112,7 @@ test("CONTROL — the exemption is two paths, and both of them really do carry s
     + "the sweep no longer reads, and that is the failure this whole file exists to catch");
   // The exempted files must be the ones that ACTUALLY carry sentinels, not a pair of quiet paths: sweep
   // them alone and the sweep has to fire. Otherwise the exemption is covering something else.
-  const read = (f) => { try { return readFileSync(join(ROOT, f), "utf8"); } catch { return null; } };
+  const read = (f) => { try { return scannableText(readFileSync(join(ROOT, f))); } catch { return null; } };
   assert.ok(scanCorpus(DECLARES_THEM, read, opts).length > 0,
     "the exempted files name no sentinel — the exemption is pointed at the wrong files, and the ones "
     + "that do carry them are being swept or are gone");
@@ -210,4 +226,112 @@ test("a billing-route cloud name is exempt as the product spells it, and nowhere
   assert.equal(sweep("providers/x/test/fixtures/r.json", "owner: Microsoft Azure Holdings", "Azure"), 1,
     "captured register data was exempted");
   assert.ok(!CLOUD_ROUTE_CONTEXT.flags.includes("i"), "the cloud context became case-insensitive, which widens it past the product's spelling");
+});
+
+// ── A PICTURE IS SWEPT FOR THE TEXT IT CARRIES, NOT FOR ITS PIXELS ───────────────────────────────────
+//
+// Read as utf8, compressed image data matches a short entry by chance, so the sweep reads a PNG or JPEG
+// through `scannableText`, which keeps every part of the file but the compressed image data. The arms
+// below plant a sentinel in each place a picture keeps text and in its image data, and drive a damaged
+// picture, so both directions are shown: the text still fires, the pixels do not, and a file that does
+// not parse is read whole. The pictures are built here, byte by byte, so nothing about them is assumed.
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const pngChunk = (type, data) => {
+  const body = Buffer.concat([Buffer.from(type, "latin1"), Buffer.from(data)]);
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(body.length - 4);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([len, body, crc]);
+};
+// A 1×1 greyscale image, so every picture below is a well-formed PNG apart from the chunk under test.
+const png = (...chunks) => Buffer.concat([
+  PNG_SIGNATURE,
+  pngChunk("IHDR", Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 0, 0, 0])),
+  ...chunks,
+  pngChunk("IEND", Buffer.alloc(0)),
+]);
+const jpegSegment = (marker, data) => {
+  const len = Buffer.alloc(2);
+  len.writeUInt16BE(data.length + 2);
+  return Buffer.concat([Buffer.from([0xff, marker]), len, Buffer.from(data)]);
+};
+// Start of image, the segments given, a one-component scan with the entropy-coded bytes given, end of image.
+const jpeg = (segments, scanData = Buffer.from([0x12, 0x34])) => Buffer.concat([
+  Buffer.from([0xff, 0xd8]),
+  ...segments,
+  jpegSegment(0xda, Buffer.from([1, 1, 0, 0, 63, 0])),
+  Buffer.from(scanData),
+  Buffer.from([0xff, 0xd9]),
+]);
+const PLANTED = SENTINELS[0][0];
+const sweepPictures = (pictures, readFn) => scanCorpus([...pictures.keys()], (f) => readFn(pictures.get(f)), opts);
+const hitFiles = (hits) => [...new Set(hits.map((h) => h.split(":")[0]))].sort();
+
+test("a name in a picture's text fires the sweep, in every place a PNG or JPEG keeps text", () => {
+  const pictures = new Map([
+    ["invented/text.png", png(pngChunk("tEXt", `Author\0${PLANTED}`))],
+    ["invented/compressed-text.png",
+      png(pngChunk("zTXt", Buffer.concat([Buffer.from("Comment\0\0", "latin1"), deflateSync(`drawn by ${PLANTED}`)])))],
+    ["invented/international-text.png",
+      png(pngChunk("iTXt", Buffer.from(`Title\0\0\0en\0Title\0drawn for ${PLANTED}`, "utf8")))],
+    ["invented/international-compressed-text.png",
+      png(pngChunk("iTXt", Buffer.concat([Buffer.from("Title\0\x01\0en\0Title\0", "latin1"), deflateSync(`drawn for ${PLANTED}`)])))],
+    ["invented/profile-name.png",
+      png(pngChunk("iCCP", Buffer.concat([Buffer.from(`${PLANTED}\0\0`, "latin1"), deflateSync("profile")])))],
+    ["invented/comment.jpg", jpeg([jpegSegment(0xfe, Buffer.from(`drawn by ${PLANTED}`))])],
+    ["invented/metadata.jpg", jpeg([jpegSegment(0xe1, Buffer.from(`Exif\0\0${PLANTED}\0`, "latin1"))])],
+    ["invented/appendix.png", Buffer.concat([png(), Buffer.from(`\n${PLANTED}\n`)])],
+  ]);
+  assert.deepEqual(hitFiles(sweepPictures(pictures, scannableText)), [...pictures.keys()].sort(),
+    "a picture's text was not swept, so a name in a caption, a comment or its metadata would pass unread");
+});
+
+test("the same name inside a picture's compressed image data does not fire", () => {
+  const inPixels = Buffer.from(` ${PLANTED} `);
+  const pictures = new Map([
+    ["invented/pixels.png", png(pngChunk("IDAT", inPixels))],
+    ["invented/animation-frame.png", png(pngChunk("fdAT", Buffer.concat([Buffer.alloc(4), inPixels])))],
+    ["invented/pixels.jpg", jpeg([], Buffer.concat([inPixels, Buffer.from([0xff, 0x00, 0xff, 0xd0]), inPixels]))],
+  ]);
+  // CONTROL: the planted bytes really are in each file, and reading it whole finds them. Without this
+  // the arm would pass on a picture whose plant had gone missing.
+  assert.deepEqual(hitFiles(sweepPictures(pictures, (b) => b.toString("utf8"))), [...pictures.keys()].sort(),
+    "the control did not fire, so the plant is not in the bytes and the arm below proves nothing");
+  assert.deepEqual(sweepPictures(pictures, scannableText), [],
+    "the sweep read compressed image data as text, where any short entry turns up by chance");
+});
+
+test("a picture that does not parse is read whole, so a damaged file cannot hide a name", () => {
+  const inPixels = Buffer.from(` ${PLANTED} `);
+  const whole = png(pngChunk("IDAT", inPixels));
+  const pictures = new Map([
+    // Cut inside the end chunk: the image data parses, the end marker never arrives.
+    ["invented/truncated.png", whole.subarray(0, whole.length - 6)],
+    // A chunk whose length runs past the end of the file.
+    ["invented/overlong.png", Buffer.concat([PNG_SIGNATURE, Buffer.from([0, 0, 0x10, 0]), Buffer.from("IDAT"), inPixels])],
+    // A compressed text chunk that does not inflate.
+    ["invented/bad-compressed-text.png", png(pngChunk("zTXt", Buffer.from("Comment\0\0not deflate")), pngChunk("IDAT", inPixels))],
+    // A scan with no end-of-image marker after it.
+    ["invented/truncated.jpg", jpeg([], inPixels).subarray(0, -2)],
+    // A picture's extension on a text file: the bytes decide, never the name.
+    ["invented/not-a-picture.png", Buffer.from(`${PLANTED}\n`)],
+  ]);
+  assert.deepEqual(hitFiles(sweepPictures(pictures, scannableText)), [...pictures.keys()].sort(),
+    "a file that did not parse as a picture was read for less than its whole text");
+});
+
+test("every tracked picture parses, so its image data is skipped rather than read as text", (ctx) => {
+  const files = trackedFiles(GUARD, { root: ROOT });
+  if (files === null) return ctx.skip(skipReason(GUARD));
+  const isPicture = (b) => b.subarray(0, 8).equals(PNG_SIGNATURE) || (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff);
+  const pictures = files.map((f) => [f, readFileSync(join(ROOT, f))]).filter(([, b]) => isPicture(b));
+  // A floor, so an arm that found no picture cannot pass: the tree carries both formats.
+  assert.ok(pictures.some(([, b]) => b[0] === 0x89) && pictures.some(([, b]) => b[0] === 0xff),
+    `the tracked tree yielded ${pictures.length} picture(s) without both a PNG and a JPEG — the listing is broken, not the tree`);
+  // A picture is mostly image data, so the text it carries is a small part of it. Read whole, it is all of it.
+  const readWhole = pictures.filter(([, b]) => scannableText(b).length >= b.length / 2).map(([f]) => f);
+  assert.deepEqual(readWhole, [],
+    "these tracked pictures were read whole, so their image data is swept as text; each either failed to "
+    + "parse or carries more text than image");
 });
