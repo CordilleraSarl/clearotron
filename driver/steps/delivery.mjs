@@ -1257,7 +1257,7 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
     runState.staleStages = runState.staleOnTheDeliveryPath();
   }
 
-  // P2 clause 3 — FRESHNESS PRECONDITION, immediately before the client gate. copper-vault's gate
+  // P2 clause 3 — FRESHNESS PRECONDITION, immediately before the client gate. One run's gate
   // passed a byte-identical client summary an hour after rejecting it, because its OTHER input moved
   // underneath a frozen deliverable. A gate whose subject can change without the deliverable changing
   // is not a gate — so nothing is asked of the gate until every stage on the delivery path is fresh

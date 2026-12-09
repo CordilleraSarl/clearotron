@@ -344,7 +344,9 @@ jobs:
       # somebody's first `npm install`. Development tooling is left out on purpose: it never reaches an
       # install, and an advisory in a test runner would block every merge over code nobody ships. It asks
       # the registry, so a registry outage fails this step too; re-run it rather than skip it.
-      - run: npm audit --omit=dev --audit-level=moderate
+      # An advisory read and found not to reach this product is recorded, with its reason and a date to look again, in
+      # scripts/audit-exceptions.json; scripts/npm-audit.mjs fails on any other at moderate or above, as this step did.
+      - run: node scripts/npm-audit.mjs
 
       - run: npm run lint:driver
 

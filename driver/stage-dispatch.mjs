@@ -597,7 +597,7 @@ function clearanceDispatch(def, name, ctx, opts) {
   const forced = opts.force || forceFromActive(ctx, name);
   // P2 — a changed upstream artifact invalidates its consumers. The skip used to ask only "does my output
   // exist and self-validate?", so a resume that recomputed an upstream stage still shipped every consumer's
-  // stale output (copper-vault, 2026-07-21). The dependency map is stages.mjs `stageInputs` — already
+  // stale output (measured in a run, 2026-07-21). The dependency map is stages.mjs `stageInputs` — already
   // declared, already logged per stage; this consults it. Keyed on CONTENT, so a pure crash-resume (no
   // input bytes changed) still skips exactly as cheaply as before.
   const declaredInputs = () => stageInputs(name, P, { axes: ctx.axes, axis: ctx.axis, registerOnly: ctx.registerOnly });

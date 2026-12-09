@@ -25,7 +25,7 @@ import { COUNT_PREDICATES, COUNT_BASIS, countsForMark, countLine, countedMarks, 
 import { noneCarriedForward, recordsForMark, recordsLine, normalizeRegisterRecordLinks } from '../register-records.mjs';
 import { reportIdentityFor, productCoverageNote, kebab } from '../search-policy.mjs';
 import { batchMarkName } from '../mark-name.mjs';
-import { DEGRADED_NOTE, territoriesLine } from './render-knockout.mjs';
+import { DEGRADED_NOTE, territoriesLine, bandClassLines } from './render-knockout.mjs';
 import { renderReport } from './render-report.mjs';   // the one report renderer: the document says which page it is
 import { knockoutReportDocument, knockoutReportDataOf, knockoutWorkbookOf } from './report-document.mjs';   // the run's report as one document, and what it carries
 import { readFrozenMethod, inputsLine, FROZEN_METHOD_FILE } from '../framework-method.mjs';
@@ -442,8 +442,8 @@ export function composeKnockoutEmail({ findings, framework, overall, reports = [
   // — THE FIRST NON-BLANK caveat, never element 0: an array whose first entry is an empty string would put an empty line
   // where the conclusion stands, and the default exists so that line is never blank.
   const firstCaveat = (findings?.batch?.standardCaveats ?? []).map((c) => String(c ?? "").trim()).find(Boolean);
-  // One band and the classes searched, or where the evidence divides them, each group's band and classes, as the page's
-  // band column prints them (render-knockout.mjs bandColumn). The chip carries the headline band; a qualifier is the
+  // One band and its class lines (render-knockout.mjs bandClassLines), or where the evidence divides them, each group's
+  // band and classes, as the page's band column prints them. The chip carries the headline band; a qualifier is the
   // page's own words for it.
   const classesOf = (classes) => (classes?.length ? KP.classes(classes.join(', ')) : '');
   const qualifierWords = (q) => (q ? (KP.qualifier[q] ?? KP.qualifierOther(q)) : '');
@@ -453,7 +453,7 @@ export function composeKnockoutEmail({ findings, framework, overall, reports = [
     .map(({ m, tone }) => {
       const groups = Array.isArray(m.classGroups) && m.classGroups.length
         ? m.classGroups.map((g) => [`${g.band}${g.ratingQualifier ? ` (${qualifierWords(g.ratingQualifier)})` : ''}`, classesOf(g.classes)].filter(Boolean).join(' — ')).join('; ')
-        : [qualifierWords(m.ratingQualifier), classesOf(m.classesSearched)].filter(Boolean).join(' · ');
+        : [qualifierWords(m.ratingQualifier), ...bandClassLines(m)].filter(Boolean).join(' · ');
       const counted = registerCounts ? countLine(countsForMark(registerCounts, m.name)) : null;
       const href = n > 1 ? linkOf(urlByMark.get(m.name)) : '';
       return {

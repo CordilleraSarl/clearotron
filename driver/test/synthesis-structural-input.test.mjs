@@ -101,7 +101,7 @@ test("synthesis declares EXACTLY its inputs, and the plan-execution receipt + co
   const sorted = (a) => [...new Set(a)].sort();
   const COMMON = [P.registerFindings, P.placement, P.placementModel, P.placementDecisions, P.registerNamedBand, P.matterContext,
     P.variantManifest, P.skepticFlags, P.frameReopenReceipt, P.crowdContext, P.crowdContextMd,
-    P.planExecution, P.registerCoverageLedger];
+    P.planExecution, P.registerCoverageLedger, P.statedFacts, P.inboundRequest];
 
   for (const registerOnly of [false, true]) {
     const declared = stageInputs("synthesis", P, { axes: REGISTER_AXES, registerOnly });
@@ -320,8 +320,8 @@ test("synthesis's sandbox manifest carries the receipt, the frozen plan and the 
   ]) assert.ok(held.has(path), `synthesis's sandbox must hold ${path} — ${why}`);
 
   const ids = DISPATCH_EXTRAS.filter((x) => x.stage === "synthesis").map((x) => x.id);
-  assert.deepEqual(ids, ["synthesis-plan-audit", "synthesis-coverage-ledger"],
-    "both blocks are DECLARED; the import-time guard in pipeline.mjs binds each to a builder in the same commit");
+  assert.deepEqual(ids, ["synthesis-plan-audit", "synthesis-coverage-ledger", "synthesis-title-position"],
+    "every block is DECLARED; the import-time guard in pipeline.mjs binds each to a builder in the same commit");
 });
 
 // ── 6. AND THE DISPATCH ACTUALLY CARRIES THEM ──────────────────────────────────────────────────────

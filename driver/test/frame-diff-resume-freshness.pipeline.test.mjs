@@ -167,7 +167,7 @@ test("a restamp aimed at a file the stage does NOT declare lands a restamp-miss 
 
 test("frame-diff still recomputes when a NON-sanctioned input moves (the freshness contract is not blanket-disabled)", async () => {
   // The seam blesses only what the pre-synthesis register arms rewrite. A blind-frame model that moves
-  // between passes is new material and must still force the diff — the copper-vault catch, intact.
+  // between passes is new material and must still force the diff — the stale-consumer catch, intact.
   const p1 = await runMockPipeline({ MOCK_FAIL_STAGE: PARK_AT_PLACEMENT, CLEAROTRON_RECOVERY_MAX: "1" }, {});
   assert.equal(p1.res.ok, false, "pass 1 parks");
   assert.equal(parkedAt(p1.res), "placement-inquiry");
