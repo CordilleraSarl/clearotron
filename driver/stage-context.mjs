@@ -576,7 +576,20 @@ export const DISPATCH_EXTRAS = [
     id: "refute-title-position", stage: "narrative-refutation",
     reads: (P) => titlePositionReads(P),
   },
+  // How often each word of the title appears on the registers searched, for the writer and for the reviewer: the fact the
+  // run wrote just before the writer's dispatch.
+  {
+    id: "synthesis-word-crowding", stage: "synthesis",
+    reads: (P) => wordCrowdingReads(P),
+  },
+  {
+    id: "refute-word-crowding", stage: "narrative-refutation",
+    reads: (P) => wordCrowdingReads(P),
+  },
 ];
+function wordCrowdingReads(P) {
+  return [{ path: P.wordCrowding, why: "wordCrowdingExtra words each title word's counts from it; absent, the block reads not computed" }];
+}
 function titlePositionReads(P) {
   return [
     { path: P.titlePosition, why: "titlePositionExtra lists each placed registration's computed position from it; absent, every placed registration is listed unknown" },

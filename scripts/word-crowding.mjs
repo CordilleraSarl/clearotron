@@ -1,0 +1,67 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
+// word-crowding.mjs — build the per-word counts fact (driver/word-crowding.mjs) from a saved run folder, offline and
+// READ-ONLY: the same fact a run writes to `_driver/word-crowding.json` before its writer's dispatch, so a run that finished
+// before the fact existed, or a test of the rating text on saved runs, reads what a new run would. It NEVER writes to the
+// run folder and makes no network call.
+//
+//   node scripts/word-crowding.mjs --run <run dir> [--name <name> ...] [--out <file>] [--block]
+//   node scripts/word-crowding.mjs --gap --run <run dir> [--run <run dir> ...]
+//
+// --name   a name to build the fact for (repeatable), as a Knockout's names; default: the order's title and the plan's
+//          classes. A Knockout name takes the classes it was counted in.
+// --out    write the fact's JSON there (one run only). Without it, the JSON is printed.
+// --block  print the block the writer and the reviewer read, instead of the JSON.
+// --gap    per run, how many word-and-column cells read `not counted`, and how many counted cells hold only a count over
+//          the offices together (no office of their own). Counts only: no word, no mark, no question id is printed.
+import { writeFileSync } from "node:fs";
+import { resolve, relative, isAbsolute } from "node:path";
+import { COLUMNS, wordCrowdingFromRun } from "../driver/word-crowding.mjs";
+import { wordCrowdingBlock } from "../driver/word-crowding-block.mjs";
+
+const argv = process.argv.slice(2);
+const all = (flag) => argv.flatMap((a, i) => (a === flag && argv[i + 1] != null ? [argv[i + 1]] : []));
+const one = (flag) => all(flag)[0] ?? null;
+const die = (msg) => { process.stderr.write(`word-crowding: ${msg}\n`); process.exit(2); };
+
+const runs = all("--run");
+if (!runs.length) die("--run <run dir> is required");
+const names = all("--name");
+const out = one("--out");
+
+/** The cells of one run's fact, tallied: no word leaves this function. */
+function gapOf(doc) {
+  const t = { state: doc.state, names: doc.names.length, words: 0 };
+  for (const c of COLUMNS) t[c] = { counted: 0, notCounted: 0, ...(c === "marketplace" ? {} : { officesTogetherOnly: 0 }) };
+  for (const n of doc.names) for (const w of n.words) {
+    t.words += 1;
+    for (const c of COLUMNS) {
+      const cell = w[c];
+      if (!cell?.counts?.length) { t[c].notCounted += 1; continue; }
+      t[c].counted += 1;
+      if (c !== "marketplace" && cell.counts.every((x) => x.together)) t[c].officesTogetherOnly += 1;
+    }
+  }
+  return t;
+}
+
+if (argv.includes("--gap")) {
+  for (const r of runs) {
+    let line;
+    try { line = { run: r, ...gapOf(wordCrowdingFromRun(r)) }; } catch (e) { line = { run: r, error: String(e?.message ?? e).slice(0, 200) }; }
+    process.stdout.write(`${JSON.stringify(line)}\n`);
+  }
+  process.exit(0);
+}
+
+if (runs.length > 1) die("one --run at a time, except with --gap");
+const runDir = resolve(runs[0]);
+const doc = wordCrowdingFromRun(runDir, names.length ? names.map((name) => ({ name, classes: null })) : null);
+if (argv.includes("--block")) { process.stdout.write(`${wordCrowdingBlock(doc)}\n`); process.exit(0); }
+const json = `${JSON.stringify(doc, null, 2)}\n`;
+if (!out) { process.stdout.write(json); process.exit(0); }
+const target = resolve(out);
+const rel = relative(runDir, target);
+if (!rel.startsWith("..") && !isAbsolute(rel)) die("--out is inside the run folder; a saved run is evidence and is never written to");
+writeFileSync(target, json);

@@ -10137,6 +10137,12 @@
           "skips": 0,
           "todos": 0
         },
+        "word-crowding.test.mjs": {
+          "tests": 11,
+          "asserts": 55,
+          "skips": 0,
+          "todos": 0
+        },
         "worker-heartbeat.test.mjs": {
           "tests": 11,
           "asserts": 20,
