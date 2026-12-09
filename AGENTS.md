@@ -37,6 +37,7 @@ WSL2-as-root) is supported; the tests that inject a permission fault declare a s
 None of these needs a credential, a model or a sign-up.
 
 ```sh
+npm install --global npm@12      # this repository installs with npm 12 or newer
 npm install                    # every workspace
 npm run build:ui               # the browser bundle is not committed — build it once
 npm test                       # the offline suite — no credentials, no network
@@ -133,8 +134,8 @@ Read https://clearotron.ai/try/ (or https://clearotron.ai/llms.txt) and explain 
 ## A clone or the package
 
 The published package, `npx clearotron …`, is how the product is installed and run; it ships the built
-portal. A clone is the working tree for changing the code: it needs `npm install` and `npm run build:ui`
-first, and then takes the same commands, run from its own directory.
+portal. A clone is the working tree for changing the code: it needs npm 12 or newer, then `npm install` and
+`npm run build:ui`, and then takes the same commands, run from its own directory.
 
 ## The MCP server in `.mcp.json`
 

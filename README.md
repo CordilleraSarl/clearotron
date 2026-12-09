@@ -162,6 +162,7 @@ A clone is the working tree, not a way to install the product — install it fro
 ```bash
 git clone https://github.com/CordilleraSarl/clearotron
 cd clearotron
+npm install --global npm@12      # this repository installs with npm 12 or newer
 npm install                    # every workspace
 npm run build:ui               # the browser bundle is not committed — build it once
 npm test                       # the offline suite — no credentials, no network

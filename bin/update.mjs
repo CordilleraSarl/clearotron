@@ -210,6 +210,40 @@ function refreshEngines(engines, dir = enginesFolder()) {
   return 0;
 }
 
+/** The npm floor a package.json names in devEngines, as `{ spec, version: [major, minor, patch] }`, or null. PURE. */
+export function npmFloorOf(manifestText) {
+  let pm;
+  try { pm = JSON.parse(manifestText)?.devEngines?.packageManager; } catch { return null; }
+  if (pm?.name !== "npm") return null;
+  const m = String(pm.version ?? "").trim().match(/^>=\s*(\d+)\.(\d+)\.(\d+)$/);
+  return m ? { spec: m[0].replace(/\s+/g, ""), version: m.slice(1).map(Number) } : null;
+}
+
+/** Whether an npm version string meets a floor `[major, minor, patch]`; an unreadable version does not. PURE. */
+export function meetsFloor(version, floor) {
+  const v = String(version ?? "").trim().match(/^(\d+)\.(\d+)\.(\d+)/);
+  if (!v) return false;
+  for (let i = 0; i < 3; i++) {
+    const d = Number(v[i + 1]) - floor[i];
+    if (d !== 0) return d > 0;
+  }
+  return true;
+}
+
+// The floor the upstream's package.json names, after a quiet fetch; null when there is none or it cannot be read.
+function upstreamNpmFloor() {
+  if (spawnSync("git", ["fetch", "--quiet"], { cwd: REPO, stdio: "ignore" }).status !== 0) return null;
+  const r = spawnSync("git", ["show", "@{upstream}:package.json"], { cwd: REPO, encoding: "utf8" });
+  return r.status === 0 ? npmFloorOf(r.stdout) : null;
+}
+
+// This machine's npm version, asked outside the checkout; null when npm does not answer.
+function npmVersion() {
+  const run = npmInvocation(["--version"]);
+  const r = spawnSync(run.command, run.args, { encoding: "utf8" });
+  return r.status === 0 ? r.stdout.trim() : null;
+}
+
 function runInCheckout(cmd, args) {
   say(`\n  $ ${cmd} ${args.join(" ")}`);
   // npm is a batch file on Windows, which Node will not start without a shell (shared/npm-cli.mjs).
@@ -396,6 +430,20 @@ export async function update(argv = process.argv.slice(2)) {
   if (!entries.length) {
     say("    Nothing set — this install runs the bundled demo customers and our instructions. That is a");
     say("    fine way to start, and it means an upgrade has nothing of yours to land on.");
+  }
+
+  // ── THE NPM THIS CHECKOUT INSTALLS WITH, ASKED BEFORE ANYTHING MOVES ─────────────────────────────
+  //
+  // package.json's devEngines names the npm the repository installs with, and an older npm refuses every
+  // npm command in the checkout. It is asked of the commit the pull would bring, so an update that raises
+  // the floor refuses before the pull, with the checkout as it was, rather than after it with the code
+  // moved and its dependencies not. An upstream that cannot be read is no answer: the pull below says why.
+  const floor = upstreamNpmFloor();
+  if (floor && !meetsFloor(npmVersion(), floor.version)) {
+    console.error(`\n  This update installs with npm ${floor.spec}, and this machine's npm is ${npmVersion() ?? "unreadable"}.`);
+    console.error("  Nothing was run. Install a current npm, then run this update again:");
+    console.error("    npm install --global npm@12\n");
+    return 1;
   }
 
   // `--ff-only`: an update that produced a merge commit, or worse a conflict, would leave a user who

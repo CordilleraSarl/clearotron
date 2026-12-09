@@ -265,6 +265,11 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
+      # THIS REPOSITORY INSTALLS WITH NPM 12 (package.json devEngines), and Node 22 ships npm 10, which
+      # refuses every npm command here. The pin is release.yml's NPM_VERSION; a test holds every copy to it.
+      - name: Use npm 12, which this repository installs with
+        run: npm install -g "npm@${NPM_VERSION}"
+
       # No install scripts in a job that holds a write token: see the first publish job.
       - run: npm ci --ignore-scripts
 
@@ -725,6 +730,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
+
+      # THIS REPOSITORY INSTALLS WITH NPM 12 (package.json devEngines), and Node 22 ships npm 10, which
+      # refuses every npm command here. The pin is release.yml's NPM_VERSION; a test holds every copy to it.
+      - name: Use npm 12, which this repository installs with
+        run: npm install -g "npm@${NPM_VERSION}"
       # EVERY JOB IN THIS FILE RUNS THIS, and an arm counts them. The guard refuses if a credential, a
       # registry to authenticate against, or a publish without provenance ever appears here — a job
       # exempt from it is a job somebody can add one to later without the count noticing.
@@ -826,6 +836,11 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
+      # THIS REPOSITORY INSTALLS WITH NPM 12 (package.json devEngines), and Node 22 ships npm 10, which
+      # refuses every npm command here. The pin is release.yml's NPM_VERSION; a test holds every copy to it.
+      - name: Use npm 12, which this repository installs with
+        run: npm install -g "npm@${NPM_VERSION}"
+
       - name: This pipeline publishes only the way it was authorised to
         run: node scripts/release-publish-guard.mjs
 
@@ -895,6 +910,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
+
+      # THIS REPOSITORY INSTALLS WITH NPM 12 (package.json devEngines), and Node 22 ships npm 10, which
+      # refuses every npm command here. The pin is release.yml's NPM_VERSION; a test holds every copy to it.
+      - name: Use npm 12, which this repository installs with
+        run: npm install -g "npm@${NPM_VERSION}"
       - name: This pipeline publishes only the way it was authorised to
         run: node scripts/release-publish-guard.mjs
       # ── THE INSTRUMENT IS THIS REF; THE SUBJECT IS `main` AS IT IS WHEN THIS RUNS ──────────────────
@@ -1015,6 +1035,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
+
+      # THIS REPOSITORY INSTALLS WITH NPM 12 (package.json devEngines), and Node 22 ships npm 10, which
+      # refuses every npm command here. The pin is release.yml's NPM_VERSION; a test holds every copy to it.
+      - name: Use npm 12, which this repository installs with
+        run: npm install -g "npm@${NPM_VERSION}"
 
       - name: This pipeline publishes only the way it was authorised to
         run: node scripts/release-publish-guard.mjs
@@ -2181,6 +2206,11 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           registry-url: https://registry.npmjs.org
+
+      # THIS REPOSITORY INSTALLS WITH NPM 12 (package.json devEngines), and Node 22 ships npm 10, which
+      # refuses every npm command here. The pin is release.yml's NPM_VERSION; a test holds every copy to it.
+      - name: Use npm 12, which this repository installs with
+        run: npm install -g "npm@${NPM_VERSION}"
       # No install scripts beside a credential: see the first publish job.
       - run: npm ci --ignore-scripts
       # EVERY JOB IN THIS FILE RUNS IT, and an arm counts the jobs so a new one cannot quietly skip it.

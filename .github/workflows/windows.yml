@@ -69,6 +69,11 @@ jobs:
           node-version: '22.23.2'
           cache: npm
 
+      # THIS REPOSITORY INSTALLS WITH NPM 12 (package.json devEngines), and Node 22 ships npm 10, which
+      # refuses every npm command here. The pin is release.yml's NPM_VERSION; a test holds every copy to it.
+      - name: Use npm 12, which this repository installs with
+        run: npm install -g npm@12.0.2
+
       - run: npm ci
 
       - run: npm run build:ui
@@ -276,6 +281,11 @@ jobs:
           node-version: '22.23.2'
           cache: npm
 
+      # THIS REPOSITORY INSTALLS WITH NPM 12 (package.json devEngines), and Node 22 ships npm 10, which
+      # refuses every npm command here. The pin is release.yml's NPM_VERSION; a test holds every copy to it.
+      - name: Use npm 12, which this repository installs with
+        run: npm install -g npm@12.0.2
+
       - run: npm ci
 
       - name: The clearances, the write boundary, and the Windows stop
@@ -334,6 +344,11 @@ jobs:
         with:
           node-version: '22.23.2'
           cache: npm
+
+      # THIS REPOSITORY INSTALLS WITH NPM 12 (package.json devEngines), and Node 22 ships npm 10, which
+      # refuses every npm command here. The pin is release.yml's NPM_VERSION; a test holds every copy to it.
+      - name: Use npm 12, which this repository installs with
+        run: npm install -g npm@12.0.2
 
       - run: npm ci
 

@@ -65,6 +65,11 @@ jobs:
           node-version: '22.23.2'
           cache: npm
 
+      # THIS REPOSITORY INSTALLS WITH NPM 12 (package.json devEngines), and Node 22 ships npm 10, which
+      # refuses every npm command here. The pin is release.yml's NPM_VERSION; a test holds every copy to it.
+      - name: Use npm 12, which this repository installs with
+        run: npm install -g npm@12.0.2
+
       - run: npm ci
 
       # THE WATCH LOOP'S WAKE, ON THE MACHINE THAT DEPENDS ON IT. A Mac has no systemd, so `clearotron start`

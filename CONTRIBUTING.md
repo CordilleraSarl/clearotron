@@ -16,6 +16,7 @@ the rest — with the file that owns each.
 runs on `node:sqlite`. Node 20 will fail in ways that look like your change.
 
 ```bash
+npm install --global npm@12 # the repository installs with npm 12 or newer; see below
 npm install
 npm run build:ui            # the browser bundle is not committed; the demo needs it
 npm test                    # the fast tier, offline, no network, no keys
@@ -396,19 +397,25 @@ advisory reaches, so it **fails on that day** and its message says to delete the
 later and that the entry EXISTS. A lockfile with no `uuid` entry also reports `found 0 vulnerabilities`
 — over a tree missing a dependency. That is why the guard asserts presence before version.
 
-### One advisory `npm audit` reports is recorded, not fixed
+### The repository installs with npm 12
 
-`npm audit` reports `unzipper` under GHSA-2756-j7rr-9464, and `exceljs` through it. The advisory is a
-path check an archive can slip past when `unzipper` extracts it to disk. `unzipper` reaches this product
-only through `exceljs`'s streaming workbook reader, which this product never uses: `exceljs`'s ordinary
-reader uses JSZip, and this product writes workbooks and reads back only its own. The fixed `unzipper`,
-0.12.4, sits outside the range `exceljs` 4.4.0 asks for, and pinning it forward the way `uuid` is pinned
-sends the npm that ships with Node.js 22 into a dependency-resolution loop.
+`exceljs` 4.4.0 asks for an `unzipper` older than 0.12.4, the release that closes GHSA-2756-j7rr-9464, so
+`package.json` pins `unzipper` forward by a ranged override, the way `uuid` is pinned. The npm that ships
+with Node.js 22, npm 10, never finishes resolving that pin from this repository: measured 2026-12-09, it
+was still resolving after 240 seconds, three times out of three. npm 12 resolves it in seconds. npm 12 also
+keeps a lockfile it wrote valid when a ranged override's package publishes a patch, which npm 10 refuses.
 
-So the advisory is recorded in `scripts/audit-exceptions.json`, with its reason and a date to look at it
-again, and CI runs `node scripts/npm-audit.mjs` in place of the bare audit. That check fails on any
-advisory at moderate or above that is not recorded, on a record past its date, and on a record the audit
-no longer reports, so the exception leaves with the advisory.
+So `package.json` names npm 12.0.2 or newer in `devEngines`, and npm 10 refuses every npm command in a
+clone at once, naming the version it needs, rather than hanging. CI installs the pinned npm before each
+job's first npm command; the pin is `NPM_VERSION` in the release workflow, and
+`driver/test/every-job-installs-with-the-pinned-npm.test.mjs` holds every job to it.
+
+None of this reaches a user. `devEngines` applies only to the project an install runs in, so
+`npm install clearotron` works with the npm Node.js 22 ships, and CI installs every pull request's packed artefact with it.
+
+CI runs `node scripts/npm-audit.mjs` in place of the bare audit. It fails on any advisory at moderate or
+above that is not recorded in `scripts/audit-exceptions.json`, on a record past its date, and on a record
+the audit no longer reports.
 
 ## Changing a production dependency
 

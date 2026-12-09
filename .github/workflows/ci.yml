@@ -154,6 +154,11 @@ jobs:
           node-version: '22.23.2'
           cache: npm
 
+      # THIS REPOSITORY INSTALLS WITH NPM 12 (package.json devEngines), and Node 22 ships npm 10, which
+      # refuses every npm command here. The pin is release.yml's NPM_VERSION; a test holds every copy to it.
+      - name: Use npm 12, which this repository installs with
+        run: npm install -g npm@12.0.2
+
       # `npm ci` and not `npm install`: it installs the lockfile as written and refuses if the two
       # have drifted, which is the property a check wants.
       - run: npm ci
@@ -318,6 +323,11 @@ jobs:
         with:
           node-version: '22.23.2'
           cache: npm
+
+      # THIS REPOSITORY INSTALLS WITH NPM 12 (package.json devEngines), and Node 22 ships npm 10, which
+      # refuses every npm command here. The pin is release.yml's NPM_VERSION; a test holds every copy to it.
+      - name: Use npm 12, which this repository installs with
+        run: npm install -g npm@12.0.2
       - run: node scripts/clone-recipe-check.mjs
 
   checks:
@@ -336,6 +346,11 @@ jobs:
         with:
           node-version: '22.23.2'
           cache: npm
+
+      # THIS REPOSITORY INSTALLS WITH NPM 12 (package.json devEngines), and Node 22 ships npm 10, which
+      # refuses every npm command here. The pin is release.yml's NPM_VERSION; a test holds every copy to it.
+      - name: Use npm 12, which this repository installs with
+        run: npm install -g npm@12.0.2
       - run: npm ci
 
       # THE SECURITY ANSWER AN INSTALL GETS, ASKED ON EVERY CHANGE. `--omit=dev` reads the dependencies
@@ -409,6 +424,11 @@ jobs:
         with:
           node-version: '22.23.2'
           cache: npm
+
+      # THIS REPOSITORY INSTALLS WITH NPM 12 (package.json devEngines), and Node 22 ships npm 10, which
+      # refuses every npm command here. The pin is release.yml's NPM_VERSION; a test holds every copy to it.
+      - name: Use npm 12, which this repository installs with
+        run: npm install -g npm@12.0.2
       - run: npm ci
 
       # THE BUNDLE IS BUILT BEFORE ANYTHING LOOKS AT IT. Every screen check below loads what this step
@@ -611,6 +631,11 @@ jobs:
           node scripts/release-completeness-check.mjs --tarball "./packed/${TARBALL}"
           node scripts/release-artifact-seal.mjs --tarball "./packed/${TARBALL}"
           node scripts/release-install-check.mjs --tarball "./packed/${TARBALL}"
+          # AND AGAIN WITH THE NPM NODE.JS 22 SHIPS, which is the one a user has. This job runs npm 12, which
+          # the clone needs (package.json devEngines); devEngines binds only the project an install runs in, so
+          # a user's npm 10 must still install the package, and only this line asks it to.
+          export TARBALL_PATH="./packed/${TARBALL}"
+          npm exec --yes --package=npm@10 -c 'echo "installing as a user, with npm $(npm --version)" && node scripts/release-install-check.mjs --tarball "$TARBALL_PATH"'
 
   guards:
     name: The pattern guards

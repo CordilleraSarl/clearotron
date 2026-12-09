@@ -57,6 +57,11 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
+      # THIS REPOSITORY INSTALLS WITH NPM 12 (package.json devEngines), and Node 22 ships npm 10, which
+      # refuses every npm command here. The pin is release.yml's NPM_VERSION; a test holds every copy to it.
+      - name: Use npm 12, which this repository installs with
+        run: npm install -g npm@12.0.2
+
       - name: Which stables npm serves that the registry does not list
         id: plan
         run: node scripts/mcp-registry-listing.mjs plan
