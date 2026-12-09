@@ -8835,6 +8835,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-orders-own-words-reach-rating-on-both-levels.test.mjs": {
+          "tests": 10,
+          "asserts": 34,
+          "skips": 0,
+          "todos": 0
+        },
         "the-outbox-still-reads-the-folder-it-used-to-name.test.mjs": {
           "tests": 4,
           "asserts": 9,

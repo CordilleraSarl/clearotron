@@ -205,6 +205,7 @@ row that names a file this folder does not hold.
 | `nightly-notice.mjs` | by hand |
 | `no-test-account-reaches-the-package.mjs` | CI |
 | `npm-audit.mjs` | CI |
+| `order-words-from-run.mjs` | by hand |
 | `owner-use-from-run.mjs` | by hand |
 | `pack-publishable.mjs` | by hand |
 | `package-size-budget.mjs` | CI |

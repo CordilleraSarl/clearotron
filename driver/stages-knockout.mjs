@@ -34,6 +34,7 @@ import { readMeaningLanguagePlan, languageListText, unlistedMarkets, listSourceC
 import { paths as runPathsOf } from "./run-record.mjs";
 import { OWNER_USE_HEADING, knockoutOwnerUse, ownerUseLine } from "./owner-use.mjs";
 import { knockoutUsePeriodBlock } from "./use-period-block.mjs";
+import { knockoutOrderWordsBlock } from "./order-words.mjs";
 
 // The Knockout's validators by the names its stages declare: the lane's own table, and the three records' own checks.
 const KO_VALIDATORS = { ...koValidators, validateKnockoutRegisterFile, validateKnockoutReviewFile, validateKnockoutCorrectionFile };
@@ -658,6 +659,8 @@ export const KO_STAGES = {
       titlePositionBlock || "",
       // How often each word of each name appears on the registers searched (word-crowding-block.mjs), as the search's get it.
       wordCrowdingBlock || "",
+      // What the order says about the product and how the name will be used, in its own words (order-words.mjs).
+      knockoutOrderWordsBlock(K),
       `The FROZEN framework in force (rate in ITS band vocabulary, highest→lowest ${framework.bands.map((b) => b.label).join(" · ")}): ${paths(K.runDir).framework}`,
       frameworkMethod ? methodDictation(frameworkMethod) : "",
       frameworkMethod ? `- inputs: ${inputsShape(frameworkMethod)} — the framework's own inputs for this finding, each one of the values it lists, reasoned in its order before the band. On every rated finding.` : "",
@@ -777,6 +780,8 @@ export const KO_STAGES = {
       earlierRightsReview.length ? [EARLIER_RIGHTS_REVIEW, ...earlierRightsReview].join("\n") : "",
       titlePositionBlock || "",
       wordCrowdingBlock || "",
+      // What the order says about the product and how the name will be used, in its own words (order-words.mjs).
+      knockoutOrderWordsBlock(K),
       `rests_on takes a recordId, a question qid, or a URL from ${PERMITTED_SOURCES}. A failed question's qid supports a statement about the failure, not a finding about filings the question never returned. ${SIBLING_SOURCE}`,
       sourceAnswers.length
         ? [`THESE CITATIONS WERE LEFT OUT AS NOT HELD, AND THE FINDINGS THAT CITED THEM CHANGED AFTERWARDS. Read each against that problem: a claim still without held support is a material defect.`, ...sourceAnswers].join("\n")

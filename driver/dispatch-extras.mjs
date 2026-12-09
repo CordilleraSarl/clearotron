@@ -38,6 +38,7 @@ import { titlePositionExtra } from "./title-position-block.mjs";
 import { ownerUseExtra } from "./owner-use-block.mjs";
 import { wordCrowdingExtra } from "./word-crowding-block.mjs";
 import { usePeriodExtra } from "./use-period-block.mjs";
+import { orderWordsExtra } from "./order-words.mjs";
 
 /**
  * — derive every meter's `basis` from the machine evidence and write the record. NEVER-KILL.
@@ -172,6 +173,9 @@ export const DISPATCH_EXTRA_BUILDERS = {
   // Whether each registration is still inside its owner's period to start using it (use-period-block.mjs).
   "synthesis-use-period": (ctx) => usePeriodExtra(ctx, { stage: "synthesis" }),
   "refute-use-period": (ctx) => usePeriodExtra(ctx, { stage: "refute" }),
+  // What the order says about the product and how the name will be used, in its own words (order-words.mjs).
+  "synthesis-order-words": (ctx) => orderWordsExtra(ctx),
+  "refute-order-words": (ctx) => orderWordsExtra(ctx),
 };
 
 /**

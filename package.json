@@ -158,6 +158,7 @@
     "!scripts/secret-scanner-fetch.mjs",
     "!scripts/measure-test-durations.mjs",
     "!scripts/count-manual-pins.mjs",
+    "!scripts/order-words-from-run.mjs",
     "!scripts/rule-candidates.mjs",
     "!scripts/owner-use-from-run.mjs",
     "!scripts/use-period-from-run.mjs",
