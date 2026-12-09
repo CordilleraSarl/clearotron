@@ -35,6 +35,7 @@ import { parseVerdict } from "./verify.mjs";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { titlePositionExtra } from "./title-position-block.mjs";
+import { ownerUseExtra } from "./owner-use-block.mjs";
 
 /**
  * — derive every meter's `basis` from the machine evidence and write the record. NEVER-KILL.
@@ -160,6 +161,9 @@ export const DISPATCH_EXTRA_BUILDERS = {
   // says which stage carried it.
   "synthesis-title-position": (ctx) => titlePositionExtra(ctx),
   "refute-title-position": (ctx) => titlePositionExtra(ctx),
+  // What each owner does with its mark, as the run found it (owner-use-block.mjs); the reviewer's adds the writer's checks.
+  "synthesis-owner-use": (ctx) => ownerUseExtra(ctx, { stage: "synthesis" }),
+  "refute-owner-use": (ctx) => ownerUseExtra(ctx, { stage: "refute" }),
 };
 
 /**
