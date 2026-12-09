@@ -2452,8 +2452,8 @@
           "todos": 0
         },
         "a-registrations-use-period-is-computed-from-its-dates.test.mjs": {
-          "tests": 8,
-          "asserts": 41,
+          "tests": 10,
+          "asserts": 47,
           "skips": 0,
           "todos": 0
         },

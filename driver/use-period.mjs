@@ -13,12 +13,14 @@
 // another date, or the record holds no registration date. A renewal is never read as use and never restarts the period:
 // only the registration date is read.
 //
-// THE REFERENCE DATE is the start of the run that served the order, read from that run's own log, and said so: an order
-// carries no date of its own. A replay of a saved run reads the original run's log, never its own clock.
+// THE REFERENCE DATE is the date the order was placed, where the run kept its order with that date; else the start of the
+// run that served the order, from that run's own log. Either way the block says which. A replay of a saved run reads the
+// original run's order and log, never its own clock.
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { paths } from "./run-record.mjs";
+import { readAcceptedOrder } from "./accepted-order.mjs";
 
 export const USE_PERIOD_STATUSES = Object.freeze(["inside", "ended", "not computed"]);
 // The heading is design's draft wording, character for character.
@@ -61,8 +63,10 @@ export function usePeriod(reg, reference, table = periodTable()) {
   return { ...base, ends, status: base.reference < ends ? "inside" : "ended" };
 }
 
-/** The reference date: the start of the run that served the order, from that run's own log. Reads one file. */
+/** The reference date: the order's own date where the run kept it, else the start of the run that served the order. */
 export function referenceDate(runDir) {
+  const placed = dateOnly(readAcceptedOrder(runDir)?.enqueuedAt);
+  if (placed) return { date: placed, which: "the date the order was placed" };
   try {
     for (const line of readFileSync(paths(runDir).run, "utf8").split("\n")) {
       if (!line.trim()) continue;

@@ -4,8 +4,9 @@
 // messages that rate and review on both levels, and the run's record of it (use-period.mjs computes; this reads the run).
 //
 // A clearance: one group per placement row, its registrations' office and registration date read from the named band the
-// row was placed from. A Knockout: one group per name, from the filings held for it. The reference date is the start of
-// the run that served the order (use-period.mjs). Each clearance dispatch writes the run's record, _driver/use-period.json.
+// row was placed from. A Knockout: one group per name, from the filings held for it. The reference date is the order's own
+// date where the run kept it, else the start of the run that served the order (use-period.mjs). Each clearance dispatch
+// writes the run's record, use-period.json.
 import { readFileSync, writeFileSync } from "node:fs";
 import { referenceDate, usePeriod, usePeriodBlock } from "./use-period.mjs";
 

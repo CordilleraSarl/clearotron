@@ -144,3 +144,23 @@ test("offline, from a saved clearance: the counts per status by office, and neve
     assert.equal(spawnSync(process.execPath, [join(repo, "scripts", "use-period-from-run.mjs"), "--run", join(dir, "nowhere")], { encoding: "utf8" }).status, 2);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("the US entry: not computed, and its reason never says use came before registration", () => {
+  const us = periodTable().us;
+  assert.equal(us.not_computed, "the filing basis decides whether use was shown before registration (a foreign registration or a Madrid extension needs none), and the record may not give it");
+  assert.match(us.statute, /1126\(e\)/);
+  assert.match(us.statute, /1141h\(a\)\(3\)/);
+  assert.equal(usePeriod({ recordId: "/mark/us/0001", registrationDate: "2024-01-01" }, REF).status, "not computed");
+});
+
+test("the reference date is the order's own date where the run kept its order, else the run's start", async () => {
+  const { ACCEPTED_ORDER_FILE } = await import("../accepted-order.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "use-period-order-"));
+  try {
+    mkdirSync(join(dir, "_driver"));
+    writeFileSync(join(dir, "_driver", "run.jsonl"), `${JSON.stringify({ ts: "2026-06-15T08:00:00Z" })}\n`);
+    assert.deepEqual(referenceDate(dir), { date: "2026-06-15", which: "the start of the run that served the order" });
+    writeFileSync(join(dir, "_driver", ACCEPTED_ORDER_FILE), JSON.stringify({ from: "intake", ts: "2026-06-15T08:00:00Z", order: { id: "q-0001", enqueuedAt: "2026-06-12T17:30:00Z" } }));
+    assert.deepEqual(referenceDate(dir), { date: "2026-06-12", which: "the date the order was placed" });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

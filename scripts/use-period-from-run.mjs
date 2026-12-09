@@ -8,8 +8,8 @@
 //   node scripts/use-period-from-run.mjs --run <saved run directory> [--json <file>]
 //
 // The same computation the pipeline hands the stages (driver/use-period.mjs): a clearance's placement rows, their dates
-// from the named band; a Knockout's held filings. The reference date is the start of the run that served the order, from
-// its own log, so a run read months later reads its own date. Prints the counts per status, by office; never a mark or
+// from the named band; a Knockout's held filings. The reference date is the order's own date where the run kept it, else
+// the start of the run that served the order, so a run read months later reads its own date. Prints the counts per status, by office; never a mark or
 // a name. --json writes the groups. Exits 2 on a directory that is not a run.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

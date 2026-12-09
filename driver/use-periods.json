@@ -83,10 +83,10 @@
    "name": "United States (USPTO)",
    "years": 3,
    "runs_from": null,
-   "not_computed": "use is required before registration, so no period runs from the registration date",
-   "rule": "No mark is registered until use in commerce is shown; nonuse for three consecutive years is prima facie evidence of abandonment.",
-   "statute": "15 U.S.C. 1051(b) and (d)(1), and 1127",
-   "source": "https://www.govinfo.gov/content/pkg/USCODE-2023-title15/html/USCODE-2023-title15-chap22-subchapIII-sec1127.htm",
+   "not_computed": "the filing basis decides whether use was shown before registration (a foreign registration or a Madrid extension needs none), and the record may not give it",
+   "rule": "A registration on a use or intent-to-use basis shows use in commerce before it issues, one based on a foreign registration or a Madrid extension does not; nonuse for three consecutive years is prima facie evidence of abandonment.",
+   "statute": "15 U.S.C. 1051(b) and (d)(1), 1126(e), 1141h(a)(3) and 1127",
+   "source": "https://www.law.cornell.edu/uscode/text/15/1126",
    "read": "2026-12-09"
   },
   "wo": {
