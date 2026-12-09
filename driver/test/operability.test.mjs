@@ -657,7 +657,7 @@ test("compare.mjs refuses an unknown flag and a flag with no value, and prints i
 // It matched `/RUN/….md` and nothing else, so an entire artifact class was outside its vision: every
 // `.json` the run writes. Chief among them findings.json — authored by synthesis, then rewritten by four
 // deterministic mutators, read by every downstream surface, and declared by nobody. That undeclared
-// movement is how copper-vault shipped a report built over a findings set that had moved underneath it.
+// movement is how one run shipped a report built over a findings set that had moved underneath it.
 // A guard that cannot see the file cannot report its absence, and an absence read as a pass is the shape
 // this codebase has shipped seven times.
 //

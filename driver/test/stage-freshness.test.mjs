@@ -50,8 +50,8 @@ test("diffFingerprint: an input no longer declared is not this stage's staleness
   assert.deepEqual(diffFingerprint(rec, []), { stale: false, changed: [] });
 });
 
-// ── the copper-vault shape ─────────────────────────────────────────────────
-test("(copper-vault regression) a recomputed upstream artifact makes its consumer stale", () => {
+// ── the stale-consumer shape ─────────────────────────────────────────────────
+test("(stale-consumer regression) a recomputed upstream artifact makes its consumer stale", () => {
   const d = runDir();
   const commonLaw = write(join(d, "common-law-findings.md"), "half-a v1");
   // synthesis ran over v1

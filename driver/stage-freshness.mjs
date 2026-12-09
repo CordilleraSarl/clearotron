@@ -2,7 +2,7 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // stage-freshness.mjs — P2: a changed upstream artifact invalidates its consumers.
 //
-// THE DEFECT CLASS (copper-vault, 2026-07-21). `stageOnce`'s resume/idempotency skip asked exactly one
+// THE DEFECT CLASS (measured in a run, 2026-07-21). `stageOnce`'s resume/idempotency skip asked exactly one
 // question — "does my output exist and self-validate?" — and never looked at its inputs. So on the third
 // attempt of that run `common-law-half:a`/`:b` were RECOMPUTED (trigger coverage-closure, output SHAs
 // changed) at 08:38–08:40, and every stage that declares common-law as an input — register-digest,
@@ -267,7 +267,7 @@ export function staleOnPath(runDir, labels, inputsFor, { project = null } = {}) 
  * re-fingerprinted against the artifacts as they finally stand. The meaning becomes "as of the end of that
  * pass, this output was consistent with these inputs" — which is exactly the question a later pass asks.
  *
- * This does NOT weaken the copper-vault catch: there, common-law is recomputed DURING the next pass, and
+ * This does NOT weaken the stale-consumer catch: there, common-law is recomputed DURING the next pass, and
  * the skip check compares against the PRIOR pass's reconciled stamp, so every consumer is still correctly
  * invalidated. It also runs strictly AFTER the delivery precondition, so an intra-pass staleness that
  * should block a delivery still blocks it.
@@ -374,7 +374,7 @@ export function projectStageInput(label, absPath) {
  * NARROW ON PURPOSE. `files` is the list the calling arm actually rewrote, never "everything this stage
  * declares": blessing the whole declaration would quietly widen the grant every time an input is added,
  * and a blind-frame model or a manifest that moves between passes is NEW MATERIAL that must still force
- * the diff (the copper-vault catch).
+ * the diff (the stale-consumer catch).
  *
  * AND IT IS NOT SILENT WHEN IT MATCHES NOTHING. Every `files` entry is a literal path whose declaration
  * lives in stages.mjs; moved frame-diff's list and turned an existing restamp call into a
