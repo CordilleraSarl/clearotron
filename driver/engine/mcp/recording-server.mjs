@@ -1131,7 +1131,7 @@ serve({
         items: { type: "object", required: ["kind", "doubt_id", "verdict"], properties: {
           kind: { type: "string", enum: [...CLOSURE_KINDS], description: "Which ledger this row speaks to. The two vocabularies are not interchangeable." },
           doubt_id: { type: "string", description: "The id exactly as your open list gives it. An id you were not given is refused — you cannot speak about a doubt or ask this run did not hand you." },
-          verdict: { type: "string", description: "A doubt is settled|open. An ask is immaterial|open. You can NEVER mark an ask executed: execution is computed by code from the plan-execution record, never asserted." },
+          verdict: { type: "string", description: "A doubt is settled|open. An ask is immaterial|open. You CANNOT mark an ask executed: execution is computed by code from the plan-execution record, never asserted." },
           file_index: { type: "integer", description: "The POSITION of the evidence file you are citing, in the list this tool's answer names. There is no field for a file NAME — a file you were not given cannot be expressed." },
           quote: { type: "string", description: "Copied EXACTLY from that file. Checked against it now, so you learn in this turn rather than three attempts later." },
           reason: { type: "string", description: "One line. On a settled doubt, an immaterial ask, or an open doubt." },

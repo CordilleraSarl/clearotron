@@ -149,7 +149,7 @@ test("V4-2 e2e: an unfetchable cited record ships as the failing coverage flag w
   assert.equal(cov.pass, false);
   assert.match(cov.detail, /targeted fetch failed: .*HTTP 503/);
   assert.match(cov.detail, /record set holds no fetched record/);
-  // A1: the flag lives in the INTERNAL _driver sink — NEVER report.md front-matter (report.md is copied
+  // A1: the flag lives in the INTERNAL _driver sink — not report.md front-matter (report.md is copied
   // into the client-reachable pool, so a front-matter lint flag would be a latent client leak).
   assert.ok(receipt.failures.includes("registry-record-coverage"), "the failing check lives in the internal sink");
   const fm = readFileSync(join(res.runDir, "report.md"), "utf8").match(/^---\n[\s\S]*?\n---/)[0];
