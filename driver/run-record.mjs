@@ -166,6 +166,9 @@ export function paths(runDir) {
     // written before the writer's dispatch and read by the writer's and the reviewer's blocks.
     wordCrowding: p(driverRel("word-crowding.json")),
     usePeriod: p(driverRel("use-period.json")),   // whether each registration is inside its owner's period to start using it (use-period.mjs)
+    // Which registrations are the title in another form (name-forms.mjs): a plural, the words reversed, a conjunction swapped,
+    // another script or a translation the variants manifest lists. Written with the band, beside the position fact.
+    nameForms: p(driverRel("name-forms.json")),
     // — RENAMED from read-verification.json with the pass it recorded. The old artifact was the
     // receipt of a model turn that re-asserted its own stamps; this is the machine's own derivation
     // record: every meter whose `verified-from-record` claim the reading log could not support, and

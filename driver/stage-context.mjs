@@ -617,6 +617,16 @@ export const DISPATCH_EXTRAS = [
     id: "refute-order-words", stage: "narrative-refutation",
     reads: (P) => orderWordsReads(P),
   },
+  // Which placed registrations are the title in another form, for the writer and for the reviewer: written with the band,
+  // beside the positions, and read against the same placement rows.
+  {
+    id: "synthesis-name-forms", stage: "synthesis",
+    reads: (P) => nameFormsReads(P),
+  },
+  {
+    id: "refute-name-forms", stage: "narrative-refutation",
+    reads: (P) => nameFormsReads(P),
+  },
 ];
 function usePeriodReads(P) {
   return [
@@ -642,6 +652,12 @@ function orderWordsReads(P) {
 }
 function wordCrowdingReads(P) {
   return [{ path: P.wordCrowding, why: "wordCrowdingExtra words each title word's counts from it; absent, the block reads not computed" }];
+}
+function nameFormsReads(P) {
+  return [
+    { path: P.nameForms, why: "nameFormsExtra lists each placed registration's label from it; absent, the block reads not computed" },
+    { path: P.placementModel, why: "the placement rows whose registrations the block lists" },
+  ];
 }
 function titlePositionReads(P) {
   return [

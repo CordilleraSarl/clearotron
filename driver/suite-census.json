@@ -6015,6 +6015,12 @@
           "skips": 0,
           "todos": 0
         },
+        "name-forms.test.mjs": {
+          "tests": 12,
+          "asserts": 57,
+          "skips": 0,
+          "todos": 0
+        },
         "named-band-missing.test.mjs": {
           "tests": 8,
           "asserts": 30,

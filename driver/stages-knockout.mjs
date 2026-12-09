@@ -567,7 +567,7 @@ export const KO_STAGES = {
     validate: declaredValidator("knockout-assess", KO_VALIDATORS),
     reads: (K) => ({ files: [K.plan, K.instructedScope, ...asRequested(K), ...frozenRules(K), K.registerRecords, K.registerCounts, K.ownerChecks],
       dirs: [K.researchDir], message: true, deck: true }),
-    message: ({ K, job, chunkNo, chunkMarks, chunkTotal, framework, frameworkPath, probeNote, frameworkMethod, registerRecordsFile = null, registerRecordsForm = null, earlierRightsLines = [], earlierRightsFile = null, planFile = null, calibrationExcerpt = null, titlePositionBlock = "", wordCrowdingBlock = "" }) => lines(
+    message: ({ K, job, chunkNo, chunkMarks, chunkTotal, framework, frameworkPath, probeNote, frameworkMethod, registerRecordsFile = null, registerRecordsForm = null, earlierRightsLines = [], earlierRightsFile = null, planFile = null, calibrationExcerpt = null, titlePositionBlock = "", wordCrowdingBlock = "", nameFormsBlock = "" }) => lines(
       // The deck path comes from ctx (attachKnockoutFramework resolves it once, on the fresh and the
       // resume path both) — never recomputed here, because "which deck" is one decision.
       reads(["skills/knockout-assess/SKILL.md", frameworkPath, "skills/clearance-search/firm-wide-reasoning.md"].filter(Boolean)),
@@ -661,6 +661,8 @@ export const KO_STAGES = {
       wordCrowdingBlock || "",
       // What the order says about the product and how the name will be used, in its own words (order-words.mjs).
       knockoutOrderWordsBlock(K),
+      // Which of those filings are the name in another form (name-forms-block.mjs), as the search's get it.
+      nameFormsBlock || "",
       `The FROZEN framework in force (rate in ITS band vocabulary, highest→lowest ${framework.bands.map((b) => b.label).join(" · ")}): ${paths(K.runDir).framework}`,
       frameworkMethod ? methodDictation(frameworkMethod) : "",
       frameworkMethod ? `- inputs: ${inputsShape(frameworkMethod)} — the framework's own inputs for this finding, each one of the values it lists, reasoned in its order before the band. On every rated finding.` : "",
@@ -763,7 +765,7 @@ export const KO_STAGES = {
     //
     // Every block below is the driver's, passed at dispatch, and each has a default, so the message composes on a ctx without them.
     // A heading over no rows would hand the seat an absence dressed as evidence, so each block is left out when it is empty.
-    message: ({ K, frameworkPath = null, digestLines = [], searchedRows = [], setAsideRows = [], sourceLines = [], ownerCheckRows = [], sourceAnswers = [], earlierRightsReview = [], registerTableFile = null, titlePositionBlock = "", wordCrowdingBlock = "" }) => lines(
+    message: ({ K, frameworkPath = null, digestLines = [], searchedRows = [], setAsideRows = [], sourceLines = [], ownerCheckRows = [], sourceAnswers = [], earlierRightsReview = [], registerTableFile = null, titlePositionBlock = "", wordCrowdingBlock = "", nameFormsBlock = "" }) => lines(
       // THE CLIENT'S QUESTION LEADS, in the owner's words (ruling 2026-09-24).
       `Does the report answer the client's question: who could object, how strong they are, what the client should do? Are the marks a lawyer would list present, and is each position written from the record that matters?`,
       reads(["skills/knockout-assess/SKILL.md", "skills/clearance-search/firm-wide-reasoning.md", frameworkPath].filter(Boolean)),
@@ -782,6 +784,7 @@ export const KO_STAGES = {
       wordCrowdingBlock || "",
       // What the order says about the product and how the name will be used, in its own words (order-words.mjs).
       knockoutOrderWordsBlock(K),
+      nameFormsBlock || "",
       `rests_on takes a recordId, a question qid, or a URL from ${PERMITTED_SOURCES}. A failed question's qid supports a statement about the failure, not a finding about filings the question never returned. ${SIBLING_SOURCE}`,
       sourceAnswers.length
         ? [`THESE CITATIONS WERE LEFT OUT AS NOT HELD, AND THE FINDINGS THAT CITED THEM CHANGED AFTERWARDS. Read each against that problem: a claim still without held support is a material defect.`, ...sourceAnswers].join("\n")
