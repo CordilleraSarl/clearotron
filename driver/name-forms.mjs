@@ -15,7 +15,10 @@
 //   conjunction  — one conjunction from the closed list below swapped for another;
 //   script       — the name's form in another script, where the variants manifest lists that form with its romanisation
 //                  and the romanisation is the name;
-//   translation  — only where the variants manifest lists the mark as a translation of the name.
+//   translation  — only where the variants manifest lists the mark as a translation of the name: an entry of a whole-name
+//                  category, or any entry where the name is one word. The manifest writes its translations element by
+//                  element (measured on a saved run, 2026-12-09: every translation entry rendered one or two words of a
+//                  three-word name), and a word's translation is not the name in another form.
 // NEVER LABELLED: a near spelling, phonetic or visual, which is the comparison the manual leaves to judgment; and a mark with
 // any further word, whose position the position fact already gives. Each label names its source: the rule, or the
 // manifest entry. A label decides nothing: no code reads it to set a band, keep a row or gate a stage.
@@ -28,6 +31,8 @@ export const FORM_LABELS = Object.freeze(["same", "plural", "reversed", "conjunc
 // a word outside it is a different word, and the comparison of two names is the writer's.
 export const CONJUNCTIONS = Object.freeze(["and", "&", "+", "und", "et", "y", "e", "en", "och", "og", "и"]);
 const MAX_ENDING = 3;
+// The manifest categories whose entry is the whole name rather than one of its elements.
+const WHOLE_NAME_CATEGORIES = new Set(["core", "exact-phrase"]);
 // The symbols a name writes "and" with. Folding drops them, so a word list keeps them as they are.
 const SYMBOLS = new Set(["&", "+"]);
 /** A string's words, folded by `key`, the conjunction symbols kept. */
@@ -51,7 +56,7 @@ export function manifestForms(manifest) {
     if (!value) continue;
     const says = String(v?.rationale ?? "");
     if (v?.category === "plural-root") roots.push({ value: value.replace(/\*+$/, "") });
-    const translation = /\btranslat/i.test(says);
+    const translation = /\btranslat/i.test(says) && !/\bnot (?:a |an )?(?:literal )?translat/i.test(says);
     if (translation) translations.push({ value, romanization: v?.romanization ?? null, category: v?.category ?? null });
     else if (v?.category === "transliteration" && v?.romanization) scripts.push({ value, romanization: String(v.romanization) });
   }
@@ -70,9 +75,12 @@ export function formLabelOf(mark, prepared, fromManifest = { roots: [], scripts:
   if (!m) return null;
   const key = prepared.key;
   // The manifest's own word for the mark comes first: a listed translation or form in another script is what it says it is.
+  const oneWord = wordsOf(prepared.form, prepared.key).length === 1;
   for (const t of fromManifest.translations) {
     if (prepareForm(t.value).key(m) !== prepareForm(t.value).key(t.value)) continue;
-    return { label: "translation", source: `the variants manifest lists "${t.value}"${t.romanization ? ` (romanised "${t.romanization}")` : ""} as a translation; it does not say whether of the whole name or of one word` };
+    // A translation of one word of a longer name is not the name: the comparison of a word is the writer's.
+    if (!oneWord && !WHOLE_NAME_CATEGORIES.has(t.category)) continue;
+    return { label: "translation", source: `the variants manifest lists "${t.value}"${t.romanization ? ` (romanised "${t.romanization}")` : ""} as a translation of the ${oneWord ? "name" : "whole name"}` };
   }
   for (const s of fromManifest.scripts) {
     if (prepareForm(s.value).key(m) !== prepareForm(s.value).key(s.value)) continue;

@@ -28,6 +28,7 @@ The axis is *what the script assumes exists*, not where it happens to be run.
 | `portal-strings.mjs` | Reads every string the portal can show out of its source, as a reader meets it. `--check <approved list>` refuses a string on a screen that is neither approved nor in `portal-ui/strings-backlog.json`; `--backlog-shrinks --base <ref>` refuses a backlog line the base did not have. The approved list is kept with the designs, outside this repository. CI runs the backlog half. |
 | `validate-profiles.mjs` | Validates a customer-config store's profile bundles. Read-only. |
 | `record-carry-probe.mjs` | Traces retrieval → findings over any finished run dir. Read-only. |
+| `name-forms.mjs` | Labels the registrations that are the name in another form, from a saved run folder's band, title and variants manifest, as a run writes them with its band. `--tally` counts each label. Read-only on the run. |
 | `placement-diff.mjs` | Shows what the placement tier did between two runs of one matter. |
 | `band-shape-probe.mjs` | Asks whether the order-probe seed moves the band shape and the tiers. |
 | `write-up-form-census.mjs` | Counts, per clearance product, how many findings earn a full card and how many drop to the short-entry/grouped forms — the saving in the unit that is actually saved, a card dispatch. Read-only. Refuses rather than reporting a reassuring zero: an unresolved depth row, a missing band shape, or the two graded products disagreeing all stop it printing. |
@@ -201,6 +202,7 @@ row that names a file this folder does not hold.
 | `mint-source-pin-census.mjs` | by hand |
 | `mint-suite-census.mjs` | CI |
 | `mint-writing-standard-backlog.mjs` | by hand |
+| `name-forms.mjs` | by hand |
 | `nightly-notice.mjs` | by hand |
 | `no-test-account-reaches-the-package.mjs` | CI |
 | `npm-audit.mjs` | CI |

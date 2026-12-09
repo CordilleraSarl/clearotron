@@ -8,7 +8,8 @@
 // them. It lists the registrations in placement rows, as the position block does: a registration in no placement row is
 // the writer's to find. Each line is data: the form of the name, the label, the record and its mark, the placement row,
 // and the label's source. The heading is design's wording, character for character.
-import { readFileSync, rmSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { FORM_LABELS, nameForms } from "./name-forms.mjs";
 import { titleNamesOf } from "./title-position.mjs";
 import { atomicWrite } from "./run-record.mjs";
@@ -82,6 +83,27 @@ export function deriveNameForms(ctx, band) {
 }
 
 const nameKey = (s) => String(s ?? "").trim().toLowerCase();
+
+/**
+ * The labels for a saved run folder, read offline with no network call: the band's enumerated records (the merged band, else
+ * every enumerated block under register-units/, as a Knockout keeps them), the order's title (the kept order, else
+ * status.json, which a run from before the kept order rebuilds it from), and the run's variants manifest.
+ */
+export function nameFormsFromRun(runDir) {
+  const band = readJsonOr(join(runDir, "register-named-band.json"));
+  let records = Array.isArray(band?.enumerated) ? band.enumerated : null;
+  if (!records) {
+    records = [];
+    let files = [];
+    try { files = readdirSync(join(runDir, "register-units")).filter((f) => f.endsWith("-band.json")).sort(); } catch { /* none */ }
+    for (const f of files) {
+      const doc = readJsonOr(join(runDir, "register-units", f));
+      for (const b of Array.isArray(doc) ? doc : doc?.blocks ?? []) if (b?.state === "enumerated") for (const r of b.records ?? []) if (r && typeof r === "object") records.push(r);
+    }
+  }
+  const order = readJsonOr(join(runDir, "_driver", "accepted-order.json"))?.order ?? readJsonOr(join(runDir, "status.json"));
+  return nameForms(records, titleNamesOf(order), readJsonOr(join(runDir, "variant-manifest.json")));
+}
 
 /**
  * The Knockout block for one group of names: the filings handed to each name (its held filings and the earlier rights), each

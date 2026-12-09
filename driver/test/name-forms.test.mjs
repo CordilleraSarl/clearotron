@@ -16,7 +16,9 @@ const NAME = "Velkoran Mirrowen";
 const MANIFEST = { variants: [
   { category: "transliteration", value: "维尔科兰 米罗文", romanization: "Velkoran Mirrowen", rationale: "the name in Chinese characters" },
   { category: "transliteration", value: "维尔科兰", romanization: "Velkoran", rationale: "the first word alone" },
-  { category: "other", value: "Fjellvind", rationale: "Norwegian translation of the name" },
+  { category: "exact-phrase", value: "Fjellvind Sky", rationale: "Norwegian translation of the whole name" },
+  { category: "other", value: "Fjellvind", rationale: "Norwegian translation of the first word" },
+  { category: "other", value: "Grauvald", rationale: "a Germanic-sounding coinage, not a translation" },
   { category: "plural-root", value: "mirrow" },
 ] };
 const label = (mark, name = NAME, manifest = null) => formLabelOf(mark, prepareForm(name), manifestForms(manifest))?.label ?? null;
@@ -37,7 +39,7 @@ test("each label names its source, the rule or the manifest entry", () => {
   assert.match(at("Velkoran Mirrowenor").source, /the variants manifest's plural root "mirrow"/, "another language's plural only through the manifest's root");
   assert.equal(label("Velkoran Mirrowenor"), null, "with no manifest the same word is not labelled");
   assert.match(at("维尔科兰 米罗文").source, /lists "维尔科兰 米罗文" as the name in another script, romanised "Velkoran Mirrowen"/);
-  assert.match(at("Fjellvind").source, /as a translation; it does not say whether of the whole name or of one word/);
+  assert.match(at("Fjellvind Sky").source, /lists "Fjellvind Sky" as a translation of the whole name/);
 });
 
 test("the English plural rules: -s, -es and a consonant's -y to -ies, either way round", () => {
@@ -46,6 +48,12 @@ test("the English plural rules: -s, -es and a consonant's -y to -ies, either way
   assert.equal(label("Velkoran Berries", "Velkoran Berry"), "plural");
   assert.equal(label("Velkoran Keies", "Velkoran Key"), null, "a vowel's -y takes -s only");
   assert.equal(label("Velkoran Keys", "Velkoran Key"), "plural");
+});
+
+test("a translation is the name only where the manifest gives the whole name, or the name is one word", () => {
+  assert.equal(label("Fjellvind", NAME, MANIFEST), null, "the manifest's translation of one word of a two-word name is not the name");
+  assert.equal(label("Fjellvind", "Velkoran", MANIFEST), "translation", "for a one-word name, a listed translation is the name's");
+  assert.equal(label("Grauvald", "Velkoran", MANIFEST), null, "a reason that says it is not a translation is not read as one");
 });
 
 test("a mark in another script the manifest does not list as the whole name stays unlabelled", () => {
@@ -112,4 +120,21 @@ test("the block reaches both levels: the clearance's writer and reviewer, and th
     framework: { bands: [{ label: "High" }, { label: "Low" }] }, frameworkPath: null, probeNote: "", nameFormsBlock: ko });
   assert.ok(assess.includes(ko), "the rating is handed the block");
   assert.ok(KO_STAGES["knockout-review"].message({ K, nameFormsBlock: ko }).includes(ko), "the review is handed the same block");
+});
+
+test("a saved run folder gives the same labels offline: the band, the title (or a status from before the kept order) and the manifest", async (t) => {
+  const { nameFormsFromRun } = await import("../name-forms-block.mjs");
+  const d = mkdtempSync(join(tmpdir(), "name-forms-run-"));
+  t.after(() => rmSync(d, { recursive: true, force: true }));
+  mkdirSync(join(d, "_driver")); mkdirSync(join(d, "register-units"));
+  writeFileSync(join(d, "status.json"), JSON.stringify({ markName: NAME }));
+  writeFileSync(join(d, "variant-manifest.json"), JSON.stringify(MANIFEST));
+  writeFileSync(join(d, "register-units", "ko-velkoran-mirrowen-band.json"), JSON.stringify([
+    { qid: "q", state: "enumerated", records: [{ record_id: "/mark/xx/A1", mark_text: "Mirrowen Velkoran" }, null, { record_id: "/mark/xx/D4", mark_text: "维尔科兰 米罗文" }] },
+  ]));
+  const fromBlocks = nameFormsFromRun(d);
+  assert.deepEqual(Object.values(fromBlocks.records).map((r) => r.forms[NAME].label).sort(), ["reversed", "script"], "with no merged band, the enumerated blocks are read");
+  writeFileSync(join(d, "register-named-band.json"), JSON.stringify({ enumerated: [{ record_id: "/mark/xx/B2", mark_text: "Velkoran Mirrowens" }], crowds: [] }));
+  writeFileSync(join(d, "_driver", "accepted-order.json"), JSON.stringify({ order: { markName: NAME } }));
+  assert.deepEqual(Object.values(nameFormsFromRun(d).records).map((r) => r.forms[NAME].label), ["plural"], "the merged band is the run's own");
 });
