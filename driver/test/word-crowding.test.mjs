@@ -152,6 +152,10 @@ test("a saved run folder gives the same fact offline, read from the files the ru
     assert.deepEqual(doc.names[0].classes, CLASSES);
     assert.equal(wordOf(doc, "Velkoran").inClasses.counts[0].exact, true);
     assert.deepEqual(wordOf(doc, "Mirrowen").alone.counts[0].offices.map((o) => [o.office, o.n]), [["US", 1]], "a supplemental question counts like a planned one");
+    rmSync(join(d, "_driver", "accepted-order.json"));
+    assert.equal(wordCrowdingFromRun(d).state, "unknown", "no kept order and no status: no title");
+    writeFileSync(join(d, "status.json"), JSON.stringify({ markName: NAME, classes: [9, 41] }));
+    assert.equal(wordCrowdingFromRun(d).names[0].name, NAME, "a run from before the kept order: the title from its status");
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
 

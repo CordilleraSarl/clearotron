@@ -281,7 +281,9 @@ export function wordCrowdingFromRun(runDir, names = null) {
     ?? nameCounts?.scope?.classes ?? plan?.nice_classes ?? [];
   let list = names?.map((n) => (n?.classes == null ? { ...n, classes: countedIn(n.name) } : n)) ?? null;
   if (!list) {
-    const order = readJsonOrNull(join(driver, "accepted-order.json"))?.order ?? null;
+    // The order as the run kept it; a run from before the kept order has its title and classes in status.json, which is
+    // what the pipeline rebuilds such a run's order from.
+    const order = readJsonOrNull(join(driver, "accepted-order.json"))?.order ?? readJsonOrNull(join(runDir, "status.json"));
     const titles = Array.isArray(order?.marks) && order.marks.length ? order.marks.map((m) => (typeof m === "string" ? m : m?.name)) : [order?.markName];
     list = titles.filter(Boolean).map((name) => ({ name, classes: plan?.nice_classes ?? order?.classes ?? [] }));
   }
