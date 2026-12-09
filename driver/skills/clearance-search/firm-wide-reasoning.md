@@ -378,7 +378,7 @@ The staff lawyer's rule: "I read the actual G&S specification, not just the clas
   covers "balloons" rather than gaming devices), the read drops to the client-favoured side — the lowest
   band, or out of the rated set — before Stage 2 applies.
 - Flag in `legal_position` and `practical_position`: "Class match confirmed; G&S specification: [text] — limited overlap with [proposed use]."
-- Example: LTA GB, Class 28 — the registered goods include "balloons" and sporting equipment, not video game
+- Example: a Class 28 registration — the registered goods include "balloons" and sporting equipment, not video game
   consoles or accessories. Treating a Class 28 number match as a gaming conflict without reading the G&S
   text is a workflow error.
 

@@ -4373,7 +4373,7 @@ export function stageInputs(name, P, { axes = [], axis = null, registerOnly = fa
     "case-law": [P.narrative],
     "narrative-refutation": [P.narrative, P.registerFindings, P.commonLaw, P.placement, P.placementModel, P.placementDecisions, P.matterContext, P.skepticFlags, P.frameReopenReceipt, P.statedFacts, P.inboundRequest],   // A3/F8; the stated product, as synthesis
     // P2 clause 4 — P.findings joins the declared inputs of every stage that READS it. All three read it
-    // today and none declared it, which is exactly how copper-vault's delivery gate came to be evaluated
+    // today and none declared it, which is exactly how one run's delivery gate came to be evaluated
     // over a findings set that had moved: findings.json is authored by synthesis but rewritten afterwards
     // by four deterministic mutators (injectDeferralCoverage / enrichFindingDeadlines /
     // consolidateFindingsFile — which RENUMBERS ordinals — and the coverage-floor clamp), and every
@@ -4385,7 +4385,7 @@ export function stageInputs(name, P, { axes = [], axis = null, registerOnly = fa
     // declaration and the citation list both yield to it. Declared == cited == read, guarded by the
     // exact-set test in test/operability.test.mjs.
     //
-    // WHY DROPPING seniorEyeReview DOES NOT RE-OPEN copper-vault. This map is the staleness graph, so
+    // WHY DROPPING seniorEyeReview DOES NOT RE-OPEN THE STALE-CONSUMER DEFECT. This map is the staleness graph, so
     // narrowing it narrows what can stale this stage. It costs nothing here because the refutation's
     // staleness is TRANSITIVE through synthesis: `narrative-refutation`'s declared inputs are a SUBSET of
     // `synthesis`'s, plus `narrative` — which is synthesis's own output. So any input change that could

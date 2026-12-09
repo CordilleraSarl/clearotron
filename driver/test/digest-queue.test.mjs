@@ -208,8 +208,8 @@ test("multi-resume re-entry (13-pass probe): after a flush survives the sidecar 
   assert.equal(digestPasses, 1, "the two mechanisms across two sessions cost ONE digest pass total");
 });
 
-// ── copper-vault SHAPE probe (synthetic — invented marks/axes; shapes mirror the live 2026-07-22 run) ─
-test("copper-vault SHAPE probe: the legacy policy spends 6 digest passes; the funnel bounds the same triggers to ≤3 (fresh + settlement + ≤1 late)", () => {
+// ── live-run SHAPE probe (synthetic — invented marks/axes; shapes mirror the live 2026-07-22 run) ─
+test("live-run SHAPE probe: the legacy policy spends 6 digest passes; the funnel bounds the same triggers to ≤3 (fresh + settlement + ≤1 late)", () => {
   // The trigger sequence the live run actually fired (each individually legitimate):
   const PRE_SYNTHESIS = [
     ["escalation", ["primary-sweep"]],

@@ -213,7 +213,7 @@ cannot be excluded.
 - **Moderate (market overlap; coexistence negotiable)** — Glowvault Games owns an international portfolio for GLOWVAULT,
   GLOWVAULT & Eye Logo, GLOWVAULT GAMES and GLOWVAULT CASH covering computer game software, online games
   and other gaming goods/services, including incontestable US registrations. [owner profile as above].
-- **Moderate (register risk; no obvious market overlap)** — Hanwei Yuanchuang Technology (China) owns Chinese
+- **Moderate (register risk; no obvious market overlap)** — a Chinese technology company owns Chinese
   registrations for GLOWVAULT GAMES covering computer game software and game design/development. Little
   available online; appears unrelated to Glowvault Games or its parent. Revocable if unused in China for
   3 years — no obvious use found, though Chinese investigation/advice would be needed.
