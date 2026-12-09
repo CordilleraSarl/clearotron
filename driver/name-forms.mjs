@@ -8,10 +8,12 @@
 // another script `unknown`. This module labels the forms that are the name itself, from the two strings and the run's
 // variants manifest, and nothing else:
 //   same         — equal once case, spacing, punctuation and accents are folded (the position fact's `whole`);
-//   plural       — one word in the singular where the name has the plural, or the reverse, by English rules. Another
-//                  language's plural is not labelled until design rules which endings count: the manifest's plural root
-//                  is written in any language, English included, and a root plus any short ending labelled different
-//                  words as the name (review, 2026-12-09);
+//   plural       — one word in the singular where the name has the plural, or the reverse, by three regular endings and
+//                  no others, whatever the word's language (design, 2026-12-09): +s where the singular has three letters or
+//                  more and does not end in s, x, z, ch or sh; +es where it does; y to ies after a consonant. Another
+//                  language's other plurals only where the variants manifest lists that exact form as a plural, the entry
+//                  its source. A manifest's plural root labels nothing by itself: a root plus a short ending makes other
+//                  words in every language. A word plus s can still be another word; the label names the ending it matched;
 //   reversed     — the same words in another order;
 //   conjunction  — one conjunction from the closed list below swapped for another, between two words: a one-letter word
 //                  first or last is a near spelling, never a conjunction;
@@ -41,26 +43,33 @@ const wordsOf = (s, key) => String(s ?? "").replace(/[:|()[\]]/g, " ").split(/\s
   .map((w) => (SYMBOLS.has(w) ? w : key(w))).filter(Boolean);
 
 const isConsonant = (c) => /[b-df-hj-np-tv-z]/.test(c);
-/** Is `a` the English plural of `b`? Folded words. -s, -es, consonant + y to -ies. */
-function englishPluralOf(a, b) {
-  if (!a || !b || a === b) return false;
-  if (a === `${b}s` || a === `${b}es`) return true;
-  return b.length > 2 && b.endsWith("y") && isConsonant(b[b.length - 2]) && a === `${b.slice(0, -1)}ies`;
+const SIBILANT = /(?:s|x|z|ch|sh)$/;
+/** The regular ending by which `a` is the plural of `b`, or null. Folded words. */
+function regularPluralOf(a, b) {
+  if (!a || !b || a === b) return null;
+  if (a === `${b}s`) return b.length >= 3 && !SIBILANT.test(b) ? "+s" : null;
+  if (a === `${b}es`) return SIBILANT.test(b) ? "+es" : null;
+  if (b.length > 1 && b.endsWith("y") && isConsonant(b[b.length - 2]) && a === `${b.slice(0, -1)}ies`) return "y to ies";
+  return null;
 }
+// A reason that says an entry is NOT a plural, or not a translation, is not read as one.
+const says = (word, text) => new RegExp(`\\b${word}`, "i").test(text) && !new RegExp(`\\bnot (?:a |an )?(?:literal )?${word}`, "i").test(text);
 
-/** The manifest's own entries a label may rest on: forms in another script, and translations. */
+/** The manifest's own entries a label may rest on: forms in another script, translations, and plural forms it lists. */
 export function manifestForms(manifest) {
   const variants = Array.isArray(manifest?.variants) ? manifest.variants : [];
-  const scripts = [], translations = [];
+  const scripts = [], translations = [], plurals = [];
   for (const v of variants) {
     const value = String(v?.value ?? "").trim();
     if (!value) continue;
-    const says = String(v?.rationale ?? "");
-    const translation = /\btranslat/i.test(says) && !/\bnot (?:a |an )?(?:literal )?translat/i.test(says);
+    const reason = String(v?.rationale ?? "");
+    // A plural form the manifest lists word for word; a plural-root entry is a root, and labels nothing by itself.
+    if (v?.category !== "plural-root" && says("plural", reason)) plurals.push({ value, category: v?.category ?? null });
+    const translation = says("translat", reason);
     if (translation) translations.push({ value, romanization: v?.romanization ?? null, category: v?.category ?? null });
     else if (v?.category === "transliteration" && v?.romanization) scripts.push({ value, romanization: String(v.romanization) });
   }
-  return { scripts, translations };
+  return { scripts, translations, plurals };
 }
 
 /** Each word pair differing between two word lists of one length, folded, with its position. */
@@ -70,7 +79,7 @@ const differing = (a, b) => a.map((w, i) => [w, b[i], i]).filter(([x, y]) => x !
  * The label of one registered mark against one form of the name, or null. `prepared` is prepareForm(form); `fromManifest`
  * is manifestForms(manifest). PURE.
  */
-export function formLabelOf(mark, prepared, fromManifest = { scripts: [], translations: [] }) {
+export function formLabelOf(mark, prepared, fromManifest = { scripts: [], translations: [], plurals: [] }) {
   const m = String(mark ?? "").trim();
   if (!m) return null;
   const key = prepared.key;
@@ -101,7 +110,14 @@ export function formLabelOf(mark, prepared, fromManifest = { scripts: [], transl
   const [[mw, nw, at]] = diff;
   const between = at > 0 && at < name.length - 1;
   if (between && CONJUNCTIONS.includes(mw) && CONJUNCTIONS.includes(nw)) return { label: "conjunction", source: `"${nw}" swapped for "${mw}", from the closed list of conjunctions` };
-  if (englishPluralOf(mw, nw) || englishPluralOf(nw, mw)) return { label: "plural", source: `English plural rule: "${nw}" and "${mw}"` };
+  const ending = regularPluralOf(mw, nw) ?? regularPluralOf(nw, mw);
+  if (ending) return { label: "plural", source: `regular plural ending ${ending}: "${nw}" and "${mw}"` };
+  // Another language's plural: only the exact form the manifest lists, the word or the whole mark, character for character
+  // once folded.
+  for (const p of fromManifest.plurals ?? []) {
+    const k = key(p.value);
+    if (k && (k === mw || k === key(m))) return { label: "plural", source: `the variants manifest lists "${p.value}" as a plural form` };
+  }
   return null;
 }
 

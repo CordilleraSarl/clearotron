@@ -35,19 +35,45 @@ test("the issue's table: each shape against a two-word name gets its label, or n
 test("each label names its source, the rule or the manifest entry", () => {
   const at = (mark, name = NAME, manifest = MANIFEST) => formLabelOf(mark, prepareForm(name), manifestForms(manifest));
   assert.match(at("VELKORAN-MIRROWEN").source, /folded/);
-  assert.match(at("Velkoran Mirrowens").source, /English plural rule: "mirrowen" and "mirrowens"/);
+  assert.match(at("Velkoran Mirrowens").source, /regular plural ending \+s: "mirrowen" and "mirrowens"/);
   assert.equal(at("Velkoran Mirrowenor"), null, "a root plus an ending that is not a plural is a different word, manifest or not");
   assert.equal(at("Velkoran Mirrowe"), null, "another language's plural waits on design's rule: the manifest's root labels nothing");
   assert.match(at("维尔科兰 米罗文").source, /lists "维尔科兰 米罗文" as the name in another script, romanised "Velkoran Mirrowen"/);
   assert.match(at("Fjellvind Sky").source, /lists "Fjellvind Sky" as a translation of the whole name/);
 });
 
-test("the English plural rules: -s, -es and a consonant's -y to -ies, either way round", () => {
-  assert.equal(label("Velkoran Mirrowenes"), "plural");
+test("the regular plural endings: -s, -es and a consonant's -y to -ies, either way round", () => {
+  assert.equal(label("Velkoran Mirrowenes"), null, "+es only after s, x, z, ch or sh");
   assert.equal(label("Velkoran Mirrowen", "Velkoran Mirrowens"), "plural", "the singular where the name has the plural");
   assert.equal(label("Velkoran Berries", "Velkoran Berry"), "plural");
   assert.equal(label("Velkoran Keies", "Velkoran Key"), null, "a vowel's -y takes -s only");
   assert.equal(label("Velkoran Keys", "Velkoran Key"), "plural");
+});
+
+test("design's plural rule: three regular endings, whatever the language, and no ending from a manifest's root", () => {
+  // Each pair is the name's second word against the mark's, the first word the same.
+  for (const [nameWord, markWord, want] of [
+    ["Mat", "Mates", null], ["Go", "Gos", null], ["Bus", "Buss", null], ["Box", "Boxs", null],
+    ["Bus", "Buses", "plural"], ["Box", "Boxes", "plural"], ["Torch", "Torches", "plural"], ["Berry", "Berries", "plural"],
+    ["Bay", "Baies", null], ["Lantern", "Lanterns", "plural"],
+  ]) assert.equal(label(`Velkoran ${markWord}`, `Velkoran ${nameWord}`), want, `${nameWord} against ${markWord}`);
+  const roots = { variants: ["star", "sun", "bell"].map((value) => ({ category: "plural-root", value, rationale: "shortest plural root of the element" })) };
+  for (const [nameWord, markWord] of [["Star", "Start"], ["Sun", "Sunset"], ["Bell", "Belle"]]) {
+    assert.equal(label(`Velkoran ${markWord}`, `Velkoran ${nameWord}`, roots), null, `a root plus a non-plural ending: ${nameWord} against ${markWord}`);
+  }
+  assert.equal(label("Velkoran Star", "Velkoran Stars", roots), "plural", "the regular ending still applies beside a root");
+  assert.equal(label("Velkoran Bel", "Velkoran Bell", { variants: [{ category: "plural-root", value: "bel", rationale: "plural root" }] }), null,
+    "a mark word equal to a listed root is not labelled: the root labels nothing by itself");
+});
+
+test("another language's plural is labelled where the manifest lists that exact form, with the entry as its source", () => {
+  const listed = { variants: [{ category: "other", value: "Mirrowenen", rationale: "Dutch plural of the second word" },
+    { category: "other", value: "Mirrowenar", rationale: "a coinage, not a plural" }] };
+  const at = (mark) => formLabelOf(mark, prepareForm(NAME), manifestForms(listed));
+  assert.equal(at("Velkoran Mirrowenen")?.label, "plural");
+  assert.match(at("Velkoran Mirrowenen").source, /the variants manifest lists "Mirrowenen" as a plural form/);
+  assert.equal(at("Velkoran Mirrowenar"), null, "a reason that says it is not a plural is not read as one");
+  assert.equal(at("Velkoran Mirrowenin"), null, "an unlisted ending is a different word");
 });
 
 test("a translation is the name only where the manifest gives the whole name, or the name is one word", () => {
@@ -86,7 +112,7 @@ test("the block lists labelled placed registrations under design's heading; no l
   const lines = nameFormsBlock(doc, rows).split("\n");
   assert.equal(lines[0], NAME_FORMS_HEADING);
   assert.equal(NAME_FORMS_HEADING, "Registrations that are the name in another form, computed from their mark text. A near spelling is not listed here: comparing it is yours.");
-  assert.deepEqual(lines.slice(1), ['- "Velkoran Mirrowen": plural — /mark/xx/A1 "Velkoran Mirrowens", in the placement row "VELKORAN MIRROWENS" (Dunmere Ltd); English plural rule: "mirrowen" and "mirrowens"']);
+  assert.deepEqual(lines.slice(1), ['- "Velkoran Mirrowen": plural — /mark/xx/A1 "Velkoran Mirrowens", in the placement row "VELKORAN MIRROWENS" (Dunmere Ltd); regular plural ending +s: "mirrowen" and "mirrowens"']);
   assert.equal(nameFormsBlock(doc, [{ mark: "VELKORIN", records: ["/mark/xx/B2"] }]), "", "no labelled placed registration, no block");
   assert.equal(nameFormsBlock(null, rows), `${NAME_FORMS_HEADING}\n- not computed: the run holds no labels of the name's forms`);
 });

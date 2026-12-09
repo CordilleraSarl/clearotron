@@ -10,7 +10,8 @@
 //   node scripts/name-forms.mjs --tally --run <run dir> [--run <run dir> ...]
 //
 // --out    write the labels' JSON there (one run only). Without it, the JSON is printed.
-// --tally  per run, how many registrations carry each label. Counts only: no mark, no record id is printed.
+// --tally  per run, how many registrations carry each label. Counts only: no mark, no record id is printed, and each run
+//          is named by its place among the --run arguments, since a run's path can carry the mark.
 import { writeFileSync } from "node:fs";
 import { resolve, relative, isAbsolute } from "node:path";
 import { FORM_LABELS } from "../driver/name-forms.mjs";
@@ -24,14 +25,14 @@ const runs = all("--run");
 if (!runs.length) die("--run <run dir> is required");
 
 if (argv.includes("--tally")) {
-  for (const r of runs) {
+  for (const [i, r] of runs.entries()) {
     let line;
     try {
       const doc = nameFormsFromRun(r);
       const labels = Object.fromEntries(FORM_LABELS.map((l) => [l, 0]));
       for (const x of Object.values(doc.records)) for (const l of Object.values(x.forms)) labels[l.label] += 1;
-      line = { run: r, state: doc.state, manifest: doc.manifest ?? null, forms: doc.forms.length, labelled: Object.keys(doc.records).length, labels };
-    } catch (e) { line = { run: r, error: String(e?.message ?? e).slice(0, 200) }; }
+      line = { run: i + 1, state: doc.state, manifest: doc.manifest ?? null, forms: doc.forms.length, labelled: Object.keys(doc.records).length, labels };
+    } catch (e) { line = { run: i + 1, error: String(e?.message ?? e).slice(0, 200).split(r).join("<run>") }; }
     process.stdout.write(`${JSON.stringify(line)}\n`);
   }
   process.exit(0);
