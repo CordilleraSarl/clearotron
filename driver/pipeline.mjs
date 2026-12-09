@@ -1095,7 +1095,7 @@ function resolveRun(job, opts) {
  * field the resume does not need: the frozen profile governs either way. So the key is left off there,
  * as it was before it was restored, and the caller says so. `roster` null means not checked.
  *
- * THE PRODUCT COMES FROM THE FROZEN SEARCH POLICY, `searchPolicy` here, only when the order named it
+ * THE PRODUCT COMES FROM THE SEARCH POLICY AS FROZEN, `searchPolicy` here, only when the order named it
  * (`origins.level` is `job.product`). A product resolved from a saved search, the account's default or
  * the scope was never on the order, so a job carrying it would be a different order.
  *

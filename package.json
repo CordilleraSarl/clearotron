@@ -161,6 +161,7 @@
     "!scripts/order-words-from-run.mjs",
     "!scripts/rule-candidates.mjs",
     "!scripts/owner-use-from-run.mjs",
+    "!scripts/use-period-from-run.mjs",
     "!scripts/test-durations.json",
     "!scripts/home-render-check.mjs",
     "!scripts/ai-page-render-check.mjs",

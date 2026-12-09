@@ -587,6 +587,26 @@ export const DISPATCH_EXTRAS = [
     id: "refute-owner-use", stage: "narrative-refutation",
     reads: (P) => ownerUseReads(P, { writersChecks: true }),
   },
+  // How often each word of the title appears on the registers searched, for the writer and for the reviewer: the fact the
+  // run wrote just before the writer's dispatch.
+  {
+    id: "synthesis-word-crowding", stage: "synthesis",
+    reads: (P) => wordCrowdingReads(P),
+  },
+  {
+    id: "refute-word-crowding", stage: "narrative-refutation",
+    reads: (P) => wordCrowdingReads(P),
+  },
+  // Whether each placed registration is inside its owner's period to start using it (use-period-block.mjs): placement's
+  // rows, the named band's office and registration date for each, and the run's own log for its start.
+  {
+    id: "synthesis-use-period", stage: "synthesis",
+    reads: (P) => usePeriodReads(P),
+  },
+  {
+    id: "refute-use-period", stage: "narrative-refutation",
+    reads: (P) => usePeriodReads(P),
+  },
   // What the order says about the product and how the name will be used, in its own words (order-words.mjs): files
   // written at intake, before any model ran.
   {
@@ -598,6 +618,13 @@ export const DISPATCH_EXTRAS = [
     reads: (P) => orderWordsReads(P),
   },
 ];
+function usePeriodReads(P) {
+  return [
+    { path: P.placementModel, why: "the placement rows whose registrations the block lists" },
+    { path: P.registerNamedBand, why: "each placed registration's office and registration date" },
+    { path: P.run, why: "the start of the run that served the order, the reference date" },
+  ];
+}
 function ownerUseReads(P, { writersChecks }) {
   return [
     { path: P.placementModel, why: "the placement rows whose owners the block lists" },
@@ -612,6 +639,9 @@ function orderWordsReads(P) {
     { path: P.instructedScope, why: "the order's goods, where the run kept no order" },
     { path: P.inboundRequest, why: "the verbatim request, where the run kept no order" },
   ];
+}
+function wordCrowdingReads(P) {
+  return [{ path: P.wordCrowding, why: "wordCrowdingExtra words each title word's counts from it; absent, the block reads not computed" }];
 }
 function titlePositionReads(P) {
   return [

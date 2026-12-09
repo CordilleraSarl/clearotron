@@ -1,0 +1,103 @@
+{
+ "about": "Each office's period for a registered mark's owner to start using it, as its statute states it: the rule in one line, the provision, and the source it was read from on the date given. An office that is not listed is `not computed: period not listed`, and there is never a default length. An office whose period does not run from the registration date the record gives is listed with the reason, and its registrations are not computed. This is a table of legal facts for the model to weigh, confirmed by local counsel; it decides nothing.",
+ "schema": 1,
+ "offices": {
+  "em": {
+   "name": "European Union (EUIPO)",
+   "years": 5,
+   "runs_from": "registration",
+   "rule": "A registration not put to genuine use in the Union within five years following registration is open to revocation.",
+   "statute": "Regulation (EU) 2017/1001, Articles 18(1) and 58(1)(a)",
+   "source": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32017R1001",
+   "read": "2026-12-09"
+  },
+  "br": {
+   "name": "Brazil (INPI)",
+   "years": 5,
+   "runs_from": "registration",
+   "rule": "A registration whose use in Brazil has not begun within five years of its grant is open to forfeiture.",
+   "statute": "Lei n. 9.279/1996, art. 143",
+   "source": "https://www.planalto.gov.br/ccivil_03/leis/l9279.htm",
+   "read": "2026-12-09"
+  },
+  "ca": {
+   "name": "Canada (CIPO)",
+   "years": 3,
+   "runs_from": "registration",
+   "rule": "After three years beginning on the day of registration, a registration not used in Canada in the three years before the Registrar's notice may be expunged.",
+   "statute": "Trademarks Act, R.S.C. 1985, c. T-13, section 45(1) and (3)",
+   "source": "https://laws-lois.justice.gc.ca/eng/acts/t-13/section-45.html",
+   "read": "2026-12-09"
+  },
+  "gb": {
+   "name": "United Kingdom (UKIPO)",
+   "years": 5,
+   "runs_from": "completion of the registration procedure",
+   "not_computed": "the period runs from the completion of the registration procedure, which the record's registration date may not give",
+   "rule": "A registration not put to genuine use in the United Kingdom within five years following the date of completion of the registration procedure is open to revocation.",
+   "statute": "Trade Marks Act 1994, section 46(1)(a)",
+   "source": "https://www.legislation.gov.uk/ukpga/1994/26/section/46",
+   "read": "2026-12-09"
+  },
+  "de": {
+   "name": "Germany (DPMA)",
+   "years": 5,
+   "runs_from": "the date from which opposition is no longer possible",
+   "not_computed": "the period runs from the date opposition is no longer possible, not from the registration date",
+   "rule": "A registration not used within an uninterrupted period of five years, counted from the date from which opposition to it is no longer possible, is open to revocation.",
+   "statute": "Markengesetz, sections 49(1) and 26(5) (English translation, 2021)",
+   "source": "https://www.wipo.int/wipolex/en/legislation/details/22454",
+   "read": "2026-12-09"
+  },
+  "cn": {
+   "name": "China (CNIPA)",
+   "years": 3,
+   "runs_from": null,
+   "not_computed": "the provision read states no date the period runs from",
+   "rule": "A registration not used for three consecutive years without justifiable reason may be cancelled on application.",
+   "statute": "Trademark Law of the People's Republic of China (2019), Article 49 (Chinese text)",
+   "source": "https://www.wipo.int/wipolex/en/legislation/details/19559",
+   "read": "2026-12-09"
+  },
+  "tw": {
+   "name": "Taiwan (TIPO)",
+   "years": 3,
+   "runs_from": null,
+   "not_computed": "the provision read states no date the period runs from",
+   "rule": "A registration not yet put to use, or whose use has been suspended, for a continuous period of not less than three years without proper reasons is open to revocation.",
+   "statute": "Trademark Act, Article 63(1)(ii)",
+   "source": "https://law.moj.gov.tw/ENG/LawClass/LawAll.aspx?pcode=J0070001",
+   "read": "2026-12-09"
+  },
+  "fr": {
+   "name": "France (INPI)",
+   "years": 5,
+   "runs_from": null,
+   "not_computed": "the text read (an English translation of 2006) states no date the period runs from, and the current French text was not read",
+   "rule": "An owner who has not put the mark to genuine use during an uninterrupted period of five years, without good reason, is liable to revocation.",
+   "statute": "Code de la propriété intellectuelle, article L714-5 (English translation, 2006)",
+   "source": "https://www.wipo.int/wipolex/en/legislation/details/23227",
+   "read": "2026-12-09"
+  },
+  "us": {
+   "name": "United States (USPTO)",
+   "years": 3,
+   "runs_from": null,
+   "not_computed": "the filing basis decides whether use was shown before registration (a foreign registration or a Madrid extension needs none), and the record may not give it",
+   "rule": "A registration on a use or intent-to-use basis shows use in commerce before it issues, one based on a foreign registration or a Madrid extension does not; nonuse for three consecutive years is prima facie evidence of abandonment.",
+   "statute": "15 U.S.C. 1051(b) and (d)(1), 1126(e), 1141h(a)(3) and 1127",
+   "source": "https://www.law.cornell.edu/uscode/text/15/1126",
+   "read": "2026-12-09"
+  },
+  "wo": {
+   "name": "International registration (WIPO, Madrid)",
+   "years": null,
+   "runs_from": null,
+   "not_computed": "the Madrid Protocol sets no period of its own; each designated office's applies",
+   "rule": "An international registration's protection in a designated party is the same as if the mark had been registered by that party's office.",
+   "statute": "Madrid Protocol, Article 4(1)(a)",
+   "source": "https://www.wipo.int/wipolex/en/text/283484",
+   "read": "2026-12-09"
+  }
+ }
+}
