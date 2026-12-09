@@ -110,7 +110,7 @@ test("the message states the ASK contract when open asks ride along — and omit
     "the ask line shapes are gone too — one conversion, both ledgers");
   assert.match(msg, /verdict "immaterial"[\s\S]*verdict "open"/, "both ask verdicts are named as VALUES");
   assert.match(msg, /handoff — what the reviewing lawyer should do with it/, "an open ask still carries its handoff, now as a field");
-  assert.match(msg, /never mark an ask executed[\s\S]*computed by code/i, "executed is not the model's to assert");
+  assert.match(msg, /cannot mark an ask executed[\s\S]*computed by code/i, "executed is not the model's to assert");
   assert.match(msg, /IMMATERIAL is always available/, "the terminating move is always on the table");
   // doubts-only call (legacy shape): no ASK section at all
   const doubtsOnly = STAGES["doubt-closure"].message({ paths: P, openDoubts: OPEN_DOUBTS });

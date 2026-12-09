@@ -72,7 +72,7 @@ export function recordGoodsHanded(runDir, uris) {
 
 // Parse findings.json for the per-card render ([] when absent/malformed — a clean run still ships a shell).
 /**
- * — READ THE FINDINGS, AND NEVER REPORT A REJECTION AS AN ABSENCE.
+ * — READ THE FINDINGS, AND DO NOT REPORT A REJECTION AS AN ABSENCE.
  *
  * This returned `[]` on any parse failure, justified by a comment saying a malformed findings.json had
  * already failed validators.narrative upstream. That stopped being true. findings.json is rewritten by the
