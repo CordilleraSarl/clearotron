@@ -586,12 +586,25 @@ export const DISPATCH_EXTRAS = [
     id: "refute-owner-use", stage: "narrative-refutation",
     reads: (P) => ownerUseReads(P, { writersChecks: true }),
   },
+  // How often each word of the title appears on the registers searched, for the writer and for the reviewer: the fact the
+  // run wrote just before the writer's dispatch.
+  {
+    id: "synthesis-word-crowding", stage: "synthesis",
+    reads: (P) => wordCrowdingReads(P),
+  },
+  {
+    id: "refute-word-crowding", stage: "narrative-refutation",
+    reads: (P) => wordCrowdingReads(P),
+  },
 ];
 function ownerUseReads(P, { writersChecks }) {
   return [
     { path: P.placementModel, why: "the placement rows whose owners the block lists" },
     ...(writersChecks ? [{ path: P.findings, why: "the writer's own use checks, written into the same shape for the reviewer" }] : []),
   ];
+}
+function wordCrowdingReads(P) {
+  return [{ path: P.wordCrowding, why: "wordCrowdingExtra words each title word's counts from it; absent, the block reads not computed" }];
 }
 function titlePositionReads(P) {
   return [

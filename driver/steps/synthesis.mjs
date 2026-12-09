@@ -16,6 +16,7 @@ import { readJson } from "../run-record.mjs";
 import { assembleRunRecords, extractEnforcerSignals } from "../registry-fidelity.mjs";
 import { repairFollowup } from "../repair-composers.mjs";
 import { asPartNotCompleted, goodsEvidenceForTheWriter, keepGoodsEvidenceAsWritten, quarantineSynth, stage, stageCharter } from "../stage-dispatch.mjs";
+import { deriveWordCrowding } from "../word-crowding-block.mjs";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
 /**
@@ -85,6 +86,7 @@ export async function runSynthesis({ P, checkLateBind, ctx, job, opts, run }) {
   // it cannot support, that is the lever. The stale-repair entry in UPSTREAM_STALE_REPAIR is a COLD
   // dispatch and now composes them, for the reason recorded there.
   prepareDeclinationSpec(ctx, P);   // — the findings-surface list, printed forward and written for the tool
+  deriveWordCrowding(ctx);   // every count the run holds is in by now; the writer's and the reviewer's blocks read the file
   const { text: synthExtra } = composeDispatchExtra("synthesis", ctx);
   // THE OVERALL ASSESSMENT'S OWN FAILURE IS NAMED WHERE IT IS THROWN. Only this call: the corrective and post-repair
   // passes below run on a record that exists, and their failures are theirs. A failure named here, once its recovery
