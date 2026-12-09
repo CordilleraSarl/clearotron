@@ -45,6 +45,7 @@ const countOf = (v) => {
 };
 const classList = (v) => (Array.isArray(v) ? [...new Set(v.map((c) => String(c).trim()).filter(Boolean))].sort((a, b) => Number(a) - Number(b) || a.localeCompare(b)) : []);
 const sameClasses = (a, b) => a.length === b.length && a.every((c, i) => c === b[i]);
+const officeList = (v) => (Array.isArray(v) ? [...new Set(v.map((o) => String(o).trim().toUpperCase()).filter(Boolean))].sort() : []);
 const trimWord = (w) => String(w ?? "").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
 
 /** Is this question's term the word itself, as the position fact compares two strings? A stack, a pattern or a phrase is not. */
@@ -99,6 +100,7 @@ export function questionsOf({ plan = null, supplemental = [], bands = [], crowdP
     if (b && typeof b === "object" && b.qid) blocks.set(String(b.qid), b);
   }
   const planClasses = classList(plan?.nice_classes);
+  const planRegions = officeList(plan?.regions);
   const out = [];
   const seen = new Set();
   const add = (e, { anyClassWhenEmpty }) => {
@@ -111,8 +113,11 @@ export function questionsOf({ plan = null, supplemental = [], bands = [], crowdP
     const classes = own.length ? own : anyClassWhenEmpty ? null : planClasses.length ? planClasses : null;
     // A question narrowed by goods wording or by an owner counts a slice of the word's field, not the field.
     const narrowed = Boolean(e?.goods_text || e?.narrows || e?.owner || (Array.isArray(e?.terms) && e.terms.length > 1));
+    // An entry with no regions of its own asks the plan's (the executor's inheritance); the offices a question covered are
+    // what an exhausted enumeration's zero is exact for.
+    const ownRegions = officeList(e?.regions);
     out.push({ from: qid, predicate, term: Array.isArray(e?.terms) ? (e.terms.length === 1 ? e.terms[0] : null) : e?.term ?? null,
-      classes, narrowed, answer: answerOfBlock(blocks.get(qid)) });
+      classes, narrowed, regions: ownRegions.length ? ownRegions : planRegions.length ? planRegions : null, answer: answerOfBlock(blocks.get(qid)) });
   };
   for (const e of plan?.entries ?? []) add(e, { anyClassWhenEmpty: false });
   for (const doc of supplemental) for (const e of (Array.isArray(doc) ? doc : doc?.entries) ?? []) add(e, { anyClassWhenEmpty: false });
@@ -136,7 +141,9 @@ export function questionsOfNameCounts(doc) {
       const answer = total != null ? { kind: "register", total, floor: null, perOffice: null, records: [] }
         : floor != null ? { kind: "register", total: null, floor, perOffice: null, records: [] }
         : { kind: "none", why: `the register gave no count${cell.unavailable ? `: ${String(cell.unavailable).slice(0, 160)}` : ""}` };
-      out.push({ from: `register-counts.json: "${m.name}", ${key}`, predicate, term: m?.name ?? null, classes: classes.length ? classes : null, narrowed: false, answer });
+      const regions = officeList(doc?.scope?.regions);
+      out.push({ from: `register-counts.json: "${m.name}", ${key}`, predicate, term: m?.name ?? null, classes: classes.length ? classes : null, narrowed: false,
+        regions: regions.length ? regions : null, answer });
     }
   }
   return out;
@@ -158,7 +165,7 @@ export function marketplaceCellsOf(grids) {
 // (every record for "contains", the word alone for "alone"); a register answer is the register's own count.
 function countFrom(q, pick) {
   const a = q.answer;
-  const base = { from: q.from, classes: q.classes };
+  const base = { from: q.from, classes: q.classes, covered: q.regions ?? null };
   if (a.kind === "records") {
     const by = new Map();
     for (const r of a.records.filter(pick)) {
@@ -247,7 +254,7 @@ export function wordCrowding({ names, questions = [], marketplace = null }) {
       }
       rows.push({ word, forms, inClasses, anyClass, alone, marketplace: market });
     }
-    out.push({ name: n.name, classes: searched, words: rows });
+    out.push({ name: n.name, classes: searched, offices: officeList(n.offices), words: rows });
   }
   return { schema: WORD_CROWDING_SCHEMA, state: "computed", names: out };
 }
@@ -287,5 +294,8 @@ export function wordCrowdingFromRun(runDir, names = null) {
     const titles = Array.isArray(order?.marks) && order.marks.length ? order.marks.map((m) => (typeof m === "string" ? m : m?.name)) : [order?.markName];
     list = titles.filter(Boolean).map((name) => ({ name, classes: plan?.nice_classes ?? order?.classes ?? [] }));
   }
+  // The offices the order searched: the plan's regions, or a Knockout's counted scope.
+  const searchedOffices = plan?.regions ?? nameCounts?.scope?.regions ?? [];
+  list = list.map((n) => (n.offices ? n : { ...n, offices: searchedOffices }));
   return wordCrowding({ names: list, questions, marketplace: grids.length ? marketplaceCellsOf(grids) : null });
 }

@@ -13,8 +13,9 @@
 //          classes. A Knockout name takes the classes it was counted in.
 // --out    write the fact's JSON there (one run only). Without it, the JSON is printed.
 // --block  print the block the writer and the reviewer read, instead of the JSON.
-// --gap    per run, how many word-and-column cells read `not counted`, and how many counted cells hold only a count over
-//          the offices together (no office of their own). Counts only: no word, no mark, no question id is printed.
+// --gap    per run, for each column, how many word-and-office pairs have a count of their own and how many read `not
+//          counted` (an office the order searched with no count for that word), and how many word cells read `not counted`
+//          or hold only a count over the offices together. Counts only: no word, no mark, no question id is printed.
 import { writeFileSync } from "node:fs";
 import { resolve, relative, isAbsolute } from "node:path";
 import { COLUMNS, wordCrowdingFromRun } from "../driver/word-crowding.mjs";
@@ -30,17 +31,40 @@ if (!runs.length) die("--run <run dir> is required");
 const names = all("--name");
 const out = one("--out");
 
+/** The offices one cell has a count of its own for: an exhausted enumeration's whole reach, else the offices listed. */
+function officesCounted(cell) {
+  const out = new Set();
+  for (const c of cell?.counts ?? []) {
+    if (c.what === "records" && c.exact && Array.isArray(c.covered)) for (const o of c.covered) out.add(o);
+    for (const o of c.offices ?? []) if (c.exact || c.what === "register") out.add(o.office);
+  }
+  return out;
+}
+
 /** The cells of one run's fact, tallied: no word leaves this function. */
 function gapOf(doc) {
-  const t = { state: doc.state, names: doc.names.length, words: 0 };
-  for (const c of COLUMNS) t[c] = { counted: 0, notCounted: 0, ...(c === "marketplace" ? {} : { officesTogetherOnly: 0 }) };
-  for (const n of doc.names) for (const w of n.words) {
-    t.words += 1;
-    for (const c of COLUMNS) {
-      const cell = w[c];
-      if (!cell?.counts?.length) { t[c].notCounted += 1; continue; }
-      t[c].counted += 1;
-      if (c !== "marketplace" && cell.counts.every((x) => x.together)) t[c].officesTogetherOnly += 1;
+  const t = { state: doc.state, names: doc.names.length, words: 0, officesSearched: 0 };
+  for (const c of COLUMNS) {
+    t[c] = { counted: 0, notCounted: 0 };
+    if (c !== "marketplace") Object.assign(t[c], { officesTogetherOnly: 0, pairsCounted: 0, pairsNotCounted: 0 });
+  }
+  for (const n of doc.names) {
+    const searched = new Set(n.offices ?? []);
+    t.officesSearched = Math.max(t.officesSearched, searched.size);
+    for (const w of n.words) {
+      t.words += 1;
+      for (const c of COLUMNS) {
+        const cell = w[c];
+        if (cell?.counts?.length) {
+          t[c].counted += 1;
+          if (c !== "marketplace" && cell.counts.every((x) => x.together)) t[c].officesTogetherOnly += 1;
+        } else t[c].notCounted += 1;
+        if (c === "marketplace") continue;
+        const have = officesCounted(cell);
+        const counted = [...searched].filter((o) => have.has(o)).length;
+        t[c].pairsCounted += counted;
+        t[c].pairsNotCounted += searched.size - counted;
+      }
     }
   }
   return t;

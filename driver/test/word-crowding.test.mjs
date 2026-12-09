@@ -151,6 +151,8 @@ test("a saved run folder gives the same fact offline, read from the files the ru
     assert.equal(doc.state, "computed");
     assert.deepEqual(doc.names[0].classes, CLASSES);
     assert.equal(wordOf(doc, "Velkoran").inClasses.counts[0].exact, true);
+    assert.deepEqual(doc.names[0].offices, ["EM", "US"], "the offices the order searched: the plan's regions");
+    assert.deepEqual(wordOf(doc, "Velkoran").inClasses.counts[0].covered, ["EM", "US"], "a question with no regions of its own asked the plan's");
     assert.deepEqual(wordOf(doc, "Mirrowen").alone.counts[0].offices.map((o) => [o.office, o.n]), [["US", 1]], "a supplemental question counts like a planned one");
     rmSync(join(d, "_driver", "accepted-order.json"));
     assert.equal(wordCrowdingFromRun(d).state, "unknown", "no kept order and no status: no title");
