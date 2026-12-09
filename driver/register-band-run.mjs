@@ -36,7 +36,7 @@ import { blocksByQidOf, crowdNarrowing, deferExhaustedProviderErrors, deriveCove
 import { readBandAccount, renderUnitNote } from "./register-unit-record.mjs";
 import { registerCapabilities } from "./register-unreachable.mjs";
 import { normalizeRecordUri } from "./registry-fidelity.mjs";
-import { POSITIONS, titleNamesOf, titlePositions } from "./title-position.mjs";
+import { POSITIONS, titleNamesOf, titlePositions } from "./title-position.mjs"; import { deriveNameForms } from "./name-forms-block.mjs";
 import { retryCannotHelpWith } from "./repairs.mjs";
 import { StageFailure, stageWallFields } from "./run-outcome.mjs";
 import { atomicWrite } from "./run-record.mjs";
@@ -596,6 +596,8 @@ export function deriveNamedBand(ctx, merged = null) {   // @internal — driven 
   // — AND WHERE EACH REGISTERED MARK SITS IN THE TITLE, for the same reason: it is a function of the band and the order's
   // title, so it is written with the band, and a resumed copy that merges again writes it again.
   deriveTitlePosition(ctx, band);
+  // — AND WHICH REGISTRATIONS ARE THE TITLE IN ANOTHER FORM (name-forms-block.mjs), from the same band and the same title.
+  deriveNameForms(ctx, band);
   return band;
 }
 

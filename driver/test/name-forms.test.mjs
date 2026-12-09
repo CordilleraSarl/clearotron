@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
+//
+// WHICH REGISTRATIONS ARE THE NAME IN ANOTHER FORM: labelled from the two strings and the run's variants manifest, each
+// label naming its source; a near spelling and a further word are never labelled. Every name here is invented.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { formLabelOf, manifestForms, nameForms, CONJUNCTIONS } from "../name-forms.mjs";
+import { prepareForm } from "../title-position.mjs";
+import { NAME_FORMS_HEADING, nameFormsBlock, knockoutNameFormsBlock } from "../name-forms-block.mjs";
+
+const NAME = "Velkoran Mirrowen";
+const MANIFEST = { variants: [
+  { category: "transliteration", value: "维尔科兰 米罗文", romanization: "Velkoran Mirrowen", rationale: "the name in Chinese characters" },
+  { category: "transliteration", value: "维尔科兰", romanization: "Velkoran", rationale: "the first word alone" },
+  { category: "other", value: "Fjellvind", rationale: "Norwegian translation of the name" },
+  { category: "plural-root", value: "mirrow" },
+] };
+const label = (mark, name = NAME, manifest = null) => formLabelOf(mark, prepareForm(name), manifestForms(manifest))?.label ?? null;
+
+test("the issue's table: each shape against a two-word name gets its label, or none", () => {
+  assert.equal(label("Velkoran Mirrowens"), "plural", "the same name with one word in the plural");
+  assert.equal(label("Velkoran & Mirrowen", "Velkoran and Mirrowen"), "conjunction", "'&' where the name has 'and'");
+  assert.equal(label("Mirrowen Velkoran"), "reversed", "the two words reversed");
+  assert.equal(label("维尔科兰 米罗文", NAME, MANIFEST), "script", "the name's native-script form, listed in the manifest");
+  assert.equal(label("Velkoran Mirrowin"), null, "a one-letter respelling of a word is not labelled");
+  assert.equal(label("Velkoran Mirrowen Sky"), null, "the name with one further word is not labelled");
+});
+
+test("each label names its source, the rule or the manifest entry", () => {
+  const at = (mark, name = NAME, manifest = MANIFEST) => formLabelOf(mark, prepareForm(name), manifestForms(manifest));
+  assert.match(at("VELKORAN-MIRROWEN").source, /folded/);
+  assert.match(at("Velkoran Mirrowens").source, /English plural rule: "mirrowen" and "mirrowens"/);
+  assert.match(at("Velkoran Mirrowenor").source, /the variants manifest's plural root "mirrow"/, "another language's plural only through the manifest's root");
+  assert.equal(label("Velkoran Mirrowenor"), null, "with no manifest the same word is not labelled");
+  assert.match(at("维尔科兰 米罗文").source, /lists "维尔科兰 米罗文" as the name in another script, romanised "Velkoran Mirrowen"/);
+  assert.match(at("Fjellvind").source, /as a translation; it does not say whether of the whole name or of one word/);
+});
+
+test("the English plural rules: -s, -es and a consonant's -y to -ies, either way round", () => {
+  assert.equal(label("Velkoran Mirrowenes"), "plural");
+  assert.equal(label("Velkoran Mirrowen", "Velkoran Mirrowens"), "plural", "the singular where the name has the plural");
+  assert.equal(label("Velkoran Berries", "Velkoran Berry"), "plural");
+  assert.equal(label("Velkoran Keies", "Velkoran Key"), null, "a vowel's -y takes -s only");
+  assert.equal(label("Velkoran Keys", "Velkoran Key"), "plural");
+});
+
+test("a mark in another script the manifest does not list as the whole name stays unlabelled", () => {
+  assert.equal(label("维尔科兰", NAME, MANIFEST), null, "the manifest romanises it as one word, not the name");
+  assert.equal(label("米罗文 维尔科兰", NAME, MANIFEST), null, "a form the manifest does not list");
+});
+
+test("conjunctions come from a closed list; a word outside it is a different word", () => {
+  assert.ok(CONJUNCTIONS.includes("&") && CONJUNCTIONS.includes("und"));
+  assert.equal(label("Velkoran und Mirrowen", "Velkoran and Mirrowen"), "conjunction");
+  assert.equal(label("Velkoran or Mirrowen", "Velkoran and Mirrowen"), null);
+});
+
+test("nameForms lists only labelled records, per form of the title", () => {
+  const records = [{ record_id: "/mark/xx/A1", mark_text: "Mirrowen Velkoran" }, { record_id: "/mark/xx/B2", mark_text: "Velkorin" }, { record_id: "/mark/xx/C3", mark_text: "Velkoran Mirrowen" }];
+  const doc = nameForms(records, ["Velkoran Mirrowen / Mirrowen Velkoran"], null);
+  assert.deepEqual(doc.forms, ["Velkoran Mirrowen", "Mirrowen Velkoran"]);
+  assert.deepEqual(Object.keys(doc.records).sort(), ["/mark/xx/a1", "/mark/xx/c3"]);
+  assert.equal(doc.records["/mark/xx/a1"].forms["Velkoran Mirrowen"].label, "reversed");
+  assert.equal(doc.records["/mark/xx/a1"].forms["Mirrowen Velkoran"].label, "same");
+  assert.equal(nameForms(records, [], null).state, "unknown");
+});
+
+test("the block lists labelled placed registrations under design's heading; no labels at all reads not computed", () => {
+  const doc = nameForms([{ record_id: "/mark/xx/A1", mark_text: "Velkoran Mirrowens" }, { record_id: "/mark/xx/B2", mark_text: "Velkorin" }], [NAME], null);
+  const rows = [{ mark: "VELKORAN MIRROWENS", owner: "Dunmere Ltd", records: ["/mark/xx/A1"] }, { mark: "VELKORIN", records: ["/mark/xx/B2"] }];
+  const lines = nameFormsBlock(doc, rows).split("\n");
+  assert.equal(lines[0], NAME_FORMS_HEADING);
+  assert.equal(NAME_FORMS_HEADING, "Registrations that are the name in another form, computed from their mark text. A near spelling is not listed here: comparing it is yours.");
+  assert.deepEqual(lines.slice(1), ['- "Velkoran Mirrowen": plural — /mark/xx/A1 "Velkoran Mirrowens", in the placement row "VELKORAN MIRROWENS" (Dunmere Ltd); English plural rule: "mirrowen" and "mirrowens"']);
+  assert.equal(nameFormsBlock(doc, [{ mark: "VELKORIN", records: ["/mark/xx/B2"] }]), "", "no labelled placed registration, no block");
+  assert.equal(nameFormsBlock(null, rows), `${NAME_FORMS_HEADING}\n- not computed: the run holds no labels of the name's forms`);
+});
+
+test("the block reaches both levels: the clearance's writer and reviewer, and the Knockout's rating and review", async (t) => {
+  const { DISPATCH_EXTRAS } = await import("../stage-context.mjs");
+  const { composeDispatchExtra } = await import("../dispatch-extras.mjs");
+  const { paths } = await import("../stages.mjs");
+  const { deriveNameForms, nameFormsExtra } = await import("../name-forms-block.mjs");
+  for (const [stage, id] of [["synthesis", "synthesis-name-forms"], ["narrative-refutation", "refute-name-forms"]]) {
+    const x = DISPATCH_EXTRAS.find((e) => e.id === id);
+    assert.equal(x?.stage, stage, `${id} is declared for ${stage}`);
+    assert.deepEqual(x.reads(paths("/RUN")).map((r) => r.path).sort(), [paths("/RUN").nameForms, paths("/RUN").placementModel].sort());
+  }
+  const runDir = mkdtempSync(join(tmpdir(), "name-forms-"));
+  t.after(() => rmSync(runDir, { recursive: true, force: true }));
+  const P = paths(runDir);
+  mkdirSync(dirname(P.nameForms), { recursive: true });
+  writeFileSync(P.variantManifestModel, JSON.stringify(MANIFEST));
+  writeFileSync(P.placementModel, JSON.stringify({ schema_version: 1, placements: [{ mark: "维尔科兰 米罗文", records: ["/mark/xx/D4"] }] }));
+  const ctx = { paths: P, job: { markName: NAME } };
+  assert.equal(deriveNameForms(ctx, { enumerated: [{ record_id: "/mark/xx/D4", mark_text: "维尔科兰 米罗文" }] })?.state, "computed");
+  const block = nameFormsExtra(ctx);
+  assert.ok(block.startsWith(NAME_FORMS_HEADING) && block.includes('script — /mark/xx/D4 "维尔科兰 米罗文"'));
+  for (const stage of ["synthesis", "narrative-refutation"]) assert.ok(composeDispatchExtra(stage, ctx).text.includes(block), `${stage}'s composed message carries the block`);
+
+  const held = { marks: [{ name: NAME, records: [{ recordId: "/mark/xx/A1", mark: "Mirrowen Velkoran" }, { recordId: "/mark/xx/B2", mark: "Velkorin" }] }] };
+  const ko = knockoutNameFormsBlock(held, null, [NAME]);
+  assert.deepEqual(ko.split("\n").slice(1), ['- "Velkoran Mirrowen": reversed — /mark/xx/A1 "Mirrowen Velkoran"; the same words in another order']);
+  assert.equal(knockoutNameFormsBlock(held, null, ["Dunmere"]), "");
+  const { KO_STAGES, koPaths } = await import("../stages-knockout.mjs");
+  const K = koPaths(runDir);
+  const assess = KO_STAGES["knockout-assess"].message({ K, job: {}, chunkNo: 0, chunkMarks: [{ name: NAME }], chunkTotal: 1,
+    framework: { bands: [{ label: "High" }, { label: "Low" }] }, frameworkPath: null, probeNote: "", nameFormsBlock: ko });
+  assert.ok(assess.includes(ko), "the rating is handed the block");
+  assert.ok(KO_STAGES["knockout-review"].message({ K, nameFormsBlock: ko }).includes(ko), "the review is handed the same block");
+});

@@ -35,6 +35,7 @@ import { parseVerdict } from "./verify.mjs";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { titlePositionExtra } from "./title-position-block.mjs";
+import { nameFormsExtra } from "./name-forms-block.mjs";
 
 /**
  * — derive every meter's `basis` from the machine evidence and write the record. NEVER-KILL.
@@ -160,6 +161,9 @@ export const DISPATCH_EXTRA_BUILDERS = {
   // says which stage carried it.
   "synthesis-title-position": (ctx) => titlePositionExtra(ctx),
   "refute-title-position": (ctx) => titlePositionExtra(ctx),
+  // Which placed registrations are the title in another form (name-forms-block.mjs): the same two seats.
+  "synthesis-name-forms": (ctx) => nameFormsExtra(ctx),
+  "refute-name-forms": (ctx) => nameFormsExtra(ctx),
 };
 
 /**

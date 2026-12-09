@@ -161,6 +161,9 @@ export function paths(runDir) {
     // Where each registered mark sits in the order's title (title-position.mjs): whole, begins, later, or unknown,
     // per form of the title. Not register-positions above, which collapses one registration's records into one identity.
     titlePosition: p(driverRel("title-position.json")),
+    // Which registrations are the title in another form (name-forms.mjs): a plural, the words reversed, a conjunction swapped,
+    // another script or a translation the variants manifest lists. Written with the band, beside the position fact.
+    nameForms: p(driverRel("name-forms.json")),
     // — RENAMED from read-verification.json with the pass it recorded. The old artifact was the
     // receipt of a model turn that re-asserted its own stamps; this is the machine's own derivation
     // record: every meter whose `verified-from-record` claim the reading log could not support, and

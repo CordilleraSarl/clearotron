@@ -576,7 +576,23 @@ export const DISPATCH_EXTRAS = [
     id: "refute-title-position", stage: "narrative-refutation",
     reads: (P) => titlePositionReads(P),
   },
+  // Which placed registrations are the title in another form, for the writer and for the reviewer: written with the band,
+  // beside the positions, and read against the same placement rows.
+  {
+    id: "synthesis-name-forms", stage: "synthesis",
+    reads: (P) => nameFormsReads(P),
+  },
+  {
+    id: "refute-name-forms", stage: "narrative-refutation",
+    reads: (P) => nameFormsReads(P),
+  },
 ];
+function nameFormsReads(P) {
+  return [
+    { path: P.nameForms, why: "nameFormsExtra lists each placed registration's label from it; absent, the block reads not computed" },
+    { path: P.placementModel, why: "the placement rows whose registrations the block lists" },
+  ];
+}
 function titlePositionReads(P) {
   return [
     { path: P.titlePosition, why: "titlePositionExtra lists each placed registration's computed position from it; absent, every placed registration is listed unknown" },
