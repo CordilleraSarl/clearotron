@@ -79,7 +79,10 @@ export function answerOfBlock(block) {
   }
   const total = countOf(block.total_hits ?? block.count);
   if (String(block.state ?? "").toLowerCase() === "enumerated") {
-    return { kind: "records", exhausted: total == null || records.length >= total, total, records };
+    // Exact only against a total: an enumeration that names no total cannot say it fetched everything, and one that also
+    // fetched nothing has counted nothing.
+    if (total == null && !records.length) return { kind: "none", why: "the register gave no total and no record for this question" };
+    return { kind: "records", exhausted: total != null && records.length >= total, total, records };
   }
   const perOffice = block.per_office_counts && typeof block.per_office_counts === "object" && !Array.isArray(block.per_office_counts)
     ? Object.fromEntries(Object.entries(block.per_office_counts).map(([o, n]) => [String(o).trim().toUpperCase(), countOf(n)]).filter(([o, n]) => o && n != null)) : null;
@@ -96,9 +99,11 @@ export function answerOfBlock(block) {
  * entry is class-scoped); a crowd-context entry with none counted in every class. PURE over parsed documents.
  */
 export function questionsOf({ plan = null, supplemental = [], bands = [], crowdPlan = null, crowdBand = null }) {
+  // Every block a question has. A question answered twice keeps both answers, each its own count line: measured on the
+  // twelve tuning runs (2026-12-09) no question was, and a later one silently replacing an earlier one would lose a count.
   const blocks = new Map();
   for (const b of [...bands.flat(), ...(Array.isArray(crowdBand) ? crowdBand : crowdBand?.blocks ?? [])]) {
-    if (b && typeof b === "object" && b.qid) blocks.set(String(b.qid), b);
+    if (b && typeof b === "object" && b.qid) blocks.set(String(b.qid), [...(blocks.get(String(b.qid)) ?? []), b]);
   }
   const planClasses = classList(plan?.nice_classes);
   const planRegions = officeList(plan?.regions);
@@ -119,9 +124,13 @@ export function questionsOf({ plan = null, supplemental = [], bands = [], crowdP
     // An office the register left out of the question (a goods-narrowed list names them) was not covered by it.
     const ownRegions = officeList(e?.regions);
     const asked = ownRegions.length ? ownRegions : planRegions.length ? planRegions : null;
-    const leftOut = new Set(officeList(blocks.get(qid)?.offices_without_goods_field));
-    out.push({ from: qid, predicate, term: Array.isArray(e?.terms) ? (e.terms.length === 1 ? e.terms[0] : null) : e?.term ?? null,
-      classes, narrowed, regions: asked ? asked.filter((o) => !leftOut.has(o)) : null, answer: answerOfBlock(blocks.get(qid)) });
+    const answers = blocks.get(qid) ?? [null];
+    answers.forEach((block, i) => {
+      const leftOut = new Set(officeList(block?.offices_without_goods_field));
+      out.push({ from: answers.length > 1 ? `${qid} (answer ${i + 1} of ${answers.length})` : qid,
+        predicate, term: Array.isArray(e?.terms) ? (e.terms.length === 1 ? e.terms[0] : null) : e?.term ?? null,
+        classes, narrowed, regions: asked ? asked.filter((o) => !leftOut.has(o)) : null, answer: answerOfBlock(block) });
+    });
   };
   for (const e of plan?.entries ?? []) add(e, { anyClassWhenEmpty: false });
   for (const doc of supplemental) for (const e of (Array.isArray(doc) ? doc : doc?.entries) ?? []) add(e, { anyClassWhenEmpty: false });

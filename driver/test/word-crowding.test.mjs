@@ -64,6 +64,13 @@ test("a word with no count reads `not counted`, and an error, a refusal, a null 
   assert.deepEqual(wordOf(none, "Velkoran").anyClass.notCounted, ["no question in the run asked for this word"]);
   assert.match(wordCrowdingBlock(none), /- in any class: not counted \(no question in the run asked for this word\)/);
   assert.equal(answerOfBlock({ state: "incomplete", total_hits: 0, error: true }).kind, "none", "the executor writes an error as a zero total");
+  for (const block of [{ state: "enumerated", total_hits: null, records: [] }, { state: "enumerated", records: [] }]) {
+    const d = crowding([entry("q", "default", "Mirrowen")], [{ qid: "q", ...block }]);
+    assert.deepEqual(wordOf(d, "Mirrowen").inClasses.notCounted, ["`q`: the register gave no total and no record for this question"], "an enumeration with no total and nothing fetched is never an exact none");
+    assert.doesNotMatch(wordCrowdingBlock(d), /every filing fetched, exact: none/);
+  }
+  const noTotal = crowding([entry("q", "default", "Mirrowen")], [{ qid: "q", state: "enumerated", records: [rec("m1", "Mirrowen", "EM")] }]);
+  assert.equal(wordOf(noTotal, "Mirrowen").inClasses.counts[0].exact, false, "records with no total to hold them against are a lower bound");
 });
 
 test("the word alone is counted apart from the word inside longer marks", () => {
@@ -74,6 +81,11 @@ test("the word alone is counted apart from the word inside longer marks", () => 
   const alone = w.alone.counts[0];
   assert.equal(alone.exact, true, "the enumeration that fetched every filing containing the word fetched every filing of it alone");
   assert.deepEqual(alone.offices.map((o) => [o.office, o.n, o.live]), [["EM", 1, 1], ["US", 1, 0]], "punctuation and case are folded; a near spelling is not the word");
+});
+
+test("a question answered twice keeps both answers, each its own count line", () => {
+  const doc = crowding([entry("q", "default", "Velkoran")], [{ qid: "q", state: "incomplete", total_hits: 12 }, { qid: "q", state: "incomplete", total_hits: 15 }]);
+  assert.deepEqual(wordOf(doc, "Velkoran").inClasses.counts.map((c) => [c.from, c.total]), [["q (answer 1 of 2)", 12], ["q (answer 2 of 2)", 15]]);
 });
 
 test("only a question on exactly the word, over exactly the order's classes, fills the column", () => {
