@@ -21,8 +21,8 @@
 // The gate above was written per ROW while nothing bounded a row to one RECORD, so a multi-URI batch row
 // defeated it by construction: `notes.match(URI_RE)` returns the FIRST match, so a row listing 14 records
 // under one shared rationale was policed on its first URI and the other 13 were dismissed unexamined
-// (copper-vault NR10, 2026-07-21 — two live Cl.35 US filings reciting AI-integration services dropped as
-// "no AI-customer overlap", a rationale factually false for them). The same gate fired correctly on 13
+// (measured in a run, 2026-07-21: two live US filings whose goods recited the client's own field were
+// dropped as "no overlap", a rationale factually false for them). The same gate fired correctly on 13
 // single-URI rows in the same run at the same minute: the defect was row cardinality, not gate absence.
 //
 // So the gate now reads EVERY URI in the row (matchAll) and holds each one to the fetch requirement
@@ -39,7 +39,7 @@
 // ── PARSE GAPS ARE NOT UNNAMED DROPS (2026-07-21) ──────────────────────────────────────────────────────
 // CRITICAL distinction, learned the hard way: URI_RE's `[a-z]{2}` cannot see a 3-letter jurisdiction
 // segment, and two real ones exist — `/mark/int/…` (Madrid/international, ROUTINE) and `/mark/uss/…`
-// (US state registers). copper-vault NR2 is a goods drop whose ONLY record is `/mark/int/1700352`. If such
+// (US state registers). A goods drop can name its ONLY record as a `/mark/int/…` path. If such
 // a row were treated as "unnamed", it would violate FOREVER: the record is named, it may already be
 // fetched, and no re-digest can satisfy a gate whose parser cannot read the answer — a guaranteed hard
 // fail on any run touching a Madrid international. That is our parser's gap, not the digest's mistake, and

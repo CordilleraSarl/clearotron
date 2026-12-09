@@ -46,7 +46,7 @@ The staff lawyer's rule: "It is always considered as a risk mitigating factor wh
 
 **Standard `legal_position` and `practical_position` statement:** "Registration covers [G&S text]. Owner's identifiable commercial use is [description / not found]. Registration [is / does not appear to be] vulnerable to partial revocation in [specific classes/goods] on non-use grounds."
 
-Compare the signs as wholes and identify what the registered right covers in this country. If the registration reproduces the title or its leading word for the same goods or services, explain what that gives its owner. Assess any vulnerability to cancellation for non-use from the applicable period and the evidence for those goods. A right within its protection period remains enforceable, and absence of use inside that period does not lower the likelihood. Where the period has ended and the record indicates no use for those goods by the owner or a business connected with it, say that the right may be vulnerable; that can lower the likelihood. Where the registration reproduces the title or its leading word for the same goods or services, explain the ordinary meaning of the word and widespread unregistered use once, in the assessment of the proposed name, and weigh the client’s descriptive or in-product manner of use there too, not against that registration. To reduce a particular registration’s likelihood for crowding, identify relevant third-party registrations for those goods in that market. If a registration that reproduces the title or its leading word for the same goods or services is assessed below the framework’s read that the owner is likely to win (Level D where the framework letters its levels), name the fact specific to that right that explains the result. The combination of no identifiable use AND revocability vulnerability is the strongest basis for a mitigation argument. A recent renewal does NOT cure non-use vulnerability and is not evidence of use — do not let a renewal date remove the vulnerability assessment.
+Compare the signs as wholes and identify what the registered right covers in this country. If the registration reproduces the title or its leading word for the same goods or services, explain what that gives its owner. The position of a registered mark in a form of the title is one of these. `whole`: the mark is the whole form. `begins`: the mark is the form's opening word or words. `part`: the mark is a whole later part that the form sets apart. `later`: the mark is a word or words inside the form that do not open it. `none`: anything else, a near spelling or a mark with any further word included. The message lists the computed positions and says which registrations it covers; one it covers and does not list is `none`. For a registration it does not cover, or one marked `unknown`, work the position out from the mark and the title by these definitions; a mark that gives the word in another script, as a translation or a rendering of its sound, counts as the word. A position is not a rating: every registration is still compared with the title as a whole. For a registration at `later`, that its word is the more distinctive word of the title does not by itself make a claim better than even. In these rules a registration reproduces the title or its leading word only where its position is `whole` or `begins`; a registration at `later` never does, whichever word is the more distinctive and whatever the earlier words mean. Judge every registration's goods and services against what the order states the client will offer, never against the classes it lists. Quote the term of the registration that comes closest to that offer and say whether the offer falls within it. They are the same goods or services only where it does: goods that sit near the offer or share its class are not the same, and that the registration lacks some other term does not answer the question. Where the order states no product, say so and use the matter frame's. Assess any vulnerability to cancellation for non-use from the applicable period and the evidence for those goods. A right within its protection period remains enforceable, and absence of use inside that period does not lower the likelihood. Where the period has ended and the record indicates no use for those goods by the owner or a business connected with it, say that the right may be vulnerable; that can lower the likelihood. Where the registration reproduces the title or its leading word for the same goods or services, explain the ordinary meaning of the word and widespread unregistered use once, in the assessment of the proposed name, and weigh the client’s descriptive or in-product manner of use there too, not against that registration. To reduce a particular registration’s likelihood for crowding, identify relevant third-party registrations for those goods in that market. If a registration that reproduces the title or its leading word for the same goods or services is assessed below the framework’s read that the owner is likely to win (Level D where the framework letters its levels), name the fact specific to that right that explains the result. The defences, mitigants and top-band conditions this manual names elsewhere apply only to a registration that does not reproduce the title or its leading word for the same goods or services. For one that does, the rules stated for such a registration govern, and none of those lowers it. The combination of no identifiable use AND revocability vulnerability is the strongest basis for a mitigation argument. A recent renewal does NOT cure non-use vulnerability and is not evidence of use — do not let a renewal date remove the vulnerability assessment.
 
 **Canadian official marks exception:** Non-use revocation does not apply to Canadian official marks under s. 9 of the Canadian Trademarks Act. See *Canadian official marks* under Firm-wide reasoning discipline below.
 
@@ -125,7 +125,7 @@ shelf, channel, consumer or purpose, read from the **registered specification** 
 defence carrying the read to the lowest band or out of the rated set; the class number decides nothing in
 either direction. **Only after** the merits comparison (marks-as-wholes × goods / use-meets-use, net of
 merits defences) sets the legal read do the **Stage-2 practical factors — enforcement appetite,
-will-the-owner-actually-act** (NOT commercial overlap, which is Stage-1) — feed
+revocation-vulnerability, will-the-owner-actually-act** (NOT commercial overlap, which is Stage-1) — feed
 the framework's practical input, and the framework's method then yields the band (Reasoning posture 4).
 Optics — owner size, fame, partnership — never move the legal read.
 
@@ -162,7 +162,8 @@ escalate on shared-element + class + audience overlap alone.
 - The **highest** legal risk is the **bare dominant element in the same field** — it shares the distinctive
   element with no distinguishing prefix. Surface and rank these first, even if individually mitigated by
   non-use (see "never drop an identical-mark hit").
-- Sector or audience overlap alone, or a shared crowded element alone, never reaches the framework's top bands.
+- **The framework's top bands require genuine whole-mark similarity + a famous / actively-asserted mark +
+  likely actual confusion.** Sector/audience overlap, or a shared crowded element, never reaches them.
   Where an earlier live registration consists of the leading word of the title as ordered and covers the ordered goods, compare the whole marks for those goods in the relevant territory and apply the rating framework in force.
 - **Guardrail — the distinguished read is the ceiling against ALL escalation theories.** Once the whole-mark
   comparison finds a third-party mark distinguished by its own distinctive matter, that read sets the legal
@@ -191,12 +192,13 @@ escalate on shared-element + class + audience overlap alone.
 
 - Different industry / different technology
 - Different channels of trade
+- Low distinctiveness / descriptive mark
 - Crowded field (many similar marks coexist)
 - Geographic separation
 - Different consumer demographic
 - Low enforcement history / no IP disputes on record
 - Non-use revocation vulnerability (dormant registrations may lower real-world risk) — note: a renewal / re-registration is registry upkeep, not market use, and does not cure this vulnerability
-  — **but (spec-48 C5): non-use is a REVOCATION defence, never an injunction shield.** A registered right can support an injunction without the owner's own use (country-dependent; grace periods run ~5 years) — "the owner doesn't use it → procedural risk only / no injunction exposure" is a forbidden inference. Non-use does not neutralise the enforceable registration today.
+  — **but (spec-48 C5): non-use is a REVOCATION defence, never an injunction shield.** A registered right can support an injunction without the owner's own use (country-dependent; grace periods run ~5 years) — "the owner doesn't use it → procedural risk only / no injunction exposure" is a forbidden inference. Non-use lowers the Stage-2 practical read; it does not neutralise the enforceable registration today.
 - Credible distinguishing arguments available
 
 ### Factors that cut either way
@@ -376,7 +378,7 @@ The staff lawyer's rule: "I read the actual G&S specification, not just the clas
   covers "balloons" rather than gaming devices), the read drops to the client-favoured side — the lowest
   band, or out of the rated set — before Stage 2 applies.
 - Flag in `legal_position` and `practical_position`: "Class match confirmed; G&S specification: [text] — limited overlap with [proposed use]."
-- Example: LTA GB, Class 28 — the registered goods include "balloons" and sporting equipment, not video game
+- Example: a Class 28 registration — the registered goods include "balloons" and sporting equipment, not video game
   consoles or accessories. Treating a Class 28 number match as a gaming conflict without reading the G&S
   text is a workflow error.
 

@@ -109,9 +109,13 @@ const FRESHNESS_GOLDEN = {
   // that file, so the ledger is a strict co-mover with an input this stage already stales on. And a
   // stamp written before this ships carries no entry for either path, so `diffFingerprint` — which walks
   // the RECORDED entries — manufactures no staleness on a run already in flight.
-  synthesis: ["register-findings.md", "common-law-findings.md", "placement-recommendations.md", "placements.json", "_driver/placement-decisions.json", "register-named-band.json", "matter-context.md", "variant-manifest.md", "skeptic-flags.md", "_driver/frame-reopen.json", "_driver/crowd-context.json", "crowd-context.md", "_driver/plan-execution.json", "register-coverage-ledger.json"],
+  // WIDENED by two, deliberately (design, 2026-12-08): the facts read from the order and the order as sent, which the writer
+  // and the reviewer assess the stated product from. Both are written at intake, and again on a resume, from the job, before
+  // any stage runs, so no run sees them move mid-pass; and stage-freshness.mjs compares only the inputs a stamp recorded, so
+  // an older stamp, which records neither, is not made stale. An amended request is meant to stale both stages.
+  synthesis: ["register-findings.md", "common-law-findings.md", "placement-recommendations.md", "placements.json", "_driver/placement-decisions.json", "register-named-band.json", "matter-context.md", "variant-manifest.md", "skeptic-flags.md", "_driver/frame-reopen.json", "_driver/crowd-context.json", "crowd-context.md", "_driver/plan-execution.json", "register-coverage-ledger.json", "_driver/stated-facts.json", "inbound-request.txt"],
   "case-law": ["narrative.md"],
-  "narrative-refutation": ["narrative.md", "register-findings.md", "common-law-findings.md", "placement-recommendations.md", "placements.json", "_driver/placement-decisions.json", "matter-context.md", "skeptic-flags.md", "_driver/frame-reopen.json"],
+  "narrative-refutation": ["narrative.md", "register-findings.md", "common-law-findings.md", "placement-recommendations.md", "placements.json", "_driver/placement-decisions.json", "matter-context.md", "skeptic-flags.md", "_driver/frame-reopen.json", "_driver/stated-facts.json", "inbound-request.txt"],
   // — NARROWED from nine to two, deliberately: the stage declared nine and opened two (the 08-02 R2
   // dependency graph), and its prompt asserted grounding in all nine. Declaration and citations now both
   // say narrative.md + findings.json, pinned together by the exact-set guard in operability.test.mjs.

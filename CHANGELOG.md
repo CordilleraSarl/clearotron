@@ -4,6 +4,34 @@ What changed in each release of Clearotron, in plain English.
 
 Install or upgrade with `npm install -g clearotron`.
 
+## 0.8.2
+
+### New
+
+- The delivery email is now a card that quotes the report. It shows the overall rating, the report's conclusion, its most serious marks with their bands, and the first items only you can close, with links to the full report and the audit workbook. A Knockout's email is the same card, listing each name with its band and classes, most serious first, and a link to each name's report. It reads in light and dark mode and on a phone.
+
+### Fixed
+
+- A live registration that matches your name, or its first word, for the same goods is now rated on its own facts. The word's everyday meaning and other traders' use of it are weighed once, for the name as a whole, and a business the evidence links to the registered owner counts as the owner's own trade.
+- On the Codex engine, a session whose sandbox fails to start because another session is starting in the same run folder now starts again at once. Before, the stage spent one of its attempts and waited before retrying, and a stage that met the failure twice could wait up to an hour.
+- A conflict whose registrations stand in more than one country now names every one of them on its card and its chart dot, and the Rights-holders list beside the chart shows it under each of those countries.
+- The audit workbook's Country column now names, for each conflict, the countries its report card names, in the same order.
+- A Knockout name with one rating now shows which classes that rating rests on, on its report page and in the email alike.
+- After `npm install -g --prefix ~/.local`, the commands Clearotron prints name `~/.local/bin/clearotron` while that folder is not on your PATH, instead of a bare `clearotron` your shell cannot find.
+- A later word of your name is no longer treated as the name itself.
+- A conflict outside your name's own words is again weighed with the ordinary defences, such as a weak or descriptive earlier mark or an owner's non-use, and each conflict's goods are compared with what you will actually offer.
+- Setup no longer offers to build the local US index when no USPTO download key was given; without one, the build stopped at once while setup reported it running.
+- Setup shows the local US index path as you type it, instead of hiding it like a key.
+
+## 0.8.2-beta.1
+
+### Fixed
+
+- On the Codex engine, a session whose sandbox fails to start because another session is starting in the same run folder now starts again at once. Before, the stage spent one of its attempts and waited before retrying, and a stage that met the failure twice could wait up to an hour.
+- A Knockout name with one rating now shows which classes that rating rests on, on its report page and in the email alike.
+- A later word of your name is no longer treated as the name itself.
+- A conflict outside your name's own words is again weighed with the ordinary defences, such as a weak or descriptive earlier mark or an owner's non-use, and each conflict's goods are compared with what you will actually offer.
+
 ## 0.8.2-beta.0
 
 ### New
