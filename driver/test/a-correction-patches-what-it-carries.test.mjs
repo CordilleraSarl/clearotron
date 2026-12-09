@@ -174,6 +174,17 @@ test("a findings object carrying one register and nothing else replaces that reg
   assert.deepEqual(base(dir).narrative, narrativeBefore, "a narrative section moved");
 });
 
+test("a findings object carrying the ask_answers register alone replaces it and moves nothing else", () => {
+  // The writer's repair answers a client's ask that joined no answer this way (repair-targets.mjs RECORD_OWNED).
+  const dir = saved();
+  const before = onDisk(dir);
+  const answers = [{ ask: "Can the invented name be used in Japan?", answer: "An invented answer to the invented ask." }];
+  accepts(recordSynthesis(dir, { findings: { ask_answers: answers } }), "an ask_answers-only correction");
+  const after = onDisk(dir);
+  assert.equal(canon(after.ask_answers), canon(answers), "the ask's answer did not reach the record");
+  assert.equal(JSON.stringify(after.findings), JSON.stringify(before.findings), "a finding moved");
+});
+
 test("rows sent inside the findings object are lifted and applied as rows", () => {
   const dir = saved();
   const before = onDisk(dir);
