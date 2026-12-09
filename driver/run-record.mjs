@@ -213,7 +213,7 @@ export function paths(runDir) {
     envelopeDecision: p(driverRel("envelope-decision.json")),
     // The languages the meaning check owes and its depth, frozen at intake from the order (scope-languages.mjs).
     meaningLanguages: p(driverRel("meaning-languages.json")),
-    instructedScope: p(driverRel("instructed-scope.json")), statedFacts: p(driverRel("stated-facts.json")), defaultTerritories: p(driverRel("default-territories.json")),   // the stored account defaults the engine cannot search — written at intake, read by no stage (pipeline.mjs writes it)
+    instructedScope: p(driverRel("instructed-scope.json")), statedFacts: p(driverRel("stated-facts.json")), orderWords: p(driverRel("order-words.json")), defaultTerritories: p(driverRel("default-territories.json")),   // the stored account defaults the engine cannot search — written at intake, read by no stage (pipeline.mjs writes it)
     // compute-don't-author — the per-class scope truth (scope-facts.mjs): instructed × frozen plan ×
     // band states × coverage ledger. The masthead classes/coverage_line are stamped FROM this sidecar.
     scopeFacts: p(driverRel("scope-facts.json")),

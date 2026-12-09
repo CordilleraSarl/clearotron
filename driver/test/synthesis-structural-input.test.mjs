@@ -136,7 +136,8 @@ test("the synthesis dispatch composes both structural blocks, carrying the missi
   const { ctx } = fixtureRun();
   const { text, ids } = composeDispatchExtra("synthesis", ctx);
 
-  assert.deepEqual(ids.map((x) => x.id), ["synthesis-plan-audit", "synthesis-coverage-ledger"],
+  // The order's own words ride on every dispatch: an order that states nothing still gets its absence lines.
+  assert.deepEqual(ids.map((x) => x.id), ["synthesis-plan-audit", "synthesis-coverage-ledger", "synthesis-order-words"],
     "both blocks build, in registry order — an id missing here is a block the dispatch silently did not carry");
 
   assert.ok(text.includes(MISSING_QID),
@@ -320,7 +321,7 @@ test("synthesis's sandbox manifest carries the receipt, the frozen plan and the 
   ]) assert.ok(held.has(path), `synthesis's sandbox must hold ${path} — ${why}`);
 
   const ids = DISPATCH_EXTRAS.filter((x) => x.stage === "synthesis").map((x) => x.id);
-  assert.deepEqual(ids, ["synthesis-plan-audit", "synthesis-coverage-ledger", "synthesis-title-position"],
+  assert.deepEqual(ids, ["synthesis-plan-audit", "synthesis-coverage-ledger", "synthesis-title-position", "synthesis-order-words"],
     "every block is DECLARED; the import-time guard in pipeline.mjs binds each to a builder in the same commit");
 });
 

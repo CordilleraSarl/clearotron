@@ -35,6 +35,7 @@ import { parseVerdict } from "./verify.mjs";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { titlePositionExtra } from "./title-position-block.mjs";
+import { orderWordsExtra } from "./order-words.mjs";
 
 /**
  * — derive every meter's `basis` from the machine evidence and write the record. NEVER-KILL.
@@ -160,6 +161,9 @@ export const DISPATCH_EXTRA_BUILDERS = {
   // says which stage carried it.
   "synthesis-title-position": (ctx) => titlePositionExtra(ctx),
   "refute-title-position": (ctx) => titlePositionExtra(ctx),
+  // What the order says about the product and how the name will be used, in its own words (order-words.mjs).
+  "synthesis-order-words": (ctx) => orderWordsExtra(ctx),
+  "refute-order-words": (ctx) => orderWordsExtra(ctx),
 };
 
 /**

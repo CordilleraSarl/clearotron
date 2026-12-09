@@ -44,6 +44,7 @@ import { withheldFamiliesPath } from "./withheld-families.mjs";
 import { toolGroupsForStage } from "./engine/mcp/gather-config.mjs";
 import { FACTS_FILE as DIGEST_FACTS_FILE, ACCOUNTING_STAMP as DIGEST_ACCOUNTING_STAMP } from "./register-digest-record.mjs";
 import { driverDir, paths } from "./run-record.mjs";
+import { ACCEPTED_ORDER_FILE } from "./accepted-order.mjs";
 
 /*
  * The five ways an artifact reaches a stage. A declaration can express the first one; production uses
@@ -576,7 +577,26 @@ export const DISPATCH_EXTRAS = [
     id: "refute-title-position", stage: "narrative-refutation",
     reads: (P) => titlePositionReads(P),
   },
+  // What the order says about the product and how the name will be used, in its own words (order-words.mjs): files
+  // written at intake, before any model ran.
+  {
+    id: "synthesis-order-words", stage: "synthesis",
+    reads: (P) => orderWordsReads(P),
+  },
+  {
+    id: "refute-order-words", stage: "narrative-refutation",
+    reads: (P) => orderWordsReads(P),
+  },
 ];
+function orderWordsReads(P) {
+  return [
+    { path: P.statedFacts, why: "what the order states, each fact with its source, as intake kept it" },
+    { path: P.orderWords, why: "the order's campaign shape, as intake kept it with the block's record" },
+    { path: driverDir(P.runDir, ACCEPTED_ORDER_FILE), why: "the order as accepted, where the run kept no stated facts or record" },
+    { path: P.instructedScope, why: "the order's goods, where the run kept no order" },
+    { path: P.inboundRequest, why: "the verbatim request, where the run kept no order" },
+  ];
+}
 function titlePositionReads(P) {
   return [
     { path: P.titlePosition, why: "titlePositionExtra lists each placed registration's computed position from it; absent, every placed registration is listed unknown" },
