@@ -363,22 +363,33 @@ export function scannableText(bytes) {
 }
 
 /**
- * How a file is read for names: `{ text, kind }`, where `kind` is "text", "picture" (its text, not its pixels),
- * "archive" (its entries), "font" (passed over: `text` is ""), or "whole" (a binary read whole, as before).
+ * How a file is read for names: `{ text, kind, inside }`. `kind` is "text", "picture" (its text, not its pixels),
+ * "archive" (its entries), "font" (passed over: `text` is ""), or "whole" (a binary read whole, as before). For an
+ * archive, `inside` names each entry, at any depth, that was not read as plain text, as `{ entry, kind }` with the
+ * same kinds, so a sweep can say what in an archive it did not read; for any other file it is empty.
  */
 export function readForNames(bytes, depth = 0) {
-  if (typeof bytes === "string") return { text: bytes, kind: "text" };
+  if (typeof bytes === "string") return { text: bytes, kind: "text", inside: [] };
   const buf = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (isFont(buf)) return { text: "", kind: "font" };
+  if (isFont(buf)) return { text: "", kind: "font", inside: [] };
   let parts = null;
   try { parts = pictureText(buf); } catch { parts = null; }
-  if (parts !== null) return { text: parts.join("\n"), kind: "picture" };
+  if (parts !== null) return { text: parts.join("\n"), kind: "picture", inside: [] };
   if (depth < ARCHIVE_DEPTH) {
     let entries = null;
     try { entries = zipEntries(buf); } catch { entries = null; }
-    if (entries !== null) return { text: entries.map((e) => `${e.name}\n${readForNames(e.data, depth + 1).text}`).join("\n"), kind: "archive" };
+    if (entries !== null) {
+      const texts = [], inside = [];
+      for (const e of entries) {
+        const r = readForNames(e.data, depth + 1);
+        texts.push(`${e.name}\n${r.text}`);
+        if (r.kind !== "text" && r.kind !== "archive") inside.push({ entry: e.name, kind: r.kind });
+        for (const i of r.inside) inside.push({ entry: `${e.name}/${i.entry}`, kind: i.kind });
+      }
+      return { text: texts.join("\n"), kind: "archive", inside };
+    }
   }
-  return { text: buf.toString("utf8"), kind: buf.includes(0) ? "whole" : "text" };
+  return { text: buf.toString("utf8"), kind: buf.includes(0) ? "whole" : "text", inside: [] };
 }
 
 // WOFF2, WOFF, TrueType and OpenType (and their collections), by their own signatures.

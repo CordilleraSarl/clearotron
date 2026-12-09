@@ -72,6 +72,14 @@ test("a name in a zip entry's text fires the sweep, compressed or stored, nested
   for (const [f, b] of files) assert.equal(readForNames(b).kind, "archive", `${f} was not read as an archive`);
 });
 
+test("an archive names what inside it was not read as plain text: a picture's pixels, a font, at any depth", () => {
+  const font = Buffer.concat([Buffer.from("wOF2", "latin1"), Buffer.alloc(40)]);
+  const r = readForNames(zip([["notes.txt", "plain\n"], ["drawing.png", PNG_TEXT("a caption")],
+    ["inner.zip", zip([["face.woff2", font]])]]));
+  assert.deepEqual(r.inside, [{ entry: "drawing.png", kind: "picture" }, { entry: "inner.zip/face.woff2", kind: "font" }]);
+  assert.deepEqual(readForNames(zip([["notes.txt", "plain\n"]])).inside, [], "a plain archive named something unread");
+});
+
 test("the same name in an archive's compressed bytes alone does not fire", () => {
   const files = new Map([["invented/compressed-only.zip", zip([["notes.txt", "an ordinary entry\n", "deflate", ` ${PLANTED} `]])]]);
   assert.ok(files.get("invented/compressed-only.zip").includes(Buffer.from(PLANTED)), "precondition: the name sits in the compressed bytes");
@@ -88,7 +96,7 @@ test("an archive that does not parse is read whole, so a damaged file cannot hid
 test("a font is passed over and said to be, never read and never called clean", () => {
   for (const sig of ["wOF2", "wOFF", "OTTO"]) {
     const font = Buffer.concat([Buffer.from(sig, "latin1"), Buffer.alloc(40), Buffer.from(` ${PLANTED} `)]);
-    assert.deepEqual(readForNames(font), { text: "", kind: "font" }, `a ${sig} font was read`);
+    assert.deepEqual(readForNames(font), { text: "", kind: "font", inside: [] }, `a ${sig} font was read`);
   }
 });
 
