@@ -9791,7 +9791,7 @@
         },
         "third-party-notices.test.mjs": {
           "tests": 14,
-          "asserts": 25,
+          "asserts": 26,
           "skips": 0,
           "todos": 0
         },
