@@ -1769,6 +1769,13 @@ export function composeEmailBody(reportMdPath, url, auditFile, productName = nul
 
   return [
     `### ${[productName, fm.title || ''].filter(Boolean).join(' — ')} (${fm.matter || ''})`,
+    fm.overall_label
+      ? `${dot} **${EMAIL.overallRisk} ${fm.overall_label}**${fm.overall_caption ? `\n\n${fm.overall_caption}` : ''}`
+      : '',
+    meta || '',
+    links || '',
+    '---',
+    summary,
     // Lint flags are NOT rendered on the chat/email surfaces (2026-06-12): document-QA notes read as
     // machinery to the lawyer and the report carries them regardless. The email keeps the at-a-glance
     // "searches did not finish" signal but as a FIXED plain sentence — the detailed open-floor list is
@@ -1789,14 +1796,11 @@ export function composeEmailBody(reportMdPath, url, auditFile, productName = nul
     // failure mode here was a pointer written before its target, and one true sentence beats two where
     // the second is a promise. When a surface exists that renders open floors in client language, this is
     // where the pointer to it belongs.
-    fm.envelope_note ? `**${EMAIL.scopeLabel}** ${EMAIL.scopeOpen}` : '',
-    fm.overall_label
-      ? `${dot} **${EMAIL.overallRisk} ${fm.overall_label}**${fm.overall_caption ? `\n\n${fm.overall_caption}` : ''}`
-      : '',
-    meta || '',
-    links || '',
-    '---',
-    summary,
+    //
+    // THE SCOPE SENTENCE SITS WHERE THE CARD PUTS IT: under the card's own "Left open" label, after the report link and
+    // the summary, so a reader of this fallback meets the same label in the same place as a reader of the card. It
+    // headed this body under a label of its own before the card was approved (2026-12-07).
+    fm.envelope_note ? `**${EMAIL.leftOpen}**\n\n${EMAIL.scopeOpen}` : '',
     '---',
     accessNoteMd(),
   ].filter(Boolean).join('\n\n');

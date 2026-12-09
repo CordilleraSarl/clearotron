@@ -18,7 +18,6 @@ export const EMAIL = Object.freeze({
   tiers: Object.freeze({ veryHigh: 'VERY HIGH', high: 'HIGH', medium: 'MEDIUM', manageable: 'MANAGEABLE', low: 'LOW' }),
   openReport: '▶ Open the full report',
   downloadAudit: 'Download audit (Excel)',
-  scopeLabel: 'Search scope:',
   scopeOpen: 'Some scoped searches remained open at delivery.',
   overallRisk: 'Overall risk:',
   onlyYouCanClose: 'Only you can close these',

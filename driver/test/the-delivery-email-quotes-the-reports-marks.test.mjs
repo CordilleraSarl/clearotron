@@ -14,7 +14,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { composeEmailHtml } from "../publish/index.mjs";
+import { composeEmailBody, composeEmailHtml } from "../publish/index.mjs";
 import { coverMarks, shownCount } from "../publish/cover-marks.mjs";
 import { coverageLineComplete } from "../scope-facts.mjs";
 import { listUnder, ratingIn } from "./helpers/cover-email.mjs";
@@ -115,6 +115,24 @@ test("what the search left open is the fixed scope sentence and an incomplete co
   assert.ok(box.includes(">Some scoped searches remained open at delivery.<"), "the scope sentence is missing");
   assert.ok(box.includes(uncovered), "the incomplete coverage line is missing");
   assert.ok(!open.includes("invented-axis"), "the raw envelope note reached the email");
+});
+
+// THE PLAIN-TEXT FALLBACK STATES THE SCOPE SENTENCE AS THE CARD DOES: under the card's own "Left open" label and after the
+// report link. It headed the fallback under a label of its own, so the two renderings of one email disagreed.
+test("the plain-text fallback carries the scope sentence under the card's label, after the report link, as the card does", (t) => {
+  const front = ["envelope_note: invented-axis / invented open floor"];
+  const html = email(t, { front });
+  const dir = mkdtempSync(join(tmpdir(), "card-email-md-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, "report.md"), FRONT(front).join("\n"));
+  const md = composeEmailBody(join(dir, "report.md"), "https://portal.example/portal/report/r1/", "audit.xlsx");
+  const sentence = "Some scoped searches remained open at delivery.";
+  assert.ok(html.indexOf(">Left open<") > html.indexOf("Open the full report"), "the card's box is not under the report link");
+  assert.ok(html.slice(html.indexOf(">Left open<")).includes(`>${sentence}<`), "the card's box lost the scope sentence");
+  assert.ok(md.includes(`**Left open**\n\n${sentence}`), "the fallback does not carry the sentence under the card's label");
+  assert.ok(md.indexOf("**Left open**") > md.indexOf("Open the full report"), "the fallback states it before the report link");
+  assert.doesNotMatch(md, /Search scope/, "the fallback still carries a label the card does not use");
+  assert.ok(!md.includes("invented-axis"), "the raw envelope note reached the fallback");
 });
 
 test("the card carries a dark set for every colour it sets inline, and keeps its light set inline", (t) => {

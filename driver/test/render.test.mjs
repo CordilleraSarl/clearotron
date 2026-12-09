@@ -907,7 +907,7 @@ test("CHANGE 2 back-compat: the EXISTING composite-only fixtures render byte-ide
 test("spec-49 T4: legacy fm caveat notes (frame_reopen_note / envelope_note) render on NO report variant", () => {
   // Archived runs may still carry these fm fields — the render must not resurrect the caveat surface.
   // Their substance reaches the reader via verdict clamp reasons + injected coverage rows (T1/T3);
-  // envelope_note survives only as the email's plain "Search scope:" line.
+  // envelope_note survives only as the email's plain scope sentence, under "Left open".
   const FM_FR = [
     "---", "type: clearance-clearance", "matter: fr", "title: FR", "overall_label: LOW",
     "frame_reopen_note: frame-diff directives left unswept: variant:venzy phonetic family",
