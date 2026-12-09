@@ -2451,6 +2451,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-registrations-use-period-is-computed-from-its-dates.test.mjs": {
+          "tests": 8,
+          "asserts": 41,
+          "skips": 0,
+          "todos": 0
+        },
         "a-rehearsal-dry-runs-the-version-a-cut-would-publish.test.mjs": {
           "tests": 10,
           "asserts": 41,

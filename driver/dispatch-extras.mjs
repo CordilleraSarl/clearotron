@@ -36,6 +36,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { titlePositionExtra } from "./title-position-block.mjs";
 import { ownerUseExtra } from "./owner-use-block.mjs";
+import { usePeriodExtra } from "./use-period-block.mjs";
 
 /**
  * — derive every meter's `basis` from the machine evidence and write the record. NEVER-KILL.
@@ -164,6 +165,9 @@ export const DISPATCH_EXTRA_BUILDERS = {
   // What each owner does with its mark, as the run found it (owner-use-block.mjs); the reviewer's adds the writer's checks.
   "synthesis-owner-use": (ctx) => ownerUseExtra(ctx, { stage: "synthesis" }),
   "refute-owner-use": (ctx) => ownerUseExtra(ctx, { stage: "refute" }),
+  // Whether each registration is still inside its owner's period to start using it (use-period-block.mjs).
+  "synthesis-use-period": (ctx) => usePeriodExtra(ctx, { stage: "synthesis" }),
+  "refute-use-period": (ctx) => usePeriodExtra(ctx, { stage: "refute" }),
 };
 
 /**
