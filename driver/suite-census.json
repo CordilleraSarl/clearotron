@@ -5295,6 +5295,12 @@
           "skips": 0,
           "todos": 0
         },
+        "every-job-installs-with-the-pinned-npm.test.mjs": {
+          "tests": 4,
+          "asserts": 11,
+          "skips": 0,
+          "todos": 0
+        },
         "every-json-response-says-how-it-may-be-cached.test.mjs": {
           "tests": 4,
           "asserts": 14,
