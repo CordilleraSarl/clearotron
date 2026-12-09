@@ -64,6 +64,10 @@ jobs:
         with:
           node-version: '22.23.2'
           cache: npm
+        # Its npm cache lookup runs `npm config get cache` here with Node's own npm 10, which package.json's
+        # devEngines refuses before the next step installs npm 12. force lets that one lookup through.
+        env:
+          npm_config_force: 'true'
 
       # THIS REPOSITORY INSTALLS WITH NPM 12 (package.json devEngines), and Node 22 ships npm 10, which
       # refuses every npm command here. The pin is release.yml's NPM_VERSION; a test holds every copy to it.
