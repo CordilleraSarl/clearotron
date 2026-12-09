@@ -35,6 +35,7 @@ import { parseVerdict } from "./verify.mjs";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { titlePositionExtra } from "./title-position-block.mjs";
+import { ownerUseExtra } from "./owner-use-block.mjs";
 import { orderWordsExtra } from "./order-words.mjs";
 
 /**
@@ -161,6 +162,9 @@ export const DISPATCH_EXTRA_BUILDERS = {
   // says which stage carried it.
   "synthesis-title-position": (ctx) => titlePositionExtra(ctx),
   "refute-title-position": (ctx) => titlePositionExtra(ctx),
+  // What each owner does with its mark, as the run found it (owner-use-block.mjs); the reviewer's adds the writer's checks.
+  "synthesis-owner-use": (ctx) => ownerUseExtra(ctx, { stage: "synthesis" }),
+  "refute-owner-use": (ctx) => ownerUseExtra(ctx, { stage: "refute" }),
   // What the order says about the product and how the name will be used, in its own words (order-words.mjs).
   "synthesis-order-words": (ctx) => orderWordsExtra(ctx),
   "refute-order-words": (ctx) => orderWordsExtra(ctx),
