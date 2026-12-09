@@ -161,6 +161,10 @@ export function paths(runDir) {
     // Where each registered mark sits in the order's title (title-position.mjs): whole, begins, later, or unknown,
     // per form of the title. Not register-positions above, which collapses one registration's records into one identity.
     titlePosition: p(driverRel("title-position.json")),
+    ownerUse: p(driverRel("owner-use.json")),   // what each owner does with its mark, as the run found it (owner-use.mjs)
+    // How often each word of the title appears on the registers searched (word-crowding.mjs), from the run's own counts,
+    // written before the writer's dispatch and read by the writer's and the reviewer's blocks.
+    wordCrowding: p(driverRel("word-crowding.json")),
     // Which registrations are the title in another form (name-forms.mjs): a plural, the words reversed, a conjunction swapped,
     // another script or a translation the variants manifest lists. Written with the band, beside the position fact.
     nameForms: p(driverRel("name-forms.json")),

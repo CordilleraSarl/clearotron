@@ -89,7 +89,7 @@ export const COUNTED_EVENTS = {
   "register-plan-infeasible": FAILED, "register-positions-failed": FAILED, "register-presence-failed": FAILED,
   "remedy-accounting-failed": FAILED, "report-cards-rate-limited": FAILED, "restamp-miss": FAILED,
   "reviewer-degenerate": FAILED, "salvage-lane-no-target": FAILED, "screen-gate-evidence-failed": FAILED, "searched-jurisdictions-unresolved": FAILED, "foreign-record-links-recheck": FAILED,
-  "skeptic-skipped": FAILED, "stage-input-over-ceiling": FAILED, "status-write-failed": FAILED, "title-position-failed": FAILED, "name-forms-failed": FAILED,
+  "skeptic-skipped": FAILED, "stage-input-over-ceiling": FAILED, "status-write-failed": FAILED, "title-position-failed": FAILED, "word-crowding-failed": FAILED, "name-forms-failed": FAILED,
   "stale-repair-entry-done": { kind: FAILED, when: (e) => (Array.isArray(e.failed) ? e.failed.length : Number(e.failed)) > 0 },
   // written only where the step threw
   "form-neighbourhood-skipped": FAILED, "register-plan-skipped": FAILED, "register-xcheck-decide-failed": FAILED,
@@ -249,7 +249,7 @@ export const NOT_COUNTED_EVENTS = {
     "seam-reapplied", "search-policy", "searched-jurisdictions", "senior-rights", "skip",
     "speed-rollup", "stage-contract", "stage-limit-derived", "stage-stamps-reconciled", "start", "supplemental-fold", "title-position-derived", "token-rollup",
     "turnaround-reconciliation", "uncovered-market-rows", "unit-band-seeded-empty", "verdict", "verdict-conditions-followed", "verdict-conditions-recorded", "verdict-floors-pass", "verdict-frontmatter",
-    "verdict-recomputed-steps-withdrawn", "whatif-settled-on-archive", "write-up-forms",
+    "verdict-recomputed-steps-withdrawn", "whatif-settled-on-archive", "word-crowding-derived", "write-up-forms",
   ],
   "a note about the answer's content that changes nothing in the run; the quality read judges it": [
     "audit-not-built-no-findings", "recall-reconciliation-unended-delivered", "late-evidence-no-digest-work", "changed-decision-unread-delivered", "ranking-changed-unread-delivered", "late-evidence-unassessed-delivered",

@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { KO_STAGES, koPaths } from "../stages-knockout.mjs";
 import { acceptKnockoutReview, knockoutReviewFile, recordKnockoutReview, validateKnockoutReviewFile } from "../knockout-review-record.mjs";
 import { builtinToolsFor } from "../engine/mcp/gather-config.mjs";
+import { OWNER_USE_HEADING } from "../owner-use.mjs";
 
 const DRIVER = join(dirname(fileURLToPath(import.meta.url)), "..");
 const REVIEW = "Read the opinion summaries and their cited evidence together. For each name, check the stated use and scope, material claims against their sources, and registered findings against the filing and risk framework. Report each material defect with the affected name, claim or finding, source, and correction needed. Consult a specific held source only when the supplied evidence is insufficient to decide that point. Leave supported wording alone.";
@@ -37,9 +38,10 @@ test("the review is handed the opinion summaries, their cited evidence and the o
   const full = review({ digestLines: ['### "QUILLBRAE": High'], sourceLines: ["- tm_1 · \"QUILLBRAE\""], ownerCheckRows: ["- Brightmoor Candle Co: sells candles"] });
   assert.match(full, /THE OPINION SUMMARIES, as rated, one block a name\. Findings carry their ordinals; their sources are named by record ID or address\.\n### "QUILLBRAE": High/);
   assert.match(full, /THEIR CITED EVIDENCE, each source once, with what this run holds of it and the opinion that cites it:\n- tm_1/);
-  assert.match(full, /THE OWNER CHECKS behind each name's filings, each with its answer:\n- Brightmoor Candle Co/);
+  assert.ok(full.includes(`${OWNER_USE_HEADING}\n- Brightmoor Candle Co`), "the owner-use block, under its heading");
   const none = review();
-  assert.doesNotMatch(none, /THE OPINION SUMMARIES|THEIR CITED EVIDENCE|THE OWNER CHECKS/, "a heading with no rows under it");
+  assert.doesNotMatch(none, /THE OPINION SUMMARIES|THEIR CITED EVIDENCE/, "a heading with no rows under it");
+  assert.ok(!none.includes(OWNER_USE_HEADING), "a heading with no rows under it");
   assert.match(review({ registerTableFile: "/run/_driver/register-table.review.json" }), /what the reading set aside, and why, is in \/run\/_driver\/register-table\.review\.json\./);
 });
 

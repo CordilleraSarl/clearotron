@@ -28,6 +28,7 @@ The axis is *what the script assumes exists*, not where it happens to be run.
 | `portal-strings.mjs` | Reads every string the portal can show out of its source, as a reader meets it. `--check <approved list>` refuses a string on a screen that is neither approved nor in `portal-ui/strings-backlog.json`; `--backlog-shrinks --base <ref>` refuses a backlog line the base did not have. The approved list is kept with the designs, outside this repository. CI runs the backlog half. |
 | `validate-profiles.mjs` | Validates a customer-config store's profile bundles. Read-only. |
 | `record-carry-probe.mjs` | Traces retrieval → findings over any finished run dir. Read-only. |
+| `word-crowding.mjs` | Builds how often each word of the name appears on the registers searched, from a saved run folder's own counts, as a run writes it before its writer's dispatch. `--gap` tallies the cells that read `not counted`. Read-only on the run. |
 | `name-forms.mjs` | Labels the registrations that are the name in another form, from a saved run folder's band, title and variants manifest, as a run writes them with its band. `--tally` counts each label. Read-only on the run. |
 | `placement-diff.mjs` | Shows what the placement tier did between two runs of one matter. |
 | `band-shape-probe.mjs` | Asks whether the order-probe seed moves the band shape and the tiers. |
@@ -206,6 +207,7 @@ row that names a file this folder does not hold.
 | `nightly-notice.mjs` | by hand |
 | `no-test-account-reaches-the-package.mjs` | CI |
 | `npm-audit.mjs` | CI |
+| `owner-use-from-run.mjs` | by hand |
 | `pack-publishable.mjs` | by hand |
 | `package-size-budget.mjs` | CI |
 | `placement-diff.mjs` | by hand |
@@ -277,6 +279,7 @@ row that names a file this folder does not hold.
 | `unexecuted-asserts.mjs` | by hand, `npm run assert-census` |
 | `validate-profiles.mjs` | by hand |
 | `verify-publishable.mjs` | by hand |
+| `word-crowding.mjs` | by hand |
 | `write-build-info.mjs` | npm, before every pack |
 | `write-up-form-census.mjs` | by hand |
 | `writing-standard-check.mjs` | CI |

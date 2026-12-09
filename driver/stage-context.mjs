@@ -576,6 +576,26 @@ export const DISPATCH_EXTRAS = [
     id: "refute-title-position", stage: "narrative-refutation",
     reads: (P) => titlePositionReads(P),
   },
+  // What each owner does with its mark (owner-use-block.mjs), for the writer and the reviewer: placement's rows; the
+  // reviewer's also reads the writer's own use checks from its findings. Neither reads the run's research answers.
+  {
+    id: "synthesis-owner-use", stage: "synthesis",
+    reads: (P) => ownerUseReads(P, { writersChecks: false }),
+  },
+  {
+    id: "refute-owner-use", stage: "narrative-refutation",
+    reads: (P) => ownerUseReads(P, { writersChecks: true }),
+  },
+  // How often each word of the title appears on the registers searched, for the writer and for the reviewer: the fact the
+  // run wrote just before the writer's dispatch.
+  {
+    id: "synthesis-word-crowding", stage: "synthesis",
+    reads: (P) => wordCrowdingReads(P),
+  },
+  {
+    id: "refute-word-crowding", stage: "narrative-refutation",
+    reads: (P) => wordCrowdingReads(P),
+  },
   // Which placed registrations are the title in another form, for the writer and for the reviewer: written with the band,
   // beside the positions, and read against the same placement rows.
   {
@@ -587,6 +607,15 @@ export const DISPATCH_EXTRAS = [
     reads: (P) => nameFormsReads(P),
   },
 ];
+function ownerUseReads(P, { writersChecks }) {
+  return [
+    { path: P.placementModel, why: "the placement rows whose owners the block lists" },
+    ...(writersChecks ? [{ path: P.findings, why: "the writer's own use checks, written into the same shape for the reviewer" }] : []),
+  ];
+}
+function wordCrowdingReads(P) {
+  return [{ path: P.wordCrowding, why: "wordCrowdingExtra words each title word's counts from it; absent, the block reads not computed" }];
+}
 function nameFormsReads(P) {
   return [
     { path: P.nameForms, why: "nameFormsExtra lists each placed registration's label from it; absent, the block reads not computed" },

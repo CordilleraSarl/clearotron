@@ -41,7 +41,7 @@ import { logTurnaroundReconciliation } from "./run-quote.mjs";
 import { RunCancelled, assertNotCancelledBeforePublish, isCancelled, readCancel, stopsWithTheRun } from "./cancel.mjs";   // stop-by-user: never the failure lane below
 import { attachFramework } from "./run-attachments.mjs";   // the one framework freeze, both products'
 import { stampKnockoutPlainLanguage } from "./knockout-plain-language.mjs";
-import { KO_STAGES, KO_STEPS, KO_STEP_REGISTER_COUNT, koSteps, koPaths, kebab, knockoutGridSpec, KNOCKOUT_WEB, KNOCKOUT_MINUTES_BAR, knockoutBarVerdict, koChunks, groupRecordsDoc, filingsOnce, expandFilingsOnce, sameRecord, calibrationExcerptOf, readerProviderDoc } from "./stages-knockout.mjs";
+import { ownerUseRecords, KO_STAGES, KO_STEPS, KO_STEP_REGISTER_COUNT, koSteps, koPaths, kebab, knockoutGridSpec, KNOCKOUT_WEB, KNOCKOUT_MINUTES_BAR, knockoutBarVerdict, koChunks, groupRecordsDoc, filingsOnce, expandFilingsOnce, sameRecord, calibrationExcerptOf, readerProviderDoc } from "./stages-knockout.mjs";
 import { workedExamplesFor } from "./framework.mjs";   // which worked examples the rating's calibration comes from
 import { familiesDefect } from "./knockout-frame-record.mjs";
 import { registerTable, writeRegisterTable } from "./ko-register-tables.mjs";
@@ -66,6 +66,7 @@ import { chunkBasePath, correctionAnswers, correctionOutcomes, correctionWork, c
 import { knockoutAssessSourceDefects } from "./knockout-assess-record.mjs";
 import { EARLIER_RIGHTS_FILE, earlierRights, earlierRightsGroupDoc, earlierRightsGroupFile, earlierRightsLines, earlierRightsOutcome, earlierRightsReviewLines } from "./ko-earlier-rights.mjs";
 import { knockoutTitlePositionBlock } from "./title-position-block.mjs";
+import { deriveKnockoutWordCrowding, wordCrowdingBlockFor } from "./word-crowding-block.mjs";
 import { knockoutNameFormsBlock } from "./name-forms-block.mjs";
 import { unresolvedFlags } from "./corrections-feedforward.mjs";
 import { knockoutRegisterChunkFile, knockoutRegisterChunksFile, settledKnockoutReading } from "./knockout-register-record.mjs";
@@ -84,6 +85,7 @@ import { recordRunConsumption } from "./consumption-ledger.mjs";
 // The scoped owner lookup a promoted register filing is owed. Bounded, deduplicated
 // per owner, and structurally unable to withhold a report.
 import { composeOwnerQuery, ownerPayloadFile, ownersOwedACheck, runOwnerChecks } from "./owner-use-check.mjs";
+import { ownerUseDocument } from "./owner-use.mjs";
 import { isResearchAnswer } from "./research-answers.mjs";
 
 const DRIVER_DIR = dirname(fileURLToPath(import.meta.url));
@@ -220,6 +222,8 @@ async function knockoutReviewingPass({ ctx, run, K, merged, plan, chunks, compos
       msgCtx: { ...reviewEvidenceCtx(run, merged, plan), sourceAnswers: sourceAnswered.map(sourceAnswerLine), earlierRightsReview: earlierRightsReviewLines(rightsOutcome), ...reviewTableCtx(run, K, plan),
         // The review is handed the same positions the ratings were, for every name it reviews (title-position-block.mjs).
         titlePositionBlock: knockoutTitlePositionBlock(readJsonOrNull(K.registerRecords), rightsDoc, merged.marks.map((m) => m.name)),
+        // ...and the same counts per word the ratings were (word-crowding-block.mjs), from the file written before them.
+        wordCrowdingBlock: wordCrowdingBlockFor(readJsonOrNull(paths(run.runDir).wordCrowding), merged.marks.map((m) => m.name)),
         // ...and the same labels of the name's other forms (name-forms-block.mjs).
         nameFormsBlock: knockoutNameFormsBlock(readJsonOrNull(K.registerRecords), rightsDoc, merged.marks.map((m) => m.name), readJsonOrNull(paths(run.runDir).variantManifestModel)) },
     });
@@ -1386,6 +1390,10 @@ export async function knockoutInner(ctx, job, opts = {}) {
                 runLog(run.runDir, { event: "knockout-owner-checks", owners: 0, answered: 0, unanswered: 0,
                   detail: "no promoted filing names a proprietor to search" });
               }
+              // The run's record of what each owner of a held filing does with its mark, as the lookups found it
+              // (owner-use.mjs): the same records the rating and review blocks are built from.
+              const ownerUse = ownerUseRecords(K);
+              if (ownerUse.length) atomicWrite(paths(run.runDir).ownerUse, JSON.stringify(ownerUseDocument(ownerUse, { level: "knockout" }), null, 1) + "\n");
             } catch (e) {
               // Structural only — runOwnerChecks itself never throws. Non-fatal by the same rule as the
               // listing above: a report is never withheld for a check that could not run.
@@ -1528,13 +1536,17 @@ export async function knockoutInner(ctx, job, opts = {}) {
         // WHERE EACH FILING HANDED TO A NAME SITS IN THAT NAME (title-position-block.mjs): the held filings and the earlier rights,
         // each name its own title. Computed before the rating, from what it is handed.
         const heldRecords = readJsonOrNull(K.registerRecords);
+        // HOW OFTEN EACH WORD OF EACH NAME APPEARS ON THE REGISTERS SEARCHED (word-crowding-block.mjs): written once for every
+        // name, from the counts the run holds, before the first rating; each group reads its own names' lines.
+        const crowding = deriveKnockoutWordCrowding(run.runDir, registerCounts ?? readJsonOrNull(K.registerCounts), chunks.flat().map((m) => m.name));
         // WHICH OF THOSE FILINGS ARE THE NAME IN ANOTHER FORM (name-forms-block.mjs): labelled against each name, from the same
         // filings, and the run's variants manifest where it has one.
         const manifest = readJsonOrNull(paths(run.runDir).variantManifestModel);
         const positionCtx = (c) => {
           const block = knockoutTitlePositionBlock(heldRecords, rightsDoc, chunks[c].map((m) => m.name));
+          const counts = wordCrowdingBlockFor(crowding, chunks[c].map((m) => m.name));
           const forms = knockoutNameFormsBlock(heldRecords, rightsDoc, chunks[c].map((m) => m.name), manifest);
-          return { ...(block ? { titlePositionBlock: block } : {}), ...(forms ? { nameFormsBlock: forms } : {}) };
+          return { ...(block ? { titlePositionBlock: block } : {}), ...(counts ? { wordCrowdingBlock: counts } : {}), ...(forms ? { nameFormsBlock: forms } : {}) };
         };
         const assessFailures = [];
         await runBatched(chunks.map((_, c) => c), KO_CONCURRENT_TURNS, async (c) => {
