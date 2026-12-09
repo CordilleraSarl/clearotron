@@ -18,6 +18,7 @@
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { paths } from "./run-record.mjs";
 
 export const USE_PERIOD_STATUSES = Object.freeze(["inside", "ended", "not computed"]);
 // The heading is design's draft wording, character for character.
@@ -63,7 +64,7 @@ export function usePeriod(reg, reference, table = periodTable()) {
 /** The reference date: the start of the run that served the order, from that run's own log. Reads one file. */
 export function referenceDate(runDir) {
   try {
-    for (const line of readFileSync(join(runDir, "_driver", "run.jsonl"), "utf8").split("\n")) {
+    for (const line of readFileSync(paths(runDir).run, "utf8").split("\n")) {
       if (!line.trim()) continue;
       const row = JSON.parse(line);
       const d = dateOnly(row?.ts ?? row?.at);
