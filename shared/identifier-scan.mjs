@@ -329,7 +329,7 @@ export function isPinnedDictionary(file, text) {
 //         entropy-coded image data after each start-of-scan marker is skipped.
 // Bytes after a picture's end marker are read: a file can carry an appendix.
 //
-// A ZIP ARCHIVE IS READ ENTRY BY ENTRY (design's ruling on tracker issue 1637): each entry's name, and each entry
+// A ZIP ARCHIVE IS READ ENTRY BY ENTRY: each entry's name, and each entry
 // decompressed and read as the file it is, so an archive inside an archive is unpacked the same way and a picture
 // inside one is read for its text. An archive's compressed bytes are never read as text: they matched a short
 // roster entry by chance the way a picture's did.
