@@ -24,6 +24,14 @@ import { goodsOf } from "./queue-markers.mjs";
 /** The facts read, in the order the frame shows them. */
 export const STATED_FIELDS = Object.freeze(["description", "goods", "use", "channels"]);
 
+// Labels that name where or how the name itself will be used, as a request form writes them: they join `use`.
+export const USE_PLACE_LABELS = Object.freeze([
+  "use of the name", "how the name will be used", "where the name will be used", "where the name will appear",
+  "verwendung des namens", "verwendung der marke", "art der verwendung", "einsatzbereich",
+  "utilisation du nom", "utilisation de la marque", "mode d'utilisation", "contexte d'utilisation",
+  "uso del nome", "uso del marchio", "modalità di utilizzo", "contesto d'uso",
+]);
+
 // Labels as a request form writes them, lower-cased, without the colon. A label must be the whole label: "Products"
 // is goods, "Product" is the description. Words a signature or disclaimer also uses alone (`Distribution`) are not
 // labels here.
@@ -35,7 +43,9 @@ const LABELS = Object.freeze({
     "waren", "dienstleistungen", "waren und dienstleistungen", "waren/dienstleistungen", "produkte",
     "produits", "produits et services", "produits/services", "prodotti", "servizi", "prodotti e servizi", "prodotti/servizi"],
   use: ["use", "intended use", "manner of use", "use of the mark", "prior use", "planned use", "verwendung", "nutzung", "geplante verwendung",
-    "verwendungszweck", "utilisation", "usage", "utilisation prévue", "usage prévu", "uso", "uso previsto", "utilizzo"],
+    "verwendungszweck", "utilisation", "usage", "utilisation prévue", "usage prévu", "uso", "uso previsto", "utilizzo",
+    // Where or how the name will be used: a short closed list, four labels in each language, each a whole label.
+    ...USE_PLACE_LABELS],
   channels: ["channels", "sales channels", "distribution channels", "channels of trade", "trade channels", "vertriebskanäle",
     "vertriebswege", "verkaufskanäle", "canaux", "canaux de distribution", "canaux de vente", "canali", "canali di vendita",
     "canali di distribuzione"],
@@ -45,11 +55,12 @@ const FIELD_OF = new Map(Object.entries(LABELS).flatMap(([field, labels]) => lab
 // A label opening a line: an optional list mark or bold, the label, then a colon or a table cell's " | ", then the value.
 const LABEL_LINE = /^\s*(?:[-*•]\s+)?(?:\*\*|__)?([^:|*_\n]{2,48}?)(?:\*\*|__)?\s*(?::|：|\s\|)\s*(?:\*\*|__)?\s*(.*)$/;
 // A label inside a line, as a form flattened onto one line writes it: capitalised words, then a colon and a space.
-const INLINE_LABEL = /(?<=^|[\s|•·;,(])(?:\*\*)?(\p{Lu}[\p{L}/&' -]{1,46}?)(?:\*\*)?\s*[:：](?=\s)/gu;
+const INLINE_LABEL = /(?<=^|[\s|•·;,(])(?:\*\*)?(\p{Lu}[\p{L}/&'’ -]{1,46}?)(?:\*\*)?\s*[:：](?=\s)/gu;
 const LIST_ITEM = /^\s*(?:[-*•]|\d+[.)])\s+(.+)$/;
 
 const clean = (v) => String(v ?? "").replace(/\s*[|·;,]\s*$/, "").replace(/\s+/g, " ").trim();
-const fieldOf = (label) => FIELD_OF.get(clean(label).toLowerCase().replace(/\s*\(s\)$/, "")) ?? null;
+// A typographic apostrophe reads as a plain one: "Mode d’utilisation" is the label "mode d'utilisation".
+const fieldOf = (label) => FIELD_OF.get(clean(label).toLowerCase().replace(/’/g, "'").replace(/\s*\(s\)$/, "")) ?? null;
 
 /** Every labelled fact in the verbatim request, with its label as written and its line. PURE. */
 export function requestFormFacts(rawRequest) {

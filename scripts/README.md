@@ -207,6 +207,7 @@ row that names a file this folder does not hold.
 | `nightly-notice.mjs` | by hand |
 | `no-test-account-reaches-the-package.mjs` | CI |
 | `npm-audit.mjs` | CI |
+| `order-words-from-run.mjs` | by hand |
 | `owner-use-from-run.mjs` | by hand |
 | `pack-publishable.mjs` | by hand |
 | `package-size-budget.mjs` | CI |
@@ -277,6 +278,7 @@ row that names a file this folder does not hold.
 | `undeclared-field-census.mjs` | by hand |
 | `undeclared-key-census.mjs` | by hand |
 | `unexecuted-asserts.mjs` | by hand, `npm run assert-census` |
+| `use-period-from-run.mjs` | by hand |
 | `validate-profiles.mjs` | by hand |
 | `verify-publishable.mjs` | by hand |
 | `word-crowding.mjs` | by hand |

@@ -2332,7 +2332,7 @@ function followUpTwin(c, written, followUpKinds) {
   // The directive is the note's opening clause — the same string the area was clipped from, unclipped.
   const directive = covWords(String(c.note || '').split('—')[0]);
   if (!directive.size) return null;
-  // A COMPLETED SEARCH NEVER STANDS IN FOR AN UNCOMPLETED ONE. This is the discriminator the first
+  // A COMPLETED SEARCH CANNOT STAND IN FOR AN UNCOMPLETED ONE. This is the discriminator the first
   // version lacked, and it hid a real gap from a client on a delivered page.
   //
   // The composed row exists to say a planned search never ran. Suppressing it requires another row

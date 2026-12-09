@@ -1110,7 +1110,7 @@ export async function knockoutInner(ctx, job, opts = {}) {
             // per-mark detail (classes/ref from the request, e.g. the cockpit's "NAME [9, 42]" rows) — the
             // frame reads THIS file, so without it those classes silently vanished (review 2026-07-17)
             marksDetailed: markRows.map((m) => ({ name: String(m.name), ...(Array.isArray(m.classes) && m.classes.length ? { classes: m.classes } : {}), ...(m.ref ? { ref: m.ref } : {}) })),
-          }, null, 2) + "\n"); writeStatedFacts(paths(run.runDir), job);   // what the order states, kept with its source (stated-facts.mjs)
+          }, null, 2) + "\n"); writeStatedFacts(paths(run.runDir), job); writeOrderWords(paths(run.runDir), job, { level: "knockout" });   // what the order states, kept with its source (stated-facts.mjs)
         } catch (e) { note(`instructed-scope write failed (non-fatal): ${e.message}`); }
         // THE LANGUAGES THE MEANING SCREEN OWES, frozen from the order before the frame runs, as the clearance lane
         // freezes them (scope-languages.mjs). Written once, so a resume frames against the list it started with.
@@ -1827,3 +1827,4 @@ export async function knockoutInner(ctx, job, opts = {}) {
   ] });
 }
 import { writeStatedFacts } from "./stated-facts.mjs";
+import { writeOrderWords } from "./order-words.mjs";
