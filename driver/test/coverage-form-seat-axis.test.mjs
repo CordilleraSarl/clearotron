@@ -353,7 +353,7 @@ test("HALF 1 — the hint NAMES THE FIELD and QUOTES THE ALLOWED SET", () => {
   assert.match(h, /CS-A1B2/, "the rows ride through, so the repair needs nothing else opened");
 });
 
-test("HALF 1 — the hint NEVER orders work already done", () => {
+test("HALF 1 — the hint does not order work already done", () => {
   // The whole defect. Every row in this form already carries a valid status; a hint that says "set
   // status on every row" and "change nothing else, the other fields are the driver's" burns the warm
   // attempt on an instruction already complied with, and steers away from the one field to fix.
