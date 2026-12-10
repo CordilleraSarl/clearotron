@@ -80,7 +80,7 @@ export const COUNTED_EVENTS = {
   "floor-duty-failed": FAILED, "frame-reopen-redigest-failed": FAILED, "goods-evidence-failed": FAILED, "placement-decisions-failed": FAILED, "placement-band-ids-failed": FAILED, "late-evidence-failed": FAILED, "band-refused-records-failed": FAILED, "verdict-write-deferred": FAILED, "ranking-read-by-writer-failed": FAILED, "audit-rebuild-failed": FAILED, "audit-build-failed": FAILED, "write-up-goods-from-failed": FAILED, "declination-goods-states-failed": FAILED, "review-exclusions-write-failed": FAILED, "house-element-ownership-failed": FAILED,
   "intake-asks-missing": FAILED, "invalid-artifact-strikes": FAILED, "knockout-band-checks-inert": FAILED,
   "knockout-in-use-as-unanswered": FAILED, "knockout-method-checks-inert": FAILED,
-  "knockout-owner-checks-failed": FAILED, "knockout-register-records-failed": FAILED, "knockout-register-read-failed": FAILED, "knockout-sweep-outage": FAILED,
+  "knockout-owner-checks-failed": FAILED, "clearance-owner-checks-failed": FAILED, "knockout-register-records-failed": FAILED, "knockout-register-read-failed": FAILED, "knockout-sweep-outage": FAILED,
   "machine-qc-failed": FAILED, "named-band-invalid": FAILED, "owner-screen-failed": FAILED, "placement-carry-failed": FAILED,
   "plan-qids-provider-hard-error-deferred": FAILED, "predelivery-lint-failed": FAILED, "probe-over-cap-unreadable": FAILED,
   "profile-mismatch-probe-failed": FAILED, "recall-reconciliation-failed": FAILED,
@@ -99,6 +99,7 @@ export const COUNTED_EVENTS = {
   "jx-nativeread-skipped": { kind: FAILED, when: (e) => !isDesignedJxCause(e.cause) },
   "jx-serp-grid-skipped": { kind: FAILED, when: (e) => !isDesignedJxCause(e.cause) },
   "knockout-owner-checks": { kind: FAILED, when: (e) => Number(e.unanswered) > 0 },
+  "clearance-owner-checks": { kind: FAILED, when: (e) => Number(e.unanswered) > 0 },
   "knockout-register-counts": { kind: FAILED, when: (e) => Number(e.counted) < Number(e.marks) },
   // The calibration every rating group carries, read once per run: a worked-examples file that could not be read leaves every
   // rating without it, and this record is its only one. Read, it is a record of which file and how much.
