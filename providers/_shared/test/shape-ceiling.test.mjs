@@ -63,12 +63,12 @@ function stub({ total, window: hardWindow = Infinity, ceilingFor = null, pageSiz
 
 test("the declaration itself: owner-scoped narrows, every other shape does not", () => {
   assert.equal(OWNER_SCOPED_WINDOW, 400, "the measured window — a vendor fact, not a tuning knob");
-  assert.equal(ownerWindowCeiling({ query: "nike", owner: "ACME HOLDINGS BV" }), 400);
+  assert.equal(ownerWindowCeiling({ query: "marloway", owner: "ACME HOLDINGS BV" }), 400);
   assert.equal(ownerWindowCeiling({ owners: ["ACME HOLDINGS BV"] }), 400);
   // `null`, not 400, and not 0: the shape imposes nothing and the provider default must stand.
-  assert.equal(ownerWindowCeiling({ query: "nike" }), null);
-  assert.equal(ownerWindowCeiling({ query: "nike", nice_classes: [5] }), null);
-  assert.equal(ownerWindowCeiling({ query: "nike", owner: "   " }), null, "a blank owner is not an owner scope");
+  assert.equal(ownerWindowCeiling({ query: "marloway" }), null);
+  assert.equal(ownerWindowCeiling({ query: "marloway", nice_classes: [5] }), null);
+  assert.equal(ownerWindowCeiling({ query: "marloway", owner: "   " }), null, "a blank owner is not an owner scope");
   assert.equal(ownerWindowCeiling({}), null);
   // …and it keys on the SAME predicate the per-class rescue triggers on. Two hand-written copies is
   // the drift that would leave the window firing where the rescue does not.
@@ -79,7 +79,7 @@ test("the declaration itself: owner-scoped narrows, every other shape does not",
 
 test("AC1: an owner band over the window is a CROWD with a sample, not a transport error", async () => {
   const { enumerate, calls } = stub({ total: 521, window: 400, ceilingFor: ownerWindowCeiling });
-  const r = await enumerate({}, { query: "nike", owner: "ACME HOLDINGS BV" }, {});
+  const r = await enumerate({}, { query: "marloway", owner: "ACME HOLDINGS BV" }, {});
   const j = parse(r);
   assert.equal(j.state, "incomplete");
   assert.equal(j.total_hits, 521, "the register's own number, carried — never null and never 0 here");
@@ -92,7 +92,7 @@ test("AC1: an owner band over the window is a CROWD with a sample, not a transpo
 
 test("AC2: the count-first per-CLASS rescue is now REACHABLE on that band", async () => {
   const { enumerate } = stub({ total: 521, window: 400, ceilingFor: ownerWindowCeiling });
-  const r = await enumerate({}, { query: "nike", owner: "ACME HOLDINGS BV", nice_classes: [5, 9, 25, 35, 42] }, {});
+  const r = await enumerate({}, { query: "marloway", owner: "ACME HOLDINGS BV", nice_classes: [5, 9, 25, 35, 42] }, {});
   const j = parse(r);
   assert.ok(j.class_counts, "the rescue this window blocked is the whole reason it needed a name");
   assert.deepEqual(Object.keys(j.class_counts).sort(), ["25", "35", "42", "5", "9"].sort());
@@ -108,7 +108,7 @@ test("AC4: a band that COULD be enumerated does not become a crowd", async () =>
   // to exhaustion under the provider's own ceiling. This is the assertion that catches a shape ceiling
   // leaking onto every query — an under-search wearing a sanctioned crowd descriptor.
   const { enumerate } = stub({ total: 521, ceilingFor: ownerWindowCeiling });
-  const j = parse(await enumerate({}, { query: "nike" }, {}));
+  const j = parse(await enumerate({}, { query: "marloway" }, {}));
   assert.equal(j.state, "enumerated");
   assert.equal(j.count, 521, "every record fetched — 521 is over the 400 owner window and under the 600 ceiling");
 });
@@ -116,12 +116,12 @@ test("AC4: a band that COULD be enumerated does not become a crowd", async () =>
 test("AC3: with no ceilingFor, the kernel is byte-identical — including on an owner-scoped band", async () => {
   // Every provider but signa passes no `ceilingFor`, so this is their path. An owner-scoped band of
   // 521 must behave exactly as any other band of 521 does: enumerated, under the 600 default.
-  const owned = parse(await stub({ total: 521 }).enumerate({}, { query: "nike", owner: "ACME HOLDINGS BV" }, {}));
-  const plain = parse(await stub({ total: 521 }).enumerate({}, { query: "nike" }, {}));
+  const owned = parse(await stub({ total: 521 }).enumerate({}, { query: "marloway", owner: "ACME HOLDINGS BV" }, {}));
+  const plain = parse(await stub({ total: 521 }).enumerate({}, { query: "marloway" }, {}));
   assert.equal(owned.state, "enumerated");
   assert.equal(owned.count, plain.count);
   // …and the provider ceiling still bites where it always did.
-  const big = parse(await stub({ total: 900 }).enumerate({}, { query: "nike" }, {}));
+  const big = parse(await stub({ total: 900 }).enumerate({}, { query: "marloway" }, {}));
   assert.equal(big.state, "incomplete");
   assert.match(big.reason, /exceeds the enumerate ceiling 600/);
 });
@@ -146,7 +146,7 @@ test("a shape ceiling can only NARROW the tuned ceiling, never raise it", async 
   process.env.CLEAROTRON_ENUMERATE_CEILING = "5000";
   try {
     const j = parse(await stub({ total: 521, window: 400, ceilingFor: ownerWindowCeiling })
-      .enumerate({}, { query: "nike", owner: "ACME HOLDINGS BV" }, {}));
+      .enumerate({}, { query: "marloway", owner: "ACME HOLDINGS BV" }, {}));
     assert.equal(j.state, "incomplete");
     assert.match(j.reason, /exceeds the enumerate ceiling 400/, "the window wins over the tuned ceiling");
   } finally {
@@ -159,7 +159,7 @@ test("a shape ceiling can only NARROW the tuned ceiling, never raise it", async 
   process.env.CLEAROTRON_ENUMERATE_CEILING = "100";
   try {
     const j = parse(await stub({ total: 300, window: 400, ceilingFor: ownerWindowCeiling })
-      .enumerate({}, { query: "nike", owner: "ACME HOLDINGS BV" }, {}));
+      .enumerate({}, { query: "marloway", owner: "ACME HOLDINGS BV" }, {}));
     assert.match(j.reason, /exceeds the enumerate ceiling 100/);
   } finally {
     if (prev2 === undefined) delete process.env.CLEAROTRON_ENUMERATE_CEILING;

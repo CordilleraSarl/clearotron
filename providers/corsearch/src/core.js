@@ -106,7 +106,7 @@ export async function corsearchFetch(sessionKey, url, { binary = false, retries 
 // ── Query assembly ──────────────────────────────────────────────────────────
 
 /**
- * Build a single clause string like `=name:`NIKE`` from (prefix, field, value).
+ * Build a single clause string like `=name:`MARLOWAY`` from (prefix, field, value).
  * Variants extension (Pname-style `(v1,v2,...)`) is appended only for phonetic mode.
  */
 function clause(prefix, field, value, variants) {
@@ -430,7 +430,7 @@ export async function doExpandPhoneme(sessionKey, params, tctx) {
   if (r.parseError) {
     return { type: "text", text: unparsedBodyError("corsearch_expand_phoneme", r, ` word=${word} language=${language}`) };
   }
-  // Body shape: { base: ["nike"], aiVariants: [...] }
+  // Body shape: { base: ["marloway"], aiVariants: [...] }
   return { type: "text", text: JSON.stringify(r.body, null, 2) };
 }
 

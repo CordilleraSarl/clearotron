@@ -98,7 +98,7 @@ test('countProbe "endpoint": counts FIRST and never searches a crowd', async () 
     screen: async () => ok({ rows: [] }),
     capabilities: { countProbe: "endpoint", screenSource: "billed-record-fetch", ceilingDefault: 600 },
   });
-  const out = parse(await enumerate("auth", { query: "NIKE" }, {}));
+  const out = parse(await enumerate("auth", { query: "MARLOWAY" }, {}));
   assert.equal(out.state, "incomplete");
   assert.equal(out.total_hits, 209012);
   assert.deepEqual(out.sample, []);         // no rows were fetched — an honest empty sample
@@ -114,7 +114,7 @@ test('countProbe "endpoint": under the ceiling it counts then searches', async (
     screen: async (a, p) => ok({ rows: p.uris.map((u) => ({ uri: u, live_status: "live" })) }),
     capabilities: { countProbe: "endpoint", screenSource: "billed-record-fetch", ceilingDefault: 600 },
   });
-  const out = parse(await enumerate("auth", { query: "NIKE" }, {}));
+  const out = parse(await enumerate("auth", { query: "MARLOWAY" }, {}));
   assert.equal(out.state, "enumerated");
   assert.equal(out.count, 3);
   assert.equal(out.records[0].screen.live_status, "live");
@@ -128,7 +128,7 @@ test('countProbe "endpoint": a failed count is a provider error, never a zero', 
     screen: async () => ok({ rows: [] }),
     capabilities: { countProbe: "endpoint", screenSource: "billed-record-fetch" },
   });
-  const out = parse(await enumerate("auth", { query: "NIKE" }, {}));
+  const out = parse(await enumerate("auth", { query: "MARLOWAY" }, {}));
   assert.equal(out.state, "incomplete");
   assert.match(out.reason, /provider error on the count probe/);
   assert.match(out.reason, /HTTP 503/);

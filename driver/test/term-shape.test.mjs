@@ -69,7 +69,7 @@ test("termShapeIssue: label/prose-shaped strings fire; marks — including 3-4 w
   // genuine marks never fire
   assert.equal(termShapeIssue("WAVO"), null);
   assert.equal(termShapeIssue("CORAL FREEZE"), null);
-  assert.equal(termShapeIssue("BLACK AND DECKER"), null);       // 3 words, no punctuation signal
+  assert.equal(termShapeIssue("FERN AND FALCON"), null);       // 3 words, no punctuation signal
   assert.equal(termShapeIssue("EAU DE COLOGNE 4711"), null);    // 4 words is still a mark
   assert.equal(termShapeIssue("24/7"), null);                   // tight slash is mark-legal
   // ≤2 words NEVER fires, whatever the punctuation — no short mark is collateral
