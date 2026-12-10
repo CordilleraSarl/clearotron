@@ -34,7 +34,7 @@
 // must have it too or the dispatch is refused by name. If the canonical run does not have it,
 // `pipeline()` would not have handed it either, and its absence in the sandbox is faithful.
 
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { RUN_RECORD_LOG_FILE } from "../providers/_shared/ledger-path.mjs";   // the record log, which an archived run keeps as .gz
 import { basename, join } from "node:path";
 import { REVIEW_EXCLUSIONS_FILE } from "./narrative-refutation-record.mjs";   // the exclusions the last review was shown   //
@@ -44,6 +44,7 @@ import { withheldFamiliesPath } from "./withheld-families.mjs";
 import { toolGroupsForStage } from "./engine/mcp/gather-config.mjs";
 import { FACTS_FILE as DIGEST_FACTS_FILE, ACCOUNTING_STAMP as DIGEST_ACCOUNTING_STAMP } from "./register-digest-record.mjs";
 import { driverDir, paths } from "./run-record.mjs";
+import { ACCEPTED_ORDER_FILE } from "./accepted-order.mjs";
 
 /*
  * The five ways an artifact reaches a stage. A declaration can express the first one; production uses
@@ -576,7 +577,97 @@ export const DISPATCH_EXTRAS = [
     id: "refute-title-position", stage: "narrative-refutation",
     reads: (P) => titlePositionReads(P),
   },
+  // What each owner does with its mark (owner-use-block.mjs), for the writer and the reviewer: placement's rows and the
+  // owner checks asked before the writer, each with its answer; the reviewer's also reads the writer's own use checks from
+  // its findings. Neither reads the run's later research answers.
+  {
+    id: "synthesis-owner-use", stage: "synthesis",
+    reads: (P) => ownerUseReads(P, { writersChecks: false }),
+  },
+  {
+    id: "refute-owner-use", stage: "narrative-refutation",
+    reads: (P) => ownerUseReads(P, { writersChecks: true }),
+  },
+  // How often each word of the title appears on the registers searched, for the writer and for the reviewer: the fact the
+  // run wrote just before the writer's dispatch.
+  {
+    id: "synthesis-word-crowding", stage: "synthesis",
+    reads: (P) => wordCrowdingReads(P),
+  },
+  {
+    id: "refute-word-crowding", stage: "narrative-refutation",
+    reads: (P) => wordCrowdingReads(P),
+  },
+  // Whether each placed registration is inside its owner's period to start using it (use-period-block.mjs): placement's
+  // rows, the named band's office and registration date for each, and the reference date's two sources: the order as
+  // accepted, for the date it was placed, else the run's own log, for its start.
+  {
+    id: "synthesis-use-period", stage: "synthesis",
+    reads: (P) => usePeriodReads(P),
+  },
+  {
+    id: "refute-use-period", stage: "narrative-refutation",
+    reads: (P) => usePeriodReads(P),
+  },
+  // What the order says about the product and how the name will be used, in its own words (order-words.mjs): files
+  // written at intake, before any model ran.
+  {
+    id: "synthesis-order-words", stage: "synthesis",
+    reads: (P) => orderWordsReads(P),
+  },
+  {
+    id: "refute-order-words", stage: "narrative-refutation",
+    reads: (P) => orderWordsReads(P),
+  },
+  // Which placed registrations are the title in another form, for the writer and for the reviewer: written with the band,
+  // beside the positions, and read against the same placement rows.
+  {
+    id: "synthesis-name-forms", stage: "synthesis",
+    reads: (P) => nameFormsReads(P),
+  },
+  {
+    id: "refute-name-forms", stage: "narrative-refutation",
+    reads: (P) => nameFormsReads(P),
+  },
 ];
+function usePeriodReads(P) {
+  return [
+    { path: P.placementModel, why: "the placement rows whose registrations the block lists" },
+    { path: P.registerNamedBand, why: "each placed registration's office and registration date" },
+    { path: driverDir(P.runDir, ACCEPTED_ORDER_FILE), why: "the date the order was placed, the reference date where the run kept its order" },
+    { path: P.run, why: "the start of the run that served the order, the reference date otherwise" },
+  ];
+}
+function ownerUseReads(P, { writersChecks }) {
+  // Each answer the checks name, file by file, never the research folder: the checks are asked before the writer, so
+  // their answers exist before either stage; the folder also holds research the run got later.
+  const checks = (() => { try { return JSON.parse(readFileSync(P.ownerChecks, "utf8"))?.checks ?? []; } catch { return []; } })();
+  const answers = [...new Set(checks.map((c) => c?.payloadFile).filter((f) => typeof f === "string" && f))];
+  return [
+    { path: P.placementModel, why: "the placement rows whose owners the block lists" },
+    { path: P.ownerChecks, why: "the owner checks asked before the writer, which the block reads" },
+    ...answers.map((f) => ({ path: join(P.runDir, "research", f), why: "an owner check's answer, asked before the writer, which the block quotes" })),
+    ...(writersChecks ? [{ path: P.findings, why: "the writer's own use checks, written into the same shape for the reviewer" }] : []),
+  ];
+}
+function orderWordsReads(P) {
+  return [
+    { path: P.statedFacts, why: "what the order states, each fact with its source, as intake kept it" },
+    { path: P.orderWords, why: "the order's campaign shape, as intake kept it with the block's record" },
+    { path: driverDir(P.runDir, ACCEPTED_ORDER_FILE), why: "the order as accepted, where the run kept no stated facts or record" },
+    { path: P.instructedScope, why: "the order's goods, where the run kept no order" },
+    { path: P.inboundRequest, why: "the verbatim request, where the run kept no order" },
+  ];
+}
+function wordCrowdingReads(P) {
+  return [{ path: P.wordCrowding, why: "wordCrowdingExtra words each title word's counts from it; absent, the block reads not computed" }];
+}
+function nameFormsReads(P) {
+  return [
+    { path: P.nameForms, why: "nameFormsExtra lists each placed registration's label from it; absent, the block reads not computed" },
+    { path: P.placementModel, why: "the placement rows whose registrations the block lists" },
+  ];
+}
 function titlePositionReads(P) {
   return [
     { path: P.titlePosition, why: "titlePositionExtra lists each placed registration's computed position from it; absent, every placed registration is listed unknown" },

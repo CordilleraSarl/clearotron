@@ -120,6 +120,8 @@ export function writeAttemptRow({ name, engine, agent, model, speed, files, runD
     // different from "this record predates the gauge".
     modelActual, modelBasis, modelSnapshot, modelMismatch, providerReported,
     speed: attemptSpeed(turn, speed),
+    // Whether the engine's automatic memory was on, from what the program was handed; null for a turn that never started.
+    memory: turn?.memory ?? null,
     cliVersion: cli.version, cliVersionProbe: cli.probe, ...(cli.why ? { cliVersionWhy: cli.why } : {}), cliSource: cli.source,
     cliFloor: cli.floor ?? null, cliBelowFloor: cli.belowFloor ?? null,
     // W3 billing telemetry: which engine ran + the RESOLVED billing mode (subscription vs api-key). This
@@ -289,6 +291,7 @@ export function writeAttemptEvent({ name, maxRetries, runDir, bandSize, derivedL
       // The speed the turn asked for and was served, so a run's rollup counts every session from the spine alone
       // (run-speed.mjs).
       speed: attemptSpeed(turn, speed),
+      memory: turn?.memory ?? null,
       cliVersion: cli.version, cliVersionProbe: cli.probe, ...(cli.why ? { cliVersionWhy: cli.why } : {}), cliSource: cli.source,
     cliFloor: cli.floor ?? null, cliBelowFloor: cli.belowFloor ?? null,
       wrote, warm: warm || undefined, warmEscalated: attempt === warmEscalatedAt || undefined,

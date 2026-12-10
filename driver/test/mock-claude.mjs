@@ -164,6 +164,21 @@ const probeWord = probeWords ? probeWords.join(" ") : null;
 // whatever was asked, the shape of a fast request the program ran at standard speed.
 const settingsArg = (() => { const i = argv.indexOf("--settings"); try { return i >= 0 ? JSON.parse(argv[i + 1]) : {}; } catch { return {}; } })();
 const askedFast = settingsArg?.fastMode === true;
+// AUTOMATIC MEMORY, by the vendor's documented rule (driver/engine/auto-memory.mjs quotes the pages): on by default; off
+// where `autoMemoryEnabled: false` is in a settings value, or CLAUDE_CODE_DISABLE_AUTO_MEMORY=1; that variable outranks the
+// key in either direction, so `=0` turns it on. While on, a session loads MEMORY.md from the project's memory folder and
+// may write there; while off it does neither. Only with MOCK_CLAUDE_MEMORY_DIR set, the folder this stand-in uses as the
+// project's (the real one is under ~/.claude/projects/):
+//   MOCK_CLAUDE_MEMORY_WRITE=<text> — while memory is on, the session leaves <text> as a note in MEMORY.md
+//   MOCK_CLAUDE_MEMORY_LOG=<file>   — one JSON line per session: { memory: "on"|"off", loaded: MEMORY.md as loaded, or null }
+if (process.env.MOCK_CLAUDE_MEMORY_DIR) {
+  const v = process.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY;
+  const memoryOn = v === "1" ? false : v === "0" ? true : settingsArg?.autoMemoryEnabled !== false;
+  const memoryFile = process.env.MOCK_CLAUDE_MEMORY_DIR + "/MEMORY.md";
+  const loaded = memoryOn && existsSync(memoryFile) ? readFileSync(memoryFile, "utf8") : null;
+  if (process.env.MOCK_CLAUDE_MEMORY_LOG) appendFileSync(process.env.MOCK_CLAUDE_MEMORY_LOG, JSON.stringify({ memory: memoryOn ? "on" : "off", loaded }) + "\n");
+  if (memoryOn && process.env.MOCK_CLAUDE_MEMORY_WRITE) { mkdirSync(process.env.MOCK_CLAUDE_MEMORY_DIR, { recursive: true }); appendFileSync(memoryFile, process.env.MOCK_CLAUDE_MEMORY_WRITE + "\n"); }
+}
 const servedSpeed = process.env.MOCK_CLAUDE_SPEED_SERVED || (askedFast ? "fast" : "standard");
 const fastFields = askedFast
   ? { fast_mode_state: servedSpeed === "fast" ? "on" : "cooldown", fast_mode_disabled_reason: null }

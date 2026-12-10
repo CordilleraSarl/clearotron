@@ -80,7 +80,7 @@ export const COUNTED_EVENTS = {
   "floor-duty-failed": FAILED, "frame-reopen-redigest-failed": FAILED, "goods-evidence-failed": FAILED, "placement-decisions-failed": FAILED, "placement-band-ids-failed": FAILED, "late-evidence-failed": FAILED, "band-refused-records-failed": FAILED, "verdict-write-deferred": FAILED, "ranking-read-by-writer-failed": FAILED, "audit-rebuild-failed": FAILED, "audit-build-failed": FAILED, "write-up-goods-from-failed": FAILED, "declination-goods-states-failed": FAILED, "review-exclusions-write-failed": FAILED, "house-element-ownership-failed": FAILED,
   "intake-asks-missing": FAILED, "invalid-artifact-strikes": FAILED, "knockout-band-checks-inert": FAILED,
   "knockout-in-use-as-unanswered": FAILED, "knockout-method-checks-inert": FAILED,
-  "knockout-owner-checks-failed": FAILED, "knockout-register-records-failed": FAILED, "knockout-register-read-failed": FAILED, "knockout-sweep-outage": FAILED,
+  "knockout-owner-checks-failed": FAILED, "clearance-owner-checks-failed": FAILED, "knockout-register-records-failed": FAILED, "knockout-register-read-failed": FAILED, "knockout-sweep-outage": FAILED,
   "machine-qc-failed": FAILED, "named-band-invalid": FAILED, "owner-screen-failed": FAILED, "placement-carry-failed": FAILED,
   "plan-qids-provider-hard-error-deferred": FAILED, "predelivery-lint-failed": FAILED, "probe-over-cap-unreadable": FAILED,
   "profile-mismatch-probe-failed": FAILED, "recall-reconciliation-failed": FAILED,
@@ -89,7 +89,7 @@ export const COUNTED_EVENTS = {
   "register-plan-infeasible": FAILED, "register-positions-failed": FAILED, "register-presence-failed": FAILED,
   "remedy-accounting-failed": FAILED, "report-cards-rate-limited": FAILED, "restamp-miss": FAILED,
   "reviewer-degenerate": FAILED, "salvage-lane-no-target": FAILED, "screen-gate-evidence-failed": FAILED, "searched-jurisdictions-unresolved": FAILED, "foreign-record-links-recheck": FAILED,
-  "skeptic-skipped": FAILED, "stage-input-over-ceiling": FAILED, "status-write-failed": FAILED, "title-position-failed": FAILED,
+  "skeptic-skipped": FAILED, "stage-input-over-ceiling": FAILED, "status-write-failed": FAILED, "title-position-failed": FAILED, "word-crowding-failed": FAILED, "name-forms-failed": FAILED,
   "stale-repair-entry-done": { kind: FAILED, when: (e) => (Array.isArray(e.failed) ? e.failed.length : Number(e.failed)) > 0 },
   // written only where the step threw
   "form-neighbourhood-skipped": FAILED, "register-plan-skipped": FAILED, "register-xcheck-decide-failed": FAILED,
@@ -99,6 +99,7 @@ export const COUNTED_EVENTS = {
   "jx-nativeread-skipped": { kind: FAILED, when: (e) => !isDesignedJxCause(e.cause) },
   "jx-serp-grid-skipped": { kind: FAILED, when: (e) => !isDesignedJxCause(e.cause) },
   "knockout-owner-checks": { kind: FAILED, when: (e) => Number(e.unanswered) > 0 },
+  "clearance-owner-checks": { kind: FAILED, when: (e) => Number(e.unanswered) > 0 },
   "knockout-register-counts": { kind: FAILED, when: (e) => Number(e.counted) < Number(e.marks) },
   // The calibration every rating group carries, read once per run: a worked-examples file that could not be read leaves every
   // rating without it, and this record is its only one. Read, it is a record of which file and how much.
@@ -233,7 +234,7 @@ export const NOT_COUNTED_EVENTS = {
     // The target moved off this line to the run's own, above: the bar is about a run and this span is
     // one stage of it.
     "knockout-plain-language", "knockout-sweep-total", "level-scope-note",
-    "named-band-merged", "named-band-remerged", "late-evidence", "one-shot-stamp-settled", "order-probe", "output-snapshot", "owner-screen-derived",
+    "name-forms-derived", "named-band-merged", "named-band-remerged", "late-evidence", "one-shot-stamp-settled", "order-probe", "output-snapshot", "owner-screen-derived",
     "placement-borderline", "placement-form-written", "plan-execution", "plan-execution-census",
     "plan-execution-refresh", "plan-qids-deferred",
     // the review after a delivery-check repair: its record, the record of its one correction, a reviewer queued
@@ -249,7 +250,7 @@ export const NOT_COUNTED_EVENTS = {
     "seam-reapplied", "search-policy", "searched-jurisdictions", "senior-rights", "skip",
     "speed-rollup", "stage-contract", "stage-limit-derived", "stage-stamps-reconciled", "start", "supplemental-fold", "title-position-derived", "token-rollup",
     "turnaround-reconciliation", "uncovered-market-rows", "unit-band-seeded-empty", "verdict", "verdict-conditions-followed", "verdict-conditions-recorded", "verdict-floors-pass", "verdict-frontmatter",
-    "verdict-recomputed-steps-withdrawn", "whatif-settled-on-archive", "write-up-forms",
+    "verdict-recomputed-steps-withdrawn", "whatif-settled-on-archive", "word-crowding-derived", "write-up-forms",
   ],
   "a note about the answer's content that changes nothing in the run; the quality read judges it": [
     "audit-not-built-no-findings", "recall-reconciliation-unended-delivered", "late-evidence-no-digest-work", "changed-decision-unread-delivered", "ranking-changed-unread-delivered", "late-evidence-unassessed-delivered",

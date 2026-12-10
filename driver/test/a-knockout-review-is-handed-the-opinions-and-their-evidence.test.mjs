@@ -73,7 +73,10 @@ test("each cited source is handed once with what the run holds of it, a filing's
   assert.match(sources.find((l) => l.startsWith("- tm_2 ")), /goods by record_id/, "an unbanded read's filing carries its goods");
   const sourceOf = (l) => l.split(" · ")[0];   // a source line opens with the source it holds
   assert.match(sources.find((l) => sourceOf(l) === `- ${LISTING}`), /"Quillbrae candles" · returned by the search for "QUILLBRAE" on web/);
-  assert.deepEqual(ownerChecks, ['- Brightmoor Candle Co (proprietor of the filings for "QUILLBRAE"), filings tm_1: Brightmoor Candle Co sells candles in the EU. https://brightmoor.example.test']);
+  // Every owner of the name's filings, in the owner-use shape: the looked-up one quoted with its file, the other not looked for.
+  assert.equal(ownerChecks.length, 2);
+  assert.match(ownerChecks[0], /^- Brightmoor Candle Co \(proprietor of the filings for "QUILLBRAE"\), records tm_1: found\. the answer, kept whole in research\/owner-brightmoor\.md: "Brightmoor Candle Co sells candles in the EU\. https:\/\/brightmoor\.example\.test"\. /);
+  assert.equal(ownerChecks[1], '- Tarnfeld Ltd (proprietor of the filings for "QUILBRAY"), records tm_2: not looked for');
 });
 
 test("what was searched for each name, and the web leads each rating set aside, are rows that open with their name", () => {

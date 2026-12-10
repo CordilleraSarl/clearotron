@@ -34,6 +34,7 @@ import { resolveAuthMode } from "./auth.mjs";
 import { sessionSpeed } from "./speed.mjs";   // — whether this session's model can take the speed its run asks for
 import { engineEnv, codexCommandWithheld } from "./engine-env.mjs";
 import { resolveEngineProgram } from "../driver.config.mjs";   // — the one place that finds the program; it reads every spelling of the setting
+import { codexAutoMemory } from "./auto-memory.mjs";
 
 // The same one resolver as the claude adapter (driver.config.mjs resolveEngineProgram), for the same reason:
 // the absolute path it found, or what was asked for when it found nothing.
@@ -1102,9 +1103,9 @@ export const openaiAgentEngine = {
       // off, since the bypass builds no fence and a command could otherwise print them.
       const fence = codexSandboxBypassed() ? null
         : { runDir, workDir, readRoots: [...(skillsGrantRoots?.length ? skillsGrantRoots : [skillsDir]), codexProgramRoot(codexBin())].filter(Boolean) };
-      writeFileSync(join(codexHome, "config.toml"),
-        renderCodexConfigToml({ mcpConfig, allowedTools, developerInstructions: codexDeveloperInstructions({ output }), toolTimeoutSec: timeoutSec, fence,
-          withheldFromCommands: codexCommandWithheld(), webSearch }));
+      const configToml = renderCodexConfigToml({ mcpConfig, allowedTools, developerInstructions: codexDeveloperInstructions({ output }), toolTimeoutSec: timeoutSec, fence,
+        withheldFromCommands: codexCommandWithheld(), webSearch });
+      writeFileSync(join(codexHome, "config.toml"), configToml);
 
       const input = absolutizeSkillRefs(message, skillsDir, resolveSkill);
       const { args, speed: sent } = buildCodexArgs({ model, thinking, speed, resumeRef, runDir });
@@ -1151,6 +1152,8 @@ export const openaiAgentEngine = {
       // A resumed turn's turn.completed states its thread's running total, earlier turns included. Its own share is in the same rollout; where that cannot be read the total stands, overstated and never understated.
       else if (resumeRef) ev.usage = readRolloutUsage(codexHome, spawnedAtMs) ?? ev.usage;
       const settled = settleTuple({ r, ev, resumeRef, speed: sent });
+      // MEMORY GAUGE: whether the program's memories were on, from the config it was handed, and whose home it ran in.
+      settled.memory = codexAutoMemory({ configToml, home: ownHome ? "this turn's own Codex home, removed after it" : "the stage's own Codex home, removed after the stage" });
       // How many starts were made again, on the turn's record: a count of the race, which nothing else would show.
       if (startRetries) settled.signals.sandboxStartRetries = startRetries;
       return settled;

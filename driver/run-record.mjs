@@ -161,6 +161,14 @@ export function paths(runDir) {
     // Where each registered mark sits in the order's title (title-position.mjs): whole, begins, later, or unknown,
     // per form of the title. Not register-positions above, which collapses one registration's records into one identity.
     titlePosition: p(driverRel("title-position.json")),
+    ownerUse: p(driverRel("owner-use.json")),   // what each owner does with its mark, as the run found it (owner-use.mjs)
+    // How often each word of the title appears on the registers searched (word-crowding.mjs), from the run's own counts,
+    // written before the writer's dispatch and read by the writer's and the reviewer's blocks.
+    wordCrowding: p(driverRel("word-crowding.json")),
+    usePeriod: p(driverRel("use-period.json")),   // whether each registration is inside its owner's period to start using it (use-period.mjs)
+    // Which registrations are the title in another form (name-forms.mjs): a plural, the words reversed, a conjunction swapped,
+    // another script or a translation the variants manifest lists. Written with the band, beside the position fact.
+    nameForms: p(driverRel("name-forms.json")),
     // — RENAMED from read-verification.json with the pass it recorded. The old artifact was the
     // receipt of a model turn that re-asserted its own stamps; this is the machine's own derivation
     // record: every meter whose `verified-from-record` claim the reading log could not support, and
@@ -213,7 +221,7 @@ export function paths(runDir) {
     envelopeDecision: p(driverRel("envelope-decision.json")),
     // The languages the meaning check owes and its depth, frozen at intake from the order (scope-languages.mjs).
     meaningLanguages: p(driverRel("meaning-languages.json")),
-    instructedScope: p(driverRel("instructed-scope.json")), statedFacts: p(driverRel("stated-facts.json")), defaultTerritories: p(driverRel("default-territories.json")),   // the stored account defaults the engine cannot search — written at intake, read by no stage (pipeline.mjs writes it)
+    instructedScope: p(driverRel("instructed-scope.json")), statedFacts: p(driverRel("stated-facts.json")), orderWords: p(driverRel("order-words.json")), defaultTerritories: p(driverRel("default-territories.json")),   // the stored account defaults the engine cannot search — written at intake, read by no stage (pipeline.mjs writes it)
     // compute-don't-author — the per-class scope truth (scope-facts.mjs): instructed × frozen plan ×
     // band states × coverage ledger. The masthead classes/coverage_line are stamped FROM this sidecar.
     scopeFacts: p(driverRel("scope-facts.json")),

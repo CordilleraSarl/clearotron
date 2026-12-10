@@ -30,6 +30,7 @@
 import { PROVIDERS, RESEARCH_PROVIDERS, SERP_PROVIDERS } from "../driver.config.mjs";
 import { billingMode, CLOUD_SETTINGS } from "./auth.mjs";
 import { CRED_ENV_FORWARD, TOOL_SERVER_SETTINGS } from "./mcp/codex-config.mjs";
+import { CLAUDE_AUTO_MEMORY_VAR } from "./auto-memory.mjs";
 
 /** Paths, home, user, shell, locale and temp: what any program needs to start and find its own files. */
 export const RUNTIME_NAMES = Object.freeze([
@@ -170,5 +171,12 @@ export function engineEnv(base = process.env, { engine, platform = process.platf
     for (const k of Object.keys(env)) if (cloudOnly(k)) delete env[k];
   }
   if (engine === "openai-agent" && mode === "api-key" && base?.CODEX_API_KEY !== undefined) env.CODEX_API_KEY = base.CODEX_API_KEY;
+  // Claude Code's automatic memory is off for every session, whatever the operator's environment says: the vendor's
+  // variable outranks its settings key in either direction, and the prefixes above would pass an operator's `=0` through
+  // (auto-memory.mjs). Under any spelling on Windows.
+  if (engine === "anthropic-agent") {
+    for (const k of Object.keys(env)) if ((win ? k.toUpperCase() : k) === CLAUDE_AUTO_MEMORY_VAR) delete env[k];
+    env[CLAUDE_AUTO_MEMORY_VAR] = "1";
+  }
   return env;
 }

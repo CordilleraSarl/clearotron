@@ -145,6 +145,18 @@ test("the rendered file is byte-shaped exactly like the seat-written ones it rep
   assert.deepEqual(doc.placements[1].records, [], "a common-law candidate carries an empty list, and that is correct");
 });
 
+test("a row the step names for an owner check keeps the name across passes, and renders it only where named", () => {
+  const u1 = unionPlacementForm(null, [
+    { select: "/mark/eu/E1", tier: "headline-candidate", reason: "identical mark, same class", owner_check: true },
+    { ...SEAT_ROW, owner_check: true }], INPUT);
+  // A later pass that fixes another row says nothing about these two: both keep the step's word.
+  const u2 = unionPlacementForm(u1.form, [{ select: "/mark/jp/J9", tier: "watchlist-annex", reason: "distant goods" }], INPUT);
+  const doc = renderPlacementsJson(u2.form);
+  parsePlacementsJson(JSON.stringify(doc));
+  assert.deepEqual(doc.placements.map((p) => p.owner_check ?? null), [true, null, true], "the selected row and the seat row named; the new row not");
+  assert.deepEqual(Object.keys(doc.placements[0]), ["mark", "owner", "jurisdiction", "records", "tier", "reason", "owner_check"]);
+});
+
 test("a torn or unreadable submission says NOTHING — it can neither add a judgment nor destroy one", () => {
   const u1 = unionPlacementForm(null, [{ select: "/mark/eu/E1", tier: "headline-candidate", reason: "identical mark" }, SEAT_ROW], INPUT);
   for (const torn of [null, undefined, { rows: null }]) {
