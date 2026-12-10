@@ -171,7 +171,10 @@ test("offline, a saved clearance: answers that name an owner, a call that did no
     const out = join(dir, "owner-use.json");
     const r = spawnSync(process.execPath, [join(REPO, "scripts", "owner-use-from-run.mjs"), "--run", dir, "--json", out], { encoding: "utf8" });
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(r.stdout.trim(), "owner-use-from-run: clearance, 3 owner(s): found 1; not found where looked 1; looked, no answer 1; not looked for 0");
+    assert.deepEqual(r.stdout.trim().split("\n"), [
+      "owner-use-from-run: clearance, 3 owner(s): found 1; not found where looked 1; looked, no answer 1; not looked for 0",
+      "  before the writer: no owner checks kept (the run predates them); the writer's own use checks: 1",
+    ]);
     assert.doesNotMatch(r.stdout, /Quillan|Orvett|Tarnfeld/, "counts only");
     assert.equal(JSON.parse(readFileSync(out, "utf8")).owners.length, 3);
     assert.equal(spawnSync(process.execPath, [join(REPO, "scripts", "owner-use-from-run.mjs"), "--run", join(dir, "nowhere")], { encoding: "utf8" }).status, 2);

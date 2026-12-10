@@ -44,7 +44,7 @@
 // printed it: neither shows a search that found nothing. A row now keeps the link it has and nothing in its place, and
 // its `ok` says whether the lookup answered. The card's words for the two are the owner's (render-knockout.mjs). A
 // reply the formatter could not read is a lookup that did not answer.
-import { writeFileSync, appendFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 
@@ -227,6 +227,36 @@ export async function runOwnerChecks({ owners, exec, runDir, ledgerPath = null, 
     }
   }));
   return rows;
+}
+
+/**
+ * Which owner checks this run already holds an answer to, and which it must still ask. PURE but for reads of the
+ * answers' own files.
+ *
+ * AN OWNER CHECK IS PAID FOR, AND ITS ANSWER DOES NOT CHANGE WITHIN THE RUN (2026-11-11), as a register answer does
+ * not. So a resume asks again only what the run holds no answer to. A held row answers an owed check only when it is
+ * the same question: the same name, owner, filings and classes, the same words put to the provider at the same depth,
+ * and an answer whose payload is still under research/ beside it. Anything else is unfinished work and is asked: a
+ * failed check, a check with no row, a row whose payload is gone, and an owner or filing that changed. A changed
+ * owner does not inherit another owner's answer. A held row is returned as it was written, its time and its sources
+ * included, so what the rating reads is the evidence the run paid for.
+ */
+export function heldOwnerChecks(priorRows, owed, { runDir, preset }) {
+  const sameSet = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length
+    && [...a].map(String).sort().join("\u0000") === [...b].map(String).sort().join("\u0000");
+  const rows = Array.isArray(priorRows) ? priorRows : [];
+  const held = new Map();
+  const ask = [];
+  owed.forEach((o, i) => {
+    const payloadFile = ownerPayloadFile(o);
+    const row = rows.find((r) => r?.ok === true && r.mark === o.mark && r.owner === o.owner
+      && sameSet(r.recordIds, o.recordIds) && sameSet(r.classes, o.classes)
+      && r.query === composeOwnerQuery(o) && r.preset === preset && r.payloadFile === payloadFile);
+    let answer = null;
+    try { answer = row ? readFileSync(join(runDir, "research", payloadFile), "utf8") : null; } catch { answer = null; }
+    if (row && isResearchAnswer(answer)) held.set(i, row); else ask.push(o);
+  });
+  return { held, ask };
 }
 
 /**
