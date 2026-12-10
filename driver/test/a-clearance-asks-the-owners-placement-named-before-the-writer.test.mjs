@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { OWNER_CHECK_CONTRACT_KEY, askNamedOwners, ownerCheckService, ownersNamedForACheck } from "../clearance-owner-checks.mjs";
+import { OWNER_CHECK_CONTRACT_KEY, askNamedOwners, namedOwnerCounts, ownerCheckService, ownersNamedForACheck } from "../clearance-owner-checks.mjs";
 import { composeOwnerQuery, heldOwnerChecks as heldHere } from "../owner-use-check.mjs";
 import { heldOwnerChecks as heldKnockout } from "../pipeline-knockout.mjs";
 import { OWNER_USE_HEADING, OWNER_USE_NO_RESULT } from "../owner-use.mjs";
@@ -124,6 +124,8 @@ test("asked before the writer: one question per named owner, at the run's own pr
     assert.ok(existsSync(join(dir, "research", rec.checks[0].payloadFile)));
     const [ev] = events(P);
     assert.deepEqual([ev.owners, ev.questions, ev.asked, ev.reused, ev.answered, ev.unanswered, ev.not_sent], [4, 4, 4, 0, 3, 1, 0]);
+    assert.equal(ev.named_without_owner, 1, "a named row whose record states no owner is counted, though it cannot be asked about");
+    assert.equal(rec.named_without_owner, 1);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -209,8 +211,27 @@ test("offline: the checks asked before the writer are counted apart from the wri
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("a fact decides nothing: only the synthesis step asks, and only the owner blocks and the offline command read the checks", () => {
+test("offline: a saved run's named owners are counted with nothing sent, and asked only on --ask", () => {
+  assert.deepEqual(namedOwnerCounts({ placements: PLACEMENTS }, BAND), { rows_named: 6, owners: 4, questions: 4, rows_without_owner: 1 });
+  const { dir, P } = run();
+  try {
+    // No research service in the child's environment, so even --ask can send nothing from a test.
+    const env = { ...process.env, PERPLEXITY_API_KEY: "" };
+    const count = spawnSync(process.execPath, [join(REPO, "scripts", "owner-checks-from-run.mjs"), "--run", dir], { encoding: "utf8", env });
+    assert.equal(count.status, 0, count.stderr);
+    assert.equal(count.stdout.trim(), "owner-checks-from-run: 6 row(s) named, 4 owner(s), 4 distinct question(s); 1 named row(s) state no owner");
+    assert.equal(existsSync(P.ownerChecks), false, "counting writes nothing and asks nothing");
+    const ask = spawnSync(process.execPath, [join(REPO, "scripts", "owner-checks-from-run.mjs"), "--run", dir, "--ask"], { encoding: "utf8", env });
+    assert.equal(ask.status, 0, ask.stderr);
+    assert.match(ask.stdout, /asked: 0 answered, 0 unanswered, 4 not sent/);
+    assert.equal(JSON.parse(readFileSync(P.ownerChecks, "utf8")).checks.length, 4);
+    assert.doesNotMatch(count.stdout + ask.stdout, /Brennick|Halvorn|Sedgewater|Pellucid|owner-checks-[a-z0-9]{6}/, "counts only, and no run folder");
+    assert.equal(spawnSync(process.execPath, [join(REPO, "scripts", "owner-checks-from-run.mjs"), "--run", join(dir, "nowhere")], { encoding: "utf8", env }).status, 2);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("a fact decides nothing: only the synthesis step and the offline command ask, and only the owner blocks read the checks", () => {
   const importers = execFileSync("git", ["grep", "-l", "-E", String.raw`from "\.\.?/(driver/)?clearance-owner-checks\.mjs"|from "\.\./driver/clearance-owner-checks\.mjs"`, "--", "*.mjs"], { cwd: REPO, encoding: "utf8" })
     .trim().split("\n").filter((f) => !f.includes("/test/")).sort();
-  assert.deepEqual(importers, ["driver/steps/synthesis.mjs"]);
+  assert.deepEqual(importers, ["driver/steps/synthesis.mjs", "scripts/owner-checks-from-run.mjs"]);
 });

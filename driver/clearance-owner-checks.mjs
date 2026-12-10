@@ -21,6 +21,9 @@
 // placement step was asked to name owners at all (its contract key). Each question asked is a line in
 // `_driver/owner-check.jsonl`, and its answer lands under `research/`. A resumed run asks again only what it holds no
 // answer to (heldOwnerChecks). The step never throws but for a stop, and never withholds a report.
+//
+// OFFLINE, scripts/owner-checks-from-run.mjs counts what a saved run's placement named, sending nothing, and asks the
+// questions on a saved run only when told to: a replay that runs the writer as a single stage reads them from there.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { RESEARCH_PROVIDERS } from "./driver.config.mjs";
@@ -74,6 +77,19 @@ export function ownersNamedForACheck(placementsDoc, bandDoc = null) {
 }
 
 /**
+ * What a placement named, counted, with nothing sent: the rows named, the owners and distinct questions they come to,
+ * and the rows named whose register record states no owner, which cannot be asked about. PURE.
+ */
+export function namedOwnerCounts(placementsDoc, bandDoc = null) {
+  const named = (placementsDoc?.placements ?? []).filter((r) => r?.owner_check === true);
+  const owed = ownersNamedForACheck(placementsDoc, bandDoc);
+  return {
+    rows_named: named.length, owners: owed.length, questions: new Set(owed.map((o) => composeOwnerQuery(o))).size,
+    rows_without_owner: named.filter((r) => !one(r.owner) || one(r.owner) === OWNER_NOT_STATED).length,
+  };
+}
+
+/**
  * The service the run's questions go to, as the Knockout chooses it: own search on the run's own tier, else Perplexity
  * where the credential is set, else none, with why. IMPURE (reads the run and the environment).
  * @returns {{exec: Function|null, service: string|null, why?: string}}
@@ -99,7 +115,8 @@ export async function askNamedOwners(runDir, { exec = undefined, service = undef
   const P = paths(runDir);
   try {
     const asked = readJsonOr(P.stageContracts)?.["placement-inquiry"]?.[OWNER_CHECK_CONTRACT_KEY] === 1;
-    const owed = ownersNamedForACheck(readJsonOr(P.placementModel), readJsonOr(P.registerNamedBand));
+    const placements = readJsonOr(P.placementModel), band = readJsonOr(P.registerNamedBand);
+    const owed = ownersNamedForACheck(placements, band);
     const preset = readJsonOr(P.searchPolicy)?.web?.questionPreset ?? null;
     let prior = [];
     try { prior = JSON.parse(readFileSync(P.ownerChecks, "utf8")).checks ?? []; } catch { /* first pass */ }
@@ -115,10 +132,11 @@ export async function askNamedOwners(runDir, { exec = undefined, service = undef
     }) : [];
     const answers = new Map(ask.map((o, j) => [o, rows[j]]));
     const checks = owed.map((o, i) => held.get(i) ?? answers.get(o));
-    const record = { schema: 1, level: "clearance", asked_to_name: asked, named: owed.length, checks };
+    const withoutOwner = namedOwnerCounts(placements, band).rows_without_owner;
+    const record = { schema: 1, level: "clearance", asked_to_name: asked, named: owed.length, named_without_owner: withoutOwner, checks };
     writeFileSync(P.ownerChecks, JSON.stringify(record, null, 2) + "\n");
     runLog(runDir, {
-      event: "clearance-owner-checks", asked_to_name: asked, owners: owed.length,
+      event: "clearance-owner-checks", asked_to_name: asked, owners: owed.length, named_without_owner: withoutOwner,
       questions: new Set(ask.map((o) => composeOwnerQuery(o))).size, asked: ask.length, reused: held.size,
       answered: checks.filter((c) => c?.ok).length, unanswered: checks.filter((c) => c && !c.ok && !c.notRun).length,
       not_sent: checks.filter((c) => c?.notRun).length, service: chosen.service ?? null, preset,
