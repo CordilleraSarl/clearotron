@@ -27,6 +27,7 @@ import { clearEngineChild } from "./child-record.mjs";   // the shared child (st
 import { engineEnv } from "./engine-env.mjs";   // — the program's environment, by list (see spawnEnv)
 import { engineSpawn, spawnsDetached } from "./engine-spawn.mjs";   // one answer to how a turn starts and ends, on every platform
 import { newSessionRecord, noteClaudeEvent, sessionSummary, countTool, streamSink, claudeEnding } from "./session-record.mjs";   // what the session went through, beside how it ended
+import { CLAUDE_AUTO_MEMORY_KEY, claudeAutoMemory } from "./auto-memory.mjs";
 
 // Read per-call (not module-level) so tests can drive a short stall timeout / a mock binary.
 // ONE place knows how to find the program (driver.config.mjs resolveEngineProgram): the explicit setting,
@@ -432,7 +433,13 @@ export const READ_FENCE = Object.freeze({ blockReadsOutsideWorkingDirectories: t
  * first, and the boundary with it.
  */
 export function stageSettings(boundary, { fast = false } = {}) {
-  return JSON.stringify({ permissions: { ...READ_FENCE }, ...(boundary ? JSON.parse(boundary) : {}), ...(fast ? { fastMode: true } : {}) });
+  return JSON.stringify({ permissions: { ...READ_FENCE }, [CLAUDE_AUTO_MEMORY_KEY]: false, ...(boundary ? JSON.parse(boundary) : {}), ...(fast ? { fastMode: true } : {}) });
+}
+
+/** The one `--settings` value a turn's arguments carry, parsed; {} where there is none or it does not parse. PURE. */
+export function settingsOfArgs(args) {
+  const i = Array.isArray(args) ? args.indexOf("--settings") : -1;
+  try { return i >= 0 ? JSON.parse(args[i + 1]) : {}; } catch { return {}; }
 }
 
 /**
@@ -577,7 +584,8 @@ function spawnTurn(st) {
   // Started, fed its prompt on stdin then EOF, and recorded as the run's child by the piece both engines share
   // (common.mjs, startGovernedChild), which also gives the one tree kill. Before it asks, the kill records what the
   // watchdog had seen when it decided (killDecision reads it); recording only.
-  const started = startGovernedChild({ command: st.run.command, args: st.run.args, cwd: st.spawnCwd, env: spawnEnv(), detached: spawnsDetached(),
+  st.env = spawnEnv();
+  const started = startGovernedChild({ command: st.run.command, args: st.run.args, cwd: st.spawnCwd, env: st.env, detached: spawnsDetached(),
     input: st.input, runDir: st.runDir,
     onKill: () => { st.atKill ??= { ms: Date.now() - st.t0, spoken: st.firstOutputAt !== null, toolCalls: st.toolCalls }; } });
   if (started.spawnError) return void st.resolve(errResult(st.t0, started.spawnError, st.resumeRef));
@@ -1313,6 +1321,8 @@ function wireStreams(st) {
       // FOOTING: what the program reported about its own session, and the hooks it reported running. Null when it said
       // nothing at start, which the footing check reads as a session it could not see (engine/probe.mjs).
       footing: st.sessionReport ? { ...st.sessionReport, hooks: [...st.hookResponses] } : null,
+      // MEMORY GAUGE: whether the program's automatic memory was on, from what it was handed (auto-memory.mjs).
+      memory: claudeAutoMemory({ env: st.env ?? {}, settings: settingsOfArgs(st.args) }),
       // PROVIDER GAUGE: the program's own word for who served the turn, read from the result's per-model
       // usage ("firstParty" on Anthropic's own API and "foundry" on Azure Foundry, measured 2026-09-14),
       // or null when the stream never said or its models disagree. Recorded, never inferred from config.

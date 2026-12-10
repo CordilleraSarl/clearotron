@@ -53,6 +53,9 @@ ladder consumes it without knowing which engine produced it ([gateway.mjs](../ga
                                      // `standardBecause` says so ("model-not-fast"). Claude reports each
                                      // call's `usage.speed` and its fast_mode_state; Codex reports none, so
                                      // served is null and basis "unknown" on every turn, fast or not
+  memory?:    Memory | null,         // MEMORY GAUGE — whether the program's automatic memory was on, from what it
+                                     // was handed: { auto: "off"|"on", basis: "sent", by: [what said so] }
+                                     // (auto-memory.mjs). Null for a turn that never started
   footing?:   Footing | null,        // FOOTING GAUGE (anthropic-agent only) — what the program said about its own
                                      // session when it opened: { tools, agents, apiKeySource, version, hooks },
                                      // `hooks` the hook responses it reported, when the turn asked for them
@@ -294,9 +297,18 @@ printf '%s' "<stage message>" | claude -p    # PROMPT ON STDIN — never a `-p` 
   driver checkout that carries a CLAUDE.md; the stage message is the controlled prompt;
   `--strict-mcp-config` bounds the tool surface; and the `--add-dir` roots have no CLAUDE.md/AGENTS.md at
   their head while `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD` is deliberately left unset, so a
-  granted root is file access without a memory auto-load. **No settings file disables
-  hooks/plugins/auto-memory** — the one `--settings` payload this engine writes does the opposite and
-  INSTALLS a hook, the `PreToolUse` write boundary (`writeBoundarySettings()`).
+  granted root is file access without a memory auto-load. **No settings file disables hooks or
+  plugins** — the one `--settings` payload this engine writes does the opposite and INSTALLS a hook, the
+  `PreToolUse` write boundary (`writeBoundarySettings()`).
+- **Automatic memory is the one exception, and it is off for every session.** Claude Code is on by default
+  and lets a session leave notes that every later session started in the same project loads; every stage of
+  a run starts in the same folder. The turn's `--settings` value carries `"autoMemoryEnabled": false`, and
+  the program's environment carries `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`, set over whatever the operator's
+  environment says, since the variable outranks the key in either direction. Both are the vendor's
+  documented switches, quoted with their pages in [auto-memory.mjs](auto-memory.mjs). Codex keeps its
+  memories off by default; each turn's `config.toml` writes `features.memories = false` all the same, and
+  each stage runs in a Codex home of its own that is removed after it. Every turn's tuple says how (`memory`,
+  §1), and every attempt row on `_driver/run.jsonl` carries it.
 - **stream-json events:** `system:init` (model, mcp_servers, apiKeySource) → `stream_event` (partial
   deltas — the watchdog heartbeat) → `assistant` → `result:success|error` (usage, total_cost_usd,
   session_id, stop_reason). `is_error`/`subtype` → status; `stop_reason:"max_tokens"` → output-ceiling

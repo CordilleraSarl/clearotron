@@ -342,7 +342,7 @@ test("renderCodexConfigToml: each withheld name is one exclude filter, and the s
     { filters: { SIGNA_API_KEY: "exclude", CORSEARCH_SESSION_KEY: "exclude", CODEX_API_KEY: "exclude" } });
   // And the shell snapshot off: codex takes it from a shell that inherits the program's whole environment,
   // and replays it before each command, which put every filtered name back (measured, 0.156.1).
-  assert.deepEqual(cfg.features, { apps: false, shell_snapshot: false });
+  assert.deepEqual(cfg.features, { apps: false, memories: false, shell_snapshot: false });
   // Only the filters. Codex refuses `filters` beside the older `exclude` and `include_only` lists, and an
   // `inherit` here would change what every other name does.
   assert.doesNotMatch(toml, /^(exclude|include_only|inherit|ignore_default_excludes) =/m);
