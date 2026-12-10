@@ -19,10 +19,13 @@
 //   https://code.claude.com/docs/en/env-vars: `CLAUDE_CODE_DISABLE_AUTO_MEMORY` — "Set to `1` to disable auto memory.
 //     Set to `0` to force auto memory on even when `autoMemoryEnabled: false` would otherwise disable it. When disabled,
 //     Claude does not create or load auto memory files".
-// BOTH ARE SENT. The variable, set to 1 in the program's environment, because it outranks the key and the engine's
-// environment lets the vendor's `CLAUDE_*` names through (engine-env.mjs): an operator's `=0` would otherwise turn
-// memory back on. The key, in the turn's one `--settings` value (anthropic-agent.mjs, `stageSettings`), so a session
-// holds memory off by its settings as well.
+//   https://code.claude.com/docs/en/settings: "`--settings`: pass a key as JSON, inline or as a path to a file. Claude
+//     Code applies it above your user, project, and local files and below managed settings."
+// BOTH ARE SENT. The variable, set to 1 in the program's environment, is the switch that holds: it outranks the key in
+// either direction, and a managed settings file outranks the `--settings` value, so neither an operator's `=0` (the
+// engine's environment lets the vendor's `CLAUDE_*` names through, engine-env.mjs) nor a managed file can turn memory
+// back on. The key, in the turn's one `--settings` value (anthropic-agent.mjs, `stageSettings`), holds it off over
+// the user, project and local files as well.
 //
 // ── CODEX, as the vendor documents it ────────────────────────────────────────────────────────────────────────────
 //   https://learn.chatgpt.com/codex/customization/memories: "Local Codex memories are off by default." "Codex stores
