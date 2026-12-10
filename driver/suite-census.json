@@ -334,8 +334,8 @@
           "todos": 0
         },
         "a-clearance-asks-the-owners-placement-named-before-the-writer.test.mjs": {
-          "tests": 11,
-          "asserts": 62,
+          "tests": 12,
+          "asserts": 65,
           "skips": 0,
           "todos": 0
         },

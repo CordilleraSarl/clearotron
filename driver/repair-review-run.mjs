@@ -6,6 +6,7 @@
 // restore of the record that passed, and the saves and withdrawals the verdict gate makes.
 //
 // Moved out of pipeline.mjs unchanged, so that the steps import these instead of having them handed in.
+import { askNamedOwners } from "./clearance-owner-checks.mjs";
 import { composeDispatchExtra, prepareDeclinationSpec } from "./dispatch-extras.mjs";
 import { note, runLog } from "./log.mjs";
 import { nextRefutationSeq, readAcceptedReviewSince } from "./narrative-refutation-record.mjs";
@@ -77,7 +78,9 @@ export const UPSTREAM_STALE_REPAIR = {
   // is read from. Skipped, the repair was dispatched with no DECLINATIONS block at all, while the
   // recorder still held the seat to the list the fresh pass had written: the order missing from the
   // prompt, and enforced against records the digest may since have moved.
-  synthesis: (ctx) => { prepareDeclinationSpec(ctx, ctx.paths); return repairStage("synthesis")(ctx); },
+  // The owners a repeated placement pass named are asked before the writer runs again, as on its first dispatch
+  // (clearance-owner-checks.mjs): answers the run holds are reused, so only a newly named owner costs a question.
+  synthesis: async (ctx) => { await askNamedOwners(ctx.paths.runDir); prepareDeclinationSpec(ctx, ctx.paths); return repairStage("synthesis")(ctx); },
   // — composed NEITHER of its two declared blocks; see the dispatcher comment above.
   "narrative-refutation": repairStage("narrative-refutation"),
   // — placement declares register-named-band.json and the per-axis register-units/*.md, and the
