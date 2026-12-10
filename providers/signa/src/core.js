@@ -800,7 +800,7 @@ function loadFixture(name) {
 // roster retires will eventually turn up in one; re-taking that capture from a different term keeps
 // the roster unwidened, which is the direction to err in before an open-source cut. Hence a fallback
 // LIST rather than one hardcoded term.
-const DETERMINISTIC_FALLBACK_TERMS = ["nike", "swoosh"];
+const DETERMINISTIC_FALLBACK_TERMS = ["marloway", "harrowmint"];
 function resolveSearchFixture({ query, strategies, match, owner }) {
   const q = String(query || "").toLowerCase();
   // AN OWNER-ONLY SEARCH HAS NO QUERY, so every lookup below — which keys on the term — would miss and
@@ -817,7 +817,7 @@ function resolveSearchFixture({ query, strategies, match, owner }) {
       || DETERMINISTIC_FALLBACK_TERMS.reduce((hit, t) => hit || loadFixture(`signa-search-match-${det}-${t}`), null);
   }
   const strat = (Array.isArray(strategies) && strategies[0]) || "exact";
-  if (q === "nike") return loadFixture(`signa-search-${strat}-nike`) || loadFixture("signa-search-exact-nike");
+  if (q === "marloway") return loadFixture(`signa-search-${strat}-marloway`) || loadFixture("signa-search-exact-marloway");
   if (strat === "exact") return loadFixture(`signa-search-variant-${q}`);
   return null;
 }

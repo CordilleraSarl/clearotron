@@ -89,7 +89,7 @@ export const mount = ({ proposeSupplemental, narrowingFields }) => ({
       name: "register_expand_phoneme",
       description: "Generate phonetic-variant spellings via Corsearch's AI phoneme expansion. Returns { base, aiVariants }. Call before register_search match_mode='phonetic'. Language matters: en_US/de_DE/fr_FR/it_IT/es_ES.",
       inputSchema: { type: "object", required: ["word"], properties: {
-        word: { type: "string", description: "Seed mark text, e.g. 'NIKE'" },
+        word: { type: "string", description: "Seed mark text, e.g. 'MARLOWAY'" },
         language: { type: "string", default: "en_US" },
       } },
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
