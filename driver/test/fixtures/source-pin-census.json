@@ -1,5 +1,5 @@
 {
-  "total": 307,
+  "total": 308,
   "files": {
     "driver/test/a-backgrounded-install-can-actually-run-a-clearance.test.mjs": [
       0,
@@ -30,6 +30,10 @@
       0
     ],
     "driver/test/a-class-the-client-reaches-is-added-and-costs-one-question.test.mjs": [
+      1,
+      0
+    ],
+    "driver/test/a-clearance-asks-the-owners-placement-named-before-the-writer.test.mjs": [
       1,
       0
     ],

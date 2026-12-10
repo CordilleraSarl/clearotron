@@ -473,8 +473,8 @@ test("a findings surface that empties between passes removes the list the earlie
 
 test("the stale-repair and corrective passes both rebuild the list before they dispatch synthesis", () => {
   const src = driverSource("pipeline.mjs");
-  assert.match(src, /synthesis: \(ctx\) => \{ prepareDeclinationSpec\(ctx, ctx\.paths\); return repairStage\("synthesis"\)\(ctx\); \}/,
-    "the stale-repair arm rebuilds it, so an emptied surface empties its list");
+  assert.match(src, /synthesis: async \(ctx\) => \{ await askNamedOwners\(ctx\.paths\.runDir\); prepareDeclinationSpec\(ctx, ctx\.paths\); return repairStage\("synthesis"\)\(ctx\); \}/,
+    "the stale-repair arm rebuilds it, after asking the owners a repeated placement named, so an emptied surface empties its list");
   const corrective = src.slice(onlyAt(src, "const preCorrective = snapshotFindingsForCorrections("),
     onlyAt(src, 'trigger: "corrective" });'));
   // Between the two, only the reading of the review its message and its positions are composed from.
