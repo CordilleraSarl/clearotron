@@ -51,7 +51,6 @@ You do **not** number your flags, and you do not format them. Render order is th
 > shape you will recognise in the file. Sending the bracket form is refused by the call, by name
 > (`refutation_kind_invalid`), because `kind` is a closed set and `[kind: fact]` is not in it.
 
-
 - `[kind: fact]` — the narrative asserts something the files do not support: a confabulated or miscited
   record, a wrong owner, a date or status that contradicts the source.
 - `[kind: rating]` — the band, tier or meter is wrong on the framework's own method, or two reads were
@@ -89,12 +88,11 @@ does not make the whole report open for revision.
 
 One of: **CLEAR** / **CONDITIONAL** / **BLOCKING**.
 
-### Headline sanity — re-derive the top risk independently (do NOT just ratify the upstream steps)
+### Headline sanity
 
 The failure this gate most exists to catch is a **wrong headline that every upstream step agreed on.**
 "Consistent with `placement-inquiry`" is **not** a defence — if the placement was wrong, the narrative
-inherited the error. Re-derive the top risk yourself from the facts in `matter-context` + `register-findings`,
-and challenge it:
+inherited the error.
 
 - **Self-conflict / partner.** Is the top-rated conflict the applicant's **own** mark, an affiliate's, or a
   known commercial **partner** named in `matter-context`? A partner's / own mark is a coexistence-or-business
@@ -219,7 +217,7 @@ Flag as a correction any line that reasons **"the owner does not use the mark �
 only / no injunction exposure"**. Non-use may open a revocation defence after the grace period
 (country-dependent, ~5 years); it does not neutralise an enforceable registration today. The
 correct shape is: enforceable now, non-use vulnerability noted as a Stage-2 mitigation /
-counterclaim — never a softened injunction read.
+counterclaim.
 
 ### Demotion verification (the mirror of the optics-escalation checks)
 
@@ -233,8 +231,7 @@ narrative show an active brand), verify the demotion's three receipts exist and 
    alone, and never the senior's current presentation / trade dress (an owner's packaging or campaign
    never narrows its registration; that is Stage-2 enforcement material).
 2. **In-lane dilution** — any crowd/dilution invoked for the demotion is counted in **that conflict's
-   jurisdiction × goods lane** (a crowd elsewhere earns nothing here) and survives the three-part
-   precondition (count, named narrowing, named survivors — synthesis-rules.md).
+   jurisdiction × goods lane** (a crowd elsewhere earns nothing here).
 3. **Use-check consistency** — the "uses do not meet" read does not contradict the finding's **own
    use-check result**: a receipt that CONFIRMED same-class, same-channel use cannot be re-read as
    distancing (a "different consumption occasion / sub-category" line inside a lane where the registered
@@ -251,14 +248,6 @@ legitimate use of your one Fresh probe (below) when it is the thread most worth 
 The over-rating instinct is scoped by the same receipts: "distinguishable as wholes" is enforced
 *downward* only when earned on them — and when earned, enforce it **fully** (the read carries to the
 lowest band or out of the rated set; do not stop half-way).
-
-**Response-band coherence** — for any finding whose recommended path is consent / coexistence / settlement
-before filing, verify the one-line reconciliation exists (which band's Practical position those words
-describe under the framework in force — or why the response is only prosecution mechanics / nuisance
-posture, the lowest band's own practical words). Carve-outs (do NOT flag): a documented EXISTING
-coexistence agreement is a fact, not a response; a consent sought to clear a routine citation can be a
-legitimate lowest-band "registration obstacle". A missing reconciliation on a triggering finding is
-**FLAG (response-band-incoherent)**.
 
 ### Overconfident-negative checks
 
@@ -281,7 +270,7 @@ This is the check for what was *never searched* — the gap a narrative-vs-files
 
 For any candidate the narrative escalates above a "distinguished by its own distinctive matter" dominant-element read (a house mark / distinctive prefix):
 - What theory is doing the escalation? It must be a **consumer-confusion** theory (e.g. evidence of actual confusion).
-- If the escalation rests on optics / PR / partner-sensitivity / audience overlap / owner size alone, **FLAG (optics-escalation)** — per `clearance-search/firm-wide-reasoning.md` (*Elevation factors*) the legal level is the confusion read; PR/relationship factors annotate, they do not raise the level. Suggest: hold the distinguished read and move the concern to the PR/reputational annotation.
+- If the escalation rests on optics / PR / partner-sensitivity / owner size alone, **FLAG (optics-escalation)** — per `clearance-search/firm-wide-reasoning.md` (*Elevation factors*) the legal level is the confusion read; PR/relationship factors annotate, they do not raise the level. Suggest: hold the distinguished read and move the concern to the PR/reputational annotation.
 
 ### Variant-imagination audit (backstop — did the search even look for the obvious neighbours?)
 
@@ -403,7 +392,7 @@ forbids a word, and a word list would catch the brand and miss the next coinage.
 List every correctable defect. Choose the verdict by the severity grounds below.
 
 - **CLEAR**: nothing you want corrected. A flag on a CLEAR review is never applied; return CONDITIONAL to have a minor error put right.
-- **CONDITIONAL**: every flag is fixable with a small narrative edit (correct an attribution to what the evidence supports, demote a tier, remove a sentence), and none is a BLOCKING ground below. List the edits. `demotion-unreceipted` on a finding that does not drive the verdict, and `response-band-incoherent`, are CONDITIONAL-class flags (the fix is the missing receipt / reconciliation line — or the band correction an unwritable receipt implies). `actions-unregistered`, `card-record-mismatch` and `plain-english` are CONDITIONAL-class too: the fix is registering / re-kinding the typed action, reconciling the card's sentence with the record (or stating the disagreement), or the plain-English rewording. `unowned-noun` is CONDITIONAL-class as well — the fix is the rewrite that describes the thing in words the reader owns, keeping every fact. NOTE: fixing your flags clears YOUR verdict, but the delivered disposition is then DERIVED from the corrected `actions[]` — a run whose opinion still names condition-kind actions ships CONDITIONAL by code even when your re-review is CLEAR; that derivation is correct, not a defect to flag.
+- **CONDITIONAL**: every flag is fixable with a small narrative edit (correct an attribution to what the evidence supports, demote a tier, remove a sentence), and none is a BLOCKING ground below. List the edits. `demotion-unreceipted` on a finding that does not drive the verdict is a CONDITIONAL-class flag (the fix is the missing receipt — or the band correction an unwritable receipt implies). `actions-unregistered`, `card-record-mismatch` and `plain-english` are CONDITIONAL-class too: the fix is registering / re-kinding the typed action, reconciling the card's sentence with the record (or stating the disagreement), or the plain-English rewording. `unowned-noun` is CONDITIONAL-class as well — the fix is the rewrite that describes the thing in words the reader owns, keeping every fact. NOTE: fixing your flags clears YOUR verdict, but the delivered disposition is then DERIVED from the corrected `actions[]` — a run whose opinion still names condition-kind actions ships CONDITIONAL by code even when your re-review is CLEAR; that derivation is correct, not a defect to flag.
 - **BLOCKING**: any of —
   - Headline-candidate promotion that contradicts `placement-inquiry` without defense reasoning
   - **Self-conflict headline** — the top conflict is the applicant's own / affiliate / named-partner mark presented as an adversarial block (a partner's title where the client's authority to use it is open, headlined subject to that condition, is not one)

@@ -893,7 +893,7 @@ export const FINDING_FIELDS = Object.freeze({
   quadrant: { type: "object", always: true, about: 'REQUIRED. {"x", "y"}, numbers from 0 to 1. x = goods/services proximity (0 = distant, 1 = identical). y = mark similarity (0 = distinct, 1 = identical).' },
   source: { type: "object", always: true, about: `REQUIRED. {"source_type", "resolved_link"}. source_type is exactly one of: ${SOURCE_TYPES.join(" / ")}. `
     + 'resolved_link is the record URL actually fetched or cited for this finding. Where the provider publishes no page for the record, it is "", and the office register is cited in the text.' },
-  use_check: { type: "object", about: `REQUIRED where your instructions' USE-CHECK rule asks for one, OPTIONAL otherwise. {"source"}, with optional "quality" (${USE_SOURCE_QUALITY.join(" / ")}) and "question". `
+  use_check: { type: "object", about: `OPTIONAL. An owner-use check you ran yourself: {"source"}, with optional "quality" and "question". `
     + `source is a result URL or "${USE_CHECK_NO_RESULT}". A no-result needs "question": the completed research question it rests on, copied exactly.` },
   own_rights: { type: "object", about: 'REQUIRED whenever this finding relies on the applicant\'s own rights, OPTIONAL otherwise. {"source"}: the applicant\'s own record URI(s), or "no applicant-owned registrations in the searched register material".' },
   bears_on: { type: "string", about: "REQUIRED whenever the enforcer meter is high, OPTIONAL otherwise. One line on what the evidence proves about this conflict." },

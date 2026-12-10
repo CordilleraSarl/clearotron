@@ -22,7 +22,7 @@ import { createHash } from "node:crypto";
 export const OWNER_USE_STATUSES = Object.freeze(["found", "not found where looked", "looked, no answer", "not looked for"]);
 export const OWNER_USE_FILE = "owner-use.json";
 // The heading is design's draft wording, character for character (its final form arrives with the manual's next draft).
-export const OWNER_USE_HEADING = "What each owner does with its mark, as this run found it. Each line says whether the run looked, where, and what it found, with the source.";
+export const OWNER_USE_HEADING = "What each owner does with its mark, as far as the lookups that reached this stage show. Each line says whether one reached it, where it looked, and what it found, with the source.";
 // An answer longer than this is quoted to here and points at the whole answer, as the Knockout's review evidence does.
 export const OWNER_USE_ANSWER_CHARS = 1500;
 // The code-owned answer of a lookup that found nothing (owner-use-check.mjs, the clearance's use check).

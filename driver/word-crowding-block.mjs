@@ -14,7 +14,7 @@ import { titleNamesOf } from "./title-position.mjs";
 import { atomicWrite, paths } from "./run-record.mjs";
 import { note, runLog } from "./log.mjs";
 
-export const WORD_CROWDING_HEADING = "How often each word of the name appears on the registers searched, from this run's own counts. A count shows how strong a word is for these goods, not who would win.";
+export const WORD_CROWDING_HEADING = "How often each word of the name appears on the registers searched, from this run's own counts: in the classes searched, in any class, and as the word alone. Read a count beside the closest goods and the evidence of trade; no count says who would win.";
 
 const COLUMN_LABEL = {
   inClasses: (classes) => `in the classes the order searched (${classes.length ? classes.join(", ") : "none"})`,
