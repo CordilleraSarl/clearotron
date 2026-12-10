@@ -2163,7 +2163,9 @@ export const STAGES = {
     // — `placementForm: 1` joins it rather than replacing it. Under the form era placements.json is
     // DRIVER-RENDERED from the accumulator, so validators.placement must stop demanding it from the seat;
     // archived runs carry the old key alone and keep validating under the rules they were minted under.
-    contract: { structuredPlacements: 1, placementForm: 1, placementAccount: 1, placementSaidBack: 1 },   // placementAccount, placementSaidBack: see their Armed functions in verify.mjs
+    // `placementOwnerCheck: 1` marks a run whose placement step was asked to name the owners the driver looks up before
+    // the writer runs (clearance-owner-checks.mjs), so a run that named none is told apart from one never asked.
+    contract: { structuredPlacements: 1, placementForm: 1, placementAccount: 1, placementSaidBack: 1, placementOwnerCheck: 1 },   // placementAccount, placementSaidBack: see their Armed functions in verify.mjs
     skillReads: ["skills/placement-inquiry/SKILL.md"],
     out: (P) => P.placement,
     // — `outSibs: [P.placementModel]` is DELETED, and the premise is retired rather than overruled.
@@ -2189,6 +2191,10 @@ export const STAGES = {
       "borderline: true — the declaration that the promotion question could be argued either way on this record": {
         class: "judgment", tokens: ["placement_borderline_invalid"],
         why: "A statement about the seat's own confidence in its own call. Nothing computes it. (placement_borderline_invalid polices only the TYPE — boolean — which is the envelope, not the call.)",
+      },
+      "owner_check: true — naming a row whose owner the driver asks one question about before the writer runs": {
+        class: "judgment", tokens: ["placement_owner_check_invalid"],
+        why: "Whether a rating could turn on what the owner sells today is the step's call; code never chooses which owners to ask, by a threshold or otherwise (the ruled design). placement_owner_check_invalid polices only the TYPE.",
       },
       "select — one record URI of the register candidate being placed": {
         class: "mechanical:code-extracted", tokens: [],
@@ -2263,6 +2269,7 @@ export const STAGES = {
       `PLACEMENT FORM (MANDATORY): record every placement in ${P.placementForm} — {"rows":[…]}, and DO NOT WRITE placements.json (the driver renders it from this form).`,
       `· A REGISTER candidate: {"select":"<one record URI it holds>","tier":"…","reason":"…"} (+ optional "borderline":true). Naming ONE record selects the whole position — a mark registered in several territories is one candidate and you tier it once. The driver fills mark, owner, records, territories and classes from the register record itself; anything you write in those fields on a selected row is ignored, so do not re-type them.`,
       `· A COMMON-LAW candidate the register does not hold: write the row in full — {"kind":"seat","mark","owner","jurisdiction","records":[],"tier","reason"}. An empty records list is correct there, never a gap.`,
+      `· Add "owner_check": true to a row whose rating could turn on what its owner actually sells or does today; the driver then asks one research question about that owner before the writer runs, and hands the writer the answer. Leave it out otherwise.`,
       `· EACH LINE THE SHAPE LISTS (one mark of one owner) gets one fate: place it, set it aside by name, or leave it to its group's row. A set-aside by name is a row naming one of the line's records, with the fields in the form's set_aside_row_contract. It covers that line's unplaced records and no other mark of the owner. A record that names no owner stands for its own position. A floor's set-aside gives its ground in "on": status, territory, goods or mark.\n· ONE ROW PER GROUP: for each of (a) to (d), and for the rest, one row with the fields the form's set_aside_group_contract gives sets aside every line in it you read and neither place nor name, with the group's count and your reason. Below a thousand records, and in (a) at any size, a row waits until you have read every line, paging (a) with band_lookup's group filter where the shape shows its first page; a crowd of a thousand or more outside (a) stands on its first page read and the count, and the lines the goods test could not place take such a row only in a crowd. Place a floor at headline-candidate or sheet-2, or set it aside by name. Only a crowd's row in (b) may cover a floor. Carry forward only what a lawyer would raise with the client. Write down what you set aside and why.`,
       `· tier EXACTLY one of headline-candidate / sheet-2 / watchlist-annex / out-of-scope-filtered. reason = a SHORT PARAGRAPH carrying your STATED reasoning for the tier — the candidate characterisation (what the owner actually does, the customer/channel overlap read), the decisive placement ground, and any Stage-2 mitigant flag — substantial enough that a downstream stage can quote it and argue with it; NEVER a bare label, NEVER the full 7-point inquiry trace.`,
       `· The form ACCUMULATES across attempts: a row you complete stays complete even if a later pass never mentions it, so a pass that only fixes two rows writes only those two. To remove a row, hand back {"retract":"<its row_id>"} — silence never removes anything.`,

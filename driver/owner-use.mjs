@@ -129,11 +129,13 @@ export function ownerUseDocument(records, { level }) {
 
 // ── A CLEARANCE: the owner of every row handed to the writer ───────────────────────────────────────────────────────
 //
-// The rows are placement's ({ mark, owner, records }). An owner is looked up where the run kept a research answer, or
-// recorded a research call that did not answer, whose QUESTION names it: the question is matched to the owner, and the
-// status still comes from the call's own record. Until the run asks owners before rating, an owner it has not looked
-// up reads `not looked for`. For the reviewer, the writer's own use checks (a finding's `use_check`) are written into the
-// same shape, so the reviewer reads one shape.
+// The rows are placement's ({ mark, owner, records }). An owner the placement step named is asked before the writer
+// runs (clearance-owner-checks.mjs), and that check, a row of owner-checks.json, is its record as the Knockout's is,
+// when it answered. Otherwise an owner is looked up where the run kept a research answer, or recorded a research call
+// that did not answer, whose QUESTION names it: the question is matched to the owner, and the status still comes from
+// the call's own record. For the reviewer, the writer's own use checks (a finding's `use_check`) are written into the
+// same shape, so the reviewer reads one shape. A named owner whose check did not answer keeps that check's record where
+// nothing later found it; an owner nobody looked up reads `not looked for`.
 const LEGAL_FORMS = new Set(["inc", "ltd", "llc", "llp", "lp", "gmbh", "ag", "sa", "sas", "sarl", "bv", "nv", "plc", "co", "corp", "corporation", "limited", "kk", "company", "srl", "spa", "oy", "ab", "as", "pty", "pte", "kg", "se"]);
 const words = (s) => String(s ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 /** The forms of an owner's name a question may use: as written, and without a trailing legal form. PURE. */
@@ -147,11 +149,13 @@ const names = (question, owner) => { const q = ` ${words(question)} `; return ow
 
 /**
  * @param {{rows: {mark?: string, owner?: string, records?: any[]}[], answers?: {task: string, text: string, ts?: string, preset?: string}[],
- *   failed?: {task: string, ts?: string, preset?: string}[], useChecks?: {owner: string, source?: string, question?: string}[]}} args
+ *   failed?: {task: string, ts?: string, preset?: string}[], useChecks?: {owner: string, source?: string, question?: string}[],
+ *   checks?: object[], answerOf?: (payloadFile: string) => string|null}} args
  *   answers: the run's kept research answers; failed: research calls the run recorded that did not answer; useChecks: the
- *   writer's own, after it has written them.
+ *   writer's own, after it has written them; checks: the owner checks asked before the writer (owner-checks.json), each
+ *   answer read through answerOf.
  */
-export function clearanceOwnerUse({ rows = [], answers = [], failed = [], useChecks = [] }) {
+export function clearanceOwnerUse({ rows = [], answers = [], failed = [], useChecks = [], checks = [], answerOf = () => null }) {
   const recordIdOf = (x) => one(typeof x === "string" ? x : x?.record_id ?? x?.recordId ?? x?.id ?? x?.uri);
   const owners = new Map();
   for (const row of list(rows)) {
@@ -163,7 +167,12 @@ export function clearanceOwnerUse({ rows = [], answers = [], failed = [], useChe
     o.records.push(...list(row.records).map(recordIdOf).filter(Boolean));
   }
   const where = (preset) => ["web research", preset].filter(Boolean).join(", ");
+  // The check asked for the owner before the writer, its marks and records the rows' own.
+  const checked = new Map(list(checks).filter((c) => one(c?.owner)).map((c) => [ownerKey(c.owner), c]));
+  const fromCheck = (o) => { const c = checked.get(ownerKey(o.owner)); return c ? { ...fromOwnerCheck(c, c.payloadFile ? answerOf(c.payloadFile) : null), owner: one(o.owner), marks: [...new Set(o.marks.map(one).filter(Boolean))], records: [...new Set(o.records)] } : null; };
   return [...owners.values()].map((o) => {
+    const pre = fromCheck(o);
+    if (pre && (pre.status === "found" || pre.status === "not found where looked")) return pre;
     const asked = list(answers).filter((a) => names(a?.task, o.owner)).sort((a, b) => String(b.ts ?? "").localeCompare(String(a.ts ?? "")));
     const a = asked[0];
     if (a) {
@@ -177,6 +186,6 @@ export function clearanceOwnerUse({ rows = [], answers = [], failed = [], useChe
     }
     const miss = list(failed).filter((f) => names(f?.task, o.owner)).sort((x, y) => String(y.ts ?? "").localeCompare(String(x.ts ?? "")))[0];
     if (miss) return ownerUseRecord({ ...o, status: "looked, no answer", question: miss.task, date: miss.ts ?? null, where: where(miss.preset) });
-    return ownerUseRecord({ ...o, status: "not looked for" });
+    return pre ?? ownerUseRecord({ ...o, status: "not looked for" });
   });
 }

@@ -34,7 +34,7 @@
 // must have it too or the dispatch is refused by name. If the canonical run does not have it,
 // `pipeline()` would not have handed it either, and its absence in the sandbox is faithful.
 
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { RUN_RECORD_LOG_FILE } from "../providers/_shared/ledger-path.mjs";   // the record log, which an archived run keeps as .gz
 import { basename, join } from "node:path";
 import { REVIEW_EXCLUSIONS_FILE } from "./narrative-refutation-record.mjs";   // the exclusions the last review was shown   //
@@ -577,8 +577,9 @@ export const DISPATCH_EXTRAS = [
     id: "refute-title-position", stage: "narrative-refutation",
     reads: (P) => titlePositionReads(P),
   },
-  // What each owner does with its mark (owner-use-block.mjs), for the writer and the reviewer: placement's rows; the
-  // reviewer's also reads the writer's own use checks from its findings. Neither reads the run's research answers.
+  // What each owner does with its mark (owner-use-block.mjs), for the writer and the reviewer: placement's rows and the
+  // owner checks asked before the writer, each with its answer; the reviewer's also reads the writer's own use checks from
+  // its findings. Neither reads the run's later research answers.
   {
     id: "synthesis-owner-use", stage: "synthesis",
     reads: (P) => ownerUseReads(P, { writersChecks: false }),
@@ -638,8 +639,14 @@ function usePeriodReads(P) {
   ];
 }
 function ownerUseReads(P, { writersChecks }) {
+  // Each answer the checks name, file by file, never the research folder: the checks are asked before the writer, so
+  // their answers exist before either stage; the folder also holds research the run got later.
+  const checks = (() => { try { return JSON.parse(readFileSync(P.ownerChecks, "utf8"))?.checks ?? []; } catch { return []; } })();
+  const answers = [...new Set(checks.map((c) => c?.payloadFile).filter((f) => typeof f === "string" && f))];
   return [
     { path: P.placementModel, why: "the placement rows whose owners the block lists" },
+    { path: P.ownerChecks, why: "the owner checks asked before the writer, which the block reads" },
+    ...answers.map((f) => ({ path: join(P.runDir, "research", f), why: "an owner check's answer, asked before the writer, which the block quotes" })),
     ...(writersChecks ? [{ path: P.findings, why: "the writer's own use checks, written into the same shape for the reviewer" }] : []),
   ];
 }

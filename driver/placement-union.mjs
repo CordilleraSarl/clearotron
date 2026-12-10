@@ -326,11 +326,12 @@ export function unionPlacementForm(prior, submitted, input, { covered = false } 
     else if (pOk) fields = seatFields(pr);
     else {
       const sf = seatFields(s ?? {}), pf = seatFields(pr ?? {});
-      fields = { tier: sf.tier || pf.tier, reason: sf.reason || pf.reason, borderline: sf.borderline ?? pf.borderline };
+      fields = { tier: sf.tier || pf.tier, reason: sf.reason || pf.reason, borderline: sf.borderline ?? pf.borderline, owner_check: sf.owner_check ?? pf.owner_check };
     }
     row.tier = fields.tier || null;
     row.reason = fields.reason || null;
     row.borderline = fields.borderline === true ? true : null;
+    row.owner_check = fields.owner_check === true ? true : null;
     // AN IDENTICAL MARK LIVE IN AN ORDERED OR FRAME-ADDED CLASS IS NEVER OUT-OF-SCOPE-FILTERED. The tier is
     // refused, said back, and the row left open, so the floor duty still owes it a fate.
     if (row.tier === "out-of-scope-filtered" && holdsFloor(row)) {

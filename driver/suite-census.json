@@ -333,6 +333,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-clearance-asks-the-owners-placement-named-before-the-writer.test.mjs": {
+          "tests": 10,
+          "asserts": 51,
+          "skips": 0,
+          "todos": 0
+        },
         "a-clearance-footer-names-the-scale-its-gauge-names.test.mjs": {
           "tests": 4,
           "asserts": 7,
@@ -6412,8 +6418,8 @@
           "todos": 0
         },
         "placement-form.test.mjs": {
-          "tests": 13,
-          "asserts": 48,
+          "tests": 14,
+          "asserts": 50,
           "skips": 0,
           "todos": 0
         },
