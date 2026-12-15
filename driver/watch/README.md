@@ -12,7 +12,8 @@ notices.
 |---|---|
 | `application-number.mjs` | Normalises the number per office: the US eight-digit serial, the 79 series included; the EU application number, padded to nine digits. Refuses registration numbers and international registrations by name. |
 | `office-read.mjs` | Reads one filing through one source and matches the reply by office, number and kind, never by name. Keeps the office's own status, code and date, and names every other answer. |
-| `sources.mjs` | One fixed source per office, each unavailable until proved. |
+| `source-catalogue.mjs` | One fixed source per office, each unavailable until proved: what each needs, each office's switch, and a source's state from settings alone. Loads nothing, so setup can plan from it. |
+| `sources.mjs` | The catalogue with each source's reader attached. |
 | `sources/euipo.mjs` | The EU office's record, from EUIPO's Trademark search API, production only. |
 | `sources/uspto-tsdr.mjs` | The US office's record, in USPTO's case-file vocabulary. Its address and key header come from settings. |
 | `compare.mjs` | What one read means against the last good one: unchanged, a change, a wording correction, a stale reply, or a source change that cannot be compared. |

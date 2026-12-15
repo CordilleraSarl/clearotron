@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
+//
+// THE WATCH SOURCES AS A CATALOGUE: WHICH SOURCE READS EACH OFFICE, WHAT IT NEEDS, AND WHETHER IT IS PROVED.
+//
+// Nothing here reads an office or loads a source's code, so terminal setup can plan from it before anything else is
+// loaded (setup.mjs); sources.mjs attaches each source's reader. Until the administrator chooses among several sources,
+// each office has one fixed source: the office itself. A source is offered to watches only once a live read of one
+// public filing has been compared with the office's own page, field by field. Until then it stays unavailable.
+//
+// `proved` changes in this file, by hand, in the change that records the live proof. Nothing at run time sets it.
+
+// `label` is the name a screen shows beside the check frequency ("USPTO · Hourly"). `configured` says whether the
+// settings a source needs are all there, without reading anything: a source with any missing is "Not set up", and one
+// with all of them but no live proof is "Untested".
+export const SOURCE_CATALOGUE = Object.freeze({
+  "uspto-tsdr": Object.freeze({ id: "uspto-tsdr", office: "US", name: "USPTO TSDR", label: "USPTO", checks: "hourly", proved: false,
+    configured: (cfg) => Boolean(cfg.caseUrl && cfg.keyHeader && cfg.key) }),
+  euipo: Object.freeze({ id: "euipo", office: "EU", name: "EUIPO", label: "EUIPO", checks: "hourly", proved: false,
+    configured: (cfg) => Boolean(cfg.clientId && cfg.clientSecret) }),
+});
+
+/** One source per office until the administrator's own choice exists. */
+export const FIXED_SOURCE = Object.freeze({ US: "uspto-tsdr", EU: "euipo" });
+
+/** Each office's switch, as setup writes it: the source's id, or `off`. Unset leaves the office's one source on. */
+export const OFFICE_SETTINGS = Object.freeze({ US: "CLEAROTRON_WATCH_US_SOURCE", EU: "CLEAROTRON_WATCH_EU_SOURCE" });
+
+/** Each source's settings from the environment, and each office's switch. */
+export function settingsFromEnv(env = process.env) {
+  const offices = Object.fromEntries(Object.entries(OFFICE_SETTINGS).map(([office, name]) => [office, String(env[name] ?? "").trim() || null]));
+  return { offices, euipo: { environment: env.EUIPO_ENVIRONMENT, clientId: env.EUIPO_CLIENT_ID, clientSecret: env.EUIPO_CLIENT_SECRET } };
+}
+
+/**
+ * What an office's source is, from settings alone: its catalogue entry, whether the office is switched off, whether
+ * its settings are there, and whether it is available to watches. Null for an office no source reads.
+ */
+export function sourceStateOf(office, settings = {}) {
+  const key = String(office ?? "").toUpperCase();
+  const meta = SOURCE_CATALOGUE[FIXED_SOURCE[key]];
+  if (!meta) return null;
+  if (settings.offices?.[key] === "off") return { ...meta, office: key, off: true, configured: false, available: false, unavailableReason: "off" };
+  return { ...meta, office: key, off: false, configured: meta.configured(settings[meta.id] ?? {}),
+    available: meta.proved, unavailableReason: meta.proved ? null : "not-proved" };
+}

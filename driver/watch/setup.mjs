@@ -7,14 +7,14 @@
 // 1. AN UPGRADE CHANGES NOTHING. An installation that never chose watching is offered Clearances only first, and that
 //    answer writes nothing at all. Watching is on only where someone chose it.
 // 2. EVERY NAME WRITTEN IS ONE THE WORKER READS: `CLEAROTRON_WATCHING` (runner.mjs) and each office's switch
-//    (schedule.mjs OFFICE_SETTINGS). A name nothing read would leave the setting unset with no error anywhere.
+//    (source-catalogue.mjs OFFICE_SETTINGS, read by the worker through schedule.mjs). A name nothing read would leave the setting unset with no error anywhere.
 // 3. A SOURCE IS SHOWN UNTESTED until a live read proves it, which setup never makes: a metered connection is not
 //    tested by spending in setup. One with a setting missing is Not set up, and the plan names what it needs.
 // 4. CLEARANCE SETTINGS ARE LEFT ALONE. Choosing or removing watching touches only the names above, so clearance
 //    settings and every watch's history stay as they are.
 
-import { FIXED_SOURCE, watchSourceFor } from "./sources.mjs";
-import { OFFICE_SETTINGS, settingsFromEnv } from "./schedule.mjs";
+// Only the catalogue: nothing that reads an office or loads a source's code is loaded with setup.
+import { FIXED_SOURCE, OFFICE_SETTINGS, settingsFromEnv, sourceStateOf } from "./source-catalogue.mjs";
 
 /** The board's first question and its three answers, in the board's words. */
 export const SERVICES_QUESTION = "What do you want to set up?";
@@ -57,7 +57,7 @@ export function watchSetupPlan({ service, offices = {}, env = {} }) {
   if (Object.values(OFFICE_SETTINGS).every((name) => set[name] === "off")) return { refused: "no-office" };
   const settings = settingsFromEnv({ ...env, ...set });
   const sources = Object.keys(OFFICE_SETTINGS).map((office) => {
-    const s = watchSourceFor(office, { settings });
+    const s = sourceStateOf(office, settings);
     if (s.off) return { office, source: null, state: "off", needs: [] };
     const needs = SOURCE_NEEDS[s.id];
     return { office, source: s.id, label: s.label, checks: s.checks,

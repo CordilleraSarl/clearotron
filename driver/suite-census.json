@@ -7672,8 +7672,8 @@
           "todos": 0
         },
         "setup-turns-watching-on-only-when-chosen-and-reads-no-office.test.mjs": {
-          "tests": 5,
-          "asserts": 20,
+          "tests": 6,
+          "asserts": 22,
           "skips": 0,
           "todos": 0
         },

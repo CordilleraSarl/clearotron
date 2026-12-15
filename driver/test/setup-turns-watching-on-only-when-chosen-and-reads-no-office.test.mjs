@@ -77,3 +77,12 @@ test("Installation settings shows an office switched off as Off, not as a source
     assert.deepEqual(view.sources.map((x) => [x.office, x.off, x.label, x.state]), [["US", false, "USPTO", "not-set-up"], ["EU", true, null, "not-set-up"]]);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test("setup loads nothing that reads an office: its plan imports the catalogue alone, and the catalogue imports nothing", () => {
+  // Terminal setup loads the plan before it has checked Node or written a setting. A source's reader pulls in the
+  // local US index's database module, which an older Node lacks and a current one warns about, and a module that reads
+  // the company store fixes its folder when it loads, before setup has asked where that folder is.
+  const imports = (file) => [...readFileSync(new URL(`../watch/${file}`, import.meta.url), "utf8").matchAll(/^import .* from "([^"]+)";$/gm)].map((m) => m[1]);
+  assert.deepEqual(imports("setup.mjs"), ["./source-catalogue.mjs"]);
+  assert.deepEqual(imports("source-catalogue.mjs"), []);
+});

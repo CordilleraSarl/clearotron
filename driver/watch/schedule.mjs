@@ -12,6 +12,7 @@
 
 import { checkPass } from "./checker.mjs";
 import { watchSourceFor } from "./sources.mjs";
+import { OFFICE_SETTINGS, settingsFromEnv } from "./source-catalogue.mjs";
 import { followerAccess, grantsForPass } from "./access.mjs";
 import { HOUR_MS, DAY_MS } from "./health.mjs";
 import { noticePass } from "./deliver.mjs";
@@ -44,14 +45,8 @@ const safely = (fn) => { try { return fn(); } catch { return null; } };
 /** A source's schedule: hourly for an office read directly, daily for a source that says so. */
 export const intervalOf = (source) => (source?.checks === "daily" ? DAY_MS : HOUR_MS);
 
-/** Each office's switch, as setup writes it: the source's id, or `off`. Unset leaves the office's one source on. */
-export const OFFICE_SETTINGS = Object.freeze({ US: "CLEAROTRON_WATCH_US_SOURCE", EU: "CLEAROTRON_WATCH_EU_SOURCE" });
-
-/** Each source's settings from the environment, and each office's switch. */
-export function settingsFromEnv(env = process.env) {
-  const offices = Object.fromEntries(Object.entries(OFFICE_SETTINGS).map(([office, name]) => [office, String(env[name] ?? "").trim() || null]));
-  return { offices, euipo: { environment: env.EUIPO_ENVIRONMENT, clientId: env.EUIPO_CLIENT_ID, clientSecret: env.EUIPO_CLIENT_SECRET } };
-}
+// Each source's settings and each office's switch are read where setup reads them (source-catalogue.mjs).
+export { OFFICE_SETTINGS, settingsFromEnv };
 
 /**
  * Start the background checks over the watch records under `root`. Every dependency can be handed in; `tick` runs
