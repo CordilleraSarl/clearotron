@@ -55,6 +55,7 @@ import { basename } from "node:path";
 // nothing enumerated them, so the guard could not walk them. They are imported and registered.
 import { buildFrameReopenFollowup, buildEscalationFollowup, buildEnvelopeCloseFollowup, buildFrameReopenRetryMessage, DECIDE_WAITING_FAMILIES, followupScopeLines } from "./stages.mjs";
 import { refutationStandingLines, refutationOpenItemsLine, REFUTATION_RECORDING_LINES, writerExclusionLines } from "./stages.mjs";
+import { reviewResearchHeldLine } from "./research-answers.mjs";
 import { addressListLines } from "./review-addresses.mjs";
 import { buildReconcileFollowup } from "./recall-reconciliation.mjs";
 import { buildFlushFollowup } from "./digest-queue.mjs";
@@ -470,6 +471,8 @@ export const REPAIR_COMPOSERS = [
       `Judge ONLY ${narrative} and ${findings}. The report is GENERATED FROM the narrative by stages that run after this gate, so on disk it still carries the previous round's text — that is expected and is NOT evidence a correction failed to land. Do not read it as the deliverable and do not block on it.`,
       // The writer's exclusions a recheck reads: the ones that changed and the ones its flags named, then the others for reference.
       ...writerExclusionLines(writerExclusions),
+      // The writer's research as the run holds it now, correction included (stage-dispatch.mjs writerExclusionBlock).
+      ...(writerExclusions?.answered > 0 ? [reviewResearchHeldLine(writerExclusions.answered)] : []),
       ...addressListLines(reviewAddresses),
       appliedTable,
       // — WHAT THE DRIVER PUT BACK, and why the reviewer has to be told rather than

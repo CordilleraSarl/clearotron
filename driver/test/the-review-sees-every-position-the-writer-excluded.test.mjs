@@ -462,6 +462,9 @@ test("every review is handed the writer's research as a file, never a review's o
   const later = writerExclusionBlock(P, { review: "later" });
   assert.deepEqual([later.answered, later.research], [3, 1]);
   assert.ok(refutationStandingLines({ writerExclusions: later }).includes(reviewResearchHeldLine(3)), "a review after a repair is not handed the writer's research");
+  // The recheck after a correction continues the first review's session: its follow-up names the file as it reads now.
+  const recheck = repairFollowup("narrative-refutation:verdict-recheck", { narrative: "narrative.md", findings: "findings.json", seniorEyeReview: "senior-eye-review.md", writerExclusions: later });
+  assert.equal(recheck.split(reviewResearchHeldLine(3)).length - 1, 1, "the verdict recheck is not told where the writer's research now stands");
   assert.equal(reviewResearchHeldLine(1), "THE WRITER'S RESEARCH: this run asked 1 research question before this review and got its answer. It is in research-answers.md, one question and its answer per line. Where a claim about an owner rests on research, search the file for the owner's name with search_run_artifacts.");
   assert.equal(reviewResearchHeldLine(0), "");
 });
