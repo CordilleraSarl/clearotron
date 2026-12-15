@@ -19,6 +19,9 @@ const manual = (rel) => readFileSync(join(DRIVER, "skills", rel), "utf8");
 const BASE = "skills/clearance-search/firm-wide-reasoning.md";
 const CONNECTION = FIRM_WIDE_SENTENCES.rateEachInputOnTheRecord;
 const TYPE = FIRM_WIDE_SENTENCES.disputeTypeOnTheRecordForEveryFramework;
+// Each sentence on its own, so a copy of any one of them is found.
+const sentencesOf = (t) => t.split(/(?<=\.)\s+/).filter(Boolean);
+const MOVED = [...sentencesOf(CONNECTION), ...sentencesOf(TYPE)];
 
 test("the base manual's dispute-type section opens with what counts as a connection, then the dispute type, word for word", () => {
   const base = manual("clearance-search/firm-wide-reasoning.md");
@@ -26,12 +29,11 @@ test("the base manual's dispute-type section opens with what counts as a connect
 });
 
 test("no step's own manual or message carries a copy", () => {
-  for (const rel of ["narrative-refutation/SKILL.md", "knockout-assess/SKILL.md"]) {
-    const text = manual(rel);
-    assert.ok(!text.includes("Rate each input on what the record indicates."), `${rel} still carries the connection sentences`);
-    assert.ok(!text.includes("An unconfirmed connection is enough for the type."), `${rel} still carries the dispute type`);
+  assert.equal(MOVED.length, 11, "the four connection sentences and the seven full stops on the dispute type");
+  for (const [where, text] of [["narrative-refutation/SKILL.md", manual("narrative-refutation/SKILL.md")],
+    ["knockout-assess/SKILL.md", manual("knockout-assess/SKILL.md")], ["the writer's use-check line", USE_CHECK_ANSWERS_HELD]]) {
+    assert.deepEqual(MOVED.filter((x) => text.includes(x)), [], `${where} still carries a copy`);
   }
-  assert.ok(!USE_CHECK_ANSWERS_HELD.includes("Rate each input on what the record indicates."), "the writer's use-check line still carries them");
   // The phase-2 manual is read by no step; its copy stays until its retirement is decided.
   assert.ok(manual("clearance-search/phase2-execution.md").includes(CONNECTION));
 });
