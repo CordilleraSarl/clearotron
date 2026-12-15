@@ -14,6 +14,8 @@ import { checkPass } from "./checker.mjs";
 import { watchSourceFor } from "./sources.mjs";
 import { followerAccess, grantsForPass } from "./access.mjs";
 import { HOUR_MS, DAY_MS } from "./health.mjs";
+import { noticePass } from "./deliver.mjs";
+import { writeOutboxPacket } from "../outbox.mjs";
 
 export const PASS_EVERY_MS = 5 * 60_000;
 
@@ -27,10 +29,10 @@ export function settingsFromEnv(env = process.env) {
 
 /**
  * Start the background checks over the watch records under `root`. Every dependency can be handed in; `tick` runs
- * one pass now. Returns `{ tick, stop }`.
+ * one pass now, followed by its notice pass. Returns `{ tick, stop }`.
  */
 export function startWatchChecks({ root, env = process.env, every = PASS_EVERY_MS, now = () => new Date(), sourceFor = null,
-  loadGrants = undefined, setTimer = setInterval, clearTimer = clearInterval, log = () => {} } = {}) {
+  loadGrants = undefined, handOff = writeOutboxPacket, setTimer = setInterval, clearTimer = clearInterval, log = () => {} } = {}) {
   let running = false;
   const sources = sourceFor ?? ((office) => watchSourceFor(office, { settings: settingsFromEnv(env) }));
   const tick = async () => {
@@ -39,7 +41,10 @@ export function startWatchChecks({ root, env = process.env, every = PASS_EVERY_M
     try {
       const done = await checkPass(root, { sourceFor: sources, intervalFor: intervalOf, mayFollow: followerAccess(grantsForPass(loadGrants)), now });
       log({ watch: "pass", ...done, events: done.events.length });
-      return done;
+      // What the pass found is owed now: each receipt recorded, and what may be sent handed to the outbox.
+      const notices = noticePass(root, { now: now(), handOff });
+      log({ watch: "notices", ...notices });
+      return { ...done, notices };
     } catch (e) {
       log({ watch: "pass-failed", error: String(e?.message ?? e).slice(0, 200) });
       return { failed: true };

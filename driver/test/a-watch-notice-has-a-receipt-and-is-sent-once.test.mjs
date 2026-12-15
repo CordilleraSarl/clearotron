@@ -60,8 +60,8 @@ test("a receipt is written once and its packet handed over once, across a restar
   const handed = [];
   const handOff = (id, packet) => handed.push([id, packet.kind]);
   const packetOf = (x) => ({ kind: x.kind, deliveryId: x.id });
-  // The first pass dies after writing the first receipt and before handing its packet over.
-  assert.throws(() => recordNotices(root, n.slice(0, 1), { now: T1, handOff: () => { throw new Error("killed"); }, packetOf }));
+  // The first pass writes the first receipt and cannot write its packet: it stays pending, not handed over.
+  assert.deepEqual(recordNotices(root, n.slice(0, 1), { now: T1, handOff: () => { throw new Error("outbox unwritable"); }, packetOf }).notHanded, [n[0].id]);
   assert.deepEqual(receipts(root).map((r) => [r.state, r.handedOffAt]), [["pending", null]]);
   const second = recordNotices(root, n, { now: T1, handOff, packetOf });
   assert.deepEqual([second.created.length, second.handed.length], [1, 2], "the pending one is handed over now, the new one once");

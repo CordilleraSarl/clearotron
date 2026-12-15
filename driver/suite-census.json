@@ -3381,6 +3381,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-watch-change-reaches-the-outbox-once-delivery-is-set-up.test.mjs": {
+          "tests": 2,
+          "asserts": 16,
+          "skips": 0,
+          "todos": 0
+        },
         "a-watch-follows-the-permission-to-order-a-clearance.test.mjs": {
           "tests": 3,
           "asserts": 7,

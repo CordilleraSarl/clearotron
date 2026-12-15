@@ -77,10 +77,10 @@ const recipientOf = (w) => ({ email: w.email, account: w.account, organisation: 
  * receipt gets one: `pending` when it is deliverable, `saved` otherwise. The receipt is written before the packet, and
  * marked handed over after it: a crash between the two leaves a pending receipt not yet handed over, which the next
  * pass hands over under the same id. The packet carries that id, so a service that saw it once can tell a repeat.
- * Returns the receipts created and the ids handed over.
+ * Returns the receipts created, the ids handed over, and the ids whose packet could not be written.
  */
 export function recordNotices(root, notices, { now, handOff, packetOf }) {
-  const created = [], handed = [];
+  const created = [], handed = [], notHanded = [];
   const at = now instanceof Date ? now.toISOString() : now;
   for (const n of notices) {
     const file = receiptFile(root, n.id);
@@ -93,14 +93,15 @@ export function recordNotices(root, notices, { now, handOff, packetOf }) {
       created.push(r);
     }
     if (r.state === "pending" && !r.handedOffAt) {
-      handOff(n.id, packetOf(n));
+      // A packet that could not be written stays pending, not handed over, and the next pass tries it again.
+      try { handOff(n.id, packetOf(n)); } catch { notHanded.push(n.id); continue; }
       r.handedOffAt = at;
       r.updatedAt = at;
       save(file, r);
       handed.push(n.id);
     }
   }
-  return { created, handed };
+  return { created, handed, notHanded };
 }
 
 /**

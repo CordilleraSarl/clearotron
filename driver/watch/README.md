@@ -22,4 +22,5 @@ Nothing in the product calls this folder yet. Both office sources stay unavailab
 | `checker.mjs` | One pass: stop the watches of people who lost access, then read each due filing once. |
 | `schedule.mjs` | Runs the passes in the background, one at a time. |
 | `notice-packets.mjs` | What each notice says, in the approved design's sentences, and what is still unworded. |
+| `deliver.mjs` | After each pass: records every watch's receipts and hands what may be sent to the outbox, from the moment delivery was set up. |
 | `notices.mjs` | The notices each person is owed, and a receipt for each: saved, pending, sent, failed or uncertain. |
