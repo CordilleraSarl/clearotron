@@ -3387,6 +3387,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-watch-notice-has-a-receipt-and-is-sent-once.test.mjs": {
+          "tests": 6,
+          "asserts": 17,
+          "skips": 0,
+          "todos": 0
+        },
         "a-watch-number-is-keyed-by-its-office.test.mjs": {
           "tests": 6,
           "asserts": 19,
