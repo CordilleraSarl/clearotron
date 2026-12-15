@@ -3843,3 +3843,7 @@ ol.steps > li::before {
   .watch-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px; }
   .watch-facts > div { grid-template-columns: 1fr; gap: 2px; }
 }
+.watch-home-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; text-align: left; }
+.watch-home-what { overflow-wrap: anywhere; font-size: 17px; font-weight: 700; color: var(--text-strong); }
+.watch-home-line { grid-column: 1; color: var(--text-muted); font-size: 13px; overflow-wrap: anywhere; }
+.watch-home-row .chip { grid-column: 2; grid-row: 1 / span 2; }

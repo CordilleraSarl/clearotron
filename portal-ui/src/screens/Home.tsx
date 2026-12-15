@@ -46,6 +46,7 @@ import { Ticked } from '../components/Ticked.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { useLoad, usePoll } from '../state/useApi.ts'
 import type { ShellContext } from '../shell/AppShell.tsx'
+import { HomeWatched } from './HomeWatched.tsx'   // the person's watched filings, between In flight and Recently finished
 import { readableFailure } from '../contract/failure.ts'
 import { canRun } from '../shell/permissions.ts'
 import { runKey } from '../contract/genericKey.ts'
@@ -288,6 +289,7 @@ export function Home({ ctx }: { readonly ctx: ShellContext }) {
         </div>
       ) : null}
 
+      {canRun(ctx.me) ? <HomeWatched ctx={ctx} /> : null}
       {recent.length ? <RecentlyFinished rows={recent} total={finishedCount} ctx={ctx} /> : null}
 
       {answer === 'ok' && !cards.length && !queue.length && !recent.length && !stopped.length && !acked.length ? (

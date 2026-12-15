@@ -9,7 +9,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { decodeWatchList, decodeWatchDetail, decodeFound, decodeStarted, statusWords, tileLetter } from '../src/contract/watch.ts'
+import { decodeWatchList, decodeWatchDetail, decodeFound, decodeStarted, decodeSummary, statusWords, tileLetter } from '../src/contract/watch.ts'
 
 test('a list the server sent with watching off, or with counts missing, reads closed', () => {
   assert.deepEqual(decodeWatchList({}), { watching: false })
@@ -73,4 +73,16 @@ test('a start answers started, already watching, stopped, changed or refused, an
   assert.deepEqual(decodeStarted({ stopped: { id: 'a1' } }), { kind: 'stopped', id: 'a1' })
   assert.deepEqual(decodeStarted({ changed: { statusKey: 'Y' } }), { kind: 'changed', evidence: { statusKey: 'Y' } })
   assert.deepEqual(decodeStarted({ started: {} }), { kind: 'refused' }, 'a start with no watch id is no start')
+})
+
+test('Home lists each filing once, unread first, and drops a row that does not say whose it is', () => {
+  const row = (id: string, account: string | null, extra = {}) => ({ id, office: 'EU', number: '099999952', ...(account ? { account } : {}), ...extra })
+  const s = decodeSummary({ watching: true, active: 3,
+    unread: [row('a1', 'example-studio', { unread: 1 })],
+    interrupted: [row('a1', 'example-studio', { unread: 1, interrupted: true }), row('b2', 'other-example', { interrupted: true }), row('c3', null)],
+    sendFailed: [] })
+  assert.ok(s.watching)
+  if (!s.watching) return
+  assert.deepEqual(s.rows.map((r) => [r.id, r.account]), [['a1', 'example-studio'], ['b2', 'other-example']])
+  assert.deepEqual(decodeSummary({}), { watching: false })
 })

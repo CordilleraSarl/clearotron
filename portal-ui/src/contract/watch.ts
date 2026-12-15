@@ -210,3 +210,34 @@ export function decodeStarted(b: Record<string, unknown>): Started {
   if (b['changed'] && typeof b['changed'] === 'object') return { kind: 'changed', evidence: rec(b['changed']) }
   return { kind: 'refused' }
 }
+
+/** One filing on Home: a watch list row with the company it belongs to. */
+export type SummaryRow = WatchRow & { readonly account: string; readonly organisation: string | null }
+
+/** What Home shows of a person's watches across every company they may watch in. */
+export type Summary =
+  | { readonly watching: false }
+  | { readonly watching: true; readonly active: number; readonly rows: readonly SummaryRow[] }
+
+/**
+ * Home's rows, each filing once: unread changes first, then interrupted checks, then failed sends. A row with no
+ * company is dropped, since the screen could not say whose it is.
+ */
+export function decodeSummary(b: Record<string, unknown>): Summary {
+  if (b['watching'] !== true) return { watching: false }
+  const seen = new Set<string>()
+  const rows: SummaryRow[] = []
+  for (const group of ['unread', 'interrupted', 'sendFailed']) {
+    for (const v of arr(b[group])) {
+      const row = decodeRow(v)
+      const r = rec(v)
+      const account = str(r['account'])
+      if (!row || !account) continue
+      const key = `${account}\u0000${str(r['organisation']) ?? ''}\u0000${row.id}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      rows.push({ ...row, account, organisation: str(r['organisation']) })
+    }
+  }
+  return { watching: true, active: num(b['active']) ?? 0, rows }
+}
