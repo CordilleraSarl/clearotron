@@ -4,7 +4,9 @@ Follows one US or EU trademark application by office and application number, and
 status, so the person following it hears when the office records a change. It reads the office's own record
 and never starts a clearance, runs a model or searches.
 
-Nothing in the product calls this folder yet. Both office sources stay unavailable until a live read proves them.
+The worker runs the checks only when `CLEAROTRON_WATCHING` is `on`; unset, nothing here runs. Both office sources stay
+unavailable until a live read proves them, and no notice is handed to the outbox until delivery is set up for watch
+notices.
 
 | File | What it does |
 |---|---|
