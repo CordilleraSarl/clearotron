@@ -25,7 +25,7 @@ import { asTone } from './tone.ts'
 import type { BriefRead } from './composeRead.ts'
 import type { CompanyFacts } from './companyFacts.ts'
 import { wireAccount } from './genericKey.ts'
-import { decodeWatchList, decodeWatchDetail, decodeFound, decodeStarted, decodeSummary, type WatchList, type WatchDetail, type WatchFilter, type Found, type Started, type Summary } from './watch.ts'
+import { decodeWatchList, decodeWatchDetail, decodeFound, decodeStarted, decodeSummary, decodeWatchSettings, type WatchList, type WatchDetail, type WatchFilter, type Found, type Started, type Summary, type WatchSettings } from './watch.ts'
 import type { BillingRefusal } from './engineState.ts'
 
 /** Each of this person's searches and its state, as the last answer to `runsMine` gave them; null before one. */
@@ -2476,6 +2476,13 @@ export const api = {
   /** What Home shows of the watches of the signed-in person, across every company they may watch in. */
   watchSummary: (): Promise<Result<Summary>> =>
     call(`/portal/api/watch/summary`, (b) => { return decodeSummary(b) }),
+
+  /** Installation settings' watching: each office's source, and where notification setup stands. */
+  watchSettings: (): Promise<Result<WatchSettings>> =>
+    call(`/portal/api/watch/settings`, (b) => { return decodeWatchSettings(b) }),
+  /** Send this administrator a test through the delivery service, again. */
+  watchDeliveryTest: (): Promise<Result<unknown>> =>
+    call(`/portal/api/watch/settings/delivery-test`, (b) => b, { method: 'POST', body: JSON.stringify({}) }),
 
   usage: (account: string | null): Promise<Result<Usage>> =>
     call(`/portal/api/usage${accountQuery(account)}`, (b) => ({

@@ -241,3 +241,36 @@ export function decodeSummary(b: Record<string, unknown>): Summary {
   }
   return { watching: true, active: num(b['active']) ?? 0, rows }
 }
+
+/** One office in Installation settings: its source and how often it checks, and how it stands. */
+export type SourceSetting = {
+  readonly office: 'US' | 'EU'
+  readonly off: boolean
+  readonly label: string | null
+  readonly every: 'hourly' | 'daily'
+  readonly state: 'not-set-up' | 'untested' | 'interrupted' | 'connected'
+  readonly interrupted: number
+}
+/** Where notification setup stands: no test yet, one waiting, the last one confirmed, or the last one not. */
+export type DeliveryState = 'off' | 'pending' | 'verified' | 'unverified'
+export type WatchSettings =
+  | { readonly watching: false }
+  | { readonly watching: true; readonly sources: readonly SourceSetting[]; readonly delivery: DeliveryState; readonly address: string | null }
+
+const SOURCE_STATES = ['not-set-up', 'untested', 'interrupted', 'connected'] as const
+const DELIVERY_STATES = ['off', 'pending', 'verified', 'unverified'] as const
+
+/** Installation settings' watching, read closed: a state this screen does not know is Not set up, or notifications off. */
+export function decodeWatchSettings(b: Record<string, unknown>): WatchSettings {
+  if (b['watching'] !== true) return { watching: false }
+  const sources = arr(b['sources']).flatMap((v): SourceSetting[] => {
+    const r = rec(v)
+    const office = r['office'] === 'US' || r['office'] === 'EU' ? r['office'] : null
+    if (!office) return []
+    const state = SOURCE_STATES.find((s) => s === r['state']) ?? 'not-set-up'
+    return [{ office, off: r['off'] === true, label: str(r['label']), every: r['every'] === 86_400_000 ? 'daily' : 'hourly',
+      state, interrupted: num(r['interrupted']) ?? 0 }]
+  })
+  const d = rec(b['delivery'])['state']
+  return { watching: true, sources, delivery: DELIVERY_STATES.find((s) => s === d) ?? 'off', address: str(b['address']) }
+}

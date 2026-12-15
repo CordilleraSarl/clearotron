@@ -48,6 +48,7 @@ import { Icon } from '../components/Icon.tsx'
 import { Ticked } from '../components/Ticked.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { useLoad } from '../state/useApi.ts'
+import { WatchSettings } from './WatchSettings.tsx'
 import type { ShellContext } from '../shell/AppShell.tsx'
 
 const TITLE = 'Installation settings'
@@ -146,6 +147,9 @@ export function GlobalConfig({ ctx }: { readonly ctx: ShellContext }) {
             <Categories categories={providerCategories(v.providers, { channel: ctx.me.channel ?? null }).filter((c) => !c.needed)} repo={repo} />
           </Group>
         ) : null}
+
+        {/* Watching: each office's source, and notifications. Drawn only where watching is on (WatchSettings.tsx). */}
+        <WatchSettings />
 
         {/* WHAT THIS PAGE IS SHOWING, AND WHAT THE LAST RUN SAW — ruling 2026-09-05:
             the page shows LIVE configuration, always, and the age banner is retired.

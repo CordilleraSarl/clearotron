@@ -9,7 +9,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { decodeWatchList, decodeWatchDetail, decodeFound, decodeStarted, decodeSummary, statusWords, tileLetter } from '../src/contract/watch.ts'
+import { decodeWatchList, decodeWatchDetail, decodeFound, decodeStarted, decodeSummary, decodeWatchSettings, statusWords, tileLetter } from '../src/contract/watch.ts'
 
 test('a list the server sent with watching off, or with counts missing, reads closed', () => {
   assert.deepEqual(decodeWatchList({}), { watching: false })
@@ -85,4 +85,14 @@ test('Home lists each filing once, unread first, and drops a row that does not s
   if (!s.watching) return
   assert.deepEqual(s.rows.map((r) => [r.id, r.account]), [['a1', 'example-studio'], ['b2', 'other-example']])
   assert.deepEqual(decodeSummary({}), { watching: false })
+})
+
+test('Installation settings read closed: an unknown source state is Not set up, and an unknown notification state is off', () => {
+  const v = decodeWatchSettings({ watching: true, address: 'admin@example.invalid', delivery: { state: 'sending-maybe' },
+    sources: [{ office: 'US', label: 'USPTO', every: 3_600_000, state: 'working-probably' }, { office: 'EU', off: true, label: null, state: 'not-set-up' }, { office: 'XX' }] })
+  assert.ok(v.watching)
+  if (!v.watching) return
+  assert.deepEqual(v.sources.map((s) => [s.office, s.state, s.off]), [['US', 'not-set-up', false], ['EU', 'not-set-up', true]], 'an office no source reads is dropped')
+  assert.equal(v.delivery, 'off')
+  assert.deepEqual(decodeWatchSettings({}), { watching: false })
 })
