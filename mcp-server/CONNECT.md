@@ -185,7 +185,7 @@ operator enrolled.
 | **Perplexity** | Settings → Connectors → **+ Custom Connector** → paste the URL → accept the risk notice. |
 | **Claude Code, Cursor, Gemini CLI, …** | Point them at the same URL; they open a browser for you to sign in. |
 
-A hosted connector gives your assistant twenty tools for the matters your account can access. It can
+A hosted connector gives your assistant twenty-seven tools for the matters your account can access. It can
 read reports and supporting evidence, place a clearance order, and run a what-if you have planned. A new
 clearance counts against your account’s searches. Running a clearance or a what-if can use model tokens
 and incur provider charges. What it never shows is what the work cost or

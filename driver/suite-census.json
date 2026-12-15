@@ -10382,6 +10382,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-watch-tool-acts-only-for-a-person-who-holds-the-access.test.mjs": {
+          "tests": 5,
+          "asserts": 12,
+          "skips": 0,
+          "todos": 0
+        },
         "a-write-verb-says-whether-it-happened.test.mjs": {
           "tests": 3,
           "asserts": 31,
