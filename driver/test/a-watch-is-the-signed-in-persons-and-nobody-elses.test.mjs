@@ -159,3 +159,28 @@ test("two unread changes are read one at a time, newest first, and only then is 
   await d.ask(ANNA, "POST", `/portal/api/watch/${w.id}/read`, { seq: changes[0].seq });
   assert.equal((await d.ask(ANNA, "GET", "/portal/api/watch")).json.counts.unread, 0);
 });
+
+test("Home's summary with no company named spans every company this person may watch in, and nobody else's watches", async () => {
+  const two = {
+    tenants: { example: { name: "Example", accounts: ["example-studio", "other-example"],
+      users: { "anna@example.invalid": ["example-studio", "other-example"], "ben@example.invalid": ["example-studio"] } } },
+    people: { "anna@example.invalid": { run: true }, "ben@example.invalid": { run: true } },
+  };
+  const anna = makePrincipal({ email: "anna@example.invalid", grants: two });
+  const ben = makePrincipal({ email: "ben@example.invalid", grants: two });
+  const d = door();
+  for (const account of ["example-studio", "other-example"]) {
+    const found = await d.ask(anna, "POST", "/portal/api/watch/find", { account, office: "EU", number: "99999952" });
+    await d.ask(anna, "POST", "/portal/api/watch", { account, office: "EU", number: "99999952", preview: found.json.read });
+  }
+  const benFound = await d.ask(ben, "POST", "/portal/api/watch/find", { office: "EU", number: "99999952" });
+  await d.ask(ben, "POST", "/portal/api/watch", { office: "EU", number: "99999952", preview: benFound.json.read });
+  d.o.status = ["REGISTERED", "2026-12-14"];
+  await passAt(d, 2);
+  const across = (p) => watchRoutes({ workspaceRoot: d.root, watching: true }, { method: "GET", parts: ["portal", "api", "watch", "summary"], principal: p, query: {} });
+  const mine = (await across(anna)).json;
+  assert.deepEqual([mine.active, mine.unread.map((r) => r.account).sort()], [2, ["example-studio", "other-example"]], "both companies, Anna's own watches only");
+  const narrowed = makePrincipal({ email: "anna@example.invalid", grants: { ...two, tenants: { example: { ...two.tenants.example, users: { ...two.tenants.example.users, "anna@example.invalid": ["other-example"] } } } } });
+  assert.deepEqual((await across(narrowed)).json.unread.map((r) => r.account), ["other-example"], "a company she can no longer order in drops out");
+  await assert.rejects(across(VIEWER), (e) => e instanceof PortalDeny && e.status === 404);
+});

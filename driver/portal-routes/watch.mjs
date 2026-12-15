@@ -9,7 +9,8 @@
 // (a local sign-in's never was), and the assistant the portal's own orders go through. A body never supplies them.
 //
 //   GET  /portal/api/watch?account=&tenant=&filter=    the watch list and its counts
-//   GET  /portal/api/watch/summary?account=&tenant=    what Home shows
+//   GET  /portal/api/watch/summary?account=&tenant=    what Home shows for one company; with no company, for every one
+//                                                      this person may watch in
 //   GET  /portal/api/watch/<id>?account=&tenant=       one watch in full; reading it changes nothing
 //   POST /portal/api/watch/find   { account, tenant, office, number }            the office's record, saving nothing
 //   POST /portal/api/watch        { account, tenant, office, number, preview }   start watching what was confirmed
@@ -20,7 +21,7 @@ import { assertPrincipal, genericOrgOf } from "../portal-access.mjs";
 import { config } from "../driver.config.mjs";
 import { watchSourceFor } from "../watch/sources.mjs";
 import { settingsFromEnv } from "../watch/schedule.mjs";
-import { listWatches, watchSummary, watchDetail, findFiling, startFor, stopFor, resumeFor, markWatchRead } from "../watch/service.mjs";
+import { listWatches, watchSummary, personSummary, watchDetail, findFiling, startFor, stopFor, resumeFor, markWatchRead } from "../watch/service.mjs";
 import { deliverySince } from "../watch/deliver.mjs";
 import { HOUR_MS, DAY_MS } from "../watch/health.mjs";
 
@@ -29,6 +30,16 @@ const NOT_FOUND = { status: 404, json: { error: "not_found" } };
 export async function watchRoutes(svc, { method, parts, principal, body, query }) {
   if (parts[1] !== "api" || parts[2] !== "watch") return undefined;
   const params = method === "GET" ? (query ?? {}) : (body ?? {});
+  // HOME, ACROSS EVERY COMPANY: the summary with no company named answers for each company this person may watch in,
+  // each asked through the same gate a clearance order asks, so a company they can no longer order in drops out.
+  if (method === "GET" && parts[3] === "summary" && parts.length === 4 && !params.account) {
+    assertPrincipal(principal, { door: true, run: true });
+    if (!(svc.watching ?? config.envValue("CLEAROTRON_WATCHING") === "on")) return { status: 200, json: { watching: false } };
+    const mayReach = (account, organisation) => {
+      try { return assertPrincipal(principal, { account, tenant: organisation, run: true }) === account; } catch { return false; }
+    };
+    return { status: 200, json: { watching: true, ...personSummary(svc.workspaceRoot, principal.email, mayReach) } };
+  }
   const account = assertPrincipal(principal, { account: params.account ?? null, tenant: params.tenant ?? null, run: true });
   if (!account) return { status: 400, json: { error: "name an account (?account=)" } };
   const watching = svc.watching ?? config.envValue("CLEAROTRON_WATCHING") === "on";

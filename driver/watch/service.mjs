@@ -10,7 +10,7 @@
 
 import { join } from "node:path";
 import { readdirSync } from "node:fs";
-import { load, watchesDir, filingFile, CouldNotLook } from "./store.mjs";
+import { load, watchesDir, filingFile, WATCHING_DIR, CouldNotLook } from "./store.mjs";
 import { startWatch, stopWatch, resumeWatch, markRead, viewOf } from "./watches.mjs";
 import { readFiling } from "./office-read.mjs";
 import { receipts } from "./notices.mjs";
@@ -74,6 +74,32 @@ export function listWatches(root, who, { filter = "all" } = {}) {
   const pick = { all: active, unread: active.filter((r) => r.unread > 0), interrupted: active.filter((r) => r.interrupted), stopped: rows.filter((r) => r.state === "stopped") };
   const counts = Object.fromEntries(LIST_FILTERS.map((f) => [f, pick[f].length]));
   return { counts, filter, items: pick[filter].sort((a, b) => b.unread - a.unread || (a.mark ?? "").localeCompare(b.mark ?? "") || a.number.localeCompare(b.number)) };
+}
+
+/**
+ * What Home shows across every company a person may watch in: each active filing with an unread change, an interrupted
+ * check or a failed send, with its company. `email` is the signed-in person's; `mayReach(account, organisation)` says
+ * whether they may watch in that company now, asked of each company separately.
+ */
+export function personSummary(root, email, mayReach) {
+  const me = String(email ?? "").trim().toLowerCase();
+  const base = join(root, WATCHING_DIR, "watches");
+  let dirs = [];
+  try { dirs = readdirSync(base); } catch { dirs = []; }
+  const all = receipts(root);
+  const rows = [];
+  for (const d of dirs) {
+    let names = [];
+    try { names = readdirSync(join(base, d)).filter((n) => n.endsWith(".json")); } catch { continue; }
+    for (const n of names) {
+      const watch = tryLoad(join(base, d, n));
+      if (!watch || watch.email !== me || watch.state !== "active" || !mayReach(watch.account, watch.organisation ?? null)) continue;
+      const filing = tryLoad(filingFile(root, watch.filingKey));
+      if (filing) rows.push({ ...rowOf({ watch, filing }, sendResults(all, watch.id)), account: watch.account, organisation: watch.organisation ?? null });
+    }
+  }
+  const pick = (f) => rows.filter(f);
+  return { active: rows.length, unread: pick((r) => r.unread > 0), interrupted: pick((r) => r.interrupted), sendFailed: pick((r) => r.sendFailed) };
 }
 
 /** What Home shows of who's watches: unread changes, interrupted checks and sends that failed, newest first. */
