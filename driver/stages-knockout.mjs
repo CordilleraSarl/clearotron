@@ -808,8 +808,10 @@ export const KO_STAGES = {
     model: "opus", thinking: "high", timeoutSec: 1200, stallSec: 600,
     // DECLARATIVE ONLY on this lane, as the assess stage records; the effective read is in the message. A CORRECTION READS ITS DEFECT,
     // NOT THE RATER'S MANUALS: measured in testing, 2026-11-24, Claude's corrections averaged 0.85M tokens each, reading those
-    // manuals whole. It is handed its defect, what that rests on and the customer's framework.
-    skillReads: [],
+    // manuals whole. It is handed its defect, what that rests on and the customer's framework. It re-rates a finding's inputs,
+    // so it reads the base reasoning manual every other rating step reads, where the dispute type and what connects a trader to
+    // the owner are kept once (design, 2026-12-15); the Knockout rating manual it still does not read.
+    skillReads: ["skills/clearance-search/firm-wide-reasoning.md"],
     out: (K, chunkNo) => knockoutCorrectionFile(K.runDir, chunkNo),
     validate: declaredValidator("knockout-correct", KO_VALIDATORS),
     reads: (K) => ({ files: [paths(K.runDir).knockoutCorrectionWork, knockoutReviewFile(K.runDir, 0), K.plan, K.instructedScope,
@@ -823,7 +825,7 @@ export const KO_STAGES = {
       const plan = (() => { try { return JSON.parse(readFileSync(K.plan, "utf8")); } catch { return null; } })();
       const restsOn = defectEvidence(scope.defects, asRated, K.runDir, plan);
       return lines(
-        frameworkPath ? reads([frameworkPath]) : "",
+        reads([frameworkPath, "skills/clearance-search/firm-wide-reasoning.md"].filter(Boolean)),
         REVIEW_APPLIES_THE_SUPPLIED_FRAMEWORK,
         `An independent check read this rated order and raised the defects below. Repair what the evidence supports, and nothing else.`,
         requestLine(K,
