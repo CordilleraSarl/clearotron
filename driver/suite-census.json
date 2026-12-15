@@ -9353,7 +9353,7 @@
         },
         "the-review-sees-every-position-the-writer-excluded.test.mjs": {
           "tests": 27,
-          "asserts": 137,
+          "asserts": 138,
           "skips": 0,
           "todos": 0
         },
