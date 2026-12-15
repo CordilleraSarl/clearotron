@@ -11,8 +11,8 @@
 
 import { join } from "node:path";
 import { readdirSync } from "node:fs";
-import { WATCHING_DIR, load, filingFile, CouldNotLook } from "./store.mjs";
-import { owedWatchNotices, recordNotices, NOTICE_KINDS } from "./notices.mjs";
+import { WATCHING_DIR, load, save, filingFile, withLockSync, CouldNotLook } from "./store.mjs";
+import { owedWatchNotices, recordNotices, receipts, receiptFile, coveredBy, NOTICE_KINDS } from "./notices.mjs";
 import { statusChangedPacket, episodePacket } from "./notice-packets.mjs";
 
 /** The outbox file each notice kind is written as, before `.pending`. */
@@ -51,26 +51,59 @@ export function watchPairs(root) {
 /**
  * One notice pass. `handOff(name, packet)` writes a packet to the outbox and returns its path, or null when it could
  * not; a packet that was not written is not marked handed over, and the next pass tries again. `companyName(watch)`
- * gives the company a notice names; `openWatch(watch)` the link to the watch, or null.
+ * gives the company a notice names; `openWatch(watch)` the link to the watch, or null. Every packet carries the
+ * company and organisation it belongs to, which a courier's access is judged by, and the assistant it is for: the one
+ * the watch was started through, else `defaultAgent`, as a clearance's notice carries the agent its order came through.
  */
-export function noticePass(root, { now, handOff, companyName = (w) => w.account, openWatch = () => null, timeZone = "UTC", since = deliverySince(root) }) {
+export function noticePass(root, { now, handOff, outboxHas = () => true, companyName = (w) => w.account, openWatch = () => null, timeZone = "UTC",
+  defaultAgent = null, since = deliverySince(root) }) {
   const { pairs, unreadable } = watchPairs(root);
-  const notices = owedWatchNotices(pairs, { deliverySince: since });
+  const uncertain = reconcileReceipts(root, { now, outboxHas });
+  const existing = receipts(root);
+  const owed = owedWatchNotices(pairs, { deliverySince: since, now, covered: coveredBy(existing) });
   const byWatch = new Map(pairs.map((p) => [p.watch.id, p]));
+  // A notice whose packet could not be written is retried from its own receipt: its events are covered, so it is
+  // never owed again, and only this hands it over.
+  const retry = existing.filter((r) => r.state === "pending" && !r.handedOffAt && byWatch.has(r.watches?.[0]))
+    .map((r) => ({ id: r.id, kind: r.kind, recipient: r.recipient, agent: r.agent ?? null, watches: r.watches, events: r.events, at: r.eventAt, deliverable: true }));
+  const notices = [...owed, ...retry];
   const byFiling = new Map(pairs.map((p) => [`${p.filing.office}:${p.filing.number}`, p.filing]));
+  const routing = (n) => ({ account: n.recipient.account, organisation: n.recipient.organisation ?? null, agent: n.agent ?? defaultAgent });
   const packetOf = (n) => {
     const { watch } = byWatch.get(n.watches[0]);
     if (n.kind === NOTICE_KINDS.change) {
       const filing = byFiling.get(n.events[0].filing);
       const entry = filing.events.find((e) => e.seq === n.events[0].seq);
-      return { kind: n.kind, ...statusChangedPacket({ notice: n, filing, entry, company: companyName(watch), links: { openWatch: openWatch(watch) }, timeZone }) };
+      return { kind: n.kind, ...routing(n), ...statusChangedPacket({ notice: n, filing, entry, company: companyName(watch), links: { openWatch: openWatch(watch) }, timeZone }) };
     }
     const items = n.events.map(({ filing: key, seq }) => { const filing = byFiling.get(key); return { filing, entry: filing.events.find((e) => e.seq === seq) }; });
-    return { kind: n.kind, ...episodePacket({ notice: n, items, company: companyName(watch), timeZone }) };
+    return { kind: n.kind, ...routing(n), ...episodePacket({ notice: n, items, company: companyName(watch), timeZone }) };
   };
   const handed = recordNotices(root, notices, { now, packetOf, handOff: (id, packet) => {
     const n = notices.find((x) => x.id === id);
     if (!handOff(outboxName(n), packet)) throw new Error(`the outbox packet for notice ${id} was not written`);
   } });
-  return { owed: notices.length, created: handed.created.length, handedOver: handed.handed.length, notHanded: handed.notHanded.length, unreadable };
+  return { owed: owed.length, uncertain: uncertain.length, created: handed.created.length, handedOver: handed.handed.length, notHanded: handed.notHanded.length, unreadable };
+}
+
+/**
+ * A notice handed to the outbox whose packet has left it with no send confirmed was taken by something that did not
+ * settle it: an acknowledgement, a set-aside after repeated failed wakes, or a hand. Whether it reached the person is
+ * unknown, so it becomes `uncertain`, which the operator sees, and is never handed over a second time blindly.
+ * `outboxHas(name)` says whether the packet is still waiting. Returns the ids marked.
+ */
+export function reconcileReceipts(root, { now, outboxHas }) {
+  const at = now instanceof Date ? now.toISOString() : now;
+  const marked = [];
+  for (const r of receipts(root)) {
+    if (r.state !== "pending" || !r.handedOffAt || outboxHas(outboxName(r))) continue;
+    const file = receiptFile(root, r.id);
+    withLockSync(file, () => {
+      const cur = load(file);
+      if (cur?.state !== "pending" || !cur.handedOffAt || outboxHas(outboxName(cur))) return;
+      save(file, { ...cur, state: "uncertain", updatedAt: at, attempts: [...cur.attempts, { at, outcome: "uncertain", via: null, why: "left-the-outbox-unconfirmed" }] });
+      marked.push(cur.id);
+    });
+  }
+  return marked;
 }

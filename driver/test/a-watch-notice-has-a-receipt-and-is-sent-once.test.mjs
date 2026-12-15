@@ -13,13 +13,13 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { owedWatchNotices, recordNotices, settleNotice, receipts, NOTICE_KINDS } from "../watch/notices.mjs";
+import { owedWatchNotices, recordNotices, settleNotice, receipts, coveredBy, NOTICE_KINDS } from "../watch/notices.mjs";
 
 const MADE = [];
 after(() => { for (const d of MADE) rmSync(d, { recursive: true, force: true }); });
 const store = () => { const d = mkdtempSync(join(tmpdir(), "watch-notices-")); MADE.push(d); return d; };
 
-const w = (id, email, account = "example-studio", over = {}) => ({ id, email, account, organisation: null, ...over });
+const w = (id, email, account = "example-studio", over = {}) => ({ id, email, account, organisation: null, emailVerified: true, ...over });
 const ANNA = w("wa", "anna@example.invalid");
 const BEN = w("wb", "ben@example.invalid");
 const filing = (number, events) => ({ office: "EU", number, events });
@@ -50,8 +50,11 @@ test("an event owed to nobody here, before delivery was set up, or to an address
   const n = owedWatchNotices([{ filing: f, watch: ANNA }], { deliverySince: SINCE });
   assert.deepEqual(n.map((x) => [x.events[0].seq, x.deliverable]), [[1, false]], "before delivery was set up: the watch list only");
   assert.deepEqual(owedWatchNotices([{ filing: f, watch: ANNA }], { deliverySince: null }).map((x) => x.deliverable), [false], "no delivery at all");
-  const local = w("wa", "anna@example.invalid", "example-studio", { emailVerified: false });
-  assert.deepEqual(owedWatchNotices([{ filing: filing("099999952", [change(3, T1, ["wa"])]), watch: local }], { deliverySince: SINCE }).map((x) => x.deliverable), [false]);
+  for (const emailVerified of [false, undefined]) {
+    const local = w("wa", "anna@example.invalid", "example-studio", { emailVerified });
+    assert.deepEqual(owedWatchNotices([{ filing: filing("099999952", [change(3, T1, ["wa"])]), watch: local }], { deliverySince: SINCE }).map((x) => x.deliverable), [false],
+      `an address its sign-in did not verify (${emailVerified}) is no destination`);
+  }
 });
 
 test("a receipt is written once and its packet handed over once, across a restart and a second pass", () => {
@@ -86,4 +89,14 @@ test("a notice that is not deliverable is saved in the watch list and handed to 
   const handed = [];
   recordNotices(root, n, { now: T1, handOff: (id) => handed.push(id), packetOf: () => ({}) });
   assert.deepEqual([receipts(root).map((r) => r.state), handed], [["saved"], []]);
+});
+
+test("a filing interrupted after the notice went out gets a notice of its own, not a second copy of the first", () => {
+  const root = store();
+  const first = filing("099999952", [interrupted(1, T1, ["wa"])]);
+  const opts = (now) => ({ deliverySince: SINCE, now, covered: coveredBy(receipts(root)) });
+  recordNotices(root, owedWatchNotices([{ filing: first, watch: ANNA }], opts(T1)), { now: T1, handOff: () => {}, packetOf: () => ({}) });
+  const later = filing("099999971", [interrupted(1, "2026-12-15T12:00:00Z", ["wa"])]);
+  const n = owedWatchNotices([{ filing: first, watch: ANNA }, { filing: later, watch: ANNA }], opts("2026-12-15T12:00:00Z"));
+  assert.deepEqual(n.map((x) => x.events.map((e) => e.filing)), [["EU:099999971"]]);
 });

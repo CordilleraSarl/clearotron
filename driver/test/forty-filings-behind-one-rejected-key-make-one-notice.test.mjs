@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
+// @tier fast — forty invented filings read by the background checks on a stand-in source and a stepped clock
+//
+// FORTY FILINGS BEHIND ONE REJECTED KEY MAKE ONE INTERRUPTION NOTICE, AND ONE RECOVERY NOTICE.
+//
+// Each filing comes due on its own hourly clock, so a rejected key interrupts them over many passes, and the clock
+// moves on between one filing's check and the next even inside one pass. The person still gets one interruption
+// notice naming all forty, and one recovery notice when the key works again; never forty of each. Driven through
+// the background checks exactly as the worker runs them, with a clock that advances on every read.
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { startWatch } from "../watch/watches.mjs";
+import { startWatchChecks, PASS_EVERY_MS } from "../watch/schedule.mjs";
+import { HOUR_MS } from "../watch/health.mjs";
+
+const MADE = [];
+after(() => { for (const d of MADE) rmSync(d, { recursive: true, force: true }); });
+const START = Date.parse("2026-12-15T09:00:00Z");
+const ANNA = { account: "example-studio", organisation: null, email: "anna@example.invalid", emailVerified: true, agent: "example-assistant" };
+const numberOf = (i) => `0999999${String(i).padStart(2, "0")}`;
+
+async function fortyWatched() {
+  const root = mkdtempSync(join(tmpdir(), "watch-forty-"));
+  MADE.push(root);
+  mkdirSync(join(root, "watching"), { recursive: true });
+  writeFileSync(join(root, "watching", "delivery.json"), JSON.stringify({ since: "2026-12-15T00:00:00Z" }));
+  for (let i = 0; i < 40; i++) {
+    const at = new Date(START + i * 90_000);   // started a minute and a half apart, so each comes due at its own time
+    await startWatch(root, ANNA, { now: at, intervalMs: HOUR_MS, read: { ok: true, office: "EU", applicationNumber: numberOf(i), kind: "application",
+      mark: `Example ${i}`, owners: [], classes: [], status: { text: "REGISTERED", code: "REGISTERED", date: "2026-11-01" }, statusKey: "REGISTERED",
+      source: "euipo", readAt: at.toISOString(), officeRecord: null, history: null, limitations: [] } });
+  }
+  return root;
+}
+
+test("one rejected key behind forty filings: one interruption notice, then one recovery notice, each naming all forty", async () => {
+  const root = await fortyWatched();
+  let t = START + 90 * 60_000;
+  const now = () => new Date(t++);   // a real clock moves between one filing's check and the next
+  let rejected = true;
+  const source = { id: "euipo", office: "EU", available: true, recordsOf: (b) => b,
+    fetchOne: async (n) => (rejected ? { httpStatus: 401, body: null }
+      : { httpStatus: 200, body: [{ office: "EU", applicationNumber: n.number ?? n, kind: "application", statusCode: "REGISTERED", statusText: "REGISTERED", statusDate: "2026-11-01" }] }) };
+  const sent = [];
+  const s = startWatchChecks({ root, now, sourceFor: () => source, loadGrants: () => null, setTimer: () => ({}), clearTimer: () => {},
+    handOff: (name, packet) => { sent.push(packet); return `/outbox/${name}.pending`; } });
+  const passes = async (n) => { for (let k = 0; k < n; k++) { await s.tick(); t += PASS_EVERY_MS; } };
+
+  await passes(18);   // ninety minutes: every filing has come due at least once with the key rejected
+  const interrupted = sent.filter((p) => p.kind === "watch-checks-interrupted");
+  assert.equal(interrupted.length, 1, "one interruption notice");
+  assert.deepEqual(interrupted[0].filings.map((f) => f.applicationNumber).sort(), Array.from({ length: 40 }, (_, i) => numberOf(i)));
+  assert.deepEqual([interrupted[0].account, interrupted[0].agent], ["example-studio", "example-assistant"]);
+
+  rejected = false;
+  await passes(18);
+  const resumed = sent.filter((p) => p.kind === "watch-checks-resumed");
+  assert.equal(resumed.length, 1, "one recovery notice");
+  assert.equal(resumed[0].filings.length, 40);
+  assert.equal(sent.filter((p) => p.kind === "watch-checks-interrupted").length, 1, "and no second interruption notice");
+});
+
+test("an interruption notice is held until the rest of that person's filings on the source have been tried", async () => {
+  const root = await fortyWatched();
+  let t = START + 90 * 60_000;
+  const now = () => new Date(t++);
+  const source = { id: "euipo", office: "EU", available: true, recordsOf: (b) => b, fetchOne: async () => ({ httpStatus: 401, body: null }) };
+  const sent = [];
+  const s = startWatchChecks({ root, now, sourceFor: () => source, loadGrants: () => null, setTimer: () => ({}), clearTimer: () => {},
+    handOff: (name, packet) => { sent.push(packet); return `/outbox/${name}.pending`; } });
+  await s.tick();
+  assert.equal(sent.length, 0, "the first pass found some filings refused, and others not yet due: nothing is sent yet");
+});

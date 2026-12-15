@@ -3382,8 +3382,8 @@
           "todos": 0
         },
         "a-watch-change-reaches-the-outbox-once-delivery-is-set-up.test.mjs": {
-          "tests": 2,
-          "asserts": 16,
+          "tests": 7,
+          "asserts": 27,
           "skips": 0,
           "todos": 0
         },
@@ -3394,8 +3394,8 @@
           "todos": 0
         },
         "a-watch-notice-has-a-receipt-and-is-sent-once.test.mjs": {
-          "tests": 6,
-          "asserts": 17,
+          "tests": 7,
+          "asserts": 18,
           "skips": 0,
           "todos": 0
         },
@@ -5652,6 +5652,12 @@
         "form-neighbourhood.test.mjs": {
           "tests": 20,
           "asserts": 89,
+          "skips": 0,
+          "todos": 0
+        },
+        "forty-filings-behind-one-rejected-key-make-one-notice.test.mjs": {
+          "tests": 2,
+          "asserts": 7,
           "skips": 0,
           "todos": 0
         },

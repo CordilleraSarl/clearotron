@@ -15,7 +15,8 @@ import { tmpdir } from "node:os";
 import { startWatch } from "../watch/watches.mjs";
 import { checkPass } from "../watch/checker.mjs";
 import { noticePass, deliverySince, outboxName } from "../watch/deliver.mjs";
-import { receipts } from "../watch/notices.mjs";
+import { receipts, receiptFile, settleNotice } from "../watch/notices.mjs";
+import { openSync, closeSync } from "node:fs";
 import { HOUR_MS } from "../watch/health.mjs";
 
 const MADE = [];
@@ -23,7 +24,7 @@ after(() => { for (const d of MADE) rmSync(d, { recursive: true, force: true });
 const store = () => { const d = mkdtempSync(join(tmpdir(), "watch-deliver-")); MADE.push(d); return d; };
 const T0 = Date.parse("2026-12-15T09:00:00Z");
 const at = (h) => new Date(T0 + h * HOUR_MS);
-const ANNA = { account: "example-studio", organisation: null, email: "anna@example.invalid" };
+const ANNA = { account: "example-studio", organisation: null, email: "anna@example.invalid", emailVerified: true, agent: "example-assistant" };
 const S = { A: ["APPLICATION_PUBLISHED", "2026-11-02"], B: ["OPPOSITION_PENDING", "2026-12-03"], C: ["REGISTERED", "2026-12-20"] };
 const read = (s, h) => ({ ok: true, office: "EU", applicationNumber: "099999952", kind: "application", mark: "Vellunox", owners: ["Example Games Ltd"], classes: [9],
   status: { text: S[s][0], code: S[s][0], date: S[s][1] }, statusKey: S[s][0], source: "euipo", readAt: at(h).toISOString(),
@@ -54,6 +55,7 @@ test("before delivery is set up a change stays in the watch list; after, the nex
   assert.equal(packet.kind, "watch-status-changed");
   assert.equal(packet.sentence, "The status changed from Opposition pending to Registered on 20 Dec 2026.");
   assert.equal(packet.title, "Vellunox · Registered");
+  assert.deepEqual([packet.account, packet.organisation, packet.agent], ["example-studio", null, "example-assistant"], "a courier's access and routing read the packet's own fields");
   assert.equal(name, outboxName({ id: packet.deliveryId, kind: packet.kind }));
   assert.deepEqual(noticePass(root, { now: at(3), handOff: box.handOff }).handedOver, 0, "a later pass hands nothing over again");
   assert.equal(box.written.length, 1);
@@ -70,4 +72,76 @@ test("an outbox that could not be written leaves the notice pending, and the nex
   const box = outbox();
   assert.equal(noticePass(root, { now: at(3), handOff: box.handOff }).handedOver, 1);
   assert.equal(box.written.length, 1);
+});
+
+test("a watch started from a sign-in that did not verify its address is never sent anything", async () => {
+  const root = store();
+  mkdirSync(join(root, "watching"), { recursive: true });
+  writeFileSync(join(root, "watching", "delivery.json"), JSON.stringify({ since: at(0).toISOString() }));
+  const { emailVerified: _v, ...local } = ANNA;
+  await startWatch(root, local, { read: read("A", 0.5), now: at(0.5), intervalMs: HOUR_MS });
+  await check(root, "B", 2);
+  const box = outbox();
+  assert.equal(noticePass(root, { now: at(2), handOff: box.handOff }).handedOver, 0);
+  assert.deepEqual([receipts(root).map((r) => r.state), box.written.length], [["saved"], 0]);
+});
+
+test("a watch started with no assistant named is routed to the installation's default one", async () => {
+  const root = store();
+  mkdirSync(join(root, "watching"), { recursive: true });
+  writeFileSync(join(root, "watching", "delivery.json"), JSON.stringify({ since: at(0).toISOString() }));
+  const { agent: _a, ...noAgent } = ANNA;
+  await startWatch(root, noAgent, { read: read("A", 0.5), now: at(0.5), intervalMs: HOUR_MS });
+  await check(root, "B", 2);
+  const box = outbox();
+  noticePass(root, { now: at(2), handOff: box.handOff, defaultAgent: "example-default" });
+  assert.equal(box.written[0].packet.agent, "example-default");
+});
+
+test("a packet that left the outbox with no send confirmed makes its notice uncertain, and it is never handed over again", async () => {
+  const root = store();
+  mkdirSync(join(root, "watching"), { recursive: true });
+  writeFileSync(join(root, "watching", "delivery.json"), JSON.stringify({ since: at(0).toISOString() }));
+  await startWatch(root, ANNA, { read: read("A", 0.5), now: at(0.5), intervalMs: HOUR_MS });
+  await check(root, "B", 2);
+  const box = outbox();
+  const waiting = new Set();
+  const handOff = (name, packet) => { waiting.add(name); return box.handOff(name, packet); };
+  noticePass(root, { now: at(2), handOff, outboxHas: (name) => waiting.has(name) });
+  assert.equal(noticePass(root, { now: at(2.1), handOff, outboxHas: (name) => waiting.has(name) }).uncertain, 0, "still waiting in the outbox");
+  waiting.clear();   // taken without a confirmed send: acknowledged, set aside, or removed by hand
+  const p = noticePass(root, { now: at(3), handOff, outboxHas: (name) => waiting.has(name) });
+  assert.deepEqual([p.uncertain, p.handedOver, box.written.length], [1, 0, 1]);
+  assert.deepEqual(receipts(root).map((r) => [r.state, r.attempts.at(-1).why]), [["uncertain", "left-the-outbox-unconfirmed"]]);
+});
+
+test("a send confirmed before the packet left the outbox stays sent", async () => {
+  const root = store();
+  mkdirSync(join(root, "watching"), { recursive: true });
+  writeFileSync(join(root, "watching", "delivery.json"), JSON.stringify({ since: at(0).toISOString() }));
+  await startWatch(root, ANNA, { read: read("A", 0.5), now: at(0.5), intervalMs: HOUR_MS });
+  await check(root, "B", 2);
+  const box = outbox();
+  noticePass(root, { now: at(2), handOff: box.handOff, outboxHas: () => true });
+  settleNotice(root, box.written[0].packet.deliveryId, { outcome: "sent", messageId: "invented-message-2", via: "email", now: at(2.5) });
+  assert.equal(noticePass(root, { now: at(3), handOff: box.handOff, outboxHas: () => false }).uncertain, 0);
+  assert.deepEqual(receipts(root).map((r) => r.state), ["sent"]);
+});
+
+test("a receipt held by another process is not settled over: the caller is told it is busy", async () => {
+  const root = store();
+  mkdirSync(join(root, "watching"), { recursive: true });
+  writeFileSync(join(root, "watching", "delivery.json"), JSON.stringify({ since: at(0).toISOString() }));
+  await startWatch(root, ANNA, { read: read("A", 0.5), now: at(0.5), intervalMs: HOUR_MS });
+  await check(root, "B", 2);
+  const box = outbox();
+  noticePass(root, { now: at(2), handOff: box.handOff });
+  const id = box.written[0].packet.deliveryId;
+  // A lock held by a live process that is not this one: this test's parent, which outlives it.
+  const lock = `${receiptFile(root, id)}.lock`;
+  closeSync(openSync(lock, "wx"));
+  writeFileSync(lock, String(process.ppid));
+  assert.deepEqual(settleNotice(root, id, { outcome: "sent", messageId: "invented-message-3", now: at(2.5) }), { busy: id });
+  rmSync(lock);
+  assert.equal(settleNotice(root, id, { outcome: "sent", messageId: "invented-message-3", now: at(2.5) }).settled.state, "sent");
 });

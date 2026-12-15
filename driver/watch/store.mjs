@@ -80,6 +80,19 @@ function takeLock(file) {
  * Run `fn` holding the filing's lock, waiting up to `waitMs` for it. Returns fn's result, or `{ busy: true }` when
  * the lock stayed taken.
  */
+/**
+ * Run `fn` holding the lock on `file`, waiting briefly for it; `{ busy: true }` when it stays taken. For a record two
+ * processes write: a notice's receipt is written by the worker's pass and settled by the delivery service's call.
+ */
+export function withLockSync(file, fn, { waitMs = 2000 } = {}) {
+  const until = Date.now() + waitMs;
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+  let release = takeLock(file);
+  while (!release && Date.now() < until) { Atomics.wait(pause, 0, 0, 25); release = takeLock(file); }
+  if (!release) return { busy: true };
+  try { return fn(); } finally { release(); }
+}
+
 export async function withFilingLock(root, key, fn, { waitMs = 5000, sleep = (t) => new Promise((r) => setTimeout(r, t)) } = {}) {
   const file = filingFile(root, key);
   const until = Date.now() + waitMs;

@@ -52,6 +52,9 @@ export async function startWatch(root, who, { preview, read, now, intervalMs }) 
     const watch = {
       version: WATCH_VERSION, id: k.id, account: who.account, organisation: who.organisation ?? null,
       email: String(who.email).trim().toLowerCase(), office: k.office, number: k.number, filingKey: k.filingKey,
+      // A notice goes only to an address its sign-in verified, and only through the assistant the watch was started
+      // through: a local sign-in's address was typed, never proved, and stays in the watch list.
+      emailVerified: who.emailVerified === true, agent: who.agent ?? null,
       state: "active", startedAt: iso(now), startKey: filing.lastGood.statusKey,
       periods: [{ fromSeq: filing.seq, from: iso(now), toSeq: null, to: null }], read: [], knownKeyAtStop: null, stopReason: null,
     };
