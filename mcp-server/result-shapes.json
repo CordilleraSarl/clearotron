@@ -586,6 +586,238 @@
       ]
     }
   },
+  "watch_start": {
+    "all": {
+      "type": "object",
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "watching"
+          ],
+          "properties": {
+            "outcome": {
+              "enum": [
+                "started",
+                "already-watching",
+                "stopped",
+                "changed",
+                "office-refused"
+              ]
+            },
+            "watching": {
+              "const": true
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "watching"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "watching-off"
+            },
+            "watching": {
+              "const": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "refused"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "watch_mark_read": {
+    "all": {
+      "type": "object",
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "watching"
+          ],
+          "properties": {
+            "outcome": {
+              "enum": [
+                "marked",
+                "not-marked"
+              ]
+            },
+            "watching": {
+              "const": true
+            },
+            "marked": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "watching"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "watching-off"
+            },
+            "watching": {
+              "const": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "refused"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "watch_stop": {
+    "all": {
+      "type": "object",
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "watching"
+          ],
+          "properties": {
+            "outcome": {
+              "enum": [
+                "stopped"
+              ]
+            },
+            "watching": {
+              "const": true
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "watching"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "watching-off"
+            },
+            "watching": {
+              "const": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "refused"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "watch_resume": {
+    "all": {
+      "type": "object",
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "watching"
+          ],
+          "properties": {
+            "outcome": {
+              "enum": [
+                "resumed"
+              ]
+            },
+            "watching": {
+              "const": true
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "watching"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "watching-off"
+            },
+            "watching": {
+              "const": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "refused"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    }
+  },
   "what_if_run": {
     "staff": {
       "type": "object",

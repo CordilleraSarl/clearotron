@@ -41,8 +41,8 @@ mkdirSync(join(ROOT, "watching"), { recursive: true });
 writeFileSync(join(ROOT, "watching", "delivery.json"), JSON.stringify({ since: at(0).toISOString() }));
 
 /** One watched filing whose status changes once, handed to the outbox by the worker's own writer. */
-async function oneNotice(number) {
-  const who = { account: "example-studio", organisation: null, email: "anna@example.invalid", emailVerified: true, agent: "example-assistant" };
+async function oneNotice(number, home = { account: "example-studio", organisation: null }) {
+  const who = { ...home, email: "anna@example.invalid", emailVerified: true, agent: "example-assistant" };
   const read = { ok: true, office: "EU", applicationNumber: number, kind: "application", mark: "Vellunox", owners: [], classes: [],
     status: { text: S.A[0], code: S.A[0], date: S.A[1] }, statusKey: S.A[0], source: "euipo", readAt: at(0.5).toISOString(), officeRecord: null, history: null, limitations: [] };
   await startWatch(ROOT, who, { read, now: at(0.5), intervalMs: HOUR_MS });
@@ -115,4 +115,13 @@ test("every answer a watch settle gives matches the shape mark_sent declares, an
   ].map((a) => structuredResult("mark_sent", a));
   assert.deepEqual(answers.map((a) => a.outcome), ["marked-failed", "marked-sent", "already-sent", "marked-uncertain"]);
   for (const a of answers) assert.equal(valid(a).valid, true, JSON.stringify(a));
+});
+
+test("a Generic notice is listed and settled by a courier scoped to Generic, and by no courier scoped elsewhere", async () => {
+  const { file, id } = await oneNotice("099999955", { account: "generic", organisation: "example" });
+  const GENERIC = { kind: "ops", sub: "courier", accounts: ["generic"] };
+  assert.ok(listed(GENERIC).includes(file));
+  assert.ok(!listed(THEIRS).includes(file));
+  assert.throws(() => markSent({ deliveryId: id, outcome: "sent", via: "email", messageId: "x" }, { scope: THEIRS }), /no watch notice/);
+  assert.equal(markSent({ deliveryId: id, outcome: "sent", via: "email", messageId: "invented-message-6" }, { scope: GENERIC }).state, "sent");
 });

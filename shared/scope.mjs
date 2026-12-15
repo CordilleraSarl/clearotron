@@ -1018,7 +1018,7 @@ export function authorize(scope, toolName, args = {}) {
   if (kind === "ops") {
     // Verb-scoped ops token (least privilege): reads stay unrestricted; WRITE verbs must be on the
     // token's allowlist. A legacy token (verbs absent) keeps full ops authority.
-    if (rule.write && Array.isArray(scope?.verbs) && !scope.verbs.includes(toolName))
+    if ((rule.write || rule.run) && Array.isArray(scope?.verbs) && !scope.verbs.includes(toolName))
       throw new Error(`this ops token is verb-scoped to [${scope.verbs.join(", ")}] — "${toolName}" is not on it`);
     // GRANTS: an account-scoped principal may only START runs inside its grant. A job with no
     // profileKey runs under the neutral "generic" account — that too must be granted explicitly.

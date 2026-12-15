@@ -14,7 +14,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { startWatch } from "../watch/watches.mjs";
-import { startWatchChecks, PASS_EVERY_MS } from "../watch/schedule.mjs";
+import { startWatchChecks, PASS_EVERY_MS, companyNamesFrom, openWatchFrom } from "../watch/schedule.mjs";
 import { HOUR_MS } from "../watch/health.mjs";
 
 const MADE = [];
@@ -74,4 +74,28 @@ test("an interruption notice is held until the rest of that person's filings on 
     handOff: (name, packet) => { sent.push(packet); return `/outbox/${name}.pending`; } });
   await s.tick();
   assert.equal(sent.length, 0, "the first pass found some filings refused, and others not yet due: nothing is sent yet");
+});
+
+test("a scheduled pass names the company as people know it and links the watch, never by its key", async () => {
+  const root = mkdtempSync(join(tmpdir(), "watch-names-"));
+  MADE.push(root);
+  mkdirSync(join(root, "watching"), { recursive: true });
+  writeFileSync(join(root, "watching", "delivery.json"), JSON.stringify({ since: "2026-12-15T00:00:00Z" }));
+  const at = new Date(START);
+  const read = (status) => ({ ok: true, office: "EU", applicationNumber: "099999952", kind: "application", mark: "Kivolune", owners: [], classes: [],
+    status: { text: status, code: status, date: "2026-11-01" }, statusKey: status, source: "euipo", readAt: at.toISOString(), officeRecord: null, history: null, limitations: [] });
+  const homes = [{ account: "example-studio", organisation: null }, { account: "generic", organisation: "example" }];
+  for (const home of homes) await startWatch(root, { ...ANNA, ...home }, { now: at, intervalMs: HOUR_MS, read: read("APPLICATION_PUBLISHED") });
+  let t = START + 2 * HOUR_MS;
+  const source = { id: "euipo", office: "EU", available: true, recordsOf: (b) => b,
+    fetchOne: async () => ({ httpStatus: 200, body: [{ office: "EU", applicationNumber: "099999952", kind: "application", mark: "Kivolune", statusCode: "REGISTERED", statusText: "REGISTERED", statusDate: "2026-12-14" }] }) };
+  const sent = [];
+  const names = () => companyNamesFrom({ profiles: new Map([["example-studio", { name: "Example Studio" }]]),
+    grants: { tenants: { example: { name: "Example Organisation", accounts: [] } } } });
+  const s = startWatchChecks({ root, now: () => new Date(t++), sourceFor: () => source, loadGrants: () => null, setTimer: () => ({}), clearTimer: () => {},
+    names, openWatch: openWatchFrom("https://portal.example.invalid/"), handOff: (name, packet) => { sent.push(packet); return name; } });
+  await s.tick();
+  assert.deepEqual(sent.map((p) => p.line.split(" · ")[0]).sort(), ["Example Organisation", "Example Studio"]);
+  for (const p of sent) assert.match(p.links.openWatch, /^https:\/\/portal\.example\.invalid\/portal\/watch\/[0-9a-f]{24}$/);
+  assert.equal(openWatchFrom("")({ id: "a" }), null, "no public address, no link");
 });

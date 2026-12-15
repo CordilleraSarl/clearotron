@@ -19,6 +19,8 @@ import { pinEnv } from "../../shared/env-aliases.mjs";
 pinEnv(process.env, "CLEAROTRON_WORK_DIR", mkdtempSync(join(tmpdir(), "watch-tools-work-")));
 const { watchTool, callerOf, NOT_HERE } = await import("../lib/watch.mjs");
 const { config } = await import("../lib/driver.mjs");
+const { structuredResult, outputSchemaFor } = await import("../lib/result-shapes.mjs");
+const { AjvJsonSchemaValidator } = await import("@modelcontextprotocol/sdk/validation/ajv-provider.js");
 
 const MADE = [];
 after(() => { for (const d of MADE) rmSync(d, { recursive: true, force: true }); });
@@ -93,4 +95,53 @@ test("with watching off the tools say so, after the caller is resolved", async (
   const d = deps({ env: {} });
   assert.deepEqual(await find(d, ANNA_SIGNED_IN), { watching: false });
   await refusedAsNotHere(find(d, OPS, { person: "nobody@example.invalid" }));
+});
+
+test("every answer a watch verb gives matches its declared shape and says what it did", async () => {
+  const d = deps();
+  const as = (tool, args) => watchTool(tool, { account: "example-studio", ...args }, { scope: ANNA_SIGNED_IN }, d);
+  const shaped = (tool, answer) => {
+    const r = structuredResult(tool, answer);
+    assert.equal(new AjvJsonSchemaValidator().getValidator(outputSchemaFor(tool))(r).valid, true, `${tool}: ${JSON.stringify(r)}`);
+    return r.outcome;
+  };
+  const found = await as("watch_find", { office: "EU", number: "99999952" });
+  const started = await as("watch_start", { office: "EU", number: "99999952", evidence: found.read });
+  const id = started.started.id;
+  const seen = [
+    shaped("watch_start", started),
+    shaped("watch_start", await as("watch_start", { office: "EU", number: "99999952", evidence: found.read })),
+    shaped("watch_mark_read", await as("watch_mark_read", { watchId: id, seq: 999 })),
+    shaped("watch_stop", await as("watch_stop", { watchId: id })),
+    shaped("watch_start", await as("watch_start", { office: "EU", number: "99999952", evidence: found.read })),
+    shaped("watch_resume", await as("watch_resume", { watchId: id })),
+    shaped("watch_stop", await watchTool("watch_stop", { account: "example-studio", watchId: id }, { scope: ANNA_SIGNED_IN }, { ...d, env: {} })),
+  ];
+  assert.deepEqual(seen, ["started", "already-watching", "not-marked", "stopped", "stopped", "resumed", "watching-off"]);
+});
+
+test("a token scoped to verbs needs watch_find on its list, since finding a filing reads an office", async () => {
+  const { authorize } = await import("../../shared/scope.mjs");
+  const scoped = { ...OPS, verbs: ["start_run"] };
+  assert.throws(() => authorize(scoped, "watch_find", {}), /verb-scoped/);
+  assert.doesNotThrow(() => authorize({ ...OPS, verbs: ["watch_find"] }, "watch_find", {}));
+  assert.doesNotThrow(() => authorize(scoped, "watch_list", {}), "a read needs no verb");
+});
+
+test("an organisation's Generic is reached by a person who holds it, on both connectors, and by nobody else", async () => {
+  // An organisation with no company yet, as on a watching-only installation: Dana holds the organisation, which is its
+  // Generic; Erin holds one company of another organisation and no Generic at all.
+  const g = {
+    tenants: {
+      example: { name: "Example", accounts: [], users: { "dana@example.invalid": "*" } },
+      other: { name: "Other", accounts: ["example-studio"], users: { "erin@example.invalid": ["example-studio"] } },
+    },
+    people: { "dana@example.invalid": { run: true }, "erin@example.invalid": { run: true } },
+  };
+  const d = deps({ grants: g });
+  const onGeneric = { account: "generic", tenant: "example", office: "EU", number: "99999952" };
+  const dana = { kind: "account", sub: "dana@example.invalid", accounts: [], genericOrgs: ["example"], permissions: { run: true } };
+  assert.equal((await watchTool("watch_find", onGeneric, { scope: dana }, d)).read.ok, true, "the client door, for a person who holds only the organisation");
+  assert.equal((await watchTool("watch_find", { ...onGeneric, person: "dana@example.invalid" }, { scope: OPS }, d)).read.ok, true, "the operations door");
+  await refusedAsNotHere(watchTool("watch_find", { ...onGeneric, person: "erin@example.invalid" }, { scope: OPS }, d));
 });

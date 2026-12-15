@@ -3394,8 +3394,8 @@
           "todos": 0
         },
         "a-watch-is-the-signed-in-persons-and-nobody-elses.test.mjs": {
-          "tests": 10,
-          "asserts": 31,
+          "tests": 11,
+          "asserts": 34,
           "skips": 0,
           "todos": 0
         },
@@ -5662,8 +5662,8 @@
           "todos": 0
         },
         "forty-filings-behind-one-rejected-key-make-one-notice.test.mjs": {
-          "tests": 2,
-          "asserts": 7,
+          "tests": 3,
+          "asserts": 10,
           "skips": 0,
           "todos": 0
         },
@@ -10377,20 +10377,20 @@
           "todos": 0
         },
         "a-watch-notice-settles-with-evidence-inside-its-company.test.mjs": {
-          "tests": 7,
-          "asserts": 21,
+          "tests": 8,
+          "asserts": 25,
           "skips": 0,
           "todos": 0
         },
         "a-watch-tool-acts-only-for-a-person-who-holds-the-access.test.mjs": {
-          "tests": 5,
-          "asserts": 12,
+          "tests": 8,
+          "asserts": 19,
           "skips": 0,
           "todos": 0
         },
         "a-write-verb-says-whether-it-happened.test.mjs": {
           "tests": 3,
-          "asserts": 31,
+          "asserts": 32,
           "skips": 0,
           "todos": 0
         },

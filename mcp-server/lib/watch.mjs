@@ -18,7 +18,7 @@
 // clearance orders queue under by default.
 
 import { config } from "./driver.mjs";
-import { loadGrants } from "../../shared/scope.mjs";
+import { loadGrants, accountVisible } from "../../shared/scope.mjs";
 import { portalAuthMode } from "../../shared/install-auth.mjs";
 import { makePrincipal, assertPrincipal, genericOrgOf } from "../../driver/portal-access.mjs";
 import { watchSourceFor } from "../../driver/watch/sources.mjs";
@@ -47,9 +47,10 @@ export function callerOf(tool, scope, args = {}, { grants = loadGrants(), env = 
   try { account = assertPrincipal(principal, { account: args.account ?? null, tenant: args.tenant ?? null, run: NEEDS_RUN.has(tool) }); }
   catch { throw notHere(); }
   if (!account) throw notHere();
-  // A token or key capped to some companies reaches those alone, whatever the person could reach.
-  if (Array.isArray(scope.accounts) && !scope.accounts.includes(account)) throw notHere();
   const organisation = account === "generic" ? genericOrgOf(principal, args.tenant ?? null) : null;
+  // A token or key capped to some companies reaches those alone, whatever the person could reach; an organisation's
+  // Generic is asked of the session the way every other door asks it.
+  if (!accountVisible(scope, account, organisation)) throw notHere();
   return {
     account, organisation, email: email.trim().toLowerCase(),
     emailVerified: portalAuthMode(env) !== "local",

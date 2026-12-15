@@ -179,6 +179,18 @@ async function exercise(client, verb) {
       }
       return ["refused"];
     }
+    case "watch_start":
+    case "watch_mark_read":
+    case "watch_stop":
+    case "watch_resume": {
+      // The caller is resolved first, as every watch tool does; with watching off on this installation the verb then
+      // says so. A company that does not exist is refused, as one the caller cannot reach would be.
+      const args = { account: "demo-brand-owner", person: "lawyer@acme.example", office: "EU", number: "99999952", evidence: {}, watchId: "0".repeat(24), seq: 1 };
+      const off = await call(args);
+      assert.equal(off.outcome, "watching-off", JSON.stringify(off));
+      await refused({ ...args, account: "no-such-company", person: "nobody@example.invalid" });
+      return ["watching-off", "refused"];
+    }
     default: throw new Error(`no exercise for ${verb}`);
   }
 }

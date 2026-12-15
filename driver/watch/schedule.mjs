@@ -17,10 +17,30 @@ import { HOUR_MS, DAY_MS } from "./health.mjs";
 import { noticePass } from "./deliver.mjs";
 import { writeOutboxPacket } from "../outbox.mjs";
 import { config } from "../driver.config.mjs";
+import { loadProfiles } from "../profiles.mjs";
+import { loadGrants } from "../../shared/scope.mjs";
+import { organisationName } from "../portal-access.mjs";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 export const PASS_EVERY_MS = 5 * 60_000;
+
+/**
+ * What a notice calls a watch's company: the company's own name in the profile store, or for an organisation's Generic
+ * the organisation's name on the guest list; the key only where neither is known, as the portal shows it. Read once
+ * per pass. `profiles` is a Map by key and `grants` the guest list; either may be missing.
+ */
+export function companyNamesFrom({ profiles = null, grants = null } = {}) {
+  return (w) => {
+    if (w.account === "generic") return w.organisation ? organisationName(grants, w.organisation) : w.account;
+    const name = profiles?.get?.(w.account)?.name;
+    return typeof name === "string" && name ? name : w.account;
+  };
+}
+
+/** The watch's own page in the portal, from the public address report links use; none where it is not set. */
+export const openWatchFrom = (origin) => (w) => (origin ? `${String(origin).replace(/\/$/, "")}/portal/watch/${encodeURIComponent(w.id)}` : null);
+const safely = (fn) => { try { return fn(); } catch { return null; } };
 
 /** A source's schedule: hourly for an office read directly, daily for a source that says so. */
 export const intervalOf = (source) => (source?.checks === "daily" ? DAY_MS : HOUR_MS);
@@ -36,7 +56,9 @@ export function settingsFromEnv(env = process.env) {
  */
 export function startWatchChecks({ root, env = process.env, every = PASS_EVERY_MS, now = () => new Date(), sourceFor = null,
   loadGrants = undefined, handOff = writeOutboxPacket, outboxHas = (name) => existsSync(join(config.outboxDir, `${name}.pending`)),
-  removePacket = (name) => rmSync(join(config.outboxDir, `${name}.pending`), { force: true }), setTimer = setInterval, clearTimer = clearInterval, log = () => {} } = {}) {
+  removePacket = (name) => rmSync(join(config.outboxDir, `${name}.pending`), { force: true }),
+  names = () => companyNamesFrom({ profiles: safely(() => loadProfiles()), grants: safely(() => loadGrants()) }),
+  openWatch = openWatchFrom(config.poolUrl), setTimer = setInterval, clearTimer = clearInterval, log = () => {} } = {}) {
   let running = false;
   const sources = sourceFor ?? ((office) => watchSourceFor(office, { settings: settingsFromEnv(env) }));
   const tick = async () => {
@@ -46,7 +68,8 @@ export function startWatchChecks({ root, env = process.env, every = PASS_EVERY_M
       const done = await checkPass(root, { sourceFor: sources, intervalFor: intervalOf, mayFollow: followerAccess(grantsForPass(loadGrants)), now });
       log({ watch: "pass", ...done, events: done.events.length });
       // What the pass found is owed now: each receipt recorded, and what may be sent handed to the outbox.
-      const notices = noticePass(root, { now: now(), handOff, outboxHas, removePacket, defaultAgent: config.defaultAgent });
+      const notices = noticePass(root, { now: now(), handOff, outboxHas, removePacket, defaultAgent: config.defaultAgent,
+        companyName: names(), openWatch });
       log({ watch: "notices", ...notices });
       return { ...done, notices };
     } catch (e) {

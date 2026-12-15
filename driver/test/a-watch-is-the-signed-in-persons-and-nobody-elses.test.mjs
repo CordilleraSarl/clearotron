@@ -184,3 +184,18 @@ test("Home's summary with no company named spans every company this person may w
   assert.deepEqual((await across(narrowed)).json.unread.map((r) => r.account), ["other-example"], "a company she can no longer order in drops out");
   await assert.rejects(across(VIEWER), (e) => e instanceof PortalDeny && e.status === 404);
 });
+
+test("on an organisation with no company yet, its Generic is watched, listed and summed up like a company", async () => {
+  const org = { tenants: { example: { name: "Example", accounts: [], users: { "dana@example.invalid": "*" } } }, people: { "dana@example.invalid": { run: true } } };
+  const dana = makePrincipal({ email: "dana@example.invalid", grants: org });
+  const d = door();
+  const onGeneric = { account: "generic", tenant: "example" };
+  const found = await d.ask(dana, "POST", "/portal/api/watch/find", { ...onGeneric, office: "EU", number: "99999952" });
+  const r = await d.ask(dana, "POST", "/portal/api/watch", { ...onGeneric, office: "EU", number: "99999952", preview: found.json.read });
+  assert.deepEqual([r.json.started.account, r.json.started.organisation], ["generic", "example"]);
+  assert.equal((await d.ask(dana, "GET", "/portal/api/watch", onGeneric)).json.counts.all, 1);
+  d.o.status = ["REGISTERED", "2026-12-14"];
+  await passAt(d, 2);
+  const across = await watchRoutes({ workspaceRoot: d.root, watching: true }, { method: "GET", parts: ["portal", "api", "watch", "summary"], principal: dana, query: {} });
+  assert.deepEqual(across.json.unread.map((x) => [x.account, x.organisation]), [["generic", "example"]]);
+});
