@@ -90,12 +90,36 @@ test("a scheduled pass names the company as people know it and links the watch, 
   const source = { id: "euipo", office: "EU", available: true, recordsOf: (b) => b,
     fetchOne: async () => ({ httpStatus: 200, body: [{ office: "EU", applicationNumber: "099999952", kind: "application", mark: "Kivolune", statusCode: "REGISTERED", statusText: "REGISTERED", statusDate: "2026-12-14" }] }) };
   const sent = [];
-  const names = () => companyNamesFrom({ profiles: new Map([["example-studio", { name: "Example Studio" }]]),
-    grants: { tenants: { example: { name: "Example Organisation", accounts: [] } } } });
-  const s = startWatchChecks({ root, now: () => new Date(t++), sourceFor: () => source, loadGrants: () => null, setTimer: () => ({}), clearTimer: () => {},
+  const names = (grants) => companyNamesFrom({ profiles: new Map([["example-studio", { name: "Example Studio" }]]), grants });
+  // Anna holds the organisation, so its Generic, and Example Studio inside it; the pass checks her access on this list.
+  const loadGrants = () => ({ tenants: { example: { name: "Example Organisation", accounts: ["example-studio"], users: { "anna@example.invalid": "*" } } },
+    people: { "anna@example.invalid": { run: true } } });
+  const s = startWatchChecks({ root, now: () => new Date(t++), sourceFor: () => source, loadGrants, setTimer: () => ({}), clearTimer: () => {},
     names, openWatch: openWatchFrom("https://portal.example.invalid/"), handOff: (name, packet) => { sent.push(packet); return name; } });
   await s.tick();
   assert.deepEqual(sent.map((p) => p.line.split(" · ")[0]).sort(), ["Example Organisation", "Example Studio"]);
   for (const p of sent) assert.match(p.links.openWatch, /^https:\/\/portal\.example\.invalid\/portal\/watch\/[0-9a-f]{24}$/);
   assert.equal(openWatchFrom("")({ id: "a" }), null, "no public address, no link");
+});
+
+test("left to its defaults, a pass names an organisation from the guest list it read for access", async () => {
+  const root = mkdtempSync(join(tmpdir(), "watch-names-default-"));
+  MADE.push(root);
+  mkdirSync(join(root, "watching"), { recursive: true });
+  writeFileSync(join(root, "watching", "delivery.json"), JSON.stringify({ since: "2026-12-15T00:00:00Z" }));
+  const at = new Date(START);
+  await startWatch(root, { ...ANNA, account: "generic", organisation: "example" }, { now: at, intervalMs: HOUR_MS, read: { ok: true, office: "EU",
+    applicationNumber: "099999952", kind: "application", mark: "Kivolune", owners: [], classes: [], source: "euipo", readAt: at.toISOString(),
+    status: { text: "APPLICATION_PUBLISHED", code: "APPLICATION_PUBLISHED", date: "2026-11-01" }, statusKey: "APPLICATION_PUBLISHED", officeRecord: null, history: null, limitations: [] } });
+  let t = START + 2 * HOUR_MS;
+  const source = { id: "euipo", office: "EU", available: true, recordsOf: (b) => b,
+    fetchOne: async () => ({ httpStatus: 200, body: [{ office: "EU", applicationNumber: "099999952", kind: "application", mark: "Kivolune", statusCode: "REGISTERED", statusText: "REGISTERED", statusDate: "2026-12-14" }] }) };
+  const sent = [];
+  // Only the guest list is handed in, as the worker hands in nothing at all: names and links take their defaults.
+  const grants = { tenants: { example: { name: "Example Organisation", accounts: [], users: { "anna@example.invalid": "*" } } }, people: { "anna@example.invalid": { run: true } } };
+  const s = startWatchChecks({ root, now: () => new Date(t++), sourceFor: () => source, loadGrants: () => grants, setTimer: () => ({}), clearTimer: () => {},
+    handOff: (name, packet) => { sent.push(packet); return name; } });
+  await s.tick();
+  assert.equal(sent.length, 1, JSON.stringify(sent.map((p) => p.kind)));
+  assert.equal(sent[0].line.split(" · ")[0], "Example Organisation");
 });

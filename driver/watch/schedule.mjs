@@ -18,7 +18,6 @@ import { noticePass } from "./deliver.mjs";
 import { writeOutboxPacket } from "../outbox.mjs";
 import { config } from "../driver.config.mjs";
 import { loadProfiles } from "../profiles.mjs";
-import { loadGrants } from "../../shared/scope.mjs";
 import { organisationName } from "../portal-access.mjs";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -57,7 +56,8 @@ export function settingsFromEnv(env = process.env) {
 export function startWatchChecks({ root, env = process.env, every = PASS_EVERY_MS, now = () => new Date(), sourceFor = null,
   loadGrants = undefined, handOff = writeOutboxPacket, outboxHas = (name) => existsSync(join(config.outboxDir, `${name}.pending`)),
   removePacket = (name) => rmSync(join(config.outboxDir, `${name}.pending`), { force: true }),
-  names = () => companyNamesFrom({ profiles: safely(() => loadProfiles()), grants: safely(() => loadGrants()) }),
+  // The pass's own guest list is handed in, so a notice names an organisation from the list the pass checked access on.
+  names = (grants) => companyNamesFrom({ profiles: safely(() => loadProfiles()), grants }),
   openWatch = openWatchFrom(config.poolUrl), setTimer = setInterval, clearTimer = clearInterval, log = () => {} } = {}) {
   let running = false;
   const sources = sourceFor ?? ((office) => watchSourceFor(office, { settings: settingsFromEnv(env) }));
@@ -65,11 +65,12 @@ export function startWatchChecks({ root, env = process.env, every = PASS_EVERY_M
     if (running) return { skipped: "a pass is running" };
     running = true;
     try {
-      const done = await checkPass(root, { sourceFor: sources, intervalFor: intervalOf, mayFollow: followerAccess(grantsForPass(loadGrants)), now });
+      const grants = grantsForPass(loadGrants);   // read once: access and the names in notices come from the same list
+      const done = await checkPass(root, { sourceFor: sources, intervalFor: intervalOf, mayFollow: followerAccess(grants), now });
       log({ watch: "pass", ...done, events: done.events.length });
       // What the pass found is owed now: each receipt recorded, and what may be sent handed to the outbox.
       const notices = noticePass(root, { now: now(), handOff, outboxHas, removePacket, defaultAgent: config.defaultAgent,
-        companyName: names(), openWatch });
+        companyName: names(grants), openWatch });
       log({ watch: "notices", ...notices });
       return { ...done, notices };
     } catch (e) {
