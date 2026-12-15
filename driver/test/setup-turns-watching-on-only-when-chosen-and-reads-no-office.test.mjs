@@ -86,3 +86,12 @@ test("setup loads nothing that reads an office: its plan imports the catalogue a
   assert.deepEqual(imports("setup.mjs"), ["./source-catalogue.mjs"]);
   assert.deepEqual(imports("source-catalogue.mjs"), []);
 });
+
+test("the setup program writes every name the plan can hold, each by name, and the plan holds no other", () => {
+  const can = new Set(["CLEAROTRON_WATCHING", ...Object.values(OFFICE_SETTINGS)]);
+  for (const env of [{}, { CLEAROTRON_WATCHING: "on" }, EU_KEYS])
+    for (const service of SERVICE_CHOICES.map((c) => c.id))
+      for (const k of Object.keys(watchSetupPlan({ service, env }).set ?? {})) assert.ok(can.has(k), `${service} writes ${k}, which setup does not`);
+  const wizard = readFileSync(new URL("../../bin/onboard.mjs", import.meta.url), "utf8");
+  for (const k of can) assert.match(wizard, new RegExp(`candidate\\.${k} = watchWrites\\.${k};`), `setup does not write ${k}`);
+});

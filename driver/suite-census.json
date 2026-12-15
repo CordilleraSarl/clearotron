@@ -3435,6 +3435,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-watching-only-setup-asks-nothing-about-clearances.test.mjs": {
+          "tests": 2,
+          "asserts": 12,
+          "skips": 2,
+          "todos": 0
+        },
         "a-watchlist-entry-keeps-its-row.test.mjs": {
           "tests": 4,
           "asserts": 8,
@@ -7672,8 +7678,8 @@
           "todos": 0
         },
         "setup-turns-watching-on-only-when-chosen-and-reads-no-office.test.mjs": {
-          "tests": 6,
-          "asserts": 22,
+          "tests": 7,
+          "asserts": 24,
           "skips": 0,
           "todos": 0
         },

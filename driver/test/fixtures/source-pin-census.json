@@ -1,5 +1,5 @@
 {
-  "total": 307,
+  "total": 308,
   "files": {
     "driver/test/a-backgrounded-install-can-actually-run-a-clearance.test.mjs": [
       0,
@@ -906,6 +906,10 @@
       1
     ],
     "driver/test/setup-speaks-the-readers-words.test.mjs": [
+      0,
+      1
+    ],
+    "driver/test/setup-turns-watching-on-only-when-chosen-and-reads-no-office.test.mjs": [
       0,
       1
     ],

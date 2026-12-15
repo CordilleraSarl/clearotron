@@ -200,7 +200,10 @@ test("setup, driven in a terminal, shows the fix for an old copy when that engin
   const paragraph = `Claude on this computer is version ${TOO_OLD}. Clearotron needs ${FLOOR} or newer. `
     + `The newest Claude models need a newer version. Searches run on an older model instead, or stop at the first step if they name the newest one exactly. Update it, or set ${CLAUDE.env} to a newer copy.`;
   try {
-    await until(/1-\d+ \[1\] $/);
+    // The first question is what to set up; Enter takes Clearances only, and the engine's menu follows.
+    await until(/What do you want to set up\?[\s\S]*1-3 \[\d\] $/);
+    child.stdin.write("\r");
+    await until(/Engine[\s\S]*1-\d+ \[1\] $/);
     const menu = plain(out);
     assert.ok(menu.includes(`Claude, by Anthropic   problem: the copy of Claude here is version ${TOO_OLD}; Clearotron needs ${FLOOR} or newer — choose it to see the fix`),
       `the menu row does not name the old copy:\n${menu.slice(-1500)}`);

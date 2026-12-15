@@ -110,7 +110,8 @@ import { overlayReport, renderOverlayReport } from "../shared/doctrine-overlay.m
 import { whereSavesGo, storeCommitRefusal, storeInRepo, storeOutsideRepoMessage, resolveStoreRepoRoot } from "../shared/store-in-repo.mjs";   // — doctor says where a portal save goes once it is committed, and why saved searches are off
 import { engineInventory, engineMode, ENGINE_MODES } from "../driver/config-inventory.mjs";   //
 import { probeEngineTurn, probeFailureText, PROBE_TIMEOUT_SEC, engineEnvKeys, namingProgram } from "../driver/engine/probe.mjs";
-import { probeCliVersion } from "../driver/engine/cli-version.mjs";   // the engine question reads each program's version the way a run records it
+import { probeCliVersion } from "../driver/engine/cli-version.mjs";
+import { SERVICES_QUESTION, SERVICE_CHOICES, OFFICE_ROWS, servicesOffered, watchSetupPlan, sourceCell, officeOptions } from "../driver/watch/setup.mjs";   // loads nothing that reads an office   // the engine question reads each program's version the way a run records it
 
 // THE PROVING SENTENCES NAME NO MODEL. They printed the driver's tier word, which is an Anthropic model's
 // name, on both engines, so a codex user was told setup was about to spend on a model family they do not
@@ -4513,6 +4514,16 @@ try {
   say(banner({ title: "Clearotron setup", subtitle: "one pass, and everything here but your organisation's name is skippable", style,
                mark: bracketAsciiCells(), columns: process.stdout.columns }));
   say("");
+  // ── WHAT THIS INSTALLATION RUNS: clearances, watching, or both (driver/watch/setup.mjs) ─────────────
+  // Asked first, as the design asks it, so Watching only meets no question about an AI or a register. An
+  // installation that never chose watching is offered Clearances only, and that answer changes nothing.
+  const savedSettings = existsSync(ENV_PATH) ? readEnvFile(ENV_PATH) : {};
+  const services = await choose(SERVICES_QUESTION, SERVICE_CHOICES.map((c) => ({ ...c, label: `${c.label} — ${c.detail}` })),
+    Math.max(0, SERVICE_CHOICES.findIndex((c) => c.id === servicesOffered(savedSettings))));
+  // The register chosen in the clearance steps, read again after them; Watching only chooses none.
+  let spec = null;
+  let registerSelected = false;
+  if (services.clearances) {
   say(`  ${style.bold("Before you start")} — what this setup can take, so nothing here surprises you:`);
   // `product`, not `label`: the labels are engineer sentences carrying flag names, and a question a
   // lawyer reads may not (the first rule). The AI by the name the engine question gives it.
@@ -4526,6 +4537,7 @@ try {
     }
   }
   say("  Every one can be skipped and added later; each skip states what stays off until you do.\n");
+  }
 
   // 1 ── Node
   say("  Node");
@@ -4537,6 +4549,9 @@ try {
   }
   ok(`node ${nodeV.current}`);
 
+  // THE CLEARANCE STEPS — the AI, the register and the search credentials — for an installation that runs clearances.
+  // Left unindented so the steps read as they did; the block closes before the data folders, which every install needs.
+  if (services.clearances) {
   // 2 ── the engine: which one, which binary, and PROOF that it can run a turn
   //
   // This step used to resolve `claude` and nothing else, then write CLEAROTRON_AI=anthropic-agent five
@@ -4862,7 +4877,7 @@ try {
   // unset was reachable only by picking a vendor and skipping its credential, so a reader who meant "none
   // yet" had to pretend to choose one. Choosing it takes the branch a skipped credential reaches below.
   const provider = await choose("Which register?", [...PROVIDERS.map((p) => ({ label: `${p.label} — ${p.cost}`, spec: p })), { label: "None for now", spec: null }], 0);
-  let spec = provider.spec;
+  spec = provider.spec;
   if (spec) {
     say(`\n  ${spec.label}: covers ${spec.covers}`);
     for (const w of spec.warnings ?? []) warn(w);
@@ -4887,7 +4902,7 @@ try {
   // is single-valued with no default, a run already refuses by name when it is unset
   // (driver.config.mjs), and the Installation settings page already says a register is needed.
   // One register per install, any one of them sufficient, none a precondition for another.
-  let registerSelected = spec != null;
+  registerSelected = spec != null;
   // What THIS step collected, so abandoning the selection can take it back. Measured: a register with
   // two required credentials — `euipo`, `free-tier` — let a reader supply the first and skip the second,
   // and the first was written to the .env with no CLEAROTRON_DATABASE beside it. `candidate` is
@@ -5075,6 +5090,60 @@ try {
       }
     }
   }
+
+  }   // the clearance steps
+
+  // ── WATCH SOURCES: one source per office, or Off (driver/watch/setup.mjs) ─────────────────────────────
+  // Nothing here reads an office: a source with every setting stays Untested until the worker's first live read
+  // proves it. The EU source uses the EUIPO credential clearances use, asked for here only where it is missing and
+  // checked the way the register step checks it. Every other answer writes only watching's own settings.
+  let watchWrites = {};
+  if (services.watching) {
+    const offices = {};
+    let plan = watchSetupPlan({ service: services.id, env: { ...savedSettings, ...candidate } });
+    for (;;) {
+      // The board's table under its heading, then its two buttons as the menu.
+      const table = (plan.sources ?? []).map((x) => `    ${OFFICE_ROWS[x.office]}  ${sourceCell(x)}`);
+      const next = await choose(["Watch sources", ...table].join("\n"), [{ label: "Continue" }, { label: "Change watch sources" }], 0);
+      if (next.label === "Continue" && !plan.refused) break;
+      for (const office of Object.keys(OFFICE_ROWS)) {
+        const options = officeOptions(office);
+        const now = plan.sources?.find((x) => x.office === office);
+        offices[office] = (await choose(OFFICE_ROWS[office], options, now?.state === "off" ? 1 : 0)).value;
+      }
+      const tried = watchSetupPlan({ service: services.id, offices, env: { ...savedSettings, ...candidate } });
+      if (!tried.refused) plan = tried;
+      else plan = { ...plan, refused: tried.refused, sources: Object.keys(OFFICE_ROWS).map((office) => ({ office, state: "off" })) };
+    }
+    const eu = plan.sources.find((s) => s.office === "EU");
+    const collected = [];
+    {
+      // The EUIPO register's own entry, so each credential is asked and masked exactly as the register step asks it.
+      const spec = PROVIDERS.find((p) => p.id === "euipo");
+      for (const k of eu?.needs ?? []) {
+        const v = await askValue(`${k}:`, { secret: askedMasked(spec, k), skippable: true });
+        if (v === null) break;
+        candidate[k] = v;
+        collected.push(k);
+      }
+    }
+    if (collected.length) {
+      say("\n  Checking the EUIPO credential by asking EUIPO for a token…");
+      const v = await validateEuipo({ clientId: candidate.EUIPO_CLIENT_ID, clientSecret: candidate.EUIPO_CLIENT_SECRET, environment: candidate.EUIPO_ENVIRONMENT });
+      if (v.ok) ok("EUIPO issued a token — the credential works.");
+      else {
+        problem(`EUIPO refused: ${v.error}`);
+        say(`\n  ${whatSetupLeft(leftSoFar()) ?? "Nothing has been written."} Re-run setup with a working credential.`);
+        aborted = "euipo";
+        throw new Error("euipo");
+      }
+    }
+    watchWrites = plan.set;
+  } else watchWrites = watchSetupPlan({ service: services.id, env: savedSettings }).set;
+  // Written by name, so every reader of what setup writes sees these three; the plan holds no other (setup.mjs).
+  if (watchWrites.CLEAROTRON_WATCHING !== undefined) candidate.CLEAROTRON_WATCHING = watchWrites.CLEAROTRON_WATCHING;
+  if (watchWrites.CLEAROTRON_WATCH_US_SOURCE !== undefined) candidate.CLEAROTRON_WATCH_US_SOURCE = watchWrites.CLEAROTRON_WATCH_US_SOURCE;
+  if (watchWrites.CLEAROTRON_WATCH_EU_SOURCE !== undefined) candidate.CLEAROTRON_WATCH_EU_SOURCE = watchWrites.CLEAROTRON_WATCH_EU_SOURCE;
 
   // 7 ── data-plane paths, explicit, never the code default
   say("\n  Where this install keeps its data");
@@ -5316,7 +5385,7 @@ try {
       aborted = "preflight";
       throw new Error("preflight");
     }
-  } else {
+  } else if (services.clearances) {
     say("");
     prose(REGISTER_CHECK_SKIPPED);
   }
@@ -5539,7 +5608,7 @@ try {
     const { PRODUCTS } = await import("../driver/products.mjs");
     const enrollable = caseLawInventory(process.env).filter((r) => r.enrolment === "oauth");
     const needs = PRODUCTS.filter((pr) => pr.caseLaw).map((pr) => pr.name);
-    if (needs.length && !enrollable.some((r) => r.configured)) {
+    if (services.clearances && needs.length && !enrollable.some((r) => r.configured)) {
       say("\n  Case law");
       say(`  ${needs.join(" and ")} reasons against case law and oppositions. No case-law source is`);
       say("  enrolled on this install, so that search will run and its report will state the gap rather than");

@@ -14,7 +14,7 @@
 //    settings and every watch's history stay as they are.
 
 // Only the catalogue: nothing that reads an office or loads a source's code is loaded with setup.
-import { FIXED_SOURCE, OFFICE_SETTINGS, settingsFromEnv, sourceStateOf } from "./source-catalogue.mjs";
+import { FIXED_SOURCE, OFFICE_SETTINGS, SOURCE_CATALOGUE, settingsFromEnv, sourceStateOf } from "./source-catalogue.mjs";
 
 /** The board's first question and its three answers, in the board's words. */
 export const SERVICES_QUESTION = "What do you want to set up?";
@@ -30,6 +30,19 @@ export const SOURCE_NEEDS = Object.freeze({
   // The US source's address, key header and key wait on the office's own documentation for its key.
   "uspto-tsdr": null,
 });
+
+/** The board's name for each office's row in the Watch sources table. */
+export const OFFICE_ROWS = Object.freeze({ US: "US watches", EU: "EU watches" });
+
+const every = (checks) => (checks === "daily" ? "Daily" : "Hourly");
+/** What the table shows for one office: its source and how often it checks, or Off. */
+export const sourceCell = (entry) => (entry.state === "off" ? "Off" : `${entry.label} · ${every(entry.checks)}`);
+
+/** What setup offers for one office: its one source, or Off. */
+export function officeOptions(office) {
+  const meta = SOURCE_CATALOGUE[FIXED_SOURCE[office]];
+  return [{ label: `${meta.label} · ${every(meta.checks)}`, value: meta.id }, { label: "Off", value: "off" }];
+}
 
 const isOn = (env) => String(env.CLEAROTRON_WATCHING ?? "").trim() === "on";
 
