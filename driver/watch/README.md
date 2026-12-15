@@ -1,0 +1,24 @@
+# Watch
+
+Follows one US or EU trademark application by office and application number, and records each change of its
+status, so the person following it hears when the office records a change. It reads the office's own record
+and never starts a clearance, runs a model or searches.
+
+Nothing in the product calls this folder yet. Both office sources stay unavailable until a live read proves them.
+
+| File | What it does |
+|---|---|
+| `application-number.mjs` | Normalises the number per office: the US eight-digit serial, the 79 series included; the EU application number, padded to nine digits. Refuses registration numbers and international registrations by name. |
+| `office-read.mjs` | Reads one filing through one source and matches the reply by office, number and kind, never by name. Keeps the office's own status, code and date, and names every other answer. |
+| `sources.mjs` | One fixed source per office, each unavailable until proved. |
+| `sources/euipo.mjs` | The EU office's record, from EUIPO's Trademark search API, production only. |
+| `sources/uspto-tsdr.mjs` | The US office's record, in USPTO's case-file vocabulary. Its address and key header come from settings. |
+| `compare.mjs` | What one read means against the last good one: unchanged, a change, a wording correction, a stale reply, or a source change that cannot be compared. |
+| `health.mjs` | When one filing's checks count as interrupted. |
+| `filing-state.mjs` | One filing's shared record and what one check does to it. Each change is saved with the watches it is owed to, in one write. |
+| `store.mjs` | Where the records live (the workspace, never the served pool), and how they are written: whole, by rename, under the filing's lock. |
+| `watches.mjs` | One person's watch: start from a confirmed read, stop, resume, mark a change read, and that person's own view. |
+| `access.mjs` | Whether a watch's person may still order a clearance in its company. |
+| `checker.mjs` | One pass: stop the watches of people who lost access, then read each due filing once. |
+| `schedule.mjs` | Runs the passes in the background, one at a time. |
+| `notices.mjs` | The notices each person is owed, and a receipt for each: saved, pending, sent, failed or uncertain. |
