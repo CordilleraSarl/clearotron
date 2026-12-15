@@ -25,6 +25,7 @@ import { asTone } from './tone.ts'
 import type { BriefRead } from './composeRead.ts'
 import type { CompanyFacts } from './companyFacts.ts'
 import { wireAccount } from './genericKey.ts'
+import { decodeWatchList, decodeWatchDetail, type WatchList, type WatchDetail, type WatchFilter } from './watch.ts'
 import type { BillingRefusal } from './engineState.ts'
 
 /** Each of this person's searches and its state, as the last answer to `runsMine` gave them; null before one. */
@@ -2451,6 +2452,21 @@ export const api = {
     }),
 
   /** What this account has used against its allowance. Caps are nullable — null means "unknown". */
+  /**
+   * The signed-in person's watch list in one company, and one of its watches. Every watch answer is this person's own:
+   * another person's watch is the same 404 as one that does not exist. Opening a watch marks nothing read.
+   */
+  watchList: (account: string, filter: WatchFilter): Promise<Result<WatchList>> =>
+    call(`/portal/api/watch${accountQuery(account)}&filter=${encodeURIComponent(filter)}`, decodeWatchList),
+  watchDetail: (account: string, id: string): Promise<Result<WatchDetail | null>> =>
+    call(`/portal/api/watch/${encodeURIComponent(id)}${accountQuery(account)}`, decodeWatchDetail),
+  /** Mark one change read, stop, or resume: each acts on this person's own watch alone. */
+  watchAct: (account: string, id: string, action: 'read' | 'stop' | 'resume', seq?: number): Promise<Result<unknown>> =>
+    call(`/portal/api/watch/${encodeURIComponent(id)}/${action}`, (b) => b, {
+      method: 'POST',
+      body: JSON.stringify({ ...wireAccount(account), ...(seq === undefined ? {} : { seq }) }),
+    }),
+
   usage: (account: string | null): Promise<Result<Usage>> =>
     call(`/portal/api/usage${accountQuery(account)}`, (b) => ({
       account: asString(b['account']) ?? '',

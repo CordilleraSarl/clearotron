@@ -1,0 +1,260 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
+//
+// THE WATCH LIST: ONE COMPANY'S WATCHED FILINGS FOR THE SIGNED-IN PERSON, WITH THE SELECTED FILING BESIDE THE LIST.
+//
+// Every sentence here is the approved watching design's, character for character, with the filing's own values put
+// in. Where the design has no sentence for a state, the screen shows the values and no sentence of its own.
+//
+// Opening a filing has no side effect: only Mark as read changes the read marker, and only this person's. A check
+// interruption and a failed send are two different facts and are shown as two. A status runs to its full length and
+// wraps; it is never cut short. The tile carries the mark's first letter: it is not the filed image, and no image
+// is fetched. On a phone one record shows at a time, and Back returns to the list and its filter.
+import { useState } from 'react'
+import { api, companyRead, mustPickCompany } from '../contract/api.ts'
+import { WATCH_FILTERS, statusWords, tileLetter, type WatchDetail, type WatchEvent, type WatchFilter, type WatchRow } from '../contract/watch.ts'
+import { useLoad } from '../state/useApi.ts'
+import type { ShellContext } from '../shell/AppShell.tsx'
+import { CompanyGate } from '../shell/CompanyPicker.tsx'
+import { PageHeader } from '../components/PageHeader.tsx'
+import { Icon } from '../components/Icon.tsx'
+
+const BASE = '/portal/watch'
+const FILTER_LABEL: Readonly<Record<WatchFilter, string>> = { all: 'All', unread: 'Unread', interrupted: 'Interrupted', stopped: 'Stopped' }
+
+/** The selected watch and filter, read from the address so a filing and its filter are linkable. */
+function route(): { readonly id: string | null; readonly filter: WatchFilter } {
+  const id = window.location.pathname.slice(BASE.length).replace(/^\/+/, '').split('/')[0] || null
+  const f = new URLSearchParams(window.location.search).get('filter')
+  return { id, filter: WATCH_FILTERS.includes(f as WatchFilter) ? (f as WatchFilter) : 'all' }
+}
+const pathFor = (id: string | null, filter: WatchFilter) => `${BASE}${id ? `/${id}` : ''}${filter === 'all' ? '' : `?filter=${filter}`}`
+
+// An office's date is a calendar day, so it is shown as that day wherever the reader is. A check happened at an
+// instant, shown in the reader's own time.
+const officeDay = (iso: string | null) => (iso ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(iso)) : null)
+const shortDay = (iso: string | null) => (iso ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(iso)) : null)
+const checkTime = (iso: string | null) => (iso
+  ? `${shortDay(iso)} · ${new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))}`
+  : null)
+
+export function WatchList({ ctx }: { readonly ctx: ShellContext }) {
+  const account = ctx.owner
+  const needsOwner = mustPickCompany(ctx.me, account)
+  const [{ id, filter }, setRoute] = useState(route)
+  const open = (next: { id?: string | null; filter?: WatchFilter }) => {
+    const r = { id: next.id === undefined ? id : next.id, filter: next.filter ?? filter }
+    ctx.go(pathFor(r.id, r.filter))
+    setRoute(r)
+  }
+  const { result, reload } = useLoad(() => companyRead(needsOwner, () => api.watchList(account ?? '', filter)), [account, needsOwner, filter])
+
+  if (needsOwner || result?.kind === 'pickAccount') return <CompanyGate ctx={ctx} heading="Watch list" line="" />
+  if (!result) return <div className="screen" />
+  if (result.kind !== 'ok') return <div className="screen"><PageHeader title="Watch list" /></div>
+  const list = result.value
+  if (!list.watching) {
+    return (
+      <div className="screen">
+        <PageHeader title="Watch list" />
+        <div className="notice prose">
+          <h2 className="watch-empty-head">Watching is off</h2>
+          <p style={{ margin: '8px 0 0' }}>Run setup in the terminal to enable watching. Your clearance settings stay as they are.</p>
+        </div>
+      </div>
+    )
+  }
+  const { counts, items } = list
+  const none = counts.all === 0 && counts.stopped === 0
+  return (
+    <div className="screen">
+      <PageHeader title="Watch list" />
+      {none ? (
+        <div className="notice prose">
+          <h2 className="watch-empty-head">Watch your first filing</h2>
+          <p style={{ margin: '8px 0 0' }}>Enter an application number to follow status changes.</p>
+        </div>
+      ) : (
+        <>
+          <p className="watch-counts">{counts.all} active · {counts.unread} unread · {counts.interrupted} interrupted</p>
+          <div className="watch-split" data-open={id ? 'record' : 'list'}>
+            <div className="watch-list-pane">
+              <div className="clr-tabs">
+                {WATCH_FILTERS.map((f) => (
+                  <button key={f} type="button" aria-pressed={f === filter} className="clr-tab" onClick={() => open({ filter: f, id: null })}>
+                    {FILTER_LABEL[f]} <span className="clr-tab-count">{counts[f]}</span>
+                  </button>
+                ))}
+              </div>
+              <ul className="watch-rows">
+                {items.map((row) => <Row key={row.id} row={row} selected={row.id === id} onOpen={() => open({ id: row.id })} />)}
+              </ul>
+            </div>
+            {id ? (
+              <Record key={id} account={account ?? ''} id={id} ctx={ctx} onBack={() => open({ id: null })} onChanged={reload} />
+            ) : null}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Row({ row, selected, onOpen }: { readonly row: WatchRow; readonly selected: boolean; readonly onOpen: () => void }) {
+  return (
+    <li>
+      <button type="button" className="watch-row" aria-current={selected ? 'true' : undefined} onClick={onOpen}>
+        <span className="watch-tile" aria-hidden="true">{tileLetter(row.mark)}</span>
+        <span className="watch-row-body">
+          <span className="watch-row-head">
+            <span className="watch-mark" data-anon="mark">{row.mark ?? `${row.office} ${row.number}`}</span>
+            <span className="chip chip-mono">{row.office}</span>
+            {row.unread > 0 ? <span className="dot dot-on" aria-label="Unread" /> : null}
+          </span>
+          <span className="watch-status">{statusWords(row.status)}</span>
+          <span className="watch-row-foot">
+            <span data-anon="number">{row.office} {row.number}</span>
+            {row.interrupted ? <span className="watch-flag">Check interrupted</span> : null}
+            {row.sendFailed ? <span className="watch-flag">Send failed</span> : null}
+          </span>
+        </span>
+      </button>
+    </li>
+  )
+}
+
+/** What a history row says the delivery service did with its notice, in the design's words, where it has them. */
+function sendWords(e: WatchEvent): string | null {
+  const s = e.send
+  if (!s) return null
+  const email = s.via === null || s.via === 'email'
+  if (s.state === 'pending') return 'Send pending'
+  if (s.state === 'failed' && email) return 'Send failed'
+  if (s.state === 'sent' && email) return 'Email sent'
+  return null
+}
+
+/** The history, newest first: each change, interruption and recovery, then the start of the watch. */
+function historyRows(w: WatchDetail): readonly { readonly key: string; readonly what: string | null; readonly send: string | null; readonly when: string | null }[] {
+  const events = [...w.history].reverse().flatMap((e) => {
+    const what = e.kind === 'change' ? statusWords(e.to) : e.kind === 'interrupted' ? 'Checks interrupted' : e.kind === 'recovered' ? 'Checks resumed' : null
+    return what ? [{ key: String(e.seq), what, send: sendWords(e), when: shortDay(e.at) }] : []
+  })
+  return [...events, { key: 'started', what: 'Watch started', send: statusWords(w.started.status), when: shortDay(w.started.at) }]
+}
+
+function Record({ account, id, ctx, onBack, onChanged }: {
+  readonly account: string
+  readonly id: string
+  readonly ctx: ShellContext
+  readonly onBack: () => void
+  readonly onChanged: () => void
+}) {
+  const { result, reload } = useLoad(() => api.watchDetail(account, id), [account, id])
+  const [tab, setTab] = useState<'history' | 'details'>('history')
+  const [stopping, setStopping] = useState(false)
+  const [busy, setBusy] = useState(false)
+  if (!result) return <section className="watch-record" />
+  const w: WatchDetail | null = result.kind === 'ok' ? result.value : null
+  if (!w) return <section className="watch-record"><p>That page does not exist.</p></section>
+
+  const act = async (action: 'read' | 'stop' | 'resume', seq?: number) => {
+    setBusy(true)
+    await api.watchAct(account, id, action, seq)
+    setBusy(false)
+    setStopping(false)
+    reload()
+    onChanged()
+  }
+  const name = w.mark ?? `${w.office} ${w.number}`
+  const latestChange = [...w.history].reverse().find((e) => e.kind === 'change') ?? null
+  const unreadChange = latestChange && w.unread.includes(latestChange.seq) ? latestChange : null
+  const failedEmail = latestChange?.send?.state === 'failed' && (latestChange.send.via === null || latestChange.send.via === 'email')
+  const active = w.state === 'active'
+  const every = w.source.every === 'hourly' ? 'Hourly' : w.source.every === 'daily' ? 'Daily' : null
+
+  return (
+    <section className="watch-record" aria-label={name}>
+      <button type="button" className="btn-ghost btn-sm watch-back" onClick={onBack}><Icon name="arrow-left" /> Back</button>
+      <div className="watch-record-head">
+        <span className="watch-tile watch-tile-lg" aria-hidden="true">{tileLetter(w.mark)}</span>
+        <div>
+          <h2 className="watch-record-mark" data-anon="mark">{name}</h2>
+          <p className="watch-record-line"><span data-anon="number">{w.office} {w.number}</span>{w.owners.length ? <> · <span data-anon="owner">{w.owners.join(', ')}</span></> : null}</p>
+        </div>
+        <span className="chip">{!active ? 'Stopped' : w.interrupted ? 'Check interrupted' : unreadChange ? 'Unread' : 'Watching'}</span>
+      </div>
+
+      <div className="watch-now">
+        {active && w.interrupted ? (
+          <>
+            <p className="watch-muted">This filing could not be read. This is the last known status.</p>
+            <p className="watch-now-status">{statusWords(w.status)}</p>
+            <p className="watch-muted">Last checked {checkTime(w.lastSuccessfulCheck)}</p>
+            <p className="watch-muted">Changes during the interruption may be missing.</p>
+          </>
+        ) : active && latestChange ? (
+          <>
+            {w.changedAt ? <p className="watch-muted">Changed {officeDay(w.changedAt)}</p> : null}
+            <p className="watch-now-status">{statusWords(w.status)}</p>
+            {w.previousStatus ? <p className="watch-muted">Previously “{statusWords(w.previousStatus)}”.</p> : null}
+          </>
+        ) : active ? (
+          <>
+            <p className="watch-muted">Last checked {checkTime(w.lastSuccessfulCheck)}</p>
+            <p className="watch-now-status">{statusWords(w.status)}</p>
+            <p className="watch-muted">This is the most recent status we could verify.</p>
+          </>
+        ) : null}
+        {failedEmail ? <p className="watch-alert" role="status">The email failed. The change is saved and delivery is still pending.</p> : null}
+        <div className="watch-actions">
+          {w.officeRecord ? <a className="btn-ghost btn-sm" href={w.officeRecord.href} target="_blank" rel="noopener noreferrer">Office record</a> : null}
+          {active && unreadChange ? <button type="button" className="btn-primary btn-sm" disabled={busy} onClick={() => void act('read', unreadChange.seq)}>Mark as read</button> : null}
+          {!active ? <button type="button" className="btn-primary btn-sm" disabled={busy} onClick={() => void act('resume')}>Resume watching</button> : null}
+        </div>
+      </div>
+
+      <dl className="watch-facts">
+        <div><dt>Source</dt><dd>{[w.source.label, every].filter(Boolean).join(' · ')}</dd></div>
+        <div><dt>Last successful check</dt><dd>{checkTime(w.lastSuccessfulCheck)}</dd></div>
+      </dl>
+
+      <div className="clr-tabs">
+        <button type="button" aria-pressed={tab === 'history'} className="clr-tab" onClick={() => setTab('history')}>History</button>
+        <button type="button" aria-pressed={tab === 'details'} className="clr-tab" onClick={() => setTab('details')}>Details</button>
+      </div>
+      {tab === 'history' ? (
+        <ol className="watch-history">
+          {historyRows(w).map((r) => (
+            <li key={r.key}>
+              <span className="watch-history-what">{r.what}</span>
+              <span className="watch-muted">{r.send}</span>
+              <span className="watch-muted">{r.when}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <dl className="watch-facts">
+          <div><dt>Company or organisation</dt><dd data-anon="company">{ctx.ownerName(account)}</dd></div>
+          {w.owners.length ? <div><dt>Owner</dt><dd data-anon="owner">{w.owners.join(', ')}</dd></div> : null}
+          {w.notifications.delivering && w.notifications.address ? <div><dt>Notifications</dt><dd data-anon="email">Email · {w.notifications.address}</dd></div> : null}
+        </dl>
+      )}
+
+      {active ? (
+        stopping ? (
+          <div className="notice prose watch-confirm" role="dialog" aria-label={`Stop watching ${name}?`}>
+            <p style={{ margin: 0, fontWeight: 600 }}>Stop watching <span data-anon="mark">{name}</span>?</p>
+            <p style={{ margin: '6px 0 0' }}>Future checks for you will stop. The history stays under Stopped. Other people’s watches are unaffected.</p>
+            <div className="watch-actions">
+              <button type="button" className="btn-ghost btn-sm" onClick={() => setStopping(false)}>Cancel</button>
+              <button type="button" className="btn-primary btn-sm" disabled={busy} onClick={() => void act('stop')}>Stop watching</button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="btn-ghost btn-sm" onClick={() => setStopping(true)}>Stop watching</button>
+        )
+      ) : null}
+    </section>
+  )
+}

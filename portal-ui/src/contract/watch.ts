@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
+//
+// THE WATCH ROUTES' ANSWERS, DECODED. Pure: `api.ts` calls the routes and hands each body here.
+//
+// Every field fails closed. A count the server did not send is 0, a status it did not send is null, and a
+// send result in a state this file does not know is no send result at all, rather than a guess at one.
+
+export type WatchFilter = 'all' | 'unread' | 'interrupted' | 'stopped'
+export const WATCH_FILTERS: readonly WatchFilter[] = ['all', 'unread', 'interrupted', 'stopped']
+
+/** A status as the office recorded it: its own wording where it gives one, its own code, its own date. */
+export type OfficeStatus = { readonly text: string | null; readonly code: string | null; readonly date: string | null }
+
+export type WatchRow = {
+  readonly id: string
+  readonly office: string
+  readonly number: string
+  readonly mark: string | null
+  readonly state: 'active' | 'stopped'
+  readonly status: OfficeStatus | null
+  readonly unread: number
+  readonly interrupted: boolean
+  readonly sendFailed: boolean
+  readonly lastSuccessfulCheck: string | null
+}
+
+export type WatchList =
+  | { readonly watching: false }
+  | { readonly watching: true; readonly counts: Readonly<Record<WatchFilter, number>>; readonly items: readonly WatchRow[] }
+
+export type SendResult = { readonly state: 'saved' | 'pending' | 'sent' | 'failed' | 'uncertain'; readonly via: string | null; readonly at: string | null }
+
+export type WatchEvent = {
+  readonly seq: number
+  readonly at: string | null
+  readonly kind: 'change' | 'interrupted' | 'recovered' | 'source-changed' | 'gap'
+  readonly from: OfficeStatus | null
+  readonly to: OfficeStatus | null
+  readonly read: boolean
+  readonly send: SendResult | null
+}
+
+export type WatchDetail = {
+  readonly id: string
+  readonly office: string
+  readonly number: string
+  readonly state: 'active' | 'stopped'
+  readonly mark: string | null
+  readonly owners: readonly string[]
+  readonly status: OfficeStatus | null
+  readonly previousStatus: OfficeStatus | null
+  readonly changedAt: string | null
+  readonly officeRecord: { readonly label: string | null; readonly href: string } | null
+  readonly lastSuccessfulCheck: string | null
+  readonly interrupted: boolean
+  readonly unread: readonly number[]
+  readonly source: { readonly label: string | null; readonly every: 'hourly' | 'daily' | null }
+  /** When this person started watching, and the status then: the first line of their history. */
+  readonly started: { readonly at: string | null; readonly status: OfficeStatus | null }
+  readonly history: readonly WatchEvent[]
+  readonly notifications: { readonly address: string | null; readonly delivering: boolean }
+}
+
+const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null)
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+const arr = (v: unknown): readonly unknown[] => (Array.isArray(v) ? v : [])
+const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
+const HOUR_MS = 3_600_000
+const SEND_STATES = new Set(['saved', 'pending', 'sent', 'failed', 'uncertain'])
+const EVENT_KINDS = new Set(['change', 'interrupted', 'recovered', 'source-changed', 'gap'])
+
+export function decodeStatus(v: unknown): OfficeStatus | null {
+  if (!v || typeof v !== 'object') return null
+  const r = rec(v)
+  const s = { text: str(r['text']), code: str(r['code']) ?? str(r['key']), date: str(r['date']) }
+  return s.text || s.code ? s : null
+}
+
+function decodeRow(v: unknown): WatchRow | null {
+  const r = rec(v)
+  const id = str(r['id'])
+  const office = str(r['office'])
+  const number = str(r['number'])
+  if (!id || !office || !number) return null
+  return {
+    id, office, number, mark: str(r['mark']), state: r['state'] === 'stopped' ? 'stopped' : 'active',
+    status: decodeStatus(r['status']), unread: num(r['unread']) ?? 0, interrupted: r['interrupted'] === true,
+    sendFailed: r['sendFailed'] === true, lastSuccessfulCheck: str(r['lastSuccessfulCheck']),
+  }
+}
+
+export function decodeWatchList(b: Record<string, unknown>): WatchList {
+  if (b['watching'] !== true) return { watching: false }
+  const c = rec(b['counts'])
+  const counts = Object.fromEntries(WATCH_FILTERS.map((f) => [f, num(c[f]) ?? 0])) as Record<WatchFilter, number>
+  return { watching: true, counts, items: arr(b['items']).flatMap((v) => { const row = decodeRow(v); return row ? [row] : [] }) }
+}
+
+function decodeSend(v: unknown): SendResult | null {
+  const r = rec(v)
+  const state = str(r['state'])
+  return state && SEND_STATES.has(state) ? { state: state as SendResult['state'], via: str(r['via']), at: str(r['at']) } : null
+}
+
+function decodeEvent(v: unknown): WatchEvent | null {
+  const r = rec(v)
+  const seq = num(r['seq'])
+  const kind = str(r['kind'])
+  if (seq === null || !kind || !EVENT_KINDS.has(kind)) return null
+  return { seq, at: str(r['at']), kind: kind as WatchEvent['kind'], from: decodeStatus(r['from']), to: decodeStatus(r['to']), read: r['read'] === true, send: decodeSend(r['send']) }
+}
+
+/** One watch in full, or null when the answer is not one: the screen then says the watch is not there. */
+export function decodeWatchDetail(b: Record<string, unknown>): WatchDetail | null {
+  const w = rec(b['watch'])
+  const id = str(w['id'])
+  const office = str(w['office'])
+  const number = str(w['number'])
+  if (!id || !office || !number) return null
+  const record = rec(w['officeRecord'])
+  const href = str(record['href'])
+  const source = rec(w['source'])
+  const every = num(source['every'])
+  const notifications = rec(rec(w['details'])['notifications'])
+  return {
+    id, office, number, state: w['state'] === 'stopped' ? 'stopped' : 'active', mark: str(w['mark']),
+    owners: arr(w['owners']).filter((o): o is string => typeof o === 'string' && o.length > 0),
+    status: decodeStatus(w['status']), previousStatus: decodeStatus(w['previousStatus']), changedAt: str(w['changedAt']),
+    // Only an https address is offered as the office record: anything else is not a link to the office.
+    officeRecord: href && href.startsWith('https://') ? { label: str(record['label']), href } : null,
+    lastSuccessfulCheck: str(w['lastSuccessfulCheck']), interrupted: w['interrupted'] === true,
+    unread: arr(w['unread']).filter((s): s is number => typeof s === 'number'),
+    source: { label: str(source['label']), every: every === HOUR_MS ? 'hourly' : every === 24 * HOUR_MS ? 'daily' : null },
+    started: { at: str(rec(w['started'])['at']), status: decodeStatus(rec(w['started'])['status']) },
+    history: arr(w['history']).flatMap((v) => { const e = decodeEvent(v); return e ? [e] : [] }),
+    notifications: { address: str(notifications['address']), delivering: notifications['delivering'] === true },
+  }
+}
+
+/**
+ * A status as a screen shows it. The office's own wording, put in sentence case when it is written in capitals; a
+ * status the office gave no wording for is shown as its code, never turned into words here.
+ */
+export function statusWords(s: OfficeStatus | null): string | null {
+  if (!s) return null
+  if (s.text) {
+    const plain = s.text.replace(/_/g, ' ').trim()
+    return /[a-z]/.test(plain) ? plain : plain.charAt(0) + plain.slice(1).toLowerCase()
+  }
+  return s.code
+}
+
+/** The first letter of the mark, for the tile beside it. It is not the filed image, and no image is fetched. */
+export const tileLetter = (mark: string | null): string => (mark?.trim().charAt(0) ?? '').toUpperCase() || '·'

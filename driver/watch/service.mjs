@@ -99,6 +99,7 @@ export function watchDetail(root, who, id, { sourceFor = () => null } = {}) {
     mark: filing.lastGood?.mark ?? null, owners: filing.lastGood?.owners ?? [],
     previousStatus: change?.from ?? null, changedAt: change?.to?.date ?? null,
     source: { id: filing.source, label: source?.label ?? null, every: intervalOf(source?.checks) },
+    started: { at: watch.startedAt ?? null, status: watch.startStatus ?? null },
     history: v.events.map((e) => ({ ...e, read: !v.unread.includes(e.seq), send: sends.get(e.seq) ?? null })),
     details: { account: watch.account, organisation: watch.organisation, classes: filing.lastGood?.classes ?? [],
       notifications: { address: watch.email, delivering: Boolean(deliverySince(root)) && watch.emailVerified === true } },

@@ -45,6 +45,7 @@ export type Viewer = { readonly permissions: Permissions; readonly allAccounts?:
 export type ScreenId =
   | 'home'
   | 'clearances'
+  | 'watch'
   | 'new'
   | 'ai'
   | 'result'
@@ -193,6 +194,10 @@ export const NAV: readonly NavEntry[] = [
   // the switcher does not reach it. It obeyed a control the layout said did not apply to it, and nothing
   // on the page said it was filtered. Below the line the two agree.
   { id: 'clearances', label: 'Clearances', path: '/portal/clearances', icon: 'layers', scope: 'owner' },
+  // THE WATCH LIST FOLLOWS CLEARANCES, for anyone who may order clearances: the watching design approved for build on
+  // 2026-12-14. It lists one company's watches at a time, so it sits below the line with Clearances. Owns its subtree:
+  // the selected watch is in the path, /portal/watch/<id>.
+  { id: 'watch', label: 'Watch list', path: '/portal/watch', icon: 'eye', needs: 'run', scope: 'owner', subtree: true },
   // Reached from a row, never from the sidebar — but it must still RESOLVE, or "Open the report" leads
   // to "That page does not exist." `hidden` keeps it out of the nav while keeping it routable; a screen
   // you can navigate to and a screen you can see in a menu are different questions.
