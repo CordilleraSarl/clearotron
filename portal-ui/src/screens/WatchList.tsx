@@ -270,7 +270,8 @@ function Record({ account, id, ctx, onBack, onChanged }: {
   }
   const name = w.mark ?? `${w.office} ${w.number}`
   const latestChange = [...w.history].reverse().find((e) => e.kind === 'change') ?? null
-  const unreadChange = latestChange && w.unread.includes(latestChange.seq) ? latestChange : null
+  // Mark as read reads the newest unread change; pressed again, the one before it.
+  const unreadChange = [...w.history].reverse().find((e) => e.kind === 'change' && w.unread.includes(e.seq)) ?? null
   const failedEmail = latestChange?.send?.state === 'failed' && (latestChange.send.via === null || latestChange.send.via === 'email')
   const active = w.state === 'active'
   const every = w.source.every === 'hourly' ? 'Hourly' : w.source.every === 'daily' ? 'Daily' : null

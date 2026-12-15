@@ -53,7 +53,8 @@ const latestChange = (view) => [...view.events].reverse().find((e) => e.kind ===
 
 function rowOf({ watch, filing }, sends) {
   const v = viewOf(filing, watch);
-  const failed = [...sends.values()].some((s) => s.state === "failed" || s.state === "uncertain");
+  // The design words a failed email send; a send that may or may not have gone, or another channel, has no words yet.
+  const failed = [...sends.values()].some((s) => s.state === "failed" && (s.via === null || s.via === "email"));
   return {
     id: watch.id, office: watch.office, number: watch.number, mark: filing.lastGood?.mark ?? null, state: watch.state,
     status: v.status, unread: v.unread.length, interrupted: v.interrupted, sendFailed: failed,

@@ -116,7 +116,9 @@ const within = (w, seq) => w.periods.some((p) => seq > p.fromSeq && (p.toSeq ===
  */
 export function viewOf(filing, w) {
   const mine = filing.events.filter((e) => e.owedTo?.includes(w.id) || ((e.kind === "source-changed" || e.kind === "gap") && within(w, e.seq)));
-  const unread = mine.filter((e) => e.owedTo?.includes(w.id) && !w.read.includes(e.seq)).map((e) => e.seq);
+  // Unread is a change this person has not read. An interruption or a recovery is shown, and notified, but is no
+  // change of status and is never counted unread: nothing would be left for the person to read in it.
+  const unread = mine.filter((e) => e.kind === "change" && e.owedTo?.includes(w.id) && !w.read.includes(e.seq)).map((e) => e.seq);
   const active = w.state === "active";
   return {
     id: w.id, office: w.office, number: w.number, state: w.state,

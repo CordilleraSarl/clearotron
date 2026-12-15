@@ -30,9 +30,9 @@ const VIEWER = makePrincipal({ email: "viewer@example.invalid", grants });
 const T0 = Date.parse("2026-12-15T09:00:00Z");
 
 function office() {
-  const o = { status: ["APPLICATION_PUBLISHED", "2026-11-02"] };
+  const o = { status: ["APPLICATION_PUBLISHED", "2026-11-02"], refusing: false };
   o.source = { id: "euipo", office: "EU", available: true, label: "EUIPO", checks: "hourly", recordsOf: (b) => b,
-    fetchOne: async (n) => ({ httpStatus: 200, body: [{ office: "EU", applicationNumber: n.number, kind: "application", mark: "Kivolune", owners: ["Example Studio"],
+    fetchOne: async (n) => (o.refusing ? { httpStatus: 401, body: null } : { httpStatus: 200, body: [{ office: "EU", applicationNumber: n.number, kind: "application", mark: "Kivolune", owners: ["Example Studio"],
       statusCode: o.status[0], statusText: o.status[0], statusDate: o.status[1] }] }) };
   return o;
 }
@@ -128,4 +128,34 @@ test("stopping keeps the history, and starting again offers the stopped watch to
   const found = await d.ask(ANNA, "POST", "/portal/api/watch/find", { office: "EU", number: "99999952" });
   assert.ok((await d.ask(ANNA, "POST", "/portal/api/watch", { office: "EU", number: "99999952", preview: found.json.read })).json.stopped, "a stopped watch needs resuming, never a silent restart");
   assert.equal((await d.ask(ANNA, "POST", `/portal/api/watch/${w.id}/resume`)).json.resumed.state, "active");
+});
+
+const passAt = (d, h) => checkPass(d.root, { sourceFor: () => d.o.source, intervalFor: () => HOUR_MS, mayFollow: () => true, now: () => new Date(T0 + h * HOUR_MS) });
+
+test("an interruption and a recovery are shown but never counted unread; only a change is", async () => {
+  const d = door();
+  await started(d);
+  d.o.refusing = true;
+  await passAt(d, 2);
+  const during = (await d.ask(ANNA, "GET", "/portal/api/watch")).json;
+  assert.deepEqual([during.counts.interrupted, during.counts.unread, during.items[0].unread], [1, 0, 0]);
+  d.o.refusing = false;
+  await passAt(d, 3);
+  const after = (await d.ask(ANNA, "GET", "/portal/api/watch", { filter: "unread" })).json;
+  assert.deepEqual([after.counts.interrupted, after.counts.unread, after.items.length], [0, 0, 0]);
+});
+
+test("two unread changes are read one at a time, newest first, and only then is the filing read", async () => {
+  const d = door();
+  const w = await started(d);
+  d.o.status = ["OPPOSITION_PENDING", "2026-12-03"];
+  await passAt(d, 2);
+  d.o.status = ["REGISTERED", "2026-12-14"];
+  await passAt(d, 4);
+  const changes = (await d.ask(ANNA, "GET", `/portal/api/watch/${w.id}`)).json.watch.history.filter((e) => e.kind === "change");
+  assert.equal((await d.ask(ANNA, "GET", "/portal/api/watch")).json.items[0].unread, 2);
+  await d.ask(ANNA, "POST", `/portal/api/watch/${w.id}/read`, { seq: changes.at(-1).seq });
+  assert.deepEqual([(await d.ask(ANNA, "GET", "/portal/api/watch")).json.counts.unread, (await d.ask(ANNA, "GET", "/portal/api/watch")).json.items[0].unread], [1, 1]);
+  await d.ask(ANNA, "POST", `/portal/api/watch/${w.id}/read`, { seq: changes[0].seq });
+  assert.equal((await d.ask(ANNA, "GET", "/portal/api/watch")).json.counts.unread, 0);
 });
