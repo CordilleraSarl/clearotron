@@ -33,6 +33,7 @@ import { driverDir, paths, readJson } from "../../driver/run-record.mjs";   // â
 import { owedPacket, sendSettled, clearSendMarkers, settleSend } from "../../driver/send-settle.mjs";
 import { settleNotice, receiptFile } from "../../driver/watch/notices.mjs";   // a watch notice's receipt, settled by mark_sent
 import { outboxName, WATCH_PACKET } from "../../driver/watch/deliver.mjs";
+import { deliveryTestOf, settleDeliveryTest, testPacketName } from "../../driver/watch/delivery-test.mjs";
 import { load as loadWatchRecord } from "../../driver/watch/store.mjs";   // one settle for every sender
 
 // Queue resolution (mirrors the enqueue CLI, docs/INTAKE.md): with NO explicit agent, a
@@ -797,7 +798,7 @@ export function markWatchNoticeSent(args = {}, { scope } = {}) {
   const root = config.workspaceRoot;
   let receipt = null;
   try { receipt = loadWatchRecord(receiptFile(root, id)); } catch { receipt = null; }
-  if (!receipt) throw notFound;
+  if (!receipt) return settleTest(root, id, { outcome, via, args, scope, notFound });
   if (!seesEveryAccount(scope) && !accountVisible(scope, receipt.recipient?.account ?? null, receipt.recipient?.organisation ?? null)) throw notFound;
   const messageId = typeof args.messageId === "string" && args.messageId.trim() ? args.messageId.trim() : null;
   const attestation = typeof args.attestation === "string" && args.attestation.trim() ? args.attestation.trim() : null;
@@ -809,6 +810,23 @@ export function markWatchNoticeSent(args = {}, { scope } = {}) {
   // packet is still waiting, which the next call answers alreadySent and removes.
   const state = res.settled.state;
   if (state === "sent" || state === "uncertain") rmSync(join(config.outboxDir, `${outboxName(res.settled)}.pending`), { force: true });
+  return { ok: true, deliveryId: id, state, alreadySent: Boolean(res.alreadySent) };
+}
+
+// An administrator's delivery test, settled through the same call and the same company gate as a notice. A confirmed
+// send is what starts watch notices (driver/watch/delivery-test.mjs); the answer has the notice's shape.
+function settleTest(root, id, { outcome, via, args, scope, notFound }) {
+  const test = deliveryTestOf(root, id);
+  if (!test) throw notFound;
+  if (!seesEveryAccount(scope) && !accountVisible(scope, test.account ?? null, test.organisation ?? null)) throw notFound;
+  const messageId = typeof args.messageId === "string" && args.messageId.trim() ? args.messageId.trim() : null;
+  const attestation = typeof args.attestation === "string" && args.attestation.trim() ? args.attestation.trim() : null;
+  const res = settleDeliveryTest(root, id, { outcome, messageId, attestation, via, now: new Date() });
+  if (res.busy) throw new Error(`mark_sent: the delivery test "${id}" is being recorded right now; call again`);
+  if (res.unknown) throw notFound;
+  if (res.refused) throw new Error(`mark_sent: ${res.refused}. If the send was blocked or failed, pass outcome "failed".`);
+  const state = res.alreadySent || res.settled.state === "verified" ? "sent" : outcome;
+  if (state === "sent" || state === "uncertain") rmSync(join(config.outboxDir, `${testPacketName(id)}.pending`), { force: true });
   return { ok: true, deliveryId: id, state, alreadySent: Boolean(res.alreadySent) };
 }
 

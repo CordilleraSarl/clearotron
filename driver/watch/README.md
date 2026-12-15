@@ -27,3 +27,5 @@ notices.
 | `notice-packets.mjs` | What each notice says, in the approved design's sentences, and what is still unworded. |
 | `deliver.mjs` | After each pass: records every watch's receipts and hands what may be sent to the outbox, from the moment delivery was set up, and marks uncertain a packet that left the outbox with no send confirmed. |
 | `notices.mjs` | The notices each person is owed, and a receipt for each: saved, pending, sent, failed or uncertain. |
+| `delivery-test.mjs` | An administrator's test message, and the only thing that starts watch notices: the moment it is confirmed sent. A later test never moves that moment. |
+| `settings.mjs` | What Installation settings shows: each office's source and its health, and where notification setup stands. |

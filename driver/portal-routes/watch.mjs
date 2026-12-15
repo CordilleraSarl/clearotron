@@ -15,6 +15,8 @@
 //   POST /portal/api/watch/find   { account, tenant, office, number }            the office's record, saving nothing
 //   POST /portal/api/watch        { account, tenant, office, number, preview }   start watching what was confirmed
 //   POST /portal/api/watch/<id>/stop | /resume | /read { account, tenant, seq }
+//   GET  /portal/api/watch/settings?account=&tenant=          Installation settings: each office's source, and notifications
+//   POST /portal/api/watch/settings/delivery-test { account, tenant }   send the administrator a test through the delivery service
 //
 // With watching off every route answers `{ watching: false }`, which the screens explain.
 import { assertPrincipal, genericOrgOf } from "../portal-access.mjs";
@@ -23,6 +25,11 @@ import { watchSourceFor } from "../watch/sources.mjs";
 import { settingsFromEnv } from "../watch/schedule.mjs";
 import { listWatches, watchSummary, personSummary, watchDetail, findFiling, startFor, stopFor, resumeFor, markWatchRead } from "../watch/service.mjs";
 import { deliverySince } from "../watch/deliver.mjs";
+import { installationWatchSettings } from "../watch/settings.mjs";
+import { requestDeliveryTest } from "../watch/delivery-test.mjs";
+import { writeOutboxPacket } from "../outbox.mjs";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { HOUR_MS, DAY_MS } from "../watch/health.mjs";
 
 const NOT_FOUND = { status: 404, json: { error: "not_found" } };
@@ -39,6 +46,25 @@ export async function watchRoutes(svc, { method, parts, principal, body, query }
       try { return assertPrincipal(principal, { account, tenant: organisation, run: true }) === account; } catch { return false; }
     };
     return { status: 200, json: { watching: true, ...personSummary(svc.workspaceRoot, principal.email, mayReach) } };
+  }
+  // INSTALLATION SETTINGS: for a person with Manage, in the company they are in. The test message goes to their own
+  // sign-in address, and its packet carries that company, so a delivery service scoped to it is the one that settles it.
+  if (parts[3] === "settings") {
+    const inCompany = assertPrincipal(principal, { account: params.account ?? null, tenant: params.tenant ?? null, manage: true });
+    if (!inCompany) return { status: 400, json: { error: "name an account (?account=)" } };
+    if (!(svc.watching ?? config.envValue("CLEAROTRON_WATCHING") === "on")) return { status: 200, json: { watching: false } };
+    const sourceFor = svc.watchSourceFor ?? ((office) => watchSourceFor(office, { settings: settingsFromEnv(process.env) }));
+    if (method === "GET" && parts.length === 4)
+      return { status: 200, json: { watching: true, ...installationWatchSettings(svc.workspaceRoot, { sourceFor }), address: principal.email } };
+    if (method === "POST" && parts.length === 5 && parts[4] === "delivery-test") {
+      const admin = { account: inCompany, organisation: inCompany === "generic" ? genericOrgOf(principal, params.tenant ?? null) : null,
+        email: principal.email, agent: svc.defaultAgent ?? config.defaultAgent };
+      const r = requestDeliveryTest(svc.workspaceRoot, admin, { now: (svc.now ?? (() => new Date()))(),
+        handOff: svc.handOff ?? writeOutboxPacket, removePacket: svc.removePacket ?? ((name) => rmSync(join(config.outboxDir, `${name}.pending`), { force: true })) });
+      if (r.busy) return { status: 409, json: { error: "busy" } };
+      return { status: 200, json: { watching: true, test: { state: r.test.state, to: r.test.to, requestedAt: r.test.requestedAt, handedOff: Boolean(r.test.handedOffAt) } } };
+    }
+    return undefined;
   }
   const account = assertPrincipal(principal, { account: params.account ?? null, tenant: params.tenant ?? null, run: true });
   if (!account) return { status: 400, json: { error: "name an account (?account=)" } };

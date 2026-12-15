@@ -3394,8 +3394,8 @@
           "todos": 0
         },
         "a-watch-is-the-signed-in-persons-and-nobody-elses.test.mjs": {
-          "tests": 11,
-          "asserts": 34,
+          "tests": 13,
+          "asserts": 44,
           "skips": 0,
           "todos": 0
         },
@@ -10149,6 +10149,12 @@
           "skips": 0,
           "todos": 0
         },
+        "watch-notices-start-only-once-a-test-message-is-confirmed-sent.test.mjs": {
+          "tests": 4,
+          "asserts": 23,
+          "skips": 0,
+          "todos": 0
+        },
         "wave-boundaries.test.mjs": {
           "tests": 3,
           "asserts": 12,
@@ -10377,8 +10383,8 @@
           "todos": 0
         },
         "a-watch-notice-settles-with-evidence-inside-its-company.test.mjs": {
-          "tests": 8,
-          "asserts": 25,
+          "tests": 9,
+          "asserts": 35,
           "skips": 0,
           "todos": 0
         },

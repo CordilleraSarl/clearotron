@@ -39,6 +39,7 @@ backstop (the markers are edge-triggers, **not** the source of truth — see Wri
 | **watch-status-changed** | `watch-<deliveryId>.status-changed.pending` | JSON packet: one person's notice of one status change on a filing they watch | its receipt, `<CLEAROTRON_WORK_DIR>/watching/notices/<deliveryId>.json` |
 | **watch-checks-interrupted** | `watch-<deliveryId>.checks-interrupted.pending` | JSON packet: one person's notice for every filing one episode interrupted on one source | its receipt, as above |
 | **watch-checks-resumed** | `watch-<deliveryId>.checks-resumed.pending` | JSON packet: one person's notice for every filing whose checks resumed | its receipt, as above |
+| **watch-delivery-test** | `watch-<deliveryId>.delivery-test.pending` | JSON packet: an administrator's test message, sent to their own address | `<CLEAROTRON_WORK_DIR>/watching/delivery-test.json` |
 
 An outbox packet holds the notice a person reads and the routing it is sent by, and nothing else. The stage, the reason
 as the engine reported it and the check's own words stay in the record in the last column. A packet an earlier version
@@ -195,6 +196,9 @@ drives the whole delivery side over the ops MCP face — mint its token verb-sco
    attestation)`**, never `ack_event`, which refuses them. `sent` needs the same evidence as a run's settle; `failed`
    keeps the packet for the next wake; `uncertain` removes it, and nothing sends it again. A packet that leaves the
    outbox any other way makes its notice uncertain. Nothing reaches the outbox until delivery is set up for watch notices.
+7. For `watch-delivery-test`, an administrator's test from Installation settings, send it to the packet's `to` and
+   settle it the same way. Watch notices start from the moment a test is settled `sent` with its evidence, and only
+   then: `<CLEAROTRON_WORK_DIR>/watching/delivery.json` records that moment, and a later test never moves it.
 
 **Poll at any hour.** Owed work does not keep office hours: a run that fails at 03:00 owes its requester
 a notice at 03:00. Ask the door directly with **`list_runs({ sendPending: true })`** — the no-filesystem

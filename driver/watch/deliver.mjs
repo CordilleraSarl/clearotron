@@ -20,11 +20,13 @@ export const WATCH_PACKETS = Object.freeze([
   Object.freeze({ kind: "watch-status-changed", suffix: "status-changed" }),
   Object.freeze({ kind: "watch-checks-interrupted", suffix: "checks-interrupted" }),
   Object.freeze({ kind: "watch-checks-resumed", suffix: "checks-resumed" }),
+  // An administrator's test message (delivery-test.mjs): settled like a notice, and the only thing that starts notices.
+  Object.freeze({ kind: "watch-delivery-test", suffix: "delivery-test" }),
 ]);
 export const OUTBOX_SUFFIX = Object.freeze(Object.fromEntries(WATCH_PACKETS.map((p) => [p.kind, p.suffix])));
 export const outboxName = (notice) => `watch-${notice.id}.${OUTBOX_SUFFIX[notice.kind]}`;
 /** A watch notice's outbox file, as `list_outbox_events` names it. */
-export const WATCH_PACKET = /^watch-[0-9a-f]{24}\.(status-changed|checks-interrupted|checks-resumed)\.pending$/;
+export const WATCH_PACKET = /^watch-[0-9a-f]{24}\.(status-changed|checks-interrupted|checks-resumed|delivery-test)\.pending$/;
 
 /** When delivery was set up for watch notices, or null: then everything stays in the watch list. */
 export function deliverySince(root) {

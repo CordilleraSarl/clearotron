@@ -36,12 +36,12 @@ function office() {
       statusCode: o.status[0], statusText: o.status[0], statusDate: o.status[1] }] }) };
   return o;
 }
-function door({ watching = true, localSignIn = false } = {}) {
+function door({ watching = true, localSignIn = false, svc: extra = {} } = {}) {
   const root = mkdtempSync(join(tmpdir(), "watch-routes-"));
   MADE.push(root);
   const o = office();
   let t = T0;
-  const svc = { workspaceRoot: root, watching, localSignIn, defaultAgent: "example-assistant", now: () => new Date(t), watchSourceFor: () => o.source };
+  const svc = { workspaceRoot: root, watching, localSignIn, defaultAgent: "example-assistant", now: () => new Date(t), watchSourceFor: () => o.source, ...extra };
   const ask = (principal, method, path, data = {}) => watchRoutes(svc, { method, parts: path.split("/").filter(Boolean), principal,
     query: method === "GET" ? { account: "example-studio", ...data } : {}, body: method === "POST" ? { account: "example-studio", ...data } : undefined });
   return { root, o, ask, later: (h) => { t = T0 + h * HOUR_MS; } };
@@ -198,4 +198,43 @@ test("on an organisation with no company yet, its Generic is watched, listed and
   await passAt(d, 2);
   const across = await watchRoutes({ workspaceRoot: d.root, watching: true }, { method: "GET", parts: ["portal", "api", "watch", "summary"], principal: dana, query: {} });
   assert.deepEqual(across.json.unread.map((x) => [x.account, x.organisation]), [["generic", "example"]]);
+});
+
+test("Installation settings is for a person with Manage: each office's source and its health, and the test goes to their own address", async () => {
+  const g = { tenants: { example: { name: "Example", accounts: ["example-studio"],
+    users: { "admin@example.invalid": ["example-studio"], "anna@example.invalid": ["example-studio"] } } },
+    people: { "admin@example.invalid": { manage: true, run: true }, "anna@example.invalid": { run: true } } };
+  const admin = makePrincipal({ email: "admin@example.invalid", grants: g });
+  const anna = makePrincipal({ email: "anna@example.invalid", grants: g });
+  const packets = [];
+  let d;
+  // The EU source has its settings and the US one none; the EU one is proved here so that an interruption can show.
+  const sourceFor = (office) => (office === "EU" ? { ...d.o.source, configured: true } : { label: "USPTO", checks: "hourly", configured: false, available: false });
+  d = door({ svc: { watchSourceFor: sourceFor, handOff: (name, packet) => { packets.push({ name, packet }); return name; }, removePacket: () => {} } });
+  await assert.rejects(d.ask(anna, "GET", "/portal/api/watch/settings"), (e) => e instanceof PortalDeny && e.status === 404, "no Manage, no settings");
+  const before = (await d.ask(admin, "GET", "/portal/api/watch/settings")).json;
+  assert.deepEqual(before.sources.map((x) => [x.office, x.state]), [["US", "not-set-up"], ["EU", "connected"]]);
+  assert.deepEqual([before.delivery.state, before.address], ["off", "admin@example.invalid"]);
+
+  await started(d, anna);
+  d.o.refusing = true;
+  await passAt(d, 2);
+  const eu = (await d.ask(admin, "GET", "/portal/api/watch/settings")).json.sources.find((x) => x.office === "EU");
+  assert.deepEqual([eu.state, eu.interrupted], ["interrupted", 1]);
+
+  const r = await d.ask(admin, "POST", "/portal/api/watch/settings/delivery-test", { email: "someone@example.invalid" });
+  assert.deepEqual([r.json.test.state, r.json.test.to, r.json.test.handedOff], ["pending", "admin@example.invalid", true], "the address is the sign-in's, whatever the body says");
+  assert.deepEqual([packets.length, packets[0].packet.account, packets[0].packet.to], [1, "example-studio", "admin@example.invalid"]);
+  assert.equal((await d.ask(admin, "GET", "/portal/api/watch/settings")).json.delivery.state, "pending");
+  assert.equal(existsSync(join(d.root, "watching", "delivery.json")), false, "asking for a test starts no notices");
+});
+
+test("an untested source is shown as untested, and with watching off settings say so", async () => {
+  const g = { tenants: { example: { name: "Example", accounts: ["example-studio"], users: { "admin@example.invalid": ["example-studio"] } } },
+    people: { "admin@example.invalid": { manage: true } } };
+  const admin = makePrincipal({ email: "admin@example.invalid", grants: g });
+  const sourceFor = (office) => ({ label: office === "US" ? "USPTO" : "EUIPO", checks: "hourly", configured: office === "EU", available: false });
+  const d = door({ svc: { watchSourceFor: sourceFor } });
+  assert.deepEqual((await d.ask(admin, "GET", "/portal/api/watch/settings")).json.sources.map((x) => x.state), ["not-set-up", "untested"]);
+  assert.deepEqual((await door({ watching: false }).ask(admin, "GET", "/portal/api/watch/settings")).json, { watching: false });
 });

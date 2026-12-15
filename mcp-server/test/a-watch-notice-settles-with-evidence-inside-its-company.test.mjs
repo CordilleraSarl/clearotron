@@ -28,6 +28,7 @@ const { startWatch } = await import("../../driver/watch/watches.mjs");
 const { checkPass } = await import("../../driver/watch/checker.mjs");
 const { noticePass } = await import("../../driver/watch/deliver.mjs");
 const { receipts } = await import("../../driver/watch/notices.mjs");
+const { requestDeliveryTest, deliveryStatus } = await import("../../driver/watch/delivery-test.mjs");
 const { HOUR_MS } = await import("../../driver/watch/health.mjs");
 const { structuredResult, outputSchemaFor } = await import("../lib/result-shapes.mjs");
 const { AjvJsonSchemaValidator } = await import("@modelcontextprotocol/sdk/validation/ajv-provider.js");
@@ -124,4 +125,24 @@ test("a Generic notice is listed and settled by a courier scoped to Generic, and
   assert.ok(!listed(THEIRS).includes(file));
   assert.throws(() => markSent({ deliveryId: id, outcome: "sent", via: "email", messageId: "x" }, { scope: THEIRS }), /no watch notice/);
   assert.equal(markSent({ deliveryId: id, outcome: "sent", via: "email", messageId: "invented-message-6" }, { scope: GENERIC }).state, "sent");
+});
+
+test("an administrator's delivery test is listed, settled and refused exactly as a notice is, inside its company", async () => {
+  const before = new Set(readdirSync(OUTBOX));
+  const { test: t } = requestDeliveryTest(ROOT, { account: "example-studio", organisation: null, email: "admin@example.invalid", agent: "example-assistant" },
+    { now: at(3), handOff: writeOutboxPacket });
+  const file = readdirSync(OUTBOX).find((f) => !before.has(f));
+  assert.equal(file, `watch-${t.id}.delivery-test.pending`);
+  assert.ok(listed(MINE).includes(file));
+  assert.ok(!listed(THEIRS).includes(file));
+  assert.throws(() => ackEvent({ file }, { scope: MINE }), /settled by mark_sent/);
+  assert.throws(() => markSent({ deliveryId: t.id, outcome: "sent", via: "email", messageId: "x" }, { scope: THEIRS }), /no watch notice/);
+  assert.throws(() => markSent({ deliveryId: t.id, outcome: "sent", via: "email" }, { scope: MINE }), /message identifier or a written proof/);
+  const since = deliveryStatus(ROOT).since;
+  const r = markSent({ deliveryId: t.id, outcome: "sent", via: "email", messageId: "invented-test-7" }, { scope: MINE });
+  assert.deepEqual([r.state, r.alreadySent], ["sent", false]);
+  const shaped = structuredResult("mark_sent", r);
+  assert.equal(new AjvJsonSchemaValidator().getValidator(outputSchemaFor("mark_sent"))(shaped).valid, true, JSON.stringify(shaped));
+  assert.equal(existsSync(join(OUTBOX, file)), false, "a sent test leaves the outbox");
+  assert.deepEqual([deliveryStatus(ROOT).state, deliveryStatus(ROOT).since], ["verified", since], "notices already running keep their start");
 });

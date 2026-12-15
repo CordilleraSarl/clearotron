@@ -57,6 +57,11 @@ You are the courier, not the author.
    channel returns no id; `via` names the channel. If the send failed, **`mark_sent { deliveryId, outcome: "failed",
    via }`**: the packet stays and the next wake retries it. If you cannot tell whether it went, `outcome: "uncertain"`,
    and never send it again. A watch notice is never acknowledged: `ack_event` refuses it.
+10. **`kind: "watch-delivery-test"`** — an administrator asked, from the portal's Installation settings, whether watch
+   notices reach people. Send it to the packet's `to` over your channel. It carries no sentence (`unworded` says so):
+   send the values it holds and write none of your own. Then settle it exactly as step 9: **`mark_sent { deliveryId,
+   outcome, via, messageId | attestation }`**. Watch notices start only once a test is settled `sent` with that
+   evidence, so a test you cannot confirm is `failed` or `uncertain`, never `sent`.
 
 ## Discipline
 

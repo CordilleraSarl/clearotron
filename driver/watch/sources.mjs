@@ -14,8 +14,12 @@ import { usptoTsdrWatchSource } from "./sources/uspto-tsdr.mjs";
 
 // `label` is the name a screen shows beside the check frequency ("USPTO · Hourly").
 export const WATCH_SOURCES = Object.freeze({
-  "uspto-tsdr": Object.freeze({ id: "uspto-tsdr", office: "US", name: "USPTO TSDR", label: "USPTO", checks: "hourly", proved: false, make: usptoTsdrWatchSource }),
-  euipo: Object.freeze({ id: "euipo", office: "EU", name: "EUIPO", label: "EUIPO", checks: "hourly", proved: false, make: euipoWatchSource }),
+// `configured` says whether the settings a source needs are all there, without reading anything: a source with none
+// is "Not set up", and one with all of them but no live proof is "Untested".
+  "uspto-tsdr": Object.freeze({ id: "uspto-tsdr", office: "US", name: "USPTO TSDR", label: "USPTO", checks: "hourly", proved: false, make: usptoTsdrWatchSource,
+    configured: (cfg) => Boolean(cfg.caseUrl && cfg.keyHeader && cfg.key) }),
+  euipo: Object.freeze({ id: "euipo", office: "EU", name: "EUIPO", label: "EUIPO", checks: "hourly", proved: false, make: euipoWatchSource,
+    configured: (cfg) => Boolean(cfg.clientId && cfg.clientSecret) }),
 });
 
 /** One source per office until the administrator's own choice exists. */
@@ -30,5 +34,6 @@ export function watchSourceFor(office, { settings = {}, transport = {} } = {}) {
   const meta = WATCH_SOURCES[FIXED_SOURCE[String(office ?? "").toUpperCase()]];
   if (!meta) return null;
   const source = meta.make(settings[meta.id] ?? {}, transport);
-  return { ...source, name: meta.name, label: meta.label, checks: meta.checks, available: meta.proved, unavailableReason: meta.proved ? null : "not-proved" };
+  return { ...source, name: meta.name, label: meta.label, checks: meta.checks, configured: meta.configured(settings[meta.id] ?? {}),
+    available: meta.proved, unavailableReason: meta.proved ? null : "not-proved" };
 }
