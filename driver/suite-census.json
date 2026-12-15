@@ -8219,7 +8219,7 @@
         },
         "the-courier-routes-every-event-and-only-its-own.test.mjs": {
           "tests": 6,
-          "asserts": 19,
+          "asserts": 22,
           "skips": 0,
           "todos": 0
         },

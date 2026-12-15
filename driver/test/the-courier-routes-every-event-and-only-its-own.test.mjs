@@ -77,6 +77,12 @@ test("a watch notice settles with mark_sent by its deliveryId and its evidence, 
     assert.match(s, /`ack_event` refuses it/, `${kind}: never acknowledged`);
     assert.match(s, /write no sentence of your own/, `${kind}: an unworded notice is sent as its values`);
   }
-  assert.ok(read("driver/deliver-trigger.sh").includes("watch-checks-resumed → send it + mark_sent with deliveryId, outcome and via"),
-    "the reference wake still tells a courier to acknowledge a watch notice");
+  assert.ok(read("driver/deliver-trigger.sh").includes("watch-checks-resumed, watch-delivery-test → send it + mark_sent with deliveryId, outcome and via"),
+    "the reference wake still tells a courier to acknowledge a watch notice or the delivery test");
+  // The administrator's test settles the same way, and a test the courier cannot confirm is never reported sent: a
+  // confirmed test is what starts watch notices for the installation.
+  const t = step("watch-delivery-test");
+  assert.match(t, /mark_sent \{ deliveryId,\s+outcome, via, messageId \| attestation \}/, "the test is settled by its deliveryId with evidence");
+  assert.match(t, /write none of your own/, "the test carries no sentence and none is added");
+  assert.match(t, /never `sent`/, "a test the courier cannot confirm is failed or uncertain");
 });
