@@ -53,7 +53,7 @@ either name works. What matters is which of them this source can actually serve:
 | sound-alike | **unavailable** | `phonetic` | nothing — the slice is refused and disclosed |
 
 **`default` is a TRUE contains, not a token match.** It finds a term buried inside a longer word, which is
-the whole point of it (`ARBORA` inside `NOVARBORAX`). Do not read it as a word search.
+the whole point of it (`QUENDRIL` inside `VASQUENDRILO`). Do not read it as a word search.
 
 **A phonetic slice defers, it does not degrade.** The capability contract declares `phonetic: null`, so
 the planner stamps such a slice `unsupported` before it is dispatched and it becomes a `deferred` coverage
