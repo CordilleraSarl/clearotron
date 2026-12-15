@@ -36,7 +36,10 @@ const OUTCOMES = {
   start_run: (r) => (r?.queued === true ? "queued" : r?.existing === true ? "already-filed" : null),
   stop_run: (r) => (typeof r?.action === "string" ? r.action : null),
   feed_context: (r) => (r?.ok === true ? "written" : null),
-  mark_sent: (r) => (r?.alreadySent === true ? "already-sent" : r?.alreadySent === false ? "marked-sent" : null),
+  // A watch notice's settle says which of its three outcomes it recorded; a run's settle is only ever a send.
+  mark_sent: (r) => (r?.alreadySent === true ? "already-sent"
+    : r?.deliveryId != null ? ({ sent: "marked-sent", failed: "marked-failed", uncertain: "marked-uncertain" }[r?.state] ?? null)
+    : r?.alreadySent === false ? "marked-sent" : null),
   ack_event: (r) => (r?.alreadyGone === true ? "already-gone" : r?.alreadyGone === false ? "acknowledged" : null),
   what_if_run: (r) => (r?.queued === true ? "queued" : r?.ok === true ? "completed" : r?.ok === false ? "failed" : null),
 };

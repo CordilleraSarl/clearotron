@@ -29,6 +29,8 @@ const { checkPass } = await import("../../driver/watch/checker.mjs");
 const { noticePass } = await import("../../driver/watch/deliver.mjs");
 const { receipts } = await import("../../driver/watch/notices.mjs");
 const { HOUR_MS } = await import("../../driver/watch/health.mjs");
+const { structuredResult, outputSchemaFor } = await import("../lib/result-shapes.mjs");
+const { AjvJsonSchemaValidator } = await import("@modelcontextprotocol/sdk/validation/ajv-provider.js");
 
 const MINE = { kind: "ops", sub: "courier", accounts: ["example-studio"] };
 const THEIRS = { kind: "ops", sub: "courier", accounts: ["other-example"] };
@@ -99,4 +101,18 @@ test("ack_event refuses a watch notice by its name, and still acknowledges every
 test("a run's settle is unchanged, and naming both a run and a notice is refused", () => {
   assert.throws(() => markSent({}), /runId is required/);
   assert.throws(() => markSent({ runId: "a-run", deliveryId: "0".repeat(24) }), /not both/);
+});
+
+test("every answer a watch settle gives matches the shape mark_sent declares, and says which outcome it recorded", async () => {
+  const valid = new AjvJsonSchemaValidator().getValidator(outputSchemaFor("mark_sent"));
+  const one = await oneNotice("099999933");
+  const two = await oneNotice("099999944");
+  const answers = [
+    markSent({ deliveryId: one.id, outcome: "failed", via: "email" }, { scope: MINE }),
+    markSent({ deliveryId: one.id, outcome: "sent", via: "email", messageId: "invented-message-5" }, { scope: MINE }),
+    markSent({ deliveryId: one.id, outcome: "sent", via: "email", messageId: "invented-message-5" }, { scope: MINE }),
+    markSent({ deliveryId: two.id, outcome: "uncertain", via: "email" }, { scope: MINE }),
+  ].map((a) => structuredResult("mark_sent", a));
+  assert.deepEqual(answers.map((a) => a.outcome), ["marked-failed", "marked-sent", "already-sent", "marked-uncertain"]);
+  for (const a of answers) assert.equal(valid(a).valid, true, JSON.stringify(a));
 });

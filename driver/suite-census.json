@@ -10371,8 +10371,8 @@
           "todos": 0
         },
         "a-watch-notice-settles-with-evidence-inside-its-company.test.mjs": {
-          "tests": 6,
-          "asserts": 19,
+          "tests": 7,
+          "asserts": 21,
           "skips": 0,
           "todos": 0
         },

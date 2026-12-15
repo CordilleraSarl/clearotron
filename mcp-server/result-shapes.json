@@ -484,6 +484,43 @@
           "type": "object",
           "required": [
             "outcome",
+            "ok",
+            "deliveryId",
+            "state",
+            "alreadySent"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "enum": [
+                "marked-sent",
+                "marked-failed",
+                "marked-uncertain",
+                "already-sent"
+              ]
+            },
+            "ok": {
+              "const": true
+            },
+            "deliveryId": {
+              "type": "string"
+            },
+            "state": {
+              "enum": [
+                "sent",
+                "failed",
+                "uncertain"
+              ]
+            },
+            "alreadySent": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
             "reason"
           ],
           "additionalProperties": false,
