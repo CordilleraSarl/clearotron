@@ -2464,8 +2464,8 @@
           "todos": 0
         },
         "a-registration-in-another-form-reaches-rating-and-review-as-its-own-record.test.mjs": {
-          "tests": 4,
-          "asserts": 17,
+          "tests": 5,
+          "asserts": 19,
           "skips": 0,
           "todos": 0
         },
