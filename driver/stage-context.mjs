@@ -325,10 +325,11 @@ const UNDECLARED = {
     { path: paths(P.runDir).declinationSpec, kind: "driver-side", why: "writerExclusions: the goods state each record's evidence is read with" },
     { path: paths(P.runDir).fold, kind: "driver-side", why: "modelRecordPath: whether findings.json is the folded record" },
     { path: paths(P.runDir).findingsUnfolded, kind: "driver-side", why: "modelRecordPath: the writer's own record while a fold is in force" },
-    // The research a later review is told the run obtained after the full review. Carried only by an arm that reproduces a
-    // later review: a full review's copy would hold answers the run got after it.
+    // The research a later review is told the run obtained after the full review, and the writer's research every review is
+    // handed. Carried only by an arm that reproduces a later review: a full review's copy would hold answers the run got
+    // after it, so a full review's arm is handed none rather than research from its future.
     ...(dispatchTrigger !== "fresh" ? [{ path: paths(P.runDir).researchAnswers, kind: "driver-side",
-      why: "writerExclusionBlock writes research-after-review.md from it for a later review; without it that arm is told of none" }] : []),
+      why: "writerExclusionBlock writes research-after-review.md and research-answers.md from it for a later review; without it that arm is told of neither" }] : []),
     // Placement's floor decisions and the writer's declinations, which the review is told when its message is built
     // (messageCtxFor): placement's are read through the same files as the set-asides the reading step and the writer are
     // told. Measured on a saved run, 2026-10-29: an arm without them was told none of placement's 33 floor decisions and

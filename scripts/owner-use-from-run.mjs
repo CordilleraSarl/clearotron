@@ -8,9 +8,8 @@
 //
 // The same shape the pipeline writes (driver/owner-use.mjs), from what the run kept, with no network call:
 //   · a clearance: the owner of every placement row; an owner the placement step named has the check asked for it before
-//     the writer; otherwise an owner is looked up where the run kept a research answer whose question names it, or
-//     recorded a research call that did not answer; where the writer's own use check names it; every other owner reads
-//     `not looked for`;
+//     the writer; an owner the writer's own use check names has that check; every other owner reads `no owner check or
+//     use check`. These are the lines the reviewer's block reads: research the run holds is not matched to an owner;
 //   · a Knockout: every owner of a held filing, with the owner lookup the run made for it.
 // Prints the counts per status, and never a name. On a clearance it also prints the checks asked before the writer apart
 // from the writer's own use checks: how many owners were named, asked and answered, and how many use checks the writer
@@ -19,8 +18,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isEntrypoint } from "../shared/is-entrypoint.mjs";
 import { OWNER_USE_STATUSES, clearanceOwnerUse, ownerUseDocument } from "../driver/owner-use.mjs";
-import { failedResearchCalls, ownerChecksBeforeRating, writersUseChecks } from "../driver/owner-use-block.mjs";
-import { runResearchAnswers } from "../driver/research-answers.mjs";
+import { ownerChecksBeforeRating, writersUseChecks } from "../driver/owner-use-block.mjs";
 import { koPaths, ownerUseRecords } from "../driver/stages-knockout.mjs";
 import { paths } from "../driver/run-record.mjs";
 
@@ -33,11 +31,6 @@ export function ownerUseFromRun(runDir) {
     return { level: "knockout", records: ownerUseRecords(koPaths(runDir)) };
   }
   if (!existsSync(P.placementModel)) return null;
-  // Preset is not kept beside an answer; the call log's record of the same question supplies it where it has one.
-  const presetOf = new Map();
-  for (const line of (existsSync(P.readingLog) ? readFileSync(P.readingLog, "utf8").split("\n") : [])) {
-    try { const r = JSON.parse(line); if (r?.tool === "perplexity_research" && r?.args?.task) presetOf.set(r.args.task, r.args.preset ?? null); } catch { /* not a row */ }
-  }
   const before = ownerChecksBeforeRating(P);
   const useChecks = writersUseChecks(P.findings);
   const kept = readJsonOr(P.ownerChecks);
@@ -45,8 +38,6 @@ export function ownerUseFromRun(runDir) {
     level: "clearance",
     records: clearanceOwnerUse({
       rows: readJsonOr(P.placementModel)?.placements ?? [],
-      answers: runResearchAnswers(runDir).map((a) => ({ ...a, preset: presetOf.get(a.task) ?? null })),
-      failed: failedResearchCalls(P.readingLog),
       useChecks,
       ...before,
     }),

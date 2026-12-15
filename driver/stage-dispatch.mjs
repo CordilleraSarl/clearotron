@@ -36,7 +36,7 @@ import { stableStringify } from "./register-plan.mjs";
 import { normalizeRecordUri } from "./registry-fidelity.mjs";
 import { repairFollowup } from "./repair-composers.mjs";
 import { createRepairLedger } from "./repairs.mjs";
-import { handResearchAfterReview, handResearchAnswers, researchAnswerKey, runResearchAnswers } from "./research-answers.mjs";
+import { handResearchAfterReview, handResearchAnswers, handReviewResearch, researchAnswerKey, runResearchAnswers } from "./research-answers.mjs";
 import { addressListLines, writeReviewAddresses } from "./review-addresses.mjs";
 import { StageFailure } from "./run-outcome.mjs";
 import { atomicWrite } from "./run-record.mjs";
@@ -327,6 +327,9 @@ export function writerExclusionBlock(P, { review = "full", named = [] } = {}) { 
     }
   }
   if (review === "full") handResearchAfterReview(P.runDir, []);
+  // EVERY REVIEW IS HANDED THE WRITER'S RESEARCH ITSELF (design, 2026-12-15), the same answers the list above is built
+  // against: what the run held when this message was built, less the reviews' own questions.
+  const answered = handReviewResearch(P.runDir, held);
   // The web-only positions no finding delivers, listed to every review by the ids a flag names them by.
   const web = webPositionsNow(P);
   try {
@@ -339,7 +342,7 @@ export function writerExclusionBlock(P, { review = "full", named = [] } = {}) { 
     atomicWrite(at.shown, record);
   } catch (e) { runLog(P.runDir, { event: "review-exclusions-write-failed", reason: String(e?.message ?? e).slice(0, 160) }); }
   return { state: x.state, review, lines: [...shown.map(writerExclusionLine), ...withdrawn.map(withdrawnExclusionLine)],
-    reference: reference.map(writerExclusionLine), research, changedOnly, web: web.map(webPositionLine) };
+    reference: reference.map(writerExclusionLine), research, answered, changedOnly, web: web.map(webPositionLine) };
 }
 /** A session of the review itself, under its stage key, a retry of it, or an experiment arm's key for it. PURE. */
 const reviewSession = (s) => /-narrative-refutation(?=$|-)/.test(String(s ?? ""));

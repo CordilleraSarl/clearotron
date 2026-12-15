@@ -27,7 +27,8 @@ import { correctionScope, flaggedPositions, scopeDrift } from "../corrections-fe
 import { repairFollowup } from "../repair-composers.mjs";
 import { driverDir } from "../../shared/driver-dir.mjs";
 import { synthesisFindings } from "./mock-stage-fixtures.mjs";
-import { RESEARCH_AFTER_REVIEW_MD, keepResearchAnswer } from "../research-answers.mjs";
+import { RESEARCH_AFTER_REVIEW_MD, RESEARCH_ANSWERS_MD, keepResearchAnswer, reviewResearchHeldLine } from "../research-answers.mjs";
+import { refutationStandingLines } from "../stages.mjs";
 import { searchRunArtifacts } from "../skeptic-search.mjs";
 import { REFUTATION_SENTENCES } from "./ruled-sentences-narrative-refutation.mjs";
 
@@ -431,6 +432,38 @@ test("the full review's message is unchanged: every exclusion as a decision to c
   assert.ok(text.includes(`${WRITER_EXCLUSIONS_STANDARD}\n- QZORVAK — Gamma SA (/mark/eu/c1)`) && text.includes("\n- ZORVA — Epsilon BV (/mark/eu/e1)"));
   for (const id of ["/mark/eu/c1", "/mark/eu/d1", "/mark/eu/e1"]) assert.equal(text.split(`(${id}`).length - 1, 1, `${id} is not listed exactly once`);
   assert.ok(!existsSync(join(P.runDir, RESEARCH_AFTER_REVIEW_MD)));
+});
+
+test("every review is handed the writer's research as a file, never a review's own question, and no file where there is none", (t) => {
+  const P = seedRun(t);
+  const held = join(P.runDir, RESEARCH_ANSWERS_MD);
+  // Nothing asked yet: no file, and no line in the full review's message.
+  writeFileSync(held, "an earlier stage's file the review's message would not name\n");
+  assert.equal(writerExclusionBlock(P, { review: "full" }).answered, 0);
+  assert.ok(!existsSync(held), "a file the review's message does not name was left in its folder");
+  // The writer asks two questions; the review asks one of its own, and an arm of it another.
+  answer(P, "2026-10-30T08:00:00.000Z", WRITER, "Is QZORVAK in use for game controllers in the EU?", "Yes: sold online since 2024.");
+  answer(P, "2026-10-30T08:01:00.000Z", `${WRITER}-rerun1`, "Does Epsilon BV sell game servers?", "No: logistics software only.");
+  answer(P, "2026-10-30T08:02:00.000Z", REVIEW, "Is ZORVA used for logistics software?", "Yes, by Epsilon BV.");
+  answer(P, "2026-10-30T08:03:00.000Z", "clearance-exp-acme-run-amber-fox-narrative-refutation-2026-10-30T08-03-00-000Z", "Is ZORVA sold to studios?", "No.");
+  const writersOnly = "Question 1: Is QZORVAK in use for game controllers in the EU? Answer 1: Yes: sold online since 2024.\n"
+    + "Question 2: Does Epsilon BV sell game servers? Answer 2: No: logistics software only.\n";
+  // The full review: the writer's two answers, and its message names the file and how to search it.
+  const ctx = messageCtxFor("narrative-refutation", { paths: P });
+  assert.equal(ctx.writerExclusions.answered, 2, "a review's own questions were handed to a review as the writer's research");
+  assert.equal(readFileSync(held, "utf8"), writersOnly);
+  const text = String(STAGES["narrative-refutation"].message({ intakeAsks: [], job: {}, registerOnly: false, profileSelection: null, ...ctx }));
+  assert.equal(reviewResearchHeldLine(2), "THE WRITER'S RESEARCH: this run asked 2 research questions before this review and got their answers. They are in research-answers.md, one question and its answer per line. Where a claim about an owner rests on research, search the file for the owner's name with search_run_artifacts.");
+  assert.equal(text.split(reviewResearchHeldLine(2)).length - 1, 1, "the full review's message does not name the writer's research once");
+  assert.equal(searchRunArtifacts(P.runDir, { file: RESEARCH_ANSWERS_MD, terms: ["Epsilon BV"] }).matches[0]?.text, "Question 2: Does Epsilon BV sell game servers? Answer 2: No: logistics software only.");
+  // A review after a repair: the writer's research as the run holds it when that review's message is built, in the same
+  // standing lines the full review reads, beside the research obtained after the full review.
+  answer(P, "2026-10-30T09:00:00.000Z", `${WRITER}-rerun2`, "Does Gamma SA sell controllers?", "No: printers only.");
+  const later = writerExclusionBlock(P, { review: "later" });
+  assert.deepEqual([later.answered, later.research], [3, 1]);
+  assert.ok(refutationStandingLines({ writerExclusions: later }).includes(reviewResearchHeldLine(3)), "a review after a repair is not handed the writer's research");
+  assert.equal(reviewResearchHeldLine(1), "THE WRITER'S RESEARCH: this run asked 1 research question before this review and got its answer. It is in research-answers.md, one question and its answer per line. Where a claim about an owner rests on research, search the file for the owner's name with search_run_artifacts.");
+  assert.equal(reviewResearchHeldLine(0), "");
 });
 
 test("a later review is handed the research the run obtained after the full review, before the exclusions for reference, and no exclusion counts changed for it", (t) => {

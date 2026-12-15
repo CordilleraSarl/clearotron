@@ -32,7 +32,7 @@ import { defectEvidence } from "./ko-review-evidence.mjs";   // each stage's val
 import { queryKey } from "./connotation-search.mjs";
 import { readMeaningLanguagePlan, languageListText, unlistedMarkets, listSourceClause } from "./scope-languages.mjs";
 import { paths as runPathsOf } from "./run-record.mjs";
-import { OWNER_USE_HEADING, knockoutOwnerUse, ownerUseLine } from "./owner-use.mjs";
+import { OWNER_USE_HEADING, OWNER_USE_NOT_CHECKED, knockoutOwnerUse, ownerUseLine } from "./owner-use.mjs";
 import { knockoutUsePeriodBlock } from "./use-period-block.mjs";
 import { knockoutOrderWordsBlock } from "./order-words.mjs";
 
@@ -46,12 +46,12 @@ const reads = (skillReads) => `First, read and follow exactly: ${skillReads.join
 /**
  * WHAT EACH OWNER OF THE FILINGS HANDED DOES WITH ITS MARK, as the run found it (owner-use.mjs), for the assess dispatch:
  * one line per owner of a filing held for these names, the lookup the driver made for it where there is one, else
- * `not looked for`. It replaced the list of looked-up owners alone, in the same place: never a second copy.
+ * `no owner check or use check`. It replaced the list of looked-up owners alone, in the same place: never a second copy.
  *
  * What follows is that list's reason, and it holds for the block.
  *
  * EVERY OUTCOME IS NAMED, and that is the point. An owner whose search answered has its answer quoted and its file
- * named; one whose search did NOT answer reads `looked, no answer`; one no search was made for reads `not looked for`.
+ * named; one whose search did NOT answer reads `looked, no answer`; one no search was made for reads `no owner check or use check`.
  * Listing only the answered ones would
  * leave the seat unable to tell "nobody searched this owner" from "the search found nothing", and those
  * two license completely different reads — the second is a fact about the owner's visibility, the first
@@ -622,12 +622,12 @@ export const KO_STAGES = {
       // from the owner's name dressed as a finding.
       //
       // The owners' lines are the owner-use block (owner-use.mjs): every owner of a filing held for these names, the
-      // lookup made for it or `not looked for`. The two rules below ride only where a lookup was made.
+      // lookup made for it or `no owner check or use check`. The two rules below ride only where a lookup was made.
       ownerCheckLines(K, chunkMarks.map((m) => m.name)).length
         ? [
           OWNER_USE_HEADING,
           ...ownerCheckLines(K, chunkMarks.map((m) => m.name)),
-          ...(ownerUseRecords(K, chunkMarks.map((m) => m.name)).some((r) => r.status !== "not looked for") ? [
+          ...(ownerUseRecords(K, chunkMarks.map((m) => m.name)).some((r) => r.status !== OWNER_USE_NOT_CHECKED) ? [
           `USE THEM. When you write a registerReads row for one of these filings, your "read" must state what the owner actually sells ACCORDING TO THAT PAYLOAD, not what the company's name suggests and not what its class numbers imply. An owner's name is not evidence of its trade. A company name that reads as a line of business is a guess that happens to land sometimes, and the run where it lands is indistinguishable from the run where it does not — which is the reasoning this rule exists to stop.`,
           `WHERE A PAYLOAD SAYS THE SEARCH FOUND NOTHING, say that plainly in the read — "a search for the proprietor's trade returned nothing" — and reason from the register record alone. Do NOT substitute an inference from the owner's name for the answer the search did not give. The report prints the filing card's owner-check source line from the driver's record. A finding may cite a supporting URL from the saved owner check under the held-source rule.`,
           ] : []),

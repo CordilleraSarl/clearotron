@@ -19,13 +19,7 @@ import { join } from "node:path";
 import { clearanceOwnerUse, ownerUseBlock, ownerUseDocument } from "./owner-use.mjs";
 
 const readJsonOr = (p) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return null; } };
-const rows = (p) => { try { return readFileSync(p, "utf8").split("\n").filter((l) => l.trim()).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; } };
 
-/** The research calls the run recorded that did not answer, with their questions. */
-export function failedResearchCalls(readingLogPath) {
-  return rows(readingLogPath).filter((r) => r?.tool === "perplexity_research" && r?.ok === false && typeof r?.args?.task === "string")
-    .map((r) => ({ task: r.args.task, ts: r.ts ?? null, preset: r.args.preset ?? null }));
-}
 
 /** The writer's own use checks, one per finding that carries one. */
 export function writersUseChecks(findingsPath) {

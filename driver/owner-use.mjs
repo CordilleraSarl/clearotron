@@ -13,16 +13,20 @@
 //   found                   a lookup answered; the answer is quoted, with its source
 //   not found where looked  a lookup answered that it found nothing (the code-owned no-result answer)
 //   looked, no answer       a lookup was sent and did not answer: failed, refused or unsaved. Not "no result" (2026-10-28)
-//   not looked for          no lookup was made for this owner
+//   no owner check or use check   neither an owner check asked before rating nor a use check the writer recorded
+//                                 looked for this owner. Other research the run holds is not read into the line: the
+//                                 reviewer is handed that research itself, as a file (stage-dispatch.mjs).
 // The status comes from the lookup's own record, never from the owner's name or classes. An answer is quoted, not read:
 // "found" says a lookup answered, and the quote says what it answered, so a reader sees an answer that found little for
 // what it is.
 import { createHash } from "node:crypto";
 
-export const OWNER_USE_STATUSES = Object.freeze(["found", "not found where looked", "looked, no answer", "not looked for"]);
+// The fourth status says only what the block reads (design, 2026-12-15).
+export const OWNER_USE_NOT_CHECKED = "no owner check or use check";
+export const OWNER_USE_STATUSES = Object.freeze(["found", "not found where looked", "looked, no answer", OWNER_USE_NOT_CHECKED]);
 export const OWNER_USE_FILE = "owner-use.json";
-// The heading is design's draft wording, character for character (its final form arrives with the manual's next draft).
-export const OWNER_USE_HEADING = "What each owner does with its mark, as this run found it. Each line says whether the run looked, where, and what it found, with the source.";
+// The heading is design's wording, character for character (2026-12-15): it says what the lines read, and what they do not.
+export const OWNER_USE_HEADING = "What each owner does with its mark, from the owner checks asked before rating and the use checks the writer recorded. Each line says whether one of them looked, where, and what it found, with the source. Other research the run holds is not read into these lines.";
 // An answer longer than this is quoted to here and points at the whole answer, as the Knockout's review evidence does.
 export const OWNER_USE_ANSWER_CHARS = 1500;
 // The code-owned answer of a lookup that found nothing (owner-use-check.mjs, the clearance's use check).
@@ -57,7 +61,7 @@ export function fromOwnerCheck(c, answerText) {
     owner: c?.owner, marks: list(c?.filingMarks).map((f) => f?.mark), records: c?.recordIds, question: c?.query ?? null, date: c?.ts ?? null,
     where: c?.notRun === true ? null : ["web research", c?.service, c?.preset].filter(Boolean).join(", "),
   };
-  if (c?.notRun === true) return ownerUseRecord({ ...base, status: "not looked for" });
+  if (c?.notRun === true) return ownerUseRecord({ ...base, status: OWNER_USE_NOT_CHECKED });
   const text = one(answerText);
   if (!c?.ok || !text) return ownerUseRecord({ ...base, status: "looked, no answer" });
   if (text === OWNER_USE_NO_RESULT) return ownerUseRecord({ ...base, status: "not found where looked", sources: [] });
@@ -66,7 +70,7 @@ export function fromOwnerCheck(c, answerText) {
 
 /**
  * The Knockout's records for a group of names: one per owner of the filings handed for those names, the lookup made for it
- * where there is one, else `not looked for`. recordsDoc: the order's held register records ({ marks: [{ name, records:
+ * where there is one, else `no owner check or use check`. recordsDoc: the order's held register records ({ marks: [{ name, records:
  * [{ recordId, owner }] }] }); checksDoc: owner-checks.json ({ checks }), or null; answerOf(payloadFile) → text or null.
  * An identical question asked for two names is one record. PURE but for answerOf.
  */
@@ -93,7 +97,7 @@ export function knockoutOwnerUse({ recordsDoc, checksDoc, names, answerOf = () =
     rest.get(k).records.push(id);
     if (one(f?.mark)) rest.get(k).marks.push(f.mark);
   }
-  for (const r of rest.values()) out.push(ownerUseRecord({ ...r, status: "not looked for" }));
+  for (const r of rest.values()) out.push(ownerUseRecord({ ...r, status: OWNER_USE_NOT_CHECKED }));
   return out;
 }
 
@@ -131,31 +135,20 @@ export function ownerUseDocument(records, { level }) {
 //
 // The rows are placement's ({ mark, owner, records }). An owner the placement step named is asked before the writer
 // runs (clearance-owner-checks.mjs), and that check, a row of owner-checks.json, is its record as the Knockout's is,
-// when it answered. Otherwise an owner is looked up where the run kept a research answer, or recorded a research call
-// that did not answer, whose QUESTION names it: the question is matched to the owner, and the status still comes from
-// the call's own record. For the reviewer, the writer's own use checks (a finding's `use_check`) are written into the
-// same shape, so the reviewer reads one shape. A named owner whose check did not answer keeps that check's record where
-// nothing later found it; an owner nobody looked up reads `not looked for`.
-const LEGAL_FORMS = new Set(["inc", "ltd", "llc", "llp", "lp", "gmbh", "ag", "sa", "sas", "sarl", "bv", "nv", "plc", "co", "corp", "corporation", "limited", "kk", "company", "srl", "spa", "oy", "ab", "as", "pty", "pte", "kg", "se"]);
-const words = (s) => String(s ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-/** The forms of an owner's name a question may use: as written, and without a trailing legal form. PURE. */
-export function ownerNameForms(owner) {
-  const full = words(owner);
-  const parts = full.split(" ").filter(Boolean);
-  while (parts.length > 1 && LEGAL_FORMS.has(parts.at(-1))) parts.pop();
-  return [...new Set([full, parts.join(" ")])].filter((f) => f.replace(/ /g, "").length >= 3);
-}
-const names = (question, owner) => { const q = ` ${words(question)} `; return ownerNameForms(owner).some((f) => q.includes(` ${f} `)); };
-
+// when it answered. For the reviewer, the writer's own use checks (a finding's `use_check`) are written into the same
+// shape, so the reviewer reads one shape. A named owner whose check did not answer keeps that check's record where no use
+// check found it; every other owner reads `no owner check or use check`.
+//
+// NO CODE MATCHES RESEARCH TO OWNERS (design, 2026-12-15). Which answer is about which owner is not decided from the
+// spelling of a name in a question: a register can name an owner by its product while the research names the company.
+// Every review is handed the research itself, and weighs it.
 /**
- * @param {{rows: {mark?: string, owner?: string, records?: any[]}[], answers?: {task: string, text: string, ts?: string, preset?: string}[],
- *   failed?: {task: string, ts?: string, preset?: string}[], useChecks?: {owner: string, source?: string, question?: string}[],
+ * @param {{rows: {mark?: string, owner?: string, records?: any[]}[], useChecks?: {owner: string, source?: string, question?: string}[],
  *   checks?: object[], answerOf?: (payloadFile: string) => string|null}} args
- *   answers: the run's kept research answers; failed: research calls the run recorded that did not answer; useChecks: the
- *   writer's own, after it has written them; checks: the owner checks asked before the writer (owner-checks.json), each
- *   answer read through answerOf.
+ *   useChecks: the writer's own, after it has written them; checks: the owner checks asked before the writer
+ *   (owner-checks.json), each answer read through answerOf.
  */
-export function clearanceOwnerUse({ rows = [], answers = [], failed = [], useChecks = [], checks = [], answerOf = () => null }) {
+export function clearanceOwnerUse({ rows = [], useChecks = [], checks = [], answerOf = () => null }) {
   const recordIdOf = (x) => one(typeof x === "string" ? x : x?.record_id ?? x?.recordId ?? x?.id ?? x?.uri);
   const owners = new Map();
   for (const row of list(rows)) {
@@ -166,26 +159,17 @@ export function clearanceOwnerUse({ rows = [], answers = [], failed = [], useChe
     if (one(row.mark)) o.marks.push(row.mark);
     o.records.push(...list(row.records).map(recordIdOf).filter(Boolean));
   }
-  const where = (preset) => ["web research", preset].filter(Boolean).join(", ");
   // The check asked for the owner before the writer, its marks and records the rows' own.
   const checked = new Map(list(checks).filter((c) => one(c?.owner)).map((c) => [ownerKey(c.owner), c]));
   const fromCheck = (o) => { const c = checked.get(ownerKey(o.owner)); return c ? { ...fromOwnerCheck(c, c.payloadFile ? answerOf(c.payloadFile) : null), owner: one(o.owner), marks: [...new Set(o.marks.map(one).filter(Boolean))], records: [...new Set(o.records)] } : null; };
   return [...owners.values()].map((o) => {
     const pre = fromCheck(o);
     if (pre && (pre.status === "found" || pre.status === "not found where looked")) return pre;
-    const asked = list(answers).filter((a) => names(a?.task, o.owner)).sort((a, b) => String(b.ts ?? "").localeCompare(String(a.ts ?? "")));
-    const a = asked[0];
-    if (a) {
-      const noResult = one(a.text) === OWNER_USE_NO_RESULT;
-      return ownerUseRecord({ ...o, status: noResult ? "not found where looked" : "found", sells: noResult ? null : a.text, question: a.task, date: a.ts ?? null, where: where(a.preset), answerFile: "_driver/research-answers.jsonl" });
-    }
     const check = list(useChecks).find((c) => ownerKey(c?.owner) === ownerKey(o.owner) && one(c?.source));
     if (check) {
       const noResult = one(check.source) === OWNER_USE_NO_RESULT;
       return ownerUseRecord({ ...o, status: noResult ? "not found where looked" : "found", sources: noResult ? [] : [check.source], question: check.question ?? null, where: "the writer's own use check" });
     }
-    const miss = list(failed).filter((f) => names(f?.task, o.owner)).sort((x, y) => String(y.ts ?? "").localeCompare(String(x.ts ?? "")))[0];
-    if (miss) return ownerUseRecord({ ...o, status: "looked, no answer", question: miss.task, date: miss.ts ?? null, where: where(miss.preset) });
-    return pre ?? ownerUseRecord({ ...o, status: "not looked for" });
+    return pre ?? ownerUseRecord({ ...o, status: OWNER_USE_NOT_CHECKED });
   });
 }
