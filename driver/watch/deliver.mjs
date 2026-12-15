@@ -62,10 +62,10 @@ export function noticePass(root, { now, handOff, companyName = (w) => w.account,
     const { watch } = byWatch.get(n.watches[0]);
     if (n.kind === NOTICE_KINDS.change) {
       const filing = byFiling.get(n.events[0].filing);
-      const event = filing.events.find((e) => e.seq === n.events[0].seq);
-      return { kind: n.kind, ...statusChangedPacket({ notice: n, filing, event, company: companyName(watch), links: { openWatch: openWatch(watch) }, timeZone }) };
+      const entry = filing.events.find((e) => e.seq === n.events[0].seq);
+      return { kind: n.kind, ...statusChangedPacket({ notice: n, filing, entry, company: companyName(watch), links: { openWatch: openWatch(watch) }, timeZone }) };
     }
-    const items = n.events.map(({ filing: key, seq }) => { const filing = byFiling.get(key); return { filing, event: filing.events.find((e) => e.seq === seq) }; });
+    const items = n.events.map(({ filing: key, seq }) => { const filing = byFiling.get(key); return { filing, entry: filing.events.find((e) => e.seq === seq) }; });
     return { kind: n.kind, ...episodePacket({ notice: n, items, company: companyName(watch), timeZone }) };
   };
   const handed = recordNotices(root, notices, { now, packetOf, handOff: (id, packet) => {
