@@ -373,7 +373,7 @@ export function isReservedToken(tok) {
  * last token, `*TOK1 ADJ TOK2*`.
  *
  * With `dropReserved`, an operator word is removed and the adjacency across it widens by one per
- * dropped token — "BLACK AND DECKER" → `*BLACK ADJ2 DECKER*`. See isReservedToken for why dropping
+ * dropped token — "FERN AND FALCON" → `*FERN ADJ2 FALCON*`. See isReservedToken for why dropping
  * beats escaping (the escape returns 0 over marks that exist).
  */
 export function compilePhraseValue(term, { pre = "", post = "", dropReserved = false } = {}) {
@@ -431,13 +431,13 @@ export function compilePhraseValue(term, { pre = "", post = "", dropReserved = f
 // ── Caller-input safety: NEVER let a term silently change the query's SEMANTICS ────────────────────
 //
 // Compumark parses booleans and parentheses INSIDE the value string, so a caller term containing
-// ` OR ` / ` AND ` / ` NOT ` or parentheses would be READ AS OPERATORS — "BLACK AND DECKER" becomes a
+// ` OR ` / ` AND ` / ` NOT ` or parentheses would be READ AS OPERATORS — "FERN AND FALCON" becomes a
 // two-term AND, "X NOT Y" silently subtracts recall. Doctrine 2: never search something other than
 // what was asked while reporting success.
 //
 // `allowReserved` is set on the PHRASE path only, where the term is tokenised and each operator word is
-// dropped with the adjacency across it widened — so "BLACK AND DECKER" goes out as
-// `*BLACK ADJ2 DECKER*` — the register writes such a mark with the ampersand — rather than being refused.
+// dropped with the adjacency across it widened — so "FERN AND FALCON" goes out as
+// `*FERN ADJ2 FALCON*` — the register writes such a mark with the ampersand — rather than being refused.
 // That is an EXPRESSION of the term, not a rewrite of it, and it is a SUPERSET of the literal phrase.
 // `exact` still rejects, and correctly: that field answers HTTP 400 "Use of operators (AND, NOT, ADJ,
 // NEAR) is not allowed in this field" and offers no escape at all. The owner field is not ADJ-joined,
@@ -753,7 +753,7 @@ export function buildSearchRequest(p) {
 
   const ownerTerms = ownerTermsOf(p);
   if (ownerTerms.length) {
-    // APPLICANT_NAME with EQUALS (+ native wildcards; "NIKE*" ≡ BEGINS_WITH). The CONTAINS operator is
+    // APPLICANT_NAME with EQUALS (+ native wildcards; "MARLOWAY*" ≡ BEGINS_WITH). The CONTAINS operator is
     // a HARD HTTP 400 on this field — it is never emitted, on any path.
     // sanitize BEFORE validating: the parser's unsearchable set includes `(` `)`, so a name like
     // "ACME (UK) LTD" would otherwise be refused by the paren check instead of simply being expressed.
