@@ -47,11 +47,11 @@ running the wider one does not cover the narrower one, and a leg you drop is a l
 
 > On a funnel `register_enumerate` EVERY match mode MUST be
 > `nice_classes`-scoped to the matter's in-scope Nice set — an unscoped `default` / `starts_with` / `ends_with` /
-> `phonetic` enumerate pulls thousands of all-class records that flood the band and time the stage out (the
-> NOVAPULSE/BIOVELTRIN failure). `fuzzy` (~143k) is **never** an enumerate mode at all. Class-scope is breadth the
+> `phonetic` enumerate pulls thousands of all-class records that flood the band and time the stage out.
+> `fuzzy` (~143k) is **never** an enumerate mode at all. Class-scope is breadth the
 > matter instructed, not sufficiency.
 
-Wildcards (`*` and `?`) work inside backticks: `name:\`NIK*\`` valid; `name:\`NIK*\`` outside backticks → HTTP 500.
+Wildcards (`*` and `?`) work inside backticks: `name:\`TORVEL*\`` valid; `name:\`TORVEL*\`` outside backticks → HTTP 500.
 
 ## Filter field names
 
@@ -88,7 +88,7 @@ register_search({
 })
 ```
 
-Owner matching is fuzzy on free-text. Try both the formal name (`"Aureon Interactive Entertainment Inc."`) and common variants (`"Aureon Interactive Entertainment"`, `"Aureon Computer Entertainment"`, `"SCE"`). The owner-aggregation step in digest mode normalises hits later.
+Owner matching is fuzzy on free-text. Try both the formal name (`"Aureon Interactive Entertainment Inc."`) and common variants (`"Aureon Interactive Entertainment"`, `"Aureon Interactive"`, `"AIE"`). The owner-aggregation step in digest mode normalises hits later.
 
 ## Pagination
 
@@ -200,7 +200,7 @@ reads. If this document and that file disagree, the contract wins and this docum
 `https://tm.corsearch.com`
 
 The composition rule is in [status-rules.md](../status-rules.md#record-url-contract): the full clickable
-record URL is this host + the record's `uri` path. Example: `/mark/<cc>/<number>` → `https://tm.corsearch.com/mark/us/86264144`.
+record URL is this host + the record's `uri` path. Example: `/mark/<cc>/<number>` → `https://tm.corsearch.com/mark/us/12345678`.
 
 This host is a fact about THIS provider and it belongs here, not in `status-rules.md` — that file is
 loaded on every register run whatever the provider, and it carried one vendor's host as the rule for all

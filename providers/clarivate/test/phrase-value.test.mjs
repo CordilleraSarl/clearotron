@@ -51,7 +51,7 @@ test("an ordinary multi-word term is compiled exactly as before", () => {
   // with no one-character word at either end must be byte-identical to what this provider has always
   // been sent, or the change costs recall on every search that was working.
   assert.equal(compilePhraseValue("KITE SQUAD", DEFAULT_MODE), "*KITE ADJ SQUAD*");
-  assert.equal(compilePhraseValue("BLACK AND DECKER", DEFAULT_MODE), "*BLACK ADJ2 DECKER*");
+  assert.equal(compilePhraseValue("FERN AND FALCON", DEFAULT_MODE), "*FERN ADJ2 FALCON*");
   assert.equal(compilePhraseValue("SOLO", DEFAULT_MODE), "*SOLO*", "a single token is not a phrase and keeps both wraps");
 });
 

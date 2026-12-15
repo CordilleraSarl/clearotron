@@ -68,13 +68,13 @@ export function originRowsForReport(pr) {
 
 // Imported down here, below every line the rest of the tree cites by number, so adding them moved none of those lines.
 // ASSEMBLE report.md = the overview shell (front-matter + Actions) + `# Left open` + `# Marks` + the
-// per-card files in render order (composite desc, ordinal asc — mirrors render.mjs `sortedAll`), `open: true` on the
+// per-card files in render order (composite descending, ordinal ascending — mirrors render.mjs `sortedAll`), `open: true` on the
 // single top card. Findings with no card file (a failed report-card, or a secondary finding) are NOT emitted —
 // render.mjs synthesizes them structured-only from findings.json, so nothing is silently dropped. Pure file IO.
 // spec 64 — "### Only you can close these" is CODE-BUILT from the typed actions register (the report-
 // overview stage no longer authors it), so the section, the "subject to" bound line, the email box and
 // the derived disposition all read from ONE source and can never drift apart. Ordering: time-critical
-// conditions (deadline asc) → other conditions (id) → advisories (tagged — actYouConditions skips them,
+// conditions (deadline ascending) → other conditions (id) → advisories (tagged — actYouConditions skips them,
 // so an open question never reads as a condition). Returns "" when nothing renders.
 //
 // — ALL FOUR ADVISORY KINDS RENDER, AND THE FOURTH USED TO BE UNREACHABLE. What stood here said
