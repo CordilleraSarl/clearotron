@@ -26,7 +26,8 @@ export function installationWatchSettings(root, { sourceFor }) {
     const s = sourceFor(office);
     const count = interrupted[office]?.size ?? 0;
     const state = !s?.configured ? "not-set-up" : !s.available ? "untested" : count > 0 ? "interrupted" : "connected";
-    return { office, label: s?.label ?? null, every: s?.checks === "daily" ? DAY_MS : HOUR_MS, state, interrupted: count };
+    // `off` is the office switched off in setup, shown as Off where the source would be named.
+    return { office, off: Boolean(s?.off), label: s?.off ? null : (s?.label ?? null), every: s?.checks === "daily" ? DAY_MS : HOUR_MS, state, interrupted: count };
   });
   return { sources, delivery: deliveryStatus(root) };
 }

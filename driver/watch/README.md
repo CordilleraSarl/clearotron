@@ -29,3 +29,4 @@ notices.
 | `notices.mjs` | The notices each person is owed, and a receipt for each: saved, pending, sent, failed or uncertain. |
 | `delivery-test.mjs` | An administrator's test message, and the only thing that starts watch notices: the moment it is confirmed sent. A later test never moves that moment. |
 | `settings.mjs` | What Installation settings shows: each office's source and its health, and where notification setup stands. |
+| `setup.mjs` | What terminal setup offers for watching and what each answer writes: watching on or off, and each office's source or off. Reads no office; an upgrade that does not choose watching writes nothing. |

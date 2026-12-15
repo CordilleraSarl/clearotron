@@ -44,9 +44,13 @@ const safely = (fn) => { try { return fn(); } catch { return null; } };
 /** A source's schedule: hourly for an office read directly, daily for a source that says so. */
 export const intervalOf = (source) => (source?.checks === "daily" ? DAY_MS : HOUR_MS);
 
-/** Each source's settings from the environment. */
+/** Each office's switch, as setup writes it: the source's id, or `off`. Unset leaves the office's one source on. */
+export const OFFICE_SETTINGS = Object.freeze({ US: "CLEAROTRON_WATCH_US_SOURCE", EU: "CLEAROTRON_WATCH_EU_SOURCE" });
+
+/** Each source's settings from the environment, and each office's switch. */
 export function settingsFromEnv(env = process.env) {
-  return { euipo: { environment: env.EUIPO_ENVIRONMENT, clientId: env.EUIPO_CLIENT_ID, clientSecret: env.EUIPO_CLIENT_SECRET } };
+  const offices = Object.fromEntries(Object.entries(OFFICE_SETTINGS).map(([office, name]) => [office, String(env[name] ?? "").trim() || null]));
+  return { offices, euipo: { environment: env.EUIPO_ENVIRONMENT, clientId: env.EUIPO_CLIENT_ID, clientSecret: env.EUIPO_CLIENT_SECRET } };
 }
 
 /**

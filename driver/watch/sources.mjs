@@ -31,9 +31,15 @@ export const FIXED_SOURCE = Object.freeze({ US: "uspto-tsdr", EU: "euipo" });
  * Null for an office no source reads.
  */
 export function watchSourceFor(office, { settings = {}, transport = {} } = {}) {
-  const meta = WATCH_SOURCES[FIXED_SOURCE[String(office ?? "").toUpperCase()]];
+  const key = String(office ?? "").toUpperCase();
+  const meta = WATCH_SOURCES[FIXED_SOURCE[key]];
   if (!meta) return null;
+  // AN OFFICE SWITCHED OFF IN SETUP is read by nothing, even where its key is there for clearances: a find says so, and
+  // a filing already watched there is not read until it is switched on again.
+  if (settings.offices?.[key] === "off")
+    return { id: meta.id, office: key, name: meta.name, label: meta.label, checks: meta.checks, configured: false, off: true,
+      available: false, unavailableReason: "off", fetchOne: async () => ({ refused: { kind: "unavailable-source", reason: "off" } }), recordsOf: () => [] };
   const source = meta.make(settings[meta.id] ?? {}, transport);
-  return { ...source, name: meta.name, label: meta.label, checks: meta.checks, configured: meta.configured(settings[meta.id] ?? {}),
+  return { ...source, name: meta.name, label: meta.label, checks: meta.checks, configured: meta.configured(settings[meta.id] ?? {}), off: false,
     available: meta.proved, unavailableReason: meta.proved ? null : "not-proved" };
 }

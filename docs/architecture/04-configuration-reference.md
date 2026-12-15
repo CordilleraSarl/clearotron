@@ -417,6 +417,8 @@ cannot be read as one list.
 | `PROFILE_AUTH_DISABLED` / `PROFILE_DEV` | unset | Auth seams for the profile service. `1` on both turns its authentication off; the first without the second refuses to start. *(read from `driver/profile-service.mjs`)* |
 | `RECIPE_AUTH_DISABLED` / `RECIPE_DEV` | unset | Auth seams for the recipe service. `1` on both turns its authentication off; the first without the second refuses to start. *(read from `driver/recipe-service.mjs`)* |
 | `CLEAROTRON_WATCHING` | unset (⇒ off) | `on` reads the filings people watch, in the worker's loop beside the notice pass: each filing when its office's interval comes due. Unset, no filing is read. An upgrade leaves it unset. *(read from `driver/runner.mjs`)* |
+| `CLEAROTRON_WATCH_US_SOURCE` | unset (⇒ the US office's one source, `uspto-tsdr`) | `off` switches US watches off: no US filing is read, and finding one says the office is off. Otherwise the source's id. Setup writes it. *(read from `driver/watch/schedule.mjs`)* |
+| `CLEAROTRON_WATCH_EU_SOURCE` | unset (⇒ the EU office's one source, `euipo`) | `off` switches EU watches off, even where the EUIPO settings are there for clearances. Otherwise the source's id. Setup writes it. *(read from `driver/watch/schedule.mjs`)* |
 | `CLIENT_MCP_TOKEN_ONLY` | unset | `1` runs the client MCP door as a key-only door: every request carries a scoped access key. It requires `TRADEMARK_MCP_TOKEN_SECRET`, `CLIENT_MCP_ACCOUNT_ACCESS=1` and `CLIENT_MCP_ALLOWED_HOSTS`, and refuses `CLIENT_MCP_AUTH_DISABLED`. *(read from `mcp-server/http-server-client.mjs`)* |
 
 
