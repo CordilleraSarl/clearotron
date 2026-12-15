@@ -24,6 +24,7 @@ import { RunCancelled } from "../cancel.mjs";
 import { STAGES } from "../stages.mjs";
 import { sandboxManifest } from "../stage-context.mjs";
 import { ownerUseFromRun } from "../../scripts/owner-use-from-run.mjs";
+import { driverSource, onlyAt } from "./driver-source.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -142,6 +143,25 @@ test("a resumed run asks only what it holds no answer to; the held-answer rule i
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("a repeated placement pass that names a new owner: the writer's stale-repair re-dispatch asks it, and only it, first", async () => {
+  const src = driverSource("repair-review-run.mjs");
+  const entry = src.slice(onlyAt(src, "  synthesis: async (ctx) => {"), onlyAt(src, '"placement-inquiry": async (ctx) =>'));
+  assert.ok(entry.indexOf("await askNamedOwners(ctx.paths.runDir)") > -1 && entry.indexOf("await askNamedOwners(ctx.paths.runDir)") < entry.indexOf('repairStage("synthesis")'),
+    "the owners are asked before the writer is dispatched again");
+  const { dir, P } = run();
+  try {
+    await askNamedOwners(dir, { exec: executor().exec, service: "s" });
+    // The repeated pass names one more owner.
+    const again = [...PLACEMENTS, { mark: "MARROWBY", owner: "Marrowby Ltd", jurisdiction: "EU", records: ["/mark/em/0005"], tier: "sheet-2", reason: "r", owner_check: true }]
+      .map((r) => (r.owner === "Marrowby Ltd" && !r.owner_check ? null : r)).filter(Boolean);
+    writeFileSync(P.placementModel, JSON.stringify({ schema_version: 1, placements: again }));
+    const { exec, seen } = executor();
+    const rec = await askNamedOwners(dir, { exec, service: "s" });
+    assert.deepEqual(seen.asked.map((a) => a.task.match(/"([^"]+)"/)[1]).sort(), ["Marrowby Ltd", "Sedgewater Foods"], "the new owner, and the one that did not answer before");
+    assert.equal(rec.named, 5);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("with no research service, every named owner is recorded as not asked; with none named, the record still says so", async () => {
   const { dir, P } = run();
   try {
@@ -230,8 +250,8 @@ test("offline: a saved run's named owners are counted with nothing sent, and ask
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("a fact decides nothing: only the synthesis step and the offline command ask, and only the owner blocks read the checks", () => {
+test("a fact decides nothing: only the writer's two dispatches and the offline command ask, and only the owner blocks read the checks", () => {
   const importers = execFileSync("git", ["grep", "-l", "-E", String.raw`from "\.\.?/(driver/)?clearance-owner-checks\.mjs"|from "\.\./driver/clearance-owner-checks\.mjs"`, "--", "*.mjs"], { cwd: REPO, encoding: "utf8" })
     .trim().split("\n").filter((f) => !f.includes("/test/")).sort();
-  assert.deepEqual(importers, ["driver/steps/synthesis.mjs", "scripts/owner-checks-from-run.mjs"]);
+  assert.deepEqual(importers, ["driver/repair-review-run.mjs", "driver/steps/synthesis.mjs", "scripts/owner-checks-from-run.mjs"]);
 });
