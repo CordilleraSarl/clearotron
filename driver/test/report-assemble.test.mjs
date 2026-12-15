@@ -27,7 +27,7 @@ test("B1 fullProseOrdinals: composite>=3 OR level∈{A,B} (minor (a) — a mis-r
   assert.deepEqual(fullProseOrdinals(findings).sort((a, b) => a - b), [1, 2]);
 });
 
-test("B1 assembleReportMd: shell + # Marks + cards in composite-desc/ordinal-asc order; single top card opened; missing cards omitted", () => {
+test("B1 assembleReportMd: shell + # Marks + cards in composite-descending/ordinal-ascending order; single top card opened; missing cards omitted", () => {
   const dir = mkdtempSync(join(tmpdir(), "b1-assemble-"));
   mkdirSync(join(dir, "report-cards"));
   const P = mkP(dir);
