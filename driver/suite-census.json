@@ -9797,7 +9797,7 @@
         },
         "the-writer-writes-from-the-work-it-is-handed.test.mjs": {
           "tests": 8,
-          "asserts": 35,
+          "asserts": 36,
           "skips": 0,
           "todos": 0
         },

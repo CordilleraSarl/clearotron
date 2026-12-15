@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { INQUIRY_SENTENCES } from "./ruled-sentences-placement-inquiry.mjs";
 import { PHASE2_SENTENCES } from "./ruled-sentences-phase2-execution.mjs";
+import { FIRM_WIDE_SENTENCES } from "./ruled-sentences-firm-wide-reasoning.mjs";
 import { STAGES, paths, BAND_READING_STAGES, BAND_READING_CONTRACT, BAND_READING_CONTRACT_AFTER_PLACEMENT,
   BAND_READING_CONTRACT_FOR_THE_WRITER, BAND_READING_STANDARDS, WRITER_STARTS_FROM_THE_WORK, WRITER_RECORDS_AS_IT_GOES,
   USE_CHECK_ANSWERS_HELD } from "../stages.mjs";
@@ -28,7 +29,11 @@ const RULED = [
   "Assess each retained position on its relevant evidence. A list of its constituent records does not require you to open every record. Open an additional record when a difference in its goods, status, priority, territory, identity, or other material evidence could change the assessment and the supplied evidence does not resolve it. Missing or incomplete evidence does not establish an exclusion or a clean result.",
 ];
 const BAND_USE = "Use the band tools (`band_shape`, `band_lookup`, `band_record`) when a specific assessment needs evidence beyond the material handed to you. The available groups and pages are ways to find that evidence, not a list you must read to completion.";
-const ANSWERS_HELD = `${PHASE2_SENTENCES.applyTheExistingTriggersFor} ${PHASE2_SENTENCES.ownerLinkWhereItCouldChangeTheAdvice}`;
+// The writer's line ends before what counts as a connection: those sentences are kept once, in firm-wide-reasoning.md, which the
+// writer reads in the same message (design, 2026-12-15). Step 3.5 keeps them after the line until that manual's retirement is decided.
+const CONNECTION = FIRM_WIDE_SENTENCES.rateEachInputOnTheRecord;
+const STEP_35 = `${PHASE2_SENTENCES.applyTheExistingTriggersFor} ${PHASE2_SENTENCES.ownerLinkWhereItCouldChangeTheAdvice}`;
+const ANSWERS_HELD = STEP_35.slice(0, -(CONNECTION.length + 1));
 const SET_ASIDE = "- QZORVAK — Beta GmbH (/mark/eu/b1): set aside on its goods: registered for industrial pumps";
 
 function messageOf(t, stage, extra = {}) {
@@ -84,7 +89,8 @@ test("an answer the run already holds can be a finding's check, in the message a
 
   const manual = readFileSync(new URL("../skills/clearance-search/phase2-execution.md", import.meta.url), "utf8");
   const step = manual.slice(manual.indexOf("## Step 3.5"), manual.indexOf("## Step 3.6"));
-  assert.ok(step.includes(`\n\n${ANSWERS_HELD}\n\n`), "Step 3.5 does not carry the ruled paragraph as its own");
+  assert.ok(STEP_35.endsWith(` ${CONNECTION}`), "Step 3.5's paragraph no longer ends with the connection sentences the line leaves to the base manual");
+  assert.ok(step.includes(`\n\n${STEP_35}\n\n`), "Step 3.5 does not carry the ruled paragraph as its own");
   assert.ok(!step.includes("Before synthesis,"), "Step 3.5 still runs the check before the assessment it depends on");
   assert.ok(step.includes(PHASE2_SENTENCES.mustActuallyRunTheScoped));
 });
