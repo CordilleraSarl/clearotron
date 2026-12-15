@@ -48,6 +48,8 @@ test("watching only skips the clearance steps; a source with its settings is Unt
   const without = watchSetupPlan({ service: "clearances-and-watching", env: {} });
   assert.equal(without.clearanceSteps, true);
   assert.deepEqual(without.sources.find((s) => s.office === "EU").needs, ["EUIPO_CLIENT_ID", "EUIPO_CLIENT_SECRET"]);
+  const sandbox = watchSetupPlan({ service: "watching-only", env: { ...EU_KEYS, EUIPO_ENVIRONMENT: "sandbox" } });
+  assert.equal(sandbox.sources.find((s) => s.office === "EU").state, "not-set-up", "the EU source reads production alone");
 });
 
 test("an office switched off is read by nothing, even with its key there for clearances", async () => {

@@ -3436,9 +3436,9 @@
           "todos": 0
         },
         "a-watching-only-setup-asks-nothing-about-clearances.test.mjs": {
-          "tests": 2,
-          "asserts": 12,
-          "skips": 2,
+          "tests": 3,
+          "asserts": 16,
+          "skips": 3,
           "todos": 0
         },
         "a-watchlist-entry-keeps-its-row.test.mjs": {
@@ -7679,7 +7679,7 @@
         },
         "setup-turns-watching-on-only-when-chosen-and-reads-no-office.test.mjs": {
           "tests": 7,
-          "asserts": 24,
+          "asserts": 25,
           "skips": 0,
           "todos": 0
         },
@@ -10165,6 +10165,12 @@
           "tests": 4,
           "asserts": 23,
           "skips": 0,
+          "todos": 0
+        },
+        "watching-set-in-setup-reaches-the-worker-its-units-start.test.mjs": {
+          "tests": 3,
+          "asserts": 9,
+          "skips": 3,
           "todos": 0
         },
         "wave-boundaries.test.mjs": {

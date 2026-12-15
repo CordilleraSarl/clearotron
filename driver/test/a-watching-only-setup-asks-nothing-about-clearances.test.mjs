@@ -27,7 +27,8 @@ test("Watching only asks the design's first question, then the office sources, a
     assert.match(out, /__EXIT__ 0/, out);
     assert.match(out, /What do you want to set up\?\n {4}1\) Clearances and watching — Run searches and follow filings\./);
     assert.match(out, /Watch sources\n {4}US watches {2}USPTO · Hourly\n {4}EU watches {2}Off\n/);
-    for (const clearanceOnly of ["\n  Engine\n", "Which register?", "Search credentials", "EUIPO_CLIENT_ID", "Skipping the register credential check", "\n  Case law\n"])
+    for (const clearanceOnly of ["\n  Engine\n", "Which register?", "Search credentials", "EUIPO_CLIENT_ID", "Skipping the register credential check", "\n  Case law\n",
+      "no AI is chosen", "no register is selected"])
       assert.ok(!out.includes(clearanceOnly), `Watching only met "${clearanceOnly.trim()}":\n${out}`);
     const written = settingsOf(m.home);
     assert.deepEqual([written.CLEAROTRON_WATCHING, written.CLEAROTRON_WATCH_US_SOURCE, written.CLEAROTRON_WATCH_EU_SOURCE], ["on", "uspto-tsdr", "off"]);
@@ -50,5 +51,19 @@ test("run again on an installation with clearance settings, Watching only adds w
     const written = settingsOf(m.home);
     for (const [k, v] of Object.entries(saved)) assert.equal(written[k], v, `${k} is kept`);
     assert.deepEqual([written.CLEAROTRON_WATCHING, written.CLEAROTRON_WATCH_EU_SOURCE], ["on", "euipo"]);
+  } finally { m.done(); }
+});
+
+test("an EU credential given half-way is discarded and checked against nothing, and the EU source is still production", { skip: SKIP }, () => {
+  const m = machine({ claude: true });
+  try {
+    // Watching only, sources kept; an ID is typed and the secret skipped.
+    const out = m.setup([[MENU, "3\r"], [MENU, "\r"], ["EUIPO_CLIENT_ID: \\[Enter to skip\\] $", "invented-client\r"],
+      ["EUIPO_CLIENT_SECRET: \\[Enter to skip\\] $", "\r"], ...THE_REST]).replace(/\r/g, "");
+    assert.match(out, /__EXIT__ 0/, out);
+    assert.ok(!out.includes("Checking the EUIPO credential"), "half a credential is never sent to EUIPO");
+    const written = settingsOf(m.home);
+    assert.equal(written.EUIPO_CLIENT_ID, undefined, "the half that was typed is not kept");
+    assert.deepEqual([written.EUIPO_ENVIRONMENT, written.CLEAROTRON_WATCH_EU_SOURCE], ["production", "euipo"]);
   } finally { m.done(); }
 });

@@ -225,6 +225,35 @@ export function carryResearchChoice(service, { home = homedir(), written = ENV_P
 }
 
 /**
+ * Watching's settings, carried into the settings files a units-run worker reads that already hold a line for them, as the
+ * web-research choice is (carryResearchChoice): the worker, the portal and both connectors read their units' file before
+ * setup's, so an earlier answer left in a line there would outlive this one. Only a line that is there and names
+ * something else changes, in place; a file with no line, or no file, is left alone, since setup's file is read after it.
+ * Returns each file changed or refused, `{ file, ok, code? }`. No value is returned. `home` is named so a test drives a
+ * temporary install. IMPURE (reads, writes).
+ */
+export function carryWatchSettings(values, { home = homedir(), written = ENV_PATH, unit = "clearotron-worker.service",
+  read = (f) => readFileSync(f, "utf8"), write = writeSecretFile } = {}) {
+  const wanted = Object.entries(values ?? {}).filter(([, v]) => v != null && String(v).trim() !== "");
+  const unitText = readIfPresent(join(home, ".config", "systemd", "user", unit));
+  if (!wanted.length || unitText == null) return [];
+  const out = [];
+  for (const file of new Set(environmentFilesOf(unitText, home, readDropIns(unit, { home, read })) ?? [])) {
+    if (file === written) continue;
+    let text;
+    try { text = read(file); } catch (e) { if (e?.code === "ENOENT") continue; out.push({ file, ok: false, code: e?.code ?? "unreadable" }); continue; }
+    const lines = parseEnvFile(text);
+    const change = Object.fromEntries(wanted.filter(([k, v]) => k in lines && String(lines[k]).trim() !== String(v)));
+    if (!Object.keys(change).length) continue;
+    try {
+      write(file, mergeEnvFile(text, change, { by: "setup", refresh: Object.keys(change) }).text);
+      out.push({ file, ok: true });
+    } catch (e) { out.push({ file, ok: false, code: e?.code ?? String(e?.message ?? e).slice(0, 80) }); }
+  }
+  return out;
+}
+
+/**
  * A Perplexity key the reader gave in this run, carried to the worker that will use it (design, 2026-11-30). Setup writes
  * the command line's file, and a units-run worker takes its key from its units: a file its units read overrides the
  * unit's own `Environment=` lines, as systemd applies them (unit-environment.mjs). Without this, a worker that had no
@@ -5126,6 +5155,11 @@ try {
         candidate[k] = v;
         collected.push(k);
       }
+      // Only a whole credential is checked and kept: one skipped half-way is discarded, as the register step discards it.
+      if (collected.length < (eu?.needs?.length ?? 0)) for (const k of collected.splice(0)) delete candidate[k];
+      // The register's own fixed setting, as the register step writes it: the EU source reads production alone, and a
+      // credential is checked against the environment it will be used in.
+      if (eu && eu.state !== "off" && !present({ ...savedSettings, ...candidate }.EUIPO_ENVIRONMENT)) Object.assign(candidate, spec.extra);
     }
     if (collected.length) {
       say("\n  Checking the EUIPO credential by asking EUIPO for a token…");
@@ -5416,8 +5450,11 @@ try {
   // of the restart sentence. No value is printed.
   const carried = carryResearchChoice(candidate[WEB_RESEARCH_SETTING]);
   const carriedKey = carryResearchKey(candidate.PERPLEXITY_API_KEY);
+  // Watching's own settings reach the units' file the same way: only a line already there that names something else.
+  const carriedWatch = carryWatchSettings({ CLEAROTRON_WATCHING: candidate.CLEAROTRON_WATCHING,
+    CLEAROTRON_WATCH_US_SOURCE: candidate.CLEAROTRON_WATCH_US_SOURCE, CLEAROTRON_WATCH_EU_SOURCE: candidate.CLEAROTRON_WATCH_EU_SOURCE });
   const shown = new Set();
-  for (const c of [...carried, ...carriedKey.files]) {
+  for (const c of [...carried, ...carriedKey.files, ...carriedWatch]) {
     if (c.ok) { if (!shown.has(c.file)) ok(`${c.file} (mode 600)`); shown.add(c.file); }
     else warn(`${c.file} (not written: ${c.code})`);
   }
@@ -5619,7 +5656,9 @@ try {
   }
 
   // NO AI, SAID AS PLAINLY AS NO REGISTER, with the one command that adds one. Enter at every prompt ends here,
-  // because installing a vendor's program is never the default.
+  // because installing a vendor's program is never the default. Said only where clearances were set up: an installation
+  // that runs watching alone was asked for neither, and needs neither.
+  if (services.clearances) {
   if (!aiChosen) {
     warn(`no AI is chosen, so \`${invocationPrefix()}clearotron run\` will refuse at its door.`);
     say(`    Set it by re-running \`${invocationPrefix()}clearotron install\`.\n`);
@@ -5632,6 +5671,7 @@ try {
     say(`    Set it by re-running \`${invocationPrefix()}clearotron install\`.`);
     say(`    \`${invocationPrefix()}clearotron doctor\` says which state this install is in, at any time.\n`);
   }
+  }   // where clearances were set up
 } catch (e) {
   if (!aborted) {
     muted = false;

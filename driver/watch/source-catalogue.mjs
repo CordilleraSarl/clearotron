@@ -17,7 +17,8 @@ export const SOURCE_CATALOGUE = Object.freeze({
   "uspto-tsdr": Object.freeze({ id: "uspto-tsdr", office: "US", name: "USPTO TSDR", label: "USPTO", checks: "hourly", proved: false,
     configured: (cfg) => Boolean(cfg.caseUrl && cfg.keyHeader && cfg.key) }),
   euipo: Object.freeze({ id: "euipo", office: "EU", name: "EUIPO", label: "EUIPO", checks: "hourly", proved: false,
-    configured: (cfg) => Boolean(cfg.clientId && cfg.clientSecret) }),
+    // Production only: the source refuses EUIPO's sandbox, so a credential for it is not this source's setting.
+    configured: (cfg) => Boolean(cfg.clientId && cfg.clientSecret && String(cfg.environment ?? "").trim() === "production") }),
 });
 
 /** One source per office until the administrator's own choice exists. */
