@@ -3395,7 +3395,7 @@
         },
         "a-watch-is-the-signed-in-persons-and-nobody-elses.test.mjs": {
           "tests": 7,
-          "asserts": 22,
+          "asserts": 23,
           "skips": 0,
           "todos": 0
         },
@@ -10820,8 +10820,8 @@
           "todos": 0
         },
         "aWatchAnswerIsReadClosedAndShownAsTheOfficeWordsIt.test.ts": {
-          "tests": 4,
-          "asserts": 17,
+          "tests": 6,
+          "asserts": 27,
           "skips": 0,
           "todos": 0
         },

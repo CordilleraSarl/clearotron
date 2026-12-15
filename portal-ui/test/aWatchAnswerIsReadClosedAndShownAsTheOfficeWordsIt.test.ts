@@ -9,7 +9,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { decodeWatchList, decodeWatchDetail, statusWords, tileLetter } from '../src/contract/watch.ts'
+import { decodeWatchList, decodeWatchDetail, decodeFound, decodeStarted, statusWords, tileLetter } from '../src/contract/watch.ts'
 
 test('a list the server sent with watching off, or with counts missing, reads closed', () => {
   assert.deepEqual(decodeWatchList({}), { watching: false })
@@ -52,4 +52,25 @@ test('a status is the office’s own words, put in sentence case when written in
 test('the tile carries the first letter of the mark, and a mark with none a neutral mark', () => {
   assert.equal(tileLetter('vellunox'), 'V')
   assert.equal(tileLetter(null), '·')
+})
+
+test('a found filing carries what was read back unchanged, and a refusal is named by its kind and shows no filing', () => {
+  const read = { ok: true, office: 'US', applicationNumber: '00000045', mark: 'Quenvara', owners: ['Example Audio Inc'], status: { text: 'Under examination' }, statusKey: 'X' }
+  const found = decodeFound({ watching: true, read, source: { label: 'USPTO', every: 3_600_000 }, notifications: { address: 'reader@example.invalid', delivering: false } })
+  assert.ok(found.watching)
+  if (!found.watching) return
+  assert.deepEqual([found.filing?.number, found.filing?.evidence, found.refusal, found.source.every, found.notifications.delivering], ['00000045', read, null, 'hourly', false])
+  const refused = decodeFound({ watching: true, read: { ok: false, kind: 'unavailable-source' } })
+  assert.ok(refused.watching)
+  if (!refused.watching) return
+  assert.deepEqual([refused.filing, refused.refusal], [null, 'unavailable-source'])
+  assert.deepEqual(decodeFound({ watching: false }), { watching: false })
+})
+
+test('a start answers started, already watching, stopped, changed or refused, and nothing it cannot read as started', () => {
+  assert.deepEqual(decodeStarted({ started: { id: 'a1' } }), { kind: 'started', id: 'a1' })
+  assert.deepEqual(decodeStarted({ existing: { id: 'a1' } }), { kind: 'existing', id: 'a1' })
+  assert.deepEqual(decodeStarted({ stopped: { id: 'a1' } }), { kind: 'stopped', id: 'a1' })
+  assert.deepEqual(decodeStarted({ changed: { statusKey: 'Y' } }), { kind: 'changed', evidence: { statusKey: 'Y' } })
+  assert.deepEqual(decodeStarted({ started: {} }), { kind: 'refused' }, 'a start with no watch id is no start')
 })

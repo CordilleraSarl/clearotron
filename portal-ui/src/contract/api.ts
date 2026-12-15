@@ -25,7 +25,7 @@ import { asTone } from './tone.ts'
 import type { BriefRead } from './composeRead.ts'
 import type { CompanyFacts } from './companyFacts.ts'
 import { wireAccount } from './genericKey.ts'
-import { decodeWatchList, decodeWatchDetail, type WatchList, type WatchDetail, type WatchFilter } from './watch.ts'
+import { decodeWatchList, decodeWatchDetail, decodeFound, decodeStarted, type WatchList, type WatchDetail, type WatchFilter, type Found, type Started } from './watch.ts'
 import type { BillingRefusal } from './engineState.ts'
 
 /** Each of this person's searches and its state, as the last answer to `runsMine` gave them; null before one. */
@@ -2460,6 +2460,12 @@ export const api = {
     call(`/portal/api/watch${accountQuery(account)}&filter=${encodeURIComponent(filter)}`, decodeWatchList),
   watchDetail: (account: string, id: string): Promise<Result<WatchDetail | null>> =>
     call(`/portal/api/watch/${encodeURIComponent(id)}${accountQuery(account)}`, decodeWatchDetail),
+  /** Find a filing by office and application number: the office's own record, saving nothing. */
+  watchFind: (account: string, office: string, number: string): Promise<Result<Found>> =>
+    call('/portal/api/watch/find', decodeFound, { method: 'POST', body: JSON.stringify({ ...wireAccount(account), office, number }) }),
+  /** Start watching the filing the person confirmed; `evidence` is what they saw, sent back unchanged. */
+  watchStart: (account: string, office: string, number: string, evidence: Record<string, unknown>): Promise<Result<Started>> =>
+    call('/portal/api/watch', decodeStarted, { method: 'POST', body: JSON.stringify({ ...wireAccount(account), office, number, preview: evidence }) }),
   /** Mark one change read, stop, or resume: each acts on this person's own watch alone. */
   watchAct: (account: string, id: string, action: 'read' | 'stop' | 'resume', seq?: number): Promise<Result<unknown>> =>
     call(`/portal/api/watch/${encodeURIComponent(id)}/${action}`, (b) => b, {

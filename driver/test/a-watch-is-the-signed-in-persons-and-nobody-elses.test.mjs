@@ -66,6 +66,8 @@ test("finding a filing reads the office and saves nothing", async () => {
   const r = await d.ask(ANNA, "POST", "/portal/api/watch/find", { office: "EU", number: "99999952" });
   assert.deepEqual([r.json.read.ok, r.json.read.applicationNumber, r.json.read.mark], [true, "099999952", "Kivolune"]);
   assert.equal(existsSync(join(d.root, "watching")), false);
+  assert.deepEqual([r.json.source, r.json.notifications], [{ label: "EUIPO", every: HOUR_MS }, { address: "anna@example.invalid", delivering: false }],
+    "the source that would check it, and no destination while delivery is not set up");
 });
 
 test("who a watch is for comes from the sign-in, whatever the body says", async () => {

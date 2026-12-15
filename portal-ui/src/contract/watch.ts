@@ -153,3 +153,60 @@ export function statusWords(s: OfficeStatus | null): string | null {
 
 /** The first letter of the mark, for the tile beside it. It is not the filed image, and no image is fetched. */
 export const tileLetter = (mark: string | null): string => (mark?.trim().charAt(0) ?? '').toUpperCase() || '·'
+
+/** A filing the office answered for, as the confirmation shows it. `evidence` goes back unchanged on Start watching. */
+export type FoundFiling = {
+  readonly office: string
+  readonly number: string
+  readonly mark: string | null
+  readonly owners: readonly string[]
+  readonly status: OfficeStatus | null
+  readonly evidence: Record<string, unknown>
+}
+
+/**
+ * What Find filing answered: the filing, or the office's refusal by its kind. The board has no sentence for a refusal
+ * yet, so the screen shows none; `kind` is the reason the server named.
+ */
+export type Found =
+  | { readonly watching: false }
+  | {
+      readonly watching: true
+      readonly filing: FoundFiling | null
+      readonly refusal: string | null
+      readonly source: { readonly label: string | null; readonly every: 'hourly' | 'daily' | null }
+      readonly notifications: { readonly address: string | null; readonly delivering: boolean }
+    }
+
+export function decodeFound(b: Record<string, unknown>): Found {
+  if (b['watching'] !== true) return { watching: false }
+  const read = rec(b['read'])
+  const source = rec(b['source'])
+  const every = num(source['every'])
+  const notifications = rec(b['notifications'])
+  const office = str(read['office'])
+  const number = str(read['applicationNumber'])
+  const filing = read['ok'] === true && office && number
+    ? { office, number, mark: str(read['mark']), owners: arr(read['owners']).filter((o): o is string => typeof o === 'string' && o.length > 0), status: decodeStatus(read['status']), evidence: read }
+    : null
+  return {
+    watching: true, filing, refusal: filing ? null : (str(read['kind']) ?? 'incomplete'),
+    source: { label: str(source['label']), every: every === HOUR_MS ? 'hourly' : every === 24 * HOUR_MS ? 'daily' : null },
+    notifications: { address: str(notifications['address']), delivering: notifications['delivering'] === true },
+  }
+}
+
+/** What Start watching did: started, already watching, stopped (resume it instead), the office's answer changed, or refused. */
+export type Started =
+  | { readonly kind: 'started' | 'existing' | 'stopped'; readonly id: string }
+  | { readonly kind: 'changed'; readonly evidence: Record<string, unknown> }
+  | { readonly kind: 'refused' }
+
+export function decodeStarted(b: Record<string, unknown>): Started {
+  for (const kind of ['started', 'existing', 'stopped'] as const) {
+    const id = str(rec(b[kind])['id'])
+    if (id) return { kind, id }
+  }
+  if (b['changed'] && typeof b['changed'] === 'object') return { kind: 'changed', evidence: rec(b['changed']) }
+  return { kind: 'refused' }
+}

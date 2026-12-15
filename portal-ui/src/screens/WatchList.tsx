@@ -12,7 +12,7 @@
 // is fetched. On a phone one record shows at a time, and Back returns to the list and its filter.
 import { useState } from 'react'
 import { api, companyRead, mustPickCompany } from '../contract/api.ts'
-import { WATCH_FILTERS, statusWords, tileLetter, type WatchDetail, type WatchEvent, type WatchFilter, type WatchRow } from '../contract/watch.ts'
+import { WATCH_FILTERS, statusWords, tileLetter, type Found, type FoundFiling, type WatchDetail, type WatchEvent, type WatchFilter, type WatchRow } from '../contract/watch.ts'
 import { useLoad } from '../state/useApi.ts'
 import type { ShellContext } from '../shell/AppShell.tsx'
 import { CompanyGate } from '../shell/CompanyPicker.tsx'
@@ -48,6 +48,7 @@ export function WatchList({ ctx }: { readonly ctx: ShellContext }) {
     setRoute(r)
   }
   const { result, reload } = useLoad(() => companyRead(needsOwner, () => api.watchList(account ?? '', filter)), [account, needsOwner, filter])
+  const [adding, setAdding] = useState(false)
 
   if (needsOwner || result?.kind === 'pickAccount') return <CompanyGate ctx={ctx} heading="Watch list" line="" />
   if (!result) return <div className="screen" />
@@ -66,13 +67,19 @@ export function WatchList({ ctx }: { readonly ctx: ShellContext }) {
   }
   const { counts, items } = list
   const none = counts.all === 0 && counts.stopped === 0
+  const add = <button type="button" className="btn-primary btn-sm" onClick={() => setAdding(true)}>Watch a filing</button>
   return (
     <div className="screen">
-      <PageHeader title="Watch list" />
+      <PageHeader title="Watch list" actions={adding ? null : add} />
+      {adding ? (
+        <AddWatch account={account ?? ''} ctx={ctx} onCancel={() => setAdding(false)}
+          onDone={(watchId) => { setAdding(false); reload(); open({ id: watchId, filter: 'all' }) }} />
+      ) : null}
       {none ? (
         <div className="notice prose">
           <h2 className="watch-empty-head">Watch your first filing</h2>
           <p style={{ margin: '8px 0 0' }}>Enter an application number to follow status changes.</p>
+          {adding ? null : <div className="watch-actions">{add}</div>}
         </div>
       ) : (
         <>
@@ -97,6 +104,101 @@ export function WatchList({ ctx }: { readonly ctx: ShellContext }) {
         </>
       )}
     </div>
+  )
+}
+
+/**
+ * Watch a filing: an office and an application number, then the office's own record to confirm. Nothing is saved
+ * until Start watching, and the office is read again then; if its answer changed, the new answer is shown to confirm.
+ * A filing already watched offers View watch, and a stopped one Resume watching, never a silent restart.
+ *
+ * The board has no sentence yet for a refusal (an unknown number, an office not set up), so a refused search marks
+ * the number field and says nothing it would have to make up.
+ */
+function AddWatch({ account, ctx, onCancel, onDone }: {
+  readonly account: string
+  readonly ctx: ShellContext
+  readonly onCancel: () => void
+  readonly onDone: (id: string) => void
+}) {
+  const [office, setOffice] = useState<'US' | 'EU'>('US')
+  const [number, setNumber] = useState('')
+  const [found, setFound] = useState<Found | null>(null)
+  const [known, setKnown] = useState<{ readonly kind: 'existing' | 'stopped'; readonly id: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const find = async () => {
+    setBusy(true)
+    setKnown(null)
+    const r = await api.watchFind(account, office, number)
+    setBusy(false)
+    setFound(r.kind === 'ok' ? r.value : null)
+  }
+  const start = async (f: FoundFiling) => {
+    setBusy(true)
+    const r = await api.watchStart(account, f.office, f.number, f.evidence)
+    setBusy(false)
+    if (r.kind !== 'ok') return
+    const s = r.value
+    if (s.kind === 'started') onDone(s.id)
+    else if (s.kind === 'existing' || s.kind === 'stopped') setKnown({ kind: s.kind, id: s.id })
+    else if (s.kind === 'changed') await find()
+  }
+  const resume = async (id: string) => {
+    setBusy(true)
+    await api.watchAct(account, id, 'resume')
+    setBusy(false)
+    onDone(id)
+  }
+  const on = found?.watching ? found : null
+  const f = on?.filing ?? null
+  const every = on?.source.every === 'hourly' ? 'Hourly' : on?.source.every === 'daily' ? 'Daily' : null
+
+  if (on && f) {
+    return (
+      <div className="notice prose watch-confirm">
+        <h2 className="watch-empty-head">Watch this filing?</h2>
+        <p className="watch-record-mark" data-anon="mark">{f.mark ?? `${f.office} ${f.number}`}</p>
+        <p className="watch-record-line"><span data-anon="number">{f.office} {f.number}</span>{f.owners.length ? <> · <span data-anon="owner">{f.owners.join(', ')}</span></> : null}</p>
+        <dl className="watch-facts">
+          <div><dt>Status</dt><dd>{statusWords(f.status)}</dd></div>
+          <div><dt>Source</dt><dd>{[on.source.label, every].filter(Boolean).join(' · ')}</dd></div>
+          <div><dt>Workspace</dt><dd data-anon="company">{ctx.ownerName(account)}</dd></div>
+          {on.notifications.delivering && on.notifications.address ? <div><dt>Notifications</dt><dd data-anon="email">Email · {on.notifications.address}</dd></div> : null}
+        </dl>
+        <div className="watch-actions">
+          <button type="button" className="btn-ghost btn-sm" onClick={onCancel}>Cancel</button>
+          {known?.kind === 'existing' ? (
+            <button type="button" className="btn-primary btn-sm" onClick={() => onDone(known.id)}>View watch</button>
+          ) : known?.kind === 'stopped' ? (
+            <button type="button" className="btn-primary btn-sm" disabled={busy} onClick={() => void resume(known.id)}>Resume watching</button>
+          ) : (
+            <button type="button" className="btn-primary btn-sm" disabled={busy} onClick={() => void start(f)}>Start watching</button>
+          )}
+        </div>
+      </div>
+    )
+  }
+  return (
+    <form className="notice prose watch-add" onSubmit={(e) => { e.preventDefault(); void find() }}>
+      <h2 className="watch-empty-head">Watch a filing</h2>
+      <p style={{ margin: '6px 0 12px' }}>Follow changes to a filing’s status. A new document alone won’t trigger an alert.</p>
+      <label className="watch-field">
+        <span className="field-label">Office</span>
+        <select className="ctx-select" value={office} onChange={(e) => { setOffice(e.target.value === 'EU' ? 'EU' : 'US'); setFound(null) }}>
+          <option value="US">United States</option>
+          <option value="EU">European Union</option>
+        </select>
+      </label>
+      <label className="watch-field">
+        <span className="field-label">Application number</span>
+        <input className="ctx-input" value={number} inputMode="numeric" autoComplete="off" spellCheck={false}
+          aria-invalid={on && on.refusal ? true : undefined} onChange={(e) => { setNumber(e.target.value); setFound(null) }} />
+      </label>
+      <div className="watch-actions">
+        <button type="button" className="btn-ghost btn-sm" onClick={onCancel}>Cancel</button>
+        <button type="submit" className="btn-primary btn-sm" disabled={busy || !number.trim()}>Find filing</button>
+      </div>
+    </form>
   )
 }
 

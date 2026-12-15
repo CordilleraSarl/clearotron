@@ -3834,6 +3834,9 @@ ol.steps > li::before {
 .watch-history li { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border-hairline); }
 .watch-history-what { overflow-wrap: anywhere; }
 .watch-confirm { margin-top: 12px; }
+.watch-add { margin-top: 12px; }
+.watch-field { display: grid; gap: 4px; margin: 0 0 12px; max-width: 360px; }
+.watch-field [aria-invalid='true'] { border-color: var(--accent); }
 @media (max-width: 899px) {
   .watch-split { grid-template-columns: 1fr; }
   .watch-split[data-open='record'] .watch-list-pane { display: none; }

@@ -21,6 +21,8 @@ import { config } from "../driver.config.mjs";
 import { watchSourceFor } from "../watch/sources.mjs";
 import { settingsFromEnv } from "../watch/schedule.mjs";
 import { listWatches, watchSummary, watchDetail, findFiling, startFor, stopFor, resumeFor, markWatchRead } from "../watch/service.mjs";
+import { deliverySince } from "../watch/deliver.mjs";
+import { HOUR_MS, DAY_MS } from "../watch/health.mjs";
 
 const NOT_FOUND = { status: 404, json: { error: "not_found" } };
 
@@ -49,7 +51,12 @@ export async function watchRoutes(svc, { method, parts, principal, body, query }
   if (method !== "POST") return undefined;
   if (id === "find" && parts.length === 4) {
     const read = await findFiling({ office: params.office, number: params.number }, { sourceFor, now });
-    return { status: 200, json: { watching: true, read } };
+    // What the confirmation shows beside the filing: the source that would check it and how often, and where its
+    // changes would be sent, which is the sign-in's own address only once delivery works for this person.
+    const source = sourceFor(params.office);
+    return { status: 200, json: { watching: true, read,
+      source: source ? { label: source.label ?? null, every: source.checks === "daily" ? DAY_MS : HOUR_MS } : null,
+      notifications: { address: who.email, delivering: Boolean(deliverySince(root)) && who.emailVerified } } };
   }
   if (parts.length === 3) {
     const r = await startFor(root, who, { office: params.office, number: params.number, preview: params.preview ?? null }, { sourceFor, now });
