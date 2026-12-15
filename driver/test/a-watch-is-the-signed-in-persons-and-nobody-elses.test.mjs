@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
+// @tier fast — the portal's watch routes on a temporary disk with an invented guest list and a stand-in office
+//
+// A WATCH IS THE SIGNED-IN PERSON'S, STAMPED AT THE DOOR, AND NOBODY ELSE'S.
+//
+// The routes ask the permission a clearance order asks. Who a watch is for comes from the sign-in, never the body:
+// the address, whether the sign-in verified it, and the assistant the portal's orders go through. Another person's
+// watch is answered exactly as one that does not exist. Finding a filing saves nothing; opening a watch marks
+// nothing read; a changed office answer saves nothing until it is confirmed. Every person and filing is invented.
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { makePrincipal, PortalDeny } from "../portal-access.mjs";
+import { watchRoutes } from "../portal-routes/watch.mjs";
+import { checkPass } from "../watch/checker.mjs";
+import { HOUR_MS } from "../watch/health.mjs";
+
+const MADE = [];
+after(() => { for (const d of MADE) rmSync(d, { recursive: true, force: true }); });
+const grants = {
+  tenants: { example: { name: "Example", accounts: ["example-studio"], users: { "anna@example.invalid": ["example-studio"], "ben@example.invalid": ["example-studio"], "viewer@example.invalid": ["example-studio"] } } },
+  people: { "anna@example.invalid": { run: true }, "ben@example.invalid": { run: true }, "viewer@example.invalid": {} },
+};
+const ANNA = makePrincipal({ email: "anna@example.invalid", grants });
+const BEN = makePrincipal({ email: "ben@example.invalid", grants });
+const VIEWER = makePrincipal({ email: "viewer@example.invalid", grants });
+const T0 = Date.parse("2026-12-15T09:00:00Z");
+
+function office() {
+  const o = { status: ["APPLICATION_PUBLISHED", "2026-11-02"] };
+  o.source = { id: "euipo", office: "EU", available: true, label: "EUIPO", checks: "hourly", recordsOf: (b) => b,
+    fetchOne: async (n) => ({ httpStatus: 200, body: [{ office: "EU", applicationNumber: n.number, kind: "application", mark: "Kivolune", owners: ["Example Studio"],
+      statusCode: o.status[0], statusText: o.status[0], statusDate: o.status[1] }] }) };
+  return o;
+}
+function door({ watching = true, localSignIn = false } = {}) {
+  const root = mkdtempSync(join(tmpdir(), "watch-routes-"));
+  MADE.push(root);
+  const o = office();
+  let t = T0;
+  const svc = { workspaceRoot: root, watching, localSignIn, defaultAgent: "example-assistant", now: () => new Date(t), watchSourceFor: () => o.source };
+  const ask = (principal, method, path, data = {}) => watchRoutes(svc, { method, parts: path.split("/").filter(Boolean), principal,
+    query: method === "GET" ? { account: "example-studio", ...data } : {}, body: method === "POST" ? { account: "example-studio", ...data } : undefined });
+  return { root, o, ask, later: (h) => { t = T0 + h * HOUR_MS; } };
+}
+const watchFiles = (root) => { try { return readdirSync(join(root, "watching", "watches"), { recursive: true }).filter((f) => String(f).endsWith(".json")); } catch { return []; } };
+async function started(d, principal = ANNA, extra = {}) {
+  const found = await d.ask(principal, "POST", "/portal/api/watch/find", { office: "EU", number: "99999952" });
+  const r = await d.ask(principal, "POST", "/portal/api/watch", { office: "EU", number: "99999952", preview: found.json.read, ...extra });
+  assert.ok(r.json.started, JSON.stringify(r.json));
+  return r.json.started;
+}
+
+test("with watching off every route says so, and a person who may not order clearances gets no watch routes at all", async () => {
+  const off = door({ watching: false });
+  assert.deepEqual((await off.ask(ANNA, "GET", "/portal/api/watch")).json, { watching: false });
+  const on = door();
+  await assert.rejects(on.ask(VIEWER, "GET", "/portal/api/watch"), (e) => e instanceof PortalDeny && e.status === 404);
+});
+
+test("finding a filing reads the office and saves nothing", async () => {
+  const d = door();
+  const r = await d.ask(ANNA, "POST", "/portal/api/watch/find", { office: "EU", number: "99999952" });
+  assert.deepEqual([r.json.read.ok, r.json.read.applicationNumber, r.json.read.mark], [true, "099999952", "Kivolune"]);
+  assert.equal(existsSync(join(d.root, "watching")), false);
+});
+
+test("who a watch is for comes from the sign-in, whatever the body says", async () => {
+  const d = door({ localSignIn: true });
+  const w = await started(d, ANNA, { email: "someone@example.invalid", emailVerified: true, agent: "another-assistant" });
+  assert.deepEqual([w.email, w.emailVerified, w.agent], ["anna@example.invalid", false, "example-assistant"],
+    "a local sign-in's address was never verified, and the assistant is the one the portal's orders go through");
+  const verified = door();
+  assert.equal((await started(verified)).emailVerified, true);
+});
+
+test("opening a watch marks nothing read; marking a change read marks only this person's", async () => {
+  const d = door();
+  const w = await started(d);
+  const benWatch = await started(d, BEN);
+  d.o.status = ["REGISTERED", "2026-12-14"];
+  d.later(2);
+  await checkPass(d.root, { sourceFor: () => d.o.source, intervalFor: () => HOUR_MS, mayFollow: () => true, now: () => new Date(T0 + 2 * HOUR_MS) });
+  const list = await d.ask(ANNA, "GET", "/portal/api/watch");
+  assert.deepEqual([list.json.counts.all, list.json.counts.unread, list.json.items[0].unread], [1, 1, 1]);
+  const open = await d.ask(ANNA, "GET", `/portal/api/watch/${w.id}`);
+  const change = open.json.watch.history.find((e) => e.kind === "change");
+  assert.deepEqual([change.read, open.json.watch.previousStatus?.key, open.json.watch.source.label], [false, "APPLICATION_PUBLISHED", "EUIPO"]);
+  assert.equal((await d.ask(ANNA, "GET", "/portal/api/watch")).json.counts.unread, 1, "opening it changed nothing");
+  assert.equal((await d.ask(ANNA, "POST", `/portal/api/watch/${w.id}/read`, { seq: change.seq })).json.marked, true);
+  assert.equal((await d.ask(ANNA, "GET", "/portal/api/watch")).json.counts.unread, 0);
+  assert.equal((await d.ask(BEN, "GET", "/portal/api/watch")).json.counts.unread, 1, "Ben's own change is still unread");
+  assert.ok(benWatch.id !== w.id);
+});
+
+test("another person's watch is answered exactly as one that does not exist, and is left alone", async () => {
+  const d = door();
+  const w = await started(d);
+  const unknown = "0".repeat(24);
+  for (const [method, suffix] of [["GET", ""], ["POST", "/stop"], ["POST", "/resume"], ["POST", "/read"]]) {
+    const theirs = await d.ask(BEN, method, `/portal/api/watch/${w.id}${suffix}`, { seq: 1 });
+    const none = await d.ask(BEN, method, `/portal/api/watch/${unknown}${suffix}`, { seq: 1 });
+    assert.deepEqual(theirs, none, `${method} ${suffix || "(open)"}`);
+  }
+  assert.equal((await d.ask(ANNA, "GET", `/portal/api/watch/${w.id}`)).json.watch.state, "active");
+});
+
+test("an office answer that changed after confirmation saves nothing and comes back to be confirmed", async () => {
+  const d = door();
+  const found = await d.ask(ANNA, "POST", "/portal/api/watch/find", { office: "EU", number: "99999952" });
+  d.o.status = ["REGISTERED", "2026-12-14"];
+  const r = await d.ask(ANNA, "POST", "/portal/api/watch", { office: "EU", number: "99999952", preview: found.json.read });
+  assert.equal(r.json.changed.statusKey, "REGISTERED");
+  assert.deepEqual(watchFiles(d.root), []);
+});
+
+test("stopping keeps the history, and starting again offers the stopped watch to resume", async () => {
+  const d = door();
+  const w = await started(d);
+  assert.equal((await d.ask(ANNA, "POST", `/portal/api/watch/${w.id}/stop`)).json.stopped.state, "stopped");
+  const list = await d.ask(ANNA, "GET", "/portal/api/watch", { filter: "stopped" });
+  assert.deepEqual([list.json.counts.all, list.json.counts.stopped, list.json.items.length], [0, 1, 1]);
+  const found = await d.ask(ANNA, "POST", "/portal/api/watch/find", { office: "EU", number: "99999952" });
+  assert.ok((await d.ask(ANNA, "POST", "/portal/api/watch", { office: "EU", number: "99999952", preview: found.json.read })).json.stopped, "a stopped watch needs resuming, never a silent restart");
+  assert.equal((await d.ask(ANNA, "POST", `/portal/api/watch/${w.id}/resume`)).json.resumed.state, "active");
+});

@@ -12,9 +12,10 @@
 import { euipoWatchSource } from "./sources/euipo.mjs";
 import { usptoTsdrWatchSource } from "./sources/uspto-tsdr.mjs";
 
+// `label` is the name a screen shows beside the check frequency ("USPTO · Hourly").
 export const WATCH_SOURCES = Object.freeze({
-  "uspto-tsdr": Object.freeze({ id: "uspto-tsdr", office: "US", name: "USPTO TSDR", checks: "hourly", proved: false, make: usptoTsdrWatchSource }),
-  euipo: Object.freeze({ id: "euipo", office: "EU", name: "EUIPO", checks: "hourly", proved: false, make: euipoWatchSource }),
+  "uspto-tsdr": Object.freeze({ id: "uspto-tsdr", office: "US", name: "USPTO TSDR", label: "USPTO", checks: "hourly", proved: false, make: usptoTsdrWatchSource }),
+  euipo: Object.freeze({ id: "euipo", office: "EU", name: "EUIPO", label: "EUIPO", checks: "hourly", proved: false, make: euipoWatchSource }),
 });
 
 /** One source per office until the administrator's own choice exists. */
@@ -29,5 +30,5 @@ export function watchSourceFor(office, { settings = {}, transport = {} } = {}) {
   const meta = WATCH_SOURCES[FIXED_SOURCE[String(office ?? "").toUpperCase()]];
   if (!meta) return null;
   const source = meta.make(settings[meta.id] ?? {}, transport);
-  return { ...source, name: meta.name, checks: meta.checks, available: meta.proved, unavailableReason: meta.proved ? null : "not-proved" };
+  return { ...source, name: meta.name, label: meta.label, checks: meta.checks, available: meta.proved, unavailableReason: meta.proved ? null : "not-proved" };
 }

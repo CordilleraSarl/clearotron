@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
+//
+// portal-routes/watch.mjs — /portal/api/watch/*, the signed-in person's watches on a filing's status.
+//
+// The same permission a clearance order asks: a person who may start clearances in a company may watch its filings,
+// and nobody else sees these routes. Who the watch is for is stamped here from the signed-in person, as `jobFor`
+// stamps an order: the account through the same gate, the address from the sign-in, whether that address was verified
+// (a local sign-in's never was), and the assistant the portal's own orders go through. A body never supplies them.
+//
+//   GET  /portal/api/watch?account=&tenant=&filter=    the watch list and its counts
+//   GET  /portal/api/watch/summary?account=&tenant=    what Home shows
+//   GET  /portal/api/watch/<id>?account=&tenant=       one watch in full; reading it changes nothing
+//   POST /portal/api/watch/find   { account, tenant, office, number }            the office's record, saving nothing
+//   POST /portal/api/watch        { account, tenant, office, number, preview }   start watching what was confirmed
+//   POST /portal/api/watch/<id>/stop | /resume | /read { account, tenant, seq }
+//
+// With watching off every route answers `{ watching: false }`, which the screens explain.
+import { assertPrincipal, genericOrgOf } from "../portal-access.mjs";
+import { config } from "../driver.config.mjs";
+import { watchSourceFor } from "../watch/sources.mjs";
+import { settingsFromEnv } from "../watch/schedule.mjs";
+import { listWatches, watchSummary, watchDetail, findFiling, startFor, stopFor, resumeFor, markWatchRead } from "../watch/service.mjs";
+
+const NOT_FOUND = { status: 404, json: { error: "not_found" } };
+
+export async function watchRoutes(svc, { method, parts, principal, body, query }) {
+  if (parts[1] !== "api" || parts[2] !== "watch") return undefined;
+  const params = method === "GET" ? (query ?? {}) : (body ?? {});
+  const account = assertPrincipal(principal, { account: params.account ?? null, tenant: params.tenant ?? null, run: true });
+  if (!account) return { status: 400, json: { error: "name an account (?account=)" } };
+  const watching = svc.watching ?? config.envValue("CLEAROTRON_WATCHING") === "on";
+  if (!watching) return { status: 200, json: { watching: false } };
+  const who = {
+    account, organisation: account === "generic" ? genericOrgOf(principal, params.tenant ?? null) : null,
+    email: principal.email, emailVerified: !svc.localSignIn, agent: svc.defaultAgent ?? config.defaultAgent,
+  };
+  const root = svc.workspaceRoot;
+  const now = svc.now ?? (() => new Date());
+  const sourceFor = svc.watchSourceFor ?? ((office) => watchSourceFor(office, { settings: settingsFromEnv(process.env) }));
+  const [, , , id, action] = parts;
+
+  if (method === "GET" && parts.length === 3) return { status: 200, json: { watching: true, ...listWatches(root, who, { filter: String(params.filter ?? "all") }) } };
+  if (method === "GET" && id === "summary" && parts.length === 4) return { status: 200, json: { watching: true, ...watchSummary(root, who) } };
+  if (method === "GET" && parts.length === 4) {
+    const detail = watchDetail(root, who, id, { sourceFor });
+    return detail ? { status: 200, json: { watching: true, watch: detail } } : NOT_FOUND;
+  }
+  if (method !== "POST") return undefined;
+  if (id === "find" && parts.length === 4) {
+    const read = await findFiling({ office: params.office, number: params.number }, { sourceFor, now });
+    return { status: 200, json: { watching: true, read } };
+  }
+  if (parts.length === 3) {
+    const r = await startFor(root, who, { office: params.office, number: params.number, preview: params.preview ?? null }, { sourceFor, now });
+    if (r.busy) return { status: 409, json: { error: "busy" } };
+    return { status: 200, json: { watching: true, ...r } };
+  }
+  if (parts.length === 5) {
+    const r = action === "stop" ? await stopFor(root, who, id, { now })
+      : action === "resume" ? await resumeFor(root, who, id, { now })
+        : action === "read" ? await markWatchRead(root, who, id, params.seq)
+          : undefined;
+    if (r === undefined) return undefined;
+    if (r === null) return NOT_FOUND;
+    if (r.busy) return { status: 409, json: { error: "busy" } };
+    return { status: 200, json: { watching: true, ...r } };
+  }
+  return undefined;
+}

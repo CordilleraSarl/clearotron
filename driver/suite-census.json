@@ -3393,6 +3393,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-watch-is-the-signed-in-persons-and-nobody-elses.test.mjs": {
+          "tests": 7,
+          "asserts": 22,
+          "skips": 0,
+          "todos": 0
+        },
         "a-watch-notice-has-a-receipt-and-is-sent-once.test.mjs": {
           "tests": 7,
           "asserts": 18,
