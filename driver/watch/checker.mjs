@@ -30,7 +30,8 @@ export async function checkPass(root, { sourceFor, intervalFor, mayFollow, now =
     // Access first: a person who lost it is stopped, sent nothing more, and keeps their history.
     for (const id of Object.keys(filing.followers)) {
       const watch = findWatch(root, filing, id);
-      if (watch && !(await mayFollow(watch))) { await stopWatch(root, watch, { now: now(), reason: "access-lost" }); done.stopped += 1; }
+      // Only an explicit no stops a watch: "could not look" (null) leaves it running.
+      if (watch && (await mayFollow(watch)) === false) { await stopWatch(root, watch, { now: now(), reason: "access-lost" }); done.stopped += 1; }
     }
     try { filing = load(file); } catch { done.couldNotLook.push(file); continue; }
     if (!isDue(filing, now())) continue;

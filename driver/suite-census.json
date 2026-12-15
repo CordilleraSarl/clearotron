@@ -3381,6 +3381,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-watch-follows-the-permission-to-order-a-clearance.test.mjs": {
+          "tests": 3,
+          "asserts": 7,
+          "skips": 0,
+          "todos": 0
+        },
         "a-watch-number-is-keyed-by-its-office.test.mjs": {
           "tests": 6,
           "asserts": 19,
@@ -3400,8 +3406,8 @@
           "todos": 0
         },
         "a-watched-filing-keeps-each-change-once-for-each-person.test.mjs": {
-          "tests": 14,
-          "asserts": 45,
+          "tests": 15,
+          "asserts": 47,
           "skips": 0,
           "todos": 0
         },
@@ -10098,6 +10104,12 @@
         "warm-retry.test.mjs": {
           "tests": 22,
           "asserts": 129,
+          "skips": 0,
+          "todos": 0
+        },
+        "watch-checks-run-in-the-background-one-pass-at-a-time.test.mjs": {
+          "tests": 3,
+          "asserts": 10,
           "skips": 0,
           "todos": 0
         },

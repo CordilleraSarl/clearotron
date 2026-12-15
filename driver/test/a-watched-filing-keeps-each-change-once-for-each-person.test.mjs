@@ -201,3 +201,11 @@ test("a change is owed only to a follower whose last-known status is not already
   assert.deepEqual(newEvents.map((e) => e.owedTo), [["w1"]]);
   assert.deepEqual([next.followers.w1.knownKey, next.followers.w2.knownKey], ["OPPOSITION_PENDING", "OPPOSITION_PENDING"]);
 });
+
+test("an access answer of could-not-look stops nobody", async () => {
+  const root = store();
+  await start(root, ANNA, "A", 0);
+  const p = await pass(root, source(["B"]), 1, () => null);
+  assert.equal(p.stopped, 0);
+  assert.equal(view(root, ANNA).state, "active");
+});
