@@ -30,8 +30,8 @@ const step = (kind) => {
 
 test("the courier contract routes every event the delivery catalog lists, and a packet writer names each", () => {
   assert.ok(CATALOG.length >= 6, `guard: the delivery catalog was read (${CATALOG.join(", ")})`);
-  // run-failed.mjs writes the failed run's packet for both products; engine/health.mjs the engine check's alert.
-  const writers = ["driver/pipeline.mjs", "driver/pipeline-knockout.mjs", "driver/run-failed.mjs", "driver/runner.mjs", "mcp-server/lib/ops.mjs", "driver/engine/health.mjs"].map(read).join("\n");
+  // run-failed.mjs writes the failed run's packet for both products; engine/health.mjs the engine check's alert; watch/deliver.mjs a watch's three notices.
+  const writers = ["driver/pipeline.mjs", "driver/pipeline-knockout.mjs", "driver/run-failed.mjs", "driver/runner.mjs", "mcp-server/lib/ops.mjs", "driver/engine/health.mjs", "driver/watch/deliver.mjs"].map(read).join("\n");
   for (const kind of CATALOG) {
     assert.ok(writers.includes(`kind: "${kind}"`), `the catalog lists ${kind}, which no packet writer names`);
     assert.ok(step(kind), `the courier contract has no route for ${kind}`);
@@ -68,4 +68,15 @@ test("the delivery loop and the reference wake say the same", () => {
   const wake = read("driver/deliver-trigger.sh");
   assert.ok(wake.includes("run-failed → relay its text + mark_sent"), "the reference wake still has a failed run's notice acknowledged");
   assert.ok(wake.includes("only the events whose agent is you"), "the reference wake does not keep the courier to its own events");
+});
+
+test("a watch notice settles with mark_sent by its deliveryId and its evidence, never with ack_event", () => {
+  for (const kind of ["watch-status-changed", "watch-checks-interrupted", "watch-checks-resumed"]) {
+    const s = step(kind);
+    assert.match(s, /mark_sent \{ deliveryId, outcome: "sent", via, messageId \}/, `${kind}: settled by its deliveryId with evidence`);
+    assert.match(s, /`ack_event` refuses it/, `${kind}: never acknowledged`);
+    assert.match(s, /write no sentence of your own/, `${kind}: an unworded notice is sent as its values`);
+  }
+  assert.ok(read("driver/deliver-trigger.sh").includes("watch-checks-resumed → send it + mark_sent with deliveryId, outcome and via"),
+    "the reference wake still tells a courier to acknowledge a watch notice");
 });

@@ -15,11 +15,16 @@ import { WATCHING_DIR, load, save, filingFile, withLockSync, CouldNotLook } from
 import { owedWatchNotices, recordNotices, receipts, receiptFile, coveredBy, NOTICE_KINDS } from "./notices.mjs";
 import { statusChangedPacket, episodePacket } from "./notice-packets.mjs";
 
-/** The outbox file each notice kind is written as, before `.pending`. */
-export const OUTBOX_SUFFIX = Object.freeze({
-  [NOTICE_KINDS.change]: "status-changed", [NOTICE_KINDS.interrupted]: "checks-interrupted", [NOTICE_KINDS.recovered]: "checks-resumed",
-});
+/** The three packets a watch writes to the outbox, each kind with the name its file ends in before `.pending`. */
+export const WATCH_PACKETS = Object.freeze([
+  Object.freeze({ kind: "watch-status-changed", suffix: "status-changed" }),
+  Object.freeze({ kind: "watch-checks-interrupted", suffix: "checks-interrupted" }),
+  Object.freeze({ kind: "watch-checks-resumed", suffix: "checks-resumed" }),
+]);
+export const OUTBOX_SUFFIX = Object.freeze(Object.fromEntries(WATCH_PACKETS.map((p) => [p.kind, p.suffix])));
 export const outboxName = (notice) => `watch-${notice.id}.${OUTBOX_SUFFIX[notice.kind]}`;
+/** A watch notice's outbox file, as `list_outbox_events` names it. */
+export const WATCH_PACKET = /^watch-[0-9a-f]{24}\.(status-changed|checks-interrupted|checks-resumed)\.pending$/;
 
 /** When delivery was set up for watch notices, or null: then everything stays in the watch list. */
 export function deliverySince(root) {

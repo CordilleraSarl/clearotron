@@ -48,6 +48,16 @@ You are the courier, not the author.
    failure in `clearotron status`. Leave this packet pending and continue with the other events. Do not relay, mark
    or acknowledge it. The next passing worker check clears it.
 
+9. **`kind: "watch-status-changed"`**, **`kind: "watch-checks-interrupted"`** and **`kind: "watch-checks-resumed"`** —
+   a watched trademark filing changed status, or its checks stopped or started again. Send it to the packet's
+   `recipient.email` over your channel: for a change, `title`, `line`, `sentence` and its `links`; for the other two,
+   `company` and then each of `filings` with its `title`, `sentence` and `officeRecord`. Where `unworded` is not empty,
+   `sentence` is null: send the values the packet holds and write no sentence of your own. Then
+   **`mark_sent { deliveryId, outcome: "sent", via, messageId }`**, or `attestation` in place of `messageId` when your
+   channel returns no id; `via` names the channel. If the send failed, **`mark_sent { deliveryId, outcome: "failed",
+   via }`**: the packet stays and the next wake retries it. If you cannot tell whether it went, `outcome: "uncertain"`,
+   and never send it again. A watch notice is never acknowledged: `ack_event` refuses it.
+
 ## Discipline
 
 - **Every chat send names its channel.** Take it from the packet's `whatsappChannel` rather than from

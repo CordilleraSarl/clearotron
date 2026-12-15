@@ -8206,8 +8206,8 @@
           "todos": 0
         },
         "the-courier-routes-every-event-and-only-its-own.test.mjs": {
-          "tests": 5,
-          "asserts": 15,
+          "tests": 6,
+          "asserts": 19,
           "skips": 0,
           "todos": 0
         },
@@ -10367,6 +10367,12 @@
         "a-tool-the-listing-hides-cannot-be-called-by-name.test.mjs": {
           "tests": 4,
           "asserts": 10,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-watch-notice-settles-with-evidence-inside-its-company.test.mjs": {
+          "tests": 6,
+          "asserts": 19,
           "skips": 0,
           "todos": 0
         },
