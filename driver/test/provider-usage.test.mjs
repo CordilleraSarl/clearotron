@@ -43,7 +43,7 @@ test("tallies per-tool counts, total, and bytes for the matching run only", () =
     row({ tool: "record_fetch", target: "/mark/us/1", bytes: 9000 }),
     row({ tool: "record_fetch", target: "/mark/us/2", bytes: 8000 }),
     row({ tool: "image", target: "/x.png", bytes: 500 }),
-    row({ tool: "phoneme", target: "nike|en_US", bytes: 200 }),
+    row({ tool: "phoneme", target: "marloway|en_US", bytes: 200 }),
     // a DIFFERENT run — must be excluded
     row({ tool: "search", sessionKey: "clearotron-other-run-primary-sweep", bytes: 99999 }),
   ]);

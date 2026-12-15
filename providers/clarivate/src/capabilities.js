@@ -12,7 +12,7 @@
 //   * predicates.default is a TRUE contains, expressed as an INFIX TERM WILDCARD (`*TERM*`) on
 //     WORD_MARK_SPECIFICATION — NOT the bare EQUALS the old MATCH_MODE_TO_FIELD.default emitted (which
 //     lost recall), and NOT the CONTAINS operator (supported on the mark field, but see the owner note).
-//   * predicates.owner is APPLICANT_NAME with EQUALS (wildcards allowed in the value; "NIKE*" ≡
+//   * predicates.owner is APPLICANT_NAME with EQUALS (wildcards allowed in the value; "MARLOWAY*" ≡
 //     BEGINS_WITH). The CONTAINS operator is a HARD 400 on this field —
 //     "Operator CONTAINS is not supported for search field APPLICANT_NAME" — never emit it.
 //

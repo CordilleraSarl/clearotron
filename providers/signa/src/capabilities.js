@@ -244,8 +244,8 @@ export const CAPABILITIES = Object.freeze({
     // must fail loudly and defer" doctrine was correct about the consequence and wrong about the fact.
     //
     // IT IS A TEXT MATCH, NOT AN IDENTIFIER, and the difference decides how a result may be read.
-    // An owner term is case-insensitive: "NIKE, INC." → 1097, identical for "nike, inc."; the
-    // shorter "NIKE" → 3642; the bare fragment "INC." → over ten thousand. So it widens on a shorter
+    // An owner term is case-insensitive: one owner's "<NAME>, INC." → 1097, identical in lower case;
+    // the shorter "<NAME>" → 3642; the bare fragment "INC." → over ten thousand. So it widens on a shorter
     // string rather than failing to match, which is the SAFE direction for a clearance — an owner
     // sweep sees more than the named entity, never fewer. It must not be read as "this entity's
     // portfolio": that is `filters.owner_id`, which takes a resolved `own_…` id and 400s on an unknown
