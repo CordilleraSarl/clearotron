@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
+//
+// WHERE WATCHES AND THEIR FILINGS ARE KEPT, AND HOW A CHANGE TO THEM IS WRITTEN.
+//
+// Private state, so it lives in the workspace and never in the served pool:
+//
+//   <workspace>/watching/filings/<hash of office and number>.json        one shared record per filing
+//   <workspace>/watching/watches/<hash of company>/<watch id>.json        one record per person's watch
+//
+// Every change to a filing, or to a watch on it, is a read-modify-write under that filing's lock, and every file is
+// replaced whole by a rename, so a reader sees the old record or the new one and two writers never lose each
+// other's change. A record that exists but cannot be read is a failure to look, never "no record": read as empty,
+// the next check would start the filing over and its history would be lost without a word.
+
+import { createHash } from "node:crypto";
+import { mkdirSync, openSync, writeFileSync, closeSync, readFileSync, rmSync, readdirSync, existsSync } from "node:fs";
+import { join } from "node:path";
+import { atomicWrite } from "../run-record.mjs";
+
+export const WATCHING_DIR = "watching";
+
+const hash = (s, n = 32) => createHash("sha256").update(s).digest("hex").slice(0, n);
+
+/** A record that exists and cannot be read. */
+export class CouldNotLook extends Error {
+  constructor(file, cause) { super(`a watch record could not be read: ${file}`); this.name = "CouldNotLook"; this.file = file; this.cause = cause; }
+}
+
+export const filingsDir = (root) => join(root, WATCHING_DIR, "filings");
+export const filingFile = (root, key) => join(filingsDir(root), `${hash(key)}.json`);
+/** The company a watch belongs to: the account, and for the shared Generic account its organisation too. */
+export const companyKey = (account, organisation) => `${account}\0${account === "generic" ? (organisation ?? "") : ""}`;
+export const watchesDir = (root, account, organisation) => join(root, WATCHING_DIR, "watches", hash(companyKey(account, organisation)));
+export const watchFile = (root, w) => join(watchesDir(root, w.account, w.organisation), `${w.id}.json`);
+
+/** The same person following the same filing in the same company is one watch, however the email was typed. */
+export const watchIdOf = ({ account, organisation, email, filingKey }) =>
+  hash(`${companyKey(account, organisation)}\0${String(email ?? "").trim().toLowerCase()}\0${filingKey}`, 24);
+
+/** The record at `file`: null when there is none, CouldNotLook when there is one that cannot be read. */
+export function load(file) {
+  if (!existsSync(file)) return null;
+  try { return JSON.parse(readFileSync(file, "utf8")); } catch (e) { throw new CouldNotLook(file, e); }
+}
+
+export function save(file, record) {
+  mkdirSync(join(file, ".."), { recursive: true });
+  atomicWrite(file, `${JSON.stringify(record, null, 2)}\n`);
+}
+
+/** Every filing record's file. */
+export function filingFiles(root) {
+  try { return readdirSync(filingsDir(root)).filter((n) => n.endsWith(".json")).map((n) => join(filingsDir(root), n)); }
+  catch (e) { if (e.code === "ENOENT") return []; throw e; }
+}
+
+function takeLock(file) {
+  mkdirSync(join(file, ".."), { recursive: true });
+  const lock = `${file}.lock`;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const fd = openSync(lock, "wx");
+      writeFileSync(fd, String(process.pid));
+      closeSync(fd);
+      return () => { try { rmSync(lock, { force: true }); } catch { /* already gone */ } };
+    } catch {
+      let pid = 0;
+      try { pid = Number(readFileSync(lock, "utf8").trim()); } catch { /* removed meanwhile */ }
+      let alive = false;
+      try { if (pid > 0 && pid !== process.pid) { process.kill(pid, 0); alive = true; } } catch { /* not running */ }
+      if (alive || pid === process.pid) return null;
+      try { rmSync(lock, { force: true }); } catch { /* raced */ }
+    }
+  }
+  return null;
+}
+
+/**
+ * Run `fn` holding the filing's lock, waiting up to `waitMs` for it. Returns fn's result, or `{ busy: true }` when
+ * the lock stayed taken.
+ */
+export async function withFilingLock(root, key, fn, { waitMs = 5000, sleep = (t) => new Promise((r) => setTimeout(r, t)) } = {}) {
+  const file = filingFile(root, key);
+  const until = Date.now() + waitMs;
+  let release = takeLock(file);
+  while (!release && Date.now() < until) { await sleep(50); release = takeLock(file); }
+  if (!release) return { busy: true };
+  try { return await fn(file); } finally { release(); }
+}

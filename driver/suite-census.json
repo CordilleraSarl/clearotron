@@ -3399,6 +3399,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-watched-filing-keeps-each-change-once-for-each-person.test.mjs": {
+          "tests": 14,
+          "asserts": 45,
+          "skips": 0,
+          "todos": 0
+        },
         "a-watchlist-entry-keeps-its-row.test.mjs": {
           "tests": 4,
           "asserts": 8,
