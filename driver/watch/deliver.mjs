@@ -11,7 +11,7 @@
 
 import { join } from "node:path";
 import { readdirSync } from "node:fs";
-import { WATCHING_DIR, load, save, filingFile, withLockSync, CouldNotLook } from "./store.mjs";
+import { WATCHING_DIR, load, save, filingFile, watchFile, withLockSync, CouldNotLook } from "./store.mjs";
 import { owedWatchNotices, recordNotices, receipts, receiptFile, coveredBy, NOTICE_KINDS } from "./notices.mjs";
 import { statusChangedPacket, episodePacket } from "./notice-packets.mjs";
 
@@ -60,9 +60,10 @@ export function watchPairs(root) {
  * company and organisation it belongs to, which a courier's access is judged by, and the assistant it is for: the one
  * the watch was started through, else `defaultAgent`, as a clearance's notice carries the agent its order came through.
  */
-export function noticePass(root, { now, handOff, outboxHas = () => true, companyName = (w) => w.account, openWatch = () => null, timeZone = "UTC",
+export function noticePass(root, { now, handOff, outboxHas = () => true, removePacket = () => {}, companyName = (w) => w.account, openWatch = () => null, timeZone = "UTC",
   defaultAgent = null, since = deliverySince(root) }) {
   const { pairs, unreadable } = watchPairs(root);
+  const withdrawn = withdrawUnreachable(root, { now, removePacket });
   const uncertain = reconcileReceipts(root, { now, outboxHas });
   const existing = receipts(root);
   const owed = owedWatchNotices(pairs, { deliverySince: since, now, covered: coveredBy(existing) });
@@ -88,7 +89,7 @@ export function noticePass(root, { now, handOff, outboxHas = () => true, company
     const n = notices.find((x) => x.id === id);
     if (!handOff(outboxName(n), packet)) throw new Error(`the outbox packet for notice ${id} was not written`);
   } });
-  return { owed: owed.length, uncertain: uncertain.length, created: handed.created.length, handedOver: handed.handed.length, notHanded: handed.notHanded.length, unreadable };
+  return { owed: owed.length, withdrawn: withdrawn.length, uncertain: uncertain.length, created: handed.created.length, handedOver: handed.handed.length, notHanded: handed.notHanded.length, unreadable };
 }
 
 /**
@@ -111,4 +112,30 @@ export function reconcileReceipts(root, { now, outboxHas }) {
     });
   }
   return marked;
+}
+
+/**
+ * Access is checked again before a notice is sent or retried. A notice not yet confirmed (pending, or failed and kept
+ * for a retry) whose every watch was stopped because its person lost access to the company is withdrawn: its packet
+ * leaves the outbox, and its receipt goes back to the watch list, with the reason recorded. A watch its person stopped
+ * keeps the notices it was owed before the stop. `removePacket(name)` takes a packet out of the outbox.
+ */
+export function withdrawUnreachable(root, { now, removePacket }) {
+  const at = now instanceof Date ? now.toISOString() : now;
+  const withdrawn = [];
+  for (const r of receipts(root)) {
+    if (r.state !== "pending" && r.state !== "failed") continue;
+    const home = { account: r.recipient?.account, organisation: r.recipient?.organisation ?? null };
+    const watches = (r.watches ?? []).map((id) => { try { return load(watchFile(root, { id, ...home })); } catch { return null; } });
+    if (!watches.length || !watches.every((w) => w?.state === "stopped" && w.stopReason === "access-lost")) continue;
+    const file = receiptFile(root, r.id);
+    withLockSync(file, () => {
+      const cur = load(file);
+      if (cur?.state !== "pending" && cur?.state !== "failed") return;
+      removePacket(outboxName(cur));
+      save(file, { ...cur, state: "saved", updatedAt: at, attempts: [...cur.attempts, { at, outcome: "withdrawn", via: null, why: "access-lost" }] });
+      withdrawn.push(cur.id);
+    });
+  }
+  return withdrawn;
 }

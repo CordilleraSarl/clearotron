@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { startWatch } from "../watch/watches.mjs";
+import { startWatch, stopWatch } from "../watch/watches.mjs";
 import { checkPass } from "../watch/checker.mjs";
 import { noticePass, deliverySince, outboxName } from "../watch/deliver.mjs";
 import { receipts, receiptFile, settleNotice } from "../watch/notices.mjs";
@@ -144,4 +144,21 @@ test("a receipt held by another process is not settled over: the caller is told 
   assert.deepEqual(settleNotice(root, id, { outcome: "sent", messageId: "invented-message-3", now: at(2.5) }), { busy: id });
   rmSync(lock);
   assert.equal(settleNotice(root, id, { outcome: "sent", messageId: "invented-message-3", now: at(2.5) }).settled.state, "sent");
+});
+
+test("a notice not yet confirmed is withdrawn when its person lost access, and kept when they only stopped watching", async () => {
+  for (const [reason, kept] of [["access-lost", false], ["requested", true]]) {
+    const root = store();
+    mkdirSync(join(root, "watching"), { recursive: true });
+    writeFileSync(join(root, "watching", "delivery.json"), JSON.stringify({ since: at(0).toISOString() }));
+    const { started: w } = await startWatch(root, ANNA, { read: read("A", 0.5), now: at(0.5), intervalMs: HOUR_MS });
+    await check(root, "B", 2);
+    const waiting = new Set();
+    noticePass(root, { now: at(2), handOff: (name) => { waiting.add(name); return `/outbox/${name}.pending`; }, outboxHas: (n) => waiting.has(n) });
+    await stopWatch(root, w, { now: at(2.5), reason });
+    const p = noticePass(root, { now: at(3), handOff: () => null, outboxHas: (n) => waiting.has(n), removePacket: (n) => waiting.delete(n) });
+    const [r] = receipts(root);
+    if (kept) assert.deepEqual([p.withdrawn, r.state, waiting.size], [0, "pending", 1], "a watch its person stopped keeps what it was owed");
+    else assert.deepEqual([p.withdrawn, r.state, r.attempts.at(-1).why, waiting.size], [1, "saved", "access-lost", 0]);
+  }
 });

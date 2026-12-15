@@ -17,7 +17,7 @@ import { HOUR_MS, DAY_MS } from "./health.mjs";
 import { noticePass } from "./deliver.mjs";
 import { writeOutboxPacket } from "../outbox.mjs";
 import { config } from "../driver.config.mjs";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 export const PASS_EVERY_MS = 5 * 60_000;
@@ -35,7 +35,8 @@ export function settingsFromEnv(env = process.env) {
  * one pass now, followed by its notice pass. Returns `{ tick, stop }`.
  */
 export function startWatchChecks({ root, env = process.env, every = PASS_EVERY_MS, now = () => new Date(), sourceFor = null,
-  loadGrants = undefined, handOff = writeOutboxPacket, outboxHas = (name) => existsSync(join(config.outboxDir, `${name}.pending`)), setTimer = setInterval, clearTimer = clearInterval, log = () => {} } = {}) {
+  loadGrants = undefined, handOff = writeOutboxPacket, outboxHas = (name) => existsSync(join(config.outboxDir, `${name}.pending`)),
+  removePacket = (name) => rmSync(join(config.outboxDir, `${name}.pending`), { force: true }), setTimer = setInterval, clearTimer = clearInterval, log = () => {} } = {}) {
   let running = false;
   const sources = sourceFor ?? ((office) => watchSourceFor(office, { settings: settingsFromEnv(env) }));
   const tick = async () => {
@@ -45,7 +46,7 @@ export function startWatchChecks({ root, env = process.env, every = PASS_EVERY_M
       const done = await checkPass(root, { sourceFor: sources, intervalFor: intervalOf, mayFollow: followerAccess(grantsForPass(loadGrants)), now });
       log({ watch: "pass", ...done, events: done.events.length });
       // What the pass found is owed now: each receipt recorded, and what may be sent handed to the outbox.
-      const notices = noticePass(root, { now: now(), handOff, outboxHas, defaultAgent: config.defaultAgent });
+      const notices = noticePass(root, { now: now(), handOff, outboxHas, removePacket, defaultAgent: config.defaultAgent });
       log({ watch: "notices", ...notices });
       return { ...done, notices };
     } catch (e) {
