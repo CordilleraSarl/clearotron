@@ -10,7 +10,7 @@
 // refuses a watch packet by its name. Every person, company and filing here is invented.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readdirSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pinEnv } from "../../shared/env-aliases.mjs";
@@ -145,4 +145,16 @@ test("an administrator's delivery test is listed, settled and refused exactly as
   assert.equal(new AjvJsonSchemaValidator().getValidator(outputSchemaFor("mark_sent"))(shaped).valid, true, JSON.stringify(shaped));
   assert.equal(existsSync(join(OUTBOX, file)), false, "a sent test leaves the outbox");
   assert.deepEqual([deliveryStatus(ROOT).state, deliveryStatus(ROOT).since], ["verified", since], "notices already running keep their start");
+});
+
+test("a failed test's packet leaves the outbox when the administrator repeats the test, so nothing re-sends it", async () => {
+  const admin = { account: "example-studio", organisation: null, email: "admin@example.invalid", agent: "example-assistant" };
+  const removePacket = (name) => rmSync(join(OUTBOX, `${name}.pending`), { force: true });
+  const first = requestDeliveryTest(ROOT, admin, { now: at(5), handOff: writeOutboxPacket, removePacket }).test;
+  const firstFile = `watch-${first.id}.delivery-test.pending`;
+  markSent({ deliveryId: first.id, outcome: "failed", via: "email" }, { scope: MINE });
+  assert.ok(listed(MINE).includes(firstFile), "a failed test stays for the delivery service to see");
+  const second = requestDeliveryTest(ROOT, admin, { now: at(6), handOff: writeOutboxPacket, removePacket }).test;
+  assert.ok(!listed(MINE).includes(firstFile), "the repeat takes the failed one out");
+  assert.ok(listed(MINE).includes(`watch-${second.id}.delivery-test.pending`));
 });

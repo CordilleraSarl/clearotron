@@ -20,7 +20,7 @@ import { stopWatch } from "./watches.mjs";
  * watch record. Returns what the pass did, for the log.
  */
 export async function checkPass(root, { sourceFor, intervalFor, mayFollow, now = () => new Date() }) {
-  const done = { read: 0, recorded: 0, skipped: 0, couldNotLook: [], stopped: 0, events: [] };
+  const done = { read: 0, recorded: 0, skipped: 0, off: 0, couldNotLook: [], stopped: 0, events: [] };
   for (const file of filingFiles(root)) {
     let filing;
     try { filing = load(file); } catch (e) { if (e instanceof CouldNotLook) { done.couldNotLook.push(file); continue; } throw e; }
@@ -37,6 +37,9 @@ export async function checkPass(root, { sourceFor, intervalFor, mayFollow, now =
     if (!isDue(filing, now())) continue;
 
     const source = sourceFor(filing.office);
+    // An office switched off in setup is read by nothing: no attempt is counted, so its watchers are not told their
+    // checks were interrupted because an administrator chose to stop them.
+    if (source?.off) { done.off += 1; continue; }
     const before = filing.attempts;
     const outcome = await readFiling({ office: filing.office, number: filing.number }, { source, now });
     done.read += 1;

@@ -9,7 +9,7 @@
 // not know the watch kinds yet would report each one and drop it, and every notice before it learned them would be
 // lost while the installation believed it had sent them.
 //
-// One test at a time. A new request withdraws a test still waiting in the outbox. A failed or uncertain send leaves the
+// One test at a time. A new request withdraws the earlier test's packet, whatever became of it. A failed or uncertain send leaves the
 // installation where it was: a moment already written stays, so a later test that fails never drops notices.
 
 import { randomBytes } from "node:crypto";
@@ -36,7 +36,9 @@ export function requestDeliveryTest(root, who, { now = new Date(), handOff, remo
   const file = deliveryTestFile(root);
   const out = withLockSync(file, () => {
     const prev = load(file);
-    if (prev?.state === "pending") removePacket(testPacketName(prev.id));
+    // Whatever state it reached, the earlier test's packet goes: one that failed stays in the outbox, and once this
+    // record names a new test nothing could settle it, so the delivery service would send it again on every wake.
+    if (prev?.id) removePacket(testPacketName(prev.id));
     const at = iso(now);
     const record = { version: 1, id, to: who.email, account: who.account, organisation: who.organisation ?? null, agent: who.agent ?? null,
       requestedAt: at, handedOffAt: null, state: "pending", settled: null };

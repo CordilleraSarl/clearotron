@@ -15,8 +15,8 @@
 //   POST /portal/api/watch/find   { account, tenant, office, number }            the office's record, saving nothing
 //   POST /portal/api/watch        { account, tenant, office, number, preview }   start watching what was confirmed
 //   POST /portal/api/watch/<id>/stop | /resume | /read { account, tenant, seq }
-//   GET  /portal/api/watch/settings?account=&tenant=          Installation settings: each office's source, and notifications
-//   POST /portal/api/watch/settings/delivery-test { account, tenant }   send the administrator a test through the delivery service
+//   GET  /portal/api/watch/settings                           Installation settings: each office's source, and notifications
+//   POST /portal/api/watch/settings/delivery-test { account?, tenant? }   send the administrator a test through the delivery service
 //
 // With watching off every route answers `{ watching: false }`, which the screens explain.
 import { assertPrincipal, genericOrgOf } from "../portal-access.mjs";
@@ -47,11 +47,12 @@ export async function watchRoutes(svc, { method, parts, principal, body, query }
     };
     return { status: 200, json: { watching: true, ...personSummary(svc.workspaceRoot, principal.email, mayReach) } };
   }
-  // INSTALLATION SETTINGS: for a person with Manage, in the company they are in. The test message goes to their own
-  // sign-in address, and its packet carries that company, so a delivery service scoped to it is the one that settles it.
+  // INSTALLATION SETTINGS: installation-wide, so for a person who sees everything, as the portal's Installation settings
+  // is. The test message goes to their own sign-in address. Its packet carries the company they named, so a delivery
+  // service scoped to that company settles it; with none named, only a delivery service for the whole installation does.
   if (parts[3] === "settings") {
-    const inCompany = assertPrincipal(principal, { account: params.account ?? null, tenant: params.tenant ?? null, manage: true });
-    if (!inCompany) return { status: 400, json: { error: "name an account (?account=)" } };
+    assertPrincipal(principal, { door: true, everything: true });
+    const inCompany = params.account ? assertPrincipal(principal, { account: params.account, tenant: params.tenant ?? null }) : null;
     if (!(svc.watching ?? config.envValue("CLEAROTRON_WATCHING") === "on")) return { status: 200, json: { watching: false } };
     const sourceFor = svc.watchSourceFor ?? ((office) => watchSourceFor(office, { settings: settingsFromEnv(process.env) }));
     if (method === "GET" && parts.length === 4)
