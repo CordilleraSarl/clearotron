@@ -67,7 +67,6 @@ import { knockoutAssessSourceDefects } from "./knockout-assess-record.mjs";
 import { EARLIER_RIGHTS_FILE, earlierRights, earlierRightsGroupDoc, earlierRightsGroupFile, earlierRightsLines, earlierRightsOutcome, earlierRightsReviewLines } from "./ko-earlier-rights.mjs";
 import { knockoutTitlePositionBlock } from "./title-position-block.mjs";
 import { deriveKnockoutWordCrowding, wordCrowdingBlockFor } from "./word-crowding-block.mjs";
-import { knockoutNameFormsBlock } from "./name-forms-block.mjs";
 import { unresolvedFlags } from "./corrections-feedforward.mjs";
 import { knockoutRegisterChunkFile, knockoutRegisterChunksFile, settledKnockoutReading } from "./knockout-register-record.mjs";
 import { stripNextStepSections } from "./knockout-next-step.mjs";
@@ -223,9 +222,7 @@ async function knockoutReviewingPass({ ctx, run, K, merged, plan, chunks, compos
         // The review is handed the same positions the ratings were, for every name it reviews (title-position-block.mjs).
         titlePositionBlock: knockoutTitlePositionBlock(readJsonOrNull(K.registerRecords), rightsDoc, merged.marks.map((m) => m.name)),
         // ...and the same counts per word the ratings were (word-crowding-block.mjs), from the file written before them.
-        wordCrowdingBlock: wordCrowdingBlockFor(readJsonOrNull(paths(run.runDir).wordCrowding), merged.marks.map((m) => m.name)),
-        // ...and the same labels of the name's other forms (name-forms-block.mjs).
-        nameFormsBlock: knockoutNameFormsBlock(readJsonOrNull(K.registerRecords), rightsDoc, merged.marks.map((m) => m.name), readJsonOrNull(paths(run.runDir).variantManifestModel)) },
+        wordCrowdingBlock: wordCrowdingBlockFor(readJsonOrNull(paths(run.runDir).wordCrowding), merged.marks.map((m) => m.name)) },
     });
   } catch (e) {
     return keep("stage-failed", { reason: String(e?.message ?? e).slice(0, 200) });
@@ -1509,14 +1506,10 @@ export async function knockoutInner(ctx, job, opts = {}) {
         // HOW OFTEN EACH WORD OF EACH NAME APPEARS ON THE REGISTERS SEARCHED (word-crowding-block.mjs): written once for every
         // name, from the counts the run holds, before the first rating; each group reads its own names' lines.
         const crowding = deriveKnockoutWordCrowding(run.runDir, registerCounts ?? readJsonOrNull(K.registerCounts), chunks.flat().map((m) => m.name));
-        // WHICH OF THOSE FILINGS ARE THE NAME IN ANOTHER FORM (name-forms-block.mjs): labelled against each name, from the same
-        // filings, and the run's variants manifest where it has one.
-        const manifest = readJsonOrNull(paths(run.runDir).variantManifestModel);
         const positionCtx = (c) => {
           const block = knockoutTitlePositionBlock(heldRecords, rightsDoc, chunks[c].map((m) => m.name));
           const counts = wordCrowdingBlockFor(crowding, chunks[c].map((m) => m.name));
-          const forms = knockoutNameFormsBlock(heldRecords, rightsDoc, chunks[c].map((m) => m.name), manifest);
-          return { ...(block ? { titlePositionBlock: block } : {}), ...(counts ? { wordCrowdingBlock: counts } : {}), ...(forms ? { nameFormsBlock: forms } : {}) };
+          return { ...(block ? { titlePositionBlock: block } : {}), ...(counts ? { wordCrowdingBlock: counts } : {}) };
         };
         const assessFailures = [];
         await runBatched(chunks.map((_, c) => c), KO_CONCURRENT_TURNS, async (c) => {
