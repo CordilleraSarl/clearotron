@@ -3847,3 +3847,4 @@ ol.steps > li::before {
 .watch-home-what { overflow-wrap: anywhere; font-size: 17px; font-weight: 700; color: var(--text-strong); }
 .watch-home-line { grid-column: 1; color: var(--text-muted); font-size: 13px; overflow-wrap: anywhere; }
 .watch-home-row .chip { grid-column: 2; grid-row: 1 / span 2; }
+.nav-count { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent-wash); color: var(--text-accent); font-size: 12px; font-weight: 700; text-align: center; }
