@@ -9765,6 +9765,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-worker-reads-watched-filings-only-when-watching-is-on.test.mjs": {
+          "tests": 3,
+          "asserts": 3,
+          "skips": 0,
+          "todos": 0
+        },
         "the-worklist-comes-from-the-call-not-the-document.test.mjs": {
           "tests": 3,
           "asserts": 11,

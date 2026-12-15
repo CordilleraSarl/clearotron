@@ -51,6 +51,7 @@ import { isCancelled } from "./cancel.mjs";   // a stopped run must not come bac
 import { whatsappRouting } from "./stages.mjs";
 import { writeOutboxPacket } from "./outbox.mjs";
 import { deliverNotices, markRouteSeen } from "./notice-delivery.mjs";   // failure notices through the route an install configures
+import { startWatchChecks } from "./watch/schedule.mjs";   // watched filings, read on their own clock when watching is on
 import { maybeCheckEngine } from "./engine/health.mjs";   // the engine proven between jobs, on a tick with nothing to run
 import { engineCommit } from "./engine-build.mjs";
 import { clientNotStartedText, duplicateNoticeText } from "./run-outcome.mjs";
@@ -2488,9 +2489,16 @@ export async function watch({
   deliverEveryMs = NOTICE_TICK_MS,
   startDelivering = (fn, everyMs) => { const t = setInterval(fn, everyMs); t.unref?.(); return () => clearInterval(t); },
   deliver = deliverNotices,
+  // ── WATCHED FILINGS ON THEIR OWN CLOCK (watch/schedule.mjs) ──────────────────────────────────
+  //
+  // Only where watching is on. An upgrade leaves it off, so an install that never chose watching reads no
+  // filing. Its passes never wait for a run, and a run never waits for them. Injectable like the notice pass.
+  watching = config.envValue("CLEAROTRON_WATCHING") === "on",
+  startWatching = () => startWatchChecks({ root: config.workspaceRoot, log: (x) => { if (x.watch === "pass-failed") note(`[runner] watch pass FAILED (isolated): ${x.error}`); } }),
 } = {}) {
   note(`[runner] watch: checking every ${Math.round(tickMs / 1000)}s for a search to start or to resume. Ctrl-C to stop.`);
   let delivering = false;
+  const stopWatching = watching ? startWatching().stop : () => {};
   const stopDelivering = startDelivering(async () => {
     if (delivering) return;   // one pass at a time in this process; the lock covers every other
     delivering = true;
@@ -2538,7 +2546,7 @@ export async function watch({
         }
       }
     }
-  } finally { watcher?.close?.(); stopDelivering(); }
+  } finally { watcher?.close?.(); stopDelivering(); stopWatching(); }
   note(`[runner] watch: stopped${stopSignal ? ` (${stopSignal})` : ""} — anything still parked resumes the next time this runs.`);
 }
 
