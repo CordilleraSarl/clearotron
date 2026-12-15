@@ -49,8 +49,8 @@ test("an owner whose ONLY name is the native form has no separate native field",
 });
 
 test("a Latin-only owner has no native form, and nothing changes for it", () => {
-  assert.equal(pickOwnerName({ applicantName: "NIKE, INC." }), "NIKE, INC.");
-  assert.equal(pickOwnerNameNative({ applicantName: "NIKE, INC." }), null);
+  assert.equal(pickOwnerName({ applicantName: "MARLOWAY, INC." }), "MARLOWAY, INC.");
+  assert.equal(pickOwnerNameNative({ applicantName: "MARLOWAY, INC." }), null);
   assert.equal(pickOwnerNameNative(null), null);
 });
 
@@ -74,10 +74,10 @@ test("a romanised owner keeps the run's resolved rendering, with the raw form re
 test("THE GUARD THAT MUST NOT WEAKEN: a model-invented owner is still overwritten by the record", () => {
   // doc-31 step 4. No native form on the record ⇒ the Latin field is a NAME, not a transliteration, so
   // there is nothing for a "better rendering" to be better than and the record wins outright.
-  const findings = finding("Nike International (invented)");
-  bindFindingsToRecords(findings, withRecord({ owner: "NIKE, INC." }));
-  assert.equal(findings[0].owner.name, "NIKE, INC.");
-  assert.equal(findings[0].owner.nameRaw, "NIKE, INC.");
+  const findings = finding("Marloway International (invented)");
+  bindFindingsToRecords(findings, withRecord({ owner: "MARLOWAY, INC." }));
+  assert.equal(findings[0].owner.name, "MARLOWAY, INC.");
+  assert.equal(findings[0].owner.nameRaw, "MARLOWAY, INC.");
   assert.equal(findings[0].owner.nameNative, undefined, "no native form ⇒ no invented field");
 });
 
@@ -151,17 +151,17 @@ test("the RENDERED report still shows the RECORD's name for a Latin-only owner",
   // and then render's own lookup and its fallback return the SAME value — the test could not fail however
   // render behaved, which is what the break matrix caught. Unbound is also a real path: render's fallback
   // exists for archived/replay runs, and this is the case where it must not win.
-  const findings = finding("Nike International (invented)");
-  const records = withRecord({ owner: "NIKE, INC." });
+  const findings = finding("Marloway International (invented)");
+  const records = withRecord({ owner: "MARLOWAY, INC." });
   const html = renderWith(findings[0], records);
-  assert.ok(html.includes("NIKE, INC."));
-  assert.ok(!html.includes("Nike International"), "a model-typed owner never reaches the page");
+  assert.ok(html.includes("MARLOWAY, INC."));
+  assert.ok(!html.includes("Marloway International"), "a model-typed owner never reaches the page");
 });
 
 test("render and the data layer cannot disagree — both ask the same function", () => {
   const args = { raw: PINYIN, native: NATIVE, resolved: ENGLISH };
   assert.equal(ownerDisplayName(args), ENGLISH);
-  assert.equal(ownerDisplayName({ raw: "NIKE, INC.", native: "", resolved: "Nike Intl" }), "NIKE, INC.");
+  assert.equal(ownerDisplayName({ raw: "MARLOWAY, INC.", native: "", resolved: "Marloway Intl" }), "MARLOWAY, INC.");
   assert.equal(ownerDisplayName({ raw: "", native: "", resolved: ENGLISH }), ENGLISH, "no record ⇒ the run's own value");
   assert.equal(ownerDisplayName({ raw: "", native: "", resolved: "" }), "");
   assert.equal(ownerDisplayName({ ...args, resolved: "  " }), PINYIN, "a blank rendering is not a rendering");

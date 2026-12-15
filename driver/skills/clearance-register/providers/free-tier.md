@@ -72,7 +72,7 @@ as though it held the characters nor silently romanised. State the gap.
 
 ## record_id grammar
 
-`/mark/<office>/<id>` — `/mark/eu/018922211`, `/mark/us/86272665`. The office in the id is what routes a
+`/mark/<office>/<id>` — `/mark/eu/099999991`, `/mark/us/12345678`. The office in the id is what routes a
 fetch, so a record can never be pulled from the wrong source.
 
 ## Madrid: one base, two rights — never merged

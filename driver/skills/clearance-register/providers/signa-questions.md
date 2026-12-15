@@ -28,7 +28,7 @@ variant manifest for those, and give the slice a `deferred` row if the manifest 
 - `nice_classes: [25, 9, …]` — OR across classes (top-level filter; not per-clause).
 - `offices: [...]` — the office keys below, or their ISO codes; both are accepted. Omit for all offices.
 - `owner: "…"` — the owner NAME, composed with `query` in the **same** request. It is a text match, so it
-  **widens** on a shorter string ("NIKE" reaches far more than "NIKE, INC."). Never read a result as that
+  **widens** on a shorter string ("MARLOWAY" reaches far more than "MARLOWAY, INC."). Never read a result as that
   entity's whole portfolio, and never read an empty one as the entity having no marks.
 - `status: [...]` — `pending` | `active` | `inactive` | `unknown`.
 
