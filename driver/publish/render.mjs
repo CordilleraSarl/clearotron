@@ -2959,7 +2959,7 @@ function clearanceContext(parsed, findings = [], coverage = [], opts = {}) {
   //   01 landscape · 02 On-field conflicts (adversarial — drives the verdict) ·
   //   "Notable but manageable" (band 2: coexistence-partner + distinguished) ·
   //   "Commercial awareness" (band 3: off-field) · then coverage.
-  // Within a band the cards are already composite-desc / ordinal-asc (the `sorted` order). The single open
+  // Within a band the cards are already composite-descending / ordinal-ascending (the `sorted` order). The single open
   // `.read` top card is the first on-field (band-1) full card — unchanged (findingCard renders the read open;
   // only band-1 cards are full cards).
   // A5 — common-law findings leave the region grouping for their own section (in BOTH modes).
