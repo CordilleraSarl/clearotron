@@ -115,11 +115,12 @@ export function recordNotices(root, notices, { now, handOff, packetOf }) {
       try { r = load(file); } catch (e) { if (e instanceof CouldNotLook) return; throw e; }
       if (!r) {
         r = { version: 1, id: n.id, kind: n.kind, recipient: n.recipient, agent: n.agent ?? null, watches: n.watches, events: n.events, eventAt: n.at,
-          state: n.deliverable ? "pending" : "saved", createdAt: at, updatedAt: at, handedOffAt: null, sent: null, attempts: [] };
+          state: n.deliverable ? "pending" : "saved", createdAt: at, updatedAt: at, handedOffAt: null, sent: null,
+          attempts: n.accessLost ? [{ at, outcome: "withdrawn", via: null, why: "access-lost" }] : [] };
         save(file, r);
         created.push(r);
       }
-      if (r.state === "pending" && !r.handedOffAt) {
+      if (n.deliverable && r.state === "pending" && !r.handedOffAt) {
         // A packet that could not be written stays pending, not handed over, and the next pass tries it again.
         try { handOff(n.id, packetOf(n)); } catch { notHanded.push(n.id); return; }
         r.handedOffAt = at;

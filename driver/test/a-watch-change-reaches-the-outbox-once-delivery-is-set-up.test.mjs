@@ -12,8 +12,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { startWatch, stopWatch } from "../watch/watches.mjs";
+import { startWatch, stopWatch, resumeWatch } from "../watch/watches.mjs";
 import { checkPass } from "../watch/checker.mjs";
+import { startWatchChecks } from "../watch/schedule.mjs";
 import { noticePass, deliverySince, outboxName } from "../watch/deliver.mjs";
 import { receipts, receiptFile, settleNotice } from "../watch/notices.mjs";
 import { openSync, closeSync } from "node:fs";
@@ -34,6 +35,106 @@ const source = (s) => ({ id: "euipo", office: "EU", available: true,
   recordsOf: (b) => b });
 const check = (root, s, h) => checkPass(root, { sourceFor: () => source(s), intervalFor: () => HOUR_MS, mayFollow: () => true, now: () => at(h) });
 function outbox() { const o = { written: [] }; o.handOff = (name, packet) => { o.written.push({ name, packet }); return `/outbox/${name}.pending`; }; return o; }
+
+const other = { ...ANNA, account: "other-studio" };
+const newcomer = { ...other, email: "ben@example.invalid" };
+function worker() {
+  const root = store();
+  mkdirSync(join(root, "watching"), { recursive: true });
+  writeFileSync(join(root, "watching", "delivery.json"), JSON.stringify({ since: at(0).toISOString() }));
+  const waiting = new Map(), writes = [];
+  const users = { [ANNA.email]: [ANNA.account, other.account], [newcomer.email]: [other.account] };
+  const grants = { tenants: { example: { accounts: [ANNA.account, other.account], users } },
+    people: { [ANNA.email]: { run: true }, [newcomer.email]: { run: true } } };
+  const options = { grants, writable: true };
+  const { tick } = startWatchChecks({ root, loadGrants: () => options.grants, now: () => at(1.1), setTimer: () => null,
+    sourceFor: () => assert.fail("no office is due"), names: () => (w) => w.account,
+    handOff: (name, packet) => {
+      if (!options.writable) return null;
+      writes.push(packet.recipient);
+      return waiting.set(name, packet);
+    }, outboxHas: (name) => waiting.has(name), removePacket: (name) => waiting.delete(name) });
+  const start = async (who, status, h, number = "099999952") =>
+    (await startWatch(root, who, { read: { ...read(status, h), applicationNumber: number }, now: at(h), intervalMs: HOUR_MS })).started;
+  return { root, tick, waiting, writes, users, options, start };
+}
+
+test("the first pass after a fresh read by someone else sends only to still authorised followers", async () => {
+  for (const byChoice of [false, true]) {
+    const { root, tick, waiting, writes, users, start } = worker();
+    const first = await start(ANNA, "A", 0.2);
+    const control = await start(other, "A", 0.3);
+    await start(newcomer, "B", 0.4);
+    if (byChoice) {
+      await stopWatch(root, first, { now: at(0.5) });
+      await stopWatch(root, control, { now: at(0.5) });
+    }
+    users[ANNA.email] = [other.account];
+    const pass = await tick();
+    assert.deepEqual([pass.stopped, pass.read, pass.notices.handedOver], [byChoice ? 0 : 1, 0, 1]);
+    assert.deepEqual(writes, [{ email: ANNA.email, account: other.account, organisation: null }]);
+    const saved = receipts(root).find((r) => r.recipient.account === ANNA.account);
+    assert.deepEqual([saved.state, saved.handedOffAt, saved.attempts.at(-1).why], ["saved", null, "access-lost"]);
+    users[ANNA.email].push(ANNA.account);
+    await resumeWatch(root, first, { now: at(1.1) });
+    assert.equal((await tick()).notices.handedOver, 0, "restoring access cannot replay a cancelled change");
+    assert.deepEqual([writes.length, waiting.size, receipts(root).length], [1, 1, 2]);
+  }
+});
+
+test("revocation cancels unwritten retries, waiting packets and failed sends even after a voluntary stop", async () => {
+  for (const state of ["unwritten", "waiting", "failed"]) {
+    const { root, tick, waiting, writes, users, options, start } = worker();
+    const first = await start(ANNA, "A", 0.2);
+    await start(newcomer, "B", 0.3);
+    await stopWatch(root, first, { now: at(0.4) });
+    options.writable = state !== "unwritten";
+    await tick();
+    const [receipt] = receipts(root);
+    assert.equal(receipt.state, "pending");
+    if (state === "failed") settleNotice(root, receipt.id, { now: at(1.1), outcome: "failed" });
+    options.writable = true;
+    users[ANNA.email] = [other.account];
+    const { notices } = await tick();
+    assert.deepEqual([notices.withdrawn, notices.handedOver, waiting.size], [1, 0, 0]);
+    users[ANNA.email].push(ANNA.account);
+    assert.equal((await tick()).notices.handedOver, 0);
+    assert.deepEqual([receipts(root)[0].state, writes.length], ["saved", state === "unwritten" ? 0 : 1]);
+  }
+});
+
+test("an interruption held for another filing is saved on revocation without a packet", async () => {
+  const { root, tick, writes, users, start } = worker();
+  await start(ANNA, "A", 0);
+  await start(ANNA, "A", 0.5, "099999953");
+  await checkPass(root, { sourceFor: () => ({ ...source("A"), fetchOne: async () => ({ httpStatus: 401 }) }),
+    mayFollow: () => true, intervalFor: () => HOUR_MS, now: () => at(1) });
+  assert.equal((await tick()).notices.created, 0, "one filing has yet to be tried");
+  users[ANNA.email] = [other.account];
+  assert.equal((await tick()).stopped, 2);
+  assert.deepEqual(receipts(root).map((r) => [r.kind, r.state]), [["watch-checks-interrupted", "saved"]]);
+  assert.deepEqual(writes, []);
+});
+
+test("an unreadable guest list defers a fresh change and its retry until access can be checked", async () => {
+  const { root, tick, options, writes, start } = worker();
+  await start(ANNA, "A", 0.2);
+  await start(newcomer, "B", 0.3);
+  const { grants } = options;
+  options.grants = null;
+  assert.equal((await tick()).stopped, 0);
+  assert.deepEqual(receipts(root), []);
+  options.grants = grants;
+  options.writable = false;
+  assert.equal((await tick()).notices.notHanded, 1);
+  options.writable = true;
+  options.grants = null;
+  assert.equal((await tick()).notices.handedOver, 0);
+  options.grants = grants;
+  assert.equal((await tick()).notices.handedOver, 1);
+  assert.equal((await tick()).notices.handedOver, 0);
+  assert.equal(writes.length, 1);
+});
 
 test("before delivery is set up a change stays in the watch list; after, the next one is handed over once", async () => {
   const root = store();

@@ -54,18 +54,31 @@ export function watchPairs(root) {
  * the watch was started through, else `defaultAgent`, as a clearance's notice carries the agent its order came through.
  */
 export function noticePass(root, { now, handOff, outboxHas = () => true, removePacket = () => {}, companyName = (w) => w.account, openWatch = () => null, timeZone = installationZone(),
-  defaultAgent = null, since = deliverySince(root) }) {
+  defaultAgent = null, since = deliverySince(root), mayFollow = () => true }) {
   const { pairs, unreadable } = watchPairs(root);
-  const withdrawn = withdrawUnreachable(root, { now, removePacket });
+  const withdrawn = withdrawUnreachable(root, { now, removePacket, mayFollow });
   const uncertain = reconcileReceipts(root, { now, outboxHas });
   const existing = receipts(root);
-  const owed = owedWatchNotices(pairs, { deliverySince: since, now, covered: coveredBy(existing) });
-  const byWatch = new Map(pairs.map((p) => [p.watch.id, p]));
+  // A fresh read by someone else can put a change in the filing before this pass checks access.
+  // Check stopped watches too: a person who stopped by choice is still owed earlier changes while
+  // authorised. If the grants cannot be read, leave the events and retries for a later pass.
+  const allowed = [], revoked = [];
+  for (const pair of pairs) {
+    const access = lostAccess(pair.watch) ? false : mayFollow(pair.watch);
+    if (access === true) allowed.push(pair);
+    if (access === false) revoked.push(pair);
+  }
+  const covered = coveredBy(existing);
+  const owed = owedWatchNotices(allowed, { deliverySince: since, now, covered });
+  // Save revoked events immediately, including incomplete groups. Their receipts prevent a later
+  // restoration of access from sending them or folding them into another episode.
+  const cancelled = owedWatchNotices(revoked, { deliverySince: null, covered }).map((n) => ({ ...n, accessLost: true }));
+  const byWatch = new Map(allowed.map((p) => [p.watch.id, p]));
   // A notice whose packet could not be written is retried from its own receipt: its events are covered, so it is
   // never owed again, and only this hands it over.
-  const retry = existing.filter((r) => r.state === "pending" && !r.handedOffAt && byWatch.has(r.watches?.[0]))
+  const retry = existing.filter((r) => r.state === "pending" && !r.handedOffAt && r.watches?.length && r.watches.every((id) => byWatch.has(id)))
     .map((r) => ({ id: r.id, kind: r.kind, recipient: r.recipient, agent: r.agent ?? null, watches: r.watches, events: r.events, at: r.eventAt, deliverable: true }));
-  const notices = [...owed, ...retry];
+  const notices = [...owed, ...cancelled, ...retry];
   const byFiling = new Map(pairs.map((p) => [`${p.filing.office}:${p.filing.number}`, p.filing]));
   const routing = (n) => ({ account: n.recipient.account, organisation: n.recipient.organisation ?? null, agent: n.agent ?? defaultAgent });
   const packetOf = (n) => {
@@ -84,7 +97,7 @@ export function noticePass(root, { now, handOff, outboxHas = () => true, removeP
   } });
   // The installation's check record is independent of whether any person can receive a message.
   recordOperatorChecks(root, pairs, now);
-  return { owed: owed.length, withdrawn: withdrawn.length, uncertain: uncertain.length, created: handed.created.length, handedOver: handed.handed.length, notHanded: handed.notHanded.length, unreadable };
+  return { owed: owed.length + cancelled.length, withdrawn: withdrawn.length, uncertain: uncertain.length, created: handed.created.length, handedOver: handed.handed.length, notHanded: handed.notHanded.length, unreadable };
 }
 
 /**
@@ -111,18 +124,18 @@ export function reconcileReceipts(root, { now, outboxHas }) {
 
 /**
  * Access is checked again before a notice is sent or retried. A notice not yet confirmed (pending, or failed and kept
- * for a retry) whose every watch was stopped because its person lost access to the company is withdrawn: its packet
+ * for a retry) whose recipient lost access to the company is withdrawn: its packet
  * leaves the outbox, and its receipt goes back to the watch list, with the reason recorded. A watch its person stopped
  * keeps the notices it was owed before the stop. `removePacket(name)` takes a packet out of the outbox.
  */
-export function withdrawUnreachable(root, { now, removePacket }) {
+export function withdrawUnreachable(root, { now, removePacket, mayFollow = () => true }) {
   const at = now instanceof Date ? now.toISOString() : now;
   const withdrawn = [];
   for (const r of receipts(root)) {
     if (r.state !== "pending" && r.state !== "failed") continue;
     const home = { account: r.recipient?.account, organisation: r.recipient?.organisation ?? null };
     const watches = (r.watches ?? []).map((id) => { try { return load(watchFile(root, { id, ...home })); } catch { return null; } });
-    if (!watches.length || !watches.every((w) => w?.state === "stopped" && w.stopReason === "access-lost")) continue;
+    if (!watches.some(lostAccess) && mayFollow(r.recipient) !== false) continue;
     const file = receiptFile(root, r.id);
     withLockSync(file, () => {
       const cur = load(file);
@@ -134,3 +147,5 @@ export function withdrawUnreachable(root, { now, removePacket }) {
   }
   return withdrawn;
 }
+
+const lostAccess = (w) => w?.state === "stopped" && w.stopReason === "access-lost";
