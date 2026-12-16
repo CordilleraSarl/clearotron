@@ -21,6 +21,10 @@ const MADE = [];
 after(() => { for (const d of MADE) rmSync(d, { recursive: true, force: true }); });
 const START = Date.parse("2026-12-15T09:00:00Z");
 const ANNA = { account: "example-studio", organisation: null, email: "anna@example.invalid", emailVerified: true, agent: "example-assistant" };
+const grantsForAnna = () => ({
+  tenants: { example: { accounts: [ANNA.account], users: { [ANNA.email]: [ANNA.account] } } },
+  people: { [ANNA.email]: { run: true } },
+});
 const numberOf = (i) => `0999999${String(i).padStart(2, "0")}`;
 
 async function fortyWatched() {
@@ -46,9 +50,10 @@ test("one rejected key behind forty filings: one interruption notice, then one r
     fetchOne: async (n) => (rejected ? { httpStatus: 401, body: null }
       : { httpStatus: 200, body: [{ office: "EU", applicationNumber: n.number ?? n, kind: "application", statusCode: "REGISTERED", statusText: "REGISTERED", statusDate: "2026-11-01" }] }) };
   const sent = [];
-  const s = startWatchChecks({ root, now, sourceFor: () => source, loadGrants: () => null, setTimer: () => ({}), clearTimer: () => {}, sleep: async () => {},
+  const s = startWatchChecks({ root, now, sourceFor: () => source, loadGrants: grantsForAnna, setTimer: () => ({}), clearTimer: () => {}, sleep: async () => {},
+    outboxHas: () => true,
     handOff: (name, packet) => { sent.push(packet); return `/outbox/${name}.pending`; } });
-  const passes = async (n) => { for (let k = 0; k < n; k++) { await s.tick(); t += PASS_EVERY_MS; } };
+  const passes = async (n) => { for (let k = 0; k < n; k++) { assert.equal((await s.tick()).stopped, 0); t += PASS_EVERY_MS; } };
 
   await passes(18);   // ninety minutes: every filing has come due at least once with the key rejected
   const interrupted = sent.filter((p) => p.kind === "watch-checks-interrupted");
@@ -60,8 +65,8 @@ test("one rejected key behind forty filings: one interruption notice, then one r
   await passes(18);
   const resumed = sent.filter((p) => p.kind === "watch-checks-resumed");
   assert.equal(resumed.length, 1, "one recovery notice");
-  assert.equal(resumed[0].filings.length, 40);
-  assert.equal(sent.filter((p) => p.kind === "watch-checks-interrupted").length, 1, "and no second interruption notice");
+  assert.deepEqual(resumed[0].filings.map((f) => f.applicationNumber).sort(), Array.from({ length: 40 }, (_, i) => numberOf(i)));
+  assert.deepEqual(sent.map((p) => p.recipient.email), [ANNA.email, ANNA.email], "both go to the authorised follower, only once each");
 });
 
 test("an interruption notice is held until the rest of that person's filings on the source have been tried", async () => {
@@ -70,10 +75,19 @@ test("an interruption notice is held until the rest of that person's filings on 
   const now = () => new Date(t++);
   const source = { id: "euipo", office: "EU", available: true, recordsOf: (b) => b, fetchOne: async () => ({ httpStatus: 401, body: null }) };
   const sent = [];
-  const s = startWatchChecks({ root, now, sourceFor: () => source, loadGrants: () => null, setTimer: () => ({}), clearTimer: () => {}, sleep: async () => {},
+  const s = startWatchChecks({ root, now, sourceFor: () => source, loadGrants: grantsForAnna, setTimer: () => ({}), clearTimer: () => {}, sleep: async () => {},
+    outboxHas: () => true,
     handOff: (name, packet) => { sent.push(packet); return `/outbox/${name}.pending`; } });
-  await s.tick();
+  const first = await s.tick();
+  assert.equal(first.stopped, 0);
+  assert.ok(first.read > 0 && first.read < 40);
+  assert.equal(first.events.filter((e) => e.kind === "interrupted").length, first.read);
   assert.equal(sent.length, 0, "the first pass found some filings refused, and others not yet due: nothing is sent yet");
+  t = START + 2 * HOUR_MS;
+  const rest = await s.tick();
+  assert.equal(first.read + rest.read, 40);
+  assert.equal(rest.notices.handedOver, 1, "the same group is released once the remaining filings are tried");
+  assert.deepEqual(sent.map((p) => [p.kind, p.recipient.email, p.filings.length]), [["watch-checks-interrupted", ANNA.email, 40]]);
 });
 
 test("a scheduled pass names the company as people know it and links the watch, never by its key", async () => {
