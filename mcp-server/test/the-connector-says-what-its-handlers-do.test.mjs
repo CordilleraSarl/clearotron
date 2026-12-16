@@ -105,6 +105,14 @@ test("a run-failed notice is settled with mark_sent, as the courier's instructio
   assert.match(pack("clearotron-ops", "COURIER.md"), /`kind: "run-failed"`.*\*\*`mark_sent \{ runId, messageId \}`\*\*, not `ack_event`/);
 });
 
+test("both Watch delivery tools require a new outbox read before mailing the exact supplied words", () => {
+  for (const name of ["claim_delivery", "list_outbox_events"]) {
+    const instructions = def(name).description;
+    assert.match(instructions, /list_outbox_events again.*immediately before/);
+    assert.match(instructions, /Copy title exactly as the subject and first body line.*supplied labels verbatim or plain URLs/);
+  }
+});
+
 test("feed_context is described as taking what its handler takes", () => {
   assert.throws(() => feedContext({ runId: "quillmere-run", instructions: "search the EU only" }), /instructions is not accepted/);
   assert.doesNotMatch(pack("clearotron-ops"), /feed_context`, whose field is `instructions`/, "the ops briefing still sends guidance through a refused field");

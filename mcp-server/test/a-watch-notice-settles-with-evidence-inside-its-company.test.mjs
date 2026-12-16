@@ -10,7 +10,7 @@
 // refuses a watch packet by its name. Every person, company and filing here is invented.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pinEnv } from "../../shared/env-aliases.mjs";
@@ -145,6 +145,52 @@ test("a Generic notice is listed and settled by a courier scoped to Generic, and
 });
 
 const admin = { account: "example-studio", organisation: null, organisationName: "Rovimel Atelier", email: "admin@example.invalid", agent: "example-assistant" };
+
+test("the read after a claim verifies the notice's route and current access without giving up the claim", async () => {
+  const { id, file } = await oneNotice("099999963");
+  const packet = () => filterByAccounts(MINE, "list_outbox_events", listOutboxEvents()).events.find((p) => p.deliveryId === id);
+  const first = packet();
+  assert.equal(first.recipient.email, "anna@example.invalid");
+  assert.ok(first.title && first.line && first.sentence);
+  const path = join(OUTBOX, file);
+  const original = readFileSync(path, "utf8");
+  const grant = claim(id);
+  assert.deepEqual(packet(), first);
+  try {
+    allow(false);
+    assert.equal(packet(), undefined);
+    rmSync(accessFile);
+    assert.equal(packet(), undefined);
+    assert.equal(stateOf(id), "pending");
+    allow();
+    assert.deepEqual(packet(), first);
+    for (const recipient of [{ ...first.recipient, email: "other@example.invalid" }, { ...first.recipient, account: "other-example" }]) {
+      writeFileSync(path, JSON.stringify({ ...JSON.parse(original), recipient }));
+      assert.equal(packet(), undefined);
+    }
+    rmSync(path);
+    assert.equal(packet(), undefined);
+  } finally { allow(); writeFileSync(path, original); }
+  assert.equal(claimDelivery({ deliveryId: id, courier: "other" }, { scope: MINE }).claimed, false);
+  assert.equal(markSent({ ...grant, outcome: "failed", via: "email" }, { scope: MINE }).state, "failed");
+});
+
+test("the second read keeps the administrator test's supplied words and rejects a different address", () => {
+  const { test: t } = requestDeliveryTest(ROOT, admin, { now: at(2), handOff: writeOutboxPacket });
+  const packet = () => filterByAccounts(MINE, "list_outbox_events", listOutboxEvents()).events.find((p) => p.deliveryId === t.id);
+  const first = packet();
+  const grant = claim(t.id);
+  const current = packet();
+  assert.deepEqual(current, first);
+  assert.deepEqual([current.to, current.title, current.line, current.sentence], [admin.email, "Test notification",
+    admin.organisationName, `Watch notifications for ${admin.organisationName} will arrive like this.`]);
+  const path = join(OUTBOX, current.file);
+  const original = readFileSync(path, "utf8");
+  writeFileSync(path, JSON.stringify({ ...JSON.parse(original), to: "other@example.invalid" }));
+  assert.equal(packet(), undefined);
+  writeFileSync(path, original);
+  assert.equal(markSent({ ...grant, outcome: "failed", via: "email" }, { scope: MINE }).state, "failed");
+});
 
 test("a test without a company is two lines and only an installation-wide courier can see and settle it", () => {
   const all = { kind: "ops", sub: "courier", accounts: "*" };

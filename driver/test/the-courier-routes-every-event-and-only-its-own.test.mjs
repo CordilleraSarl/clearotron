@@ -96,6 +96,15 @@ test("a watch notice settles with mark_sent by its deliveryId and its evidence, 
   assert.match(t, /never `sent`/, "a test the courier cannot confirm is failed or uncertain");
 });
 
+test("both Watch routes require another outbox read after a claim and use only the supplied words", () => {
+  assert.equal(flat("plugin/skills/clearotron-ops/COURIER.md"), COURIER);
+  assert.ok(COURIER.includes("`list_outbox_events` → `claim_delivery` → **`list_outbox_events` again** → one email → `mark_sent`"));
+  assert.match(COURIER, /Copy the top-level `title` exactly as the subject and as the first line of the body/);
+  assert.match(COURIER, /supplied label verbatim or the plain URL alone/);
+  assert.match(step("watch-status-changed"), /After each successful claim, call `list_outbox_events` again.*company, recipient, wording and links.*send nothing/);
+  assert.match(step("watch-delivery-test"), /After winning, .*call `list_outbox_events` again.*Repeat it on the first body line/);
+});
+
 test("the courier keeps the group heading and the supplied details of each filing in one email", () => {
   const notice = step("watch-status-changed");
   assert.match(notice, /only to `recipient\.email`/);
