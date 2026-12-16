@@ -149,12 +149,15 @@ test("an organisation's Generic is reached by a person who holds it, on both con
 test("the assistant explains a refused filing the same way at lookup and confirmation", async () => {
   const d = deps();
   const valid = { office: "EU", number: "000000001" };
+  // A confirmation carries the read the person confirmed: found while the office answered, refused once it no longer does.
+  const confirmed = (await watchTool("watch_find", { account: "example-studio", ...valid }, { scope: ANNA_SIGNED_IN }, d)).read;
+  assert.equal(confirmed.ok, true);
   const failed = async (input, message, reply) => {
     d.office.source.fetchOne = async () => reply;
     const args = { account: "example-studio", ...valid, ...input };
     const found = await watchTool("watch_find", args, { scope: ANNA_SIGNED_IN }, d);
     assert.deepEqual([found.read.ok, found.read.message, found.watch], [false, message, null]);
-    const start = await watchTool("watch_start", { ...args, evidence: {} }, { scope: ANNA_SIGNED_IN }, d);
+    const start = await watchTool("watch_start", { ...args, evidence: confirmed }, { scope: ANNA_SIGNED_IN }, d);
     assert.equal(start.message, message);
     assert.equal(start.refused.message, message);
     assert.equal(structuredResult("watch_start", start).outcome, "office-refused");

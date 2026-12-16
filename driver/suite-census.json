@@ -10516,7 +10516,7 @@
         },
         "a-watch-tool-acts-only-for-a-person-who-holds-the-access.test.mjs": {
           "tests": 9,
-          "asserts": 25,
+          "asserts": 26,
           "skips": 0,
           "todos": 0
         },

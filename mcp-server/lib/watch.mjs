@@ -58,6 +58,18 @@ export function callerOf(tool, scope, args = {}, { grants = loadGrants(), env = 
 
 const sourcesFrom = (env) => (office) => watchSourceFor(office, { settings: settingsFromEnv(env) });
 
+// A WATCH STARTS ONLY ON WHAT THE PERSON CONFIRMED: the read watch_find returned, passed back as `evidence`. The tool's
+// schema requires it, but a call without it reached startWatch with no preview, which compares the office's fresh
+// answer with nothing and saves the watch: a filing no one was shown. Evidence that is absent, null, not an object, or
+// lacks what a successful read always carries (`ok`, the office, the application number, the status key and the
+// status) is refused here, after the caller's access is checked and before the office is asked or anything written.
+// Well-formed evidence for another filing, or an office answer that has moved, still comes back as `changed` with
+// nothing saved, which is startWatch's own comparison.
+const isRecord = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const filled = (v) => typeof v === "string" && v.trim() !== "";
+export const isConfirmedRead = (e) => isRecord(e) && e.ok === true && filled(e.office) && filled(e.applicationNumber)
+  && filled(e.statusKey) && isRecord(e.status);
+
 /** One watch tool's answer. `deps` are for tests: the store, the clock, the sources, the guest list and the settings. */
 export async function watchTool(tool, args = {}, { scope } = {}, deps = {}) {
   const env = deps.env ?? process.env;
@@ -75,7 +87,9 @@ export async function watchTool(tool, args = {}, { scope } = {}, deps = {}) {
     }
     case "watch_find": return { watching: true, ...await previewFor(root, who, args, { sourceFor, now }) };
     case "watch_start": {
-      const r = await startFor(root, who, { office: args.office, number: args.number, preview: args.evidence ?? null }, { sourceFor, now });
+      if (!isConfirmedRead(args.evidence))
+        throw new Error("watch_start: evidence is required: pass back, unchanged, the read watch_find returned and the person confirmed");
+      const r = await startFor(root, who, { office: args.office, number: args.number, preview: args.evidence }, { sourceFor, now });
       if (r.busy) throw new Error("watch_start: the filing is being recorded right now; call again");
       return { watching: true, ...r };
     }
