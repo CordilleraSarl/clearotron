@@ -17,6 +17,7 @@
 // addresses were typed and never verified. They are routed through the assistant the call names, else the one
 // clearance orders queue under by default.
 
+import { confirmationFor, confirmStart } from "./watch-confirmation.mjs";
 import { config } from "./driver.mjs";
 import { loadGrants, accountVisible } from "../../shared/scope.mjs";
 import { portalAuthMode } from "../../shared/install-auth.mjs";
@@ -71,7 +72,7 @@ export const isConfirmedRead = (e) => isRecord(e) && e.ok === true && filled(e.o
   && filled(e.statusKey) && isRecord(e.status);
 
 /** One watch tool's answer. `deps` are for tests: the store, the clock, the sources, the guest list and the settings. */
-export async function watchTool(tool, args = {}, { scope } = {}, deps = {}) {
+export async function watchTool(tool, args = {}, { scope, mcpReq } = {}, deps = {}) {
   const env = deps.env ?? process.env;
   const who = callerOf(tool, scope, args, { grants: deps.grants === undefined ? loadGrants() : deps.grants, env });
   if (!watchingOn(env)) return { watching: false };
@@ -85,10 +86,20 @@ export async function watchTool(tool, args = {}, { scope } = {}, deps = {}) {
       const watch = watchDetail(root, who, args.watchId, { sourceFor });
       return mine(watch ? { watch } : null);
     }
-    case "watch_find": return { watching: true, ...await previewFor(root, who, args, { sourceFor, now }) };
+    case "watch_find": {
+      const preview = await previewFor(root, who, args, { sourceFor, now });
+      if (scope.kind === "account") preview.confirmation = confirmationFor(mcpReq, who, preview);
+      return { watching: true, ...preview };
+    }
     case "watch_start": {
       if (!isConfirmedRead(args.evidence))
         throw new Error("watch_start: evidence is required: pass back, unchanged, the read watch_find returned and the person confirmed");
+      if (scope.kind === "account") {
+        const approval = confirmStart(mcpReq, who, args);
+        if (approval.resultType === "input_required") return approval;
+        if (approval === "cancelled") return { watching: true, cancelled: true };
+        who.confirmedBy = approval;
+      }
       const r = await startFor(root, who, { office: args.office, number: args.number, preview: args.evidence }, { sourceFor, now });
       if (r.busy) throw new Error("watch_start: the filing is being recorded right now; call again");
       return { watching: true, ...r };

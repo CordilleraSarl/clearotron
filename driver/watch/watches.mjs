@@ -55,6 +55,7 @@ export async function startWatch(root, who, { preview, read, now, intervalMs }) 
       // A notice goes only to an address its sign-in verified, and only through the assistant the watch was started
       // through: a local sign-in's address was typed, never proved, and stays in the watch list.
       emailVerified: who.emailVerified === true, agent: who.agent ?? null,
+      ...(who.confirmedBy ? { confirmedBy: who.confirmedBy } : {}),
       state: "active", startedAt: iso(now), startKey: filing.lastGood.statusKey, startStatus: filing.lastGood.status ?? null,
       periods: [{ fromSeq: filing.seq, from: iso(now), toSeq: null, to: null }], read: [], knownKeyAtStop: null, stopReason: null,
     };
