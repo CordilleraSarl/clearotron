@@ -14,7 +14,11 @@
 // settings a source needs are all there, without reading anything: a source with any missing is "Not set up", and one
 // with all of them but no live proof is "Untested".
 export const SOURCE_CATALOGUE = Object.freeze({
-  "uspto-tsdr": Object.freeze({ id: "uspto-tsdr", office: "US", name: "USPTO TSDR", label: "USPTO", checks: "hourly", proved: false,
+  // PROVED, 2026-12-16: one live read of USPTO's own documented example through the reader, with a TSDR key, compared
+  // with the office's public page field by field. Number, mark, owner, class, status wording and status date agreed;
+  // the page shows no status code. The reply is ST.96 and its events are not status history, so the read says
+  // `latest-status-only`.
+  "uspto-tsdr": Object.freeze({ id: "uspto-tsdr", office: "US", name: "USPTO TSDR", label: "USPTO", checks: "hourly", proved: true,
     // Its one setting is the installation's TSDR key; the address and the header are USPTO's, fixed in the source.
     configured: (cfg) => Boolean(String(cfg.key ?? "").trim()) }),
   // PROVED, 2026-12-16: one live read of a public application through the reader, in two requests (a token and the
