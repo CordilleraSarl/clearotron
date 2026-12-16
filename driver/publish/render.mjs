@@ -26,6 +26,7 @@ import { fileURLToPath } from 'node:url';
 // no copy of the RULE either, only a call to it.
 import { parseReport, stripInternal, stripTelemetry } from './parse.mjs';
 import { inputsLine } from '../framework-method.mjs';
+import { MATERIAL_TONES, bandTone } from '../framework.mjs';   // the band ladder's own "medium risk or higher", which sizes a chart dot
 import { clientConditions } from '../terminal-clamp.mjs'; import { hrefAttr } from './attr.mjs';   // an href is attribute-safe and http(s), or not a link
 import { EXPORT_TOGGLE, exportPopover, EXPORT_MENU_JS } from './report-topbar.mjs';   // the export menu's shell and behaviour, shared with the knockout template   // the reader's clause per condition, shared with the cover note
 import { COMMON_LAW, normRegion, regionName, REGION_NAMES } from './regions.mjs';
@@ -467,6 +468,16 @@ function evidenceChips(f) {
 // on-field = "drives the read" prominence (full card, gold marker, region open-by-default). In disposition
 // mode that is band 1; in legacy mode it is composite≥3 (unchanged).
 const isOnField = f => DISPOSITION_MODE ? bandOf(f) === 1 : (f.composite || 0) >= 3;
+// THE LARGE MARKER IS FOR A SERIOUS CONFLICT (owner, 2026-12-16): an on-field finding whose band is medium risk or higher
+// on the run's own ladder, read from each band's tone (framework.mjs MATERIAL_TONES), never from its English label, so a
+// ladder's top rung above High keeps it. An on-field finding rated lower keeps the on-field colour, so the legend still
+// says what it is, and takes the small marker. Where no ladder rates the finding (a run with no framework, which rates by
+// composite, or a band the ladder does not name) the marker is what it always was.
+const isLargeMarker = f => {
+  if (!isOnField(f)) return false;
+  const tone = FRAMEWORK && f?.band != null ? bandTone(FRAMEWORK, String(f.band)) : null;
+  return tone == null || MATERIAL_TONES.includes(tone);
+};
 
 // ── region grouping (the redesign's only new derivation; everything else is reflow of existing data) ────
 // A finding's region/jurisdiction is DERIVED from existing fields, never invented (conflict-countries.mjs, the one rule
@@ -1403,8 +1414,8 @@ function dedupeScatter(findings) {
   const placed = [];
   const GOLDEN = 2.39996;
   for (const f of order) {
-    const on = isOnField(f);
-    const r = on ? 13 : 9;
+    const on = isOnField(f), large = isLargeMarker(f);
+    const r = large ? 13 : 9;
     // _wasPending survives the never-invent status nulling (registry-fidelity snapshots it before
     // dropping cited-but-unfetched fields) — a Pending application must not plot as a solid registered dot.
     const reg0 = f.owner?.registrations?.[0];
@@ -1419,7 +1430,7 @@ function dedupeScatter(findings) {
       if (inBox(x, y)) last = { x, y };
     }
     if (!ok(x, y)) { x = last.x; y = last.y; }   // never loop forever; settle on the last in-box candidate
-    placed.push({ f, cx: x, cy: y, on, r, pending });
+    placed.push({ f, cx: x, cy: y, on, large, r, pending });
   }
   return placed;
 }
@@ -1436,12 +1447,12 @@ const chartTitle = R.chartTitle;
 // and Escape hides it. With scripts off the dot keeps its number as its tooltip, and nothing of this prints.
 function quadrant(findings, recordsByUri = new Map()) {
   const points = dedupeScatter(findings);
-  const markers = points.map(({ f, cx, cy, on, r, pending }) => {
+  const markers = points.map(({ f, cx, cy, on, large, r, pending }) => {
     // Band hexes, hardcoded on purpose: the quadrant panel stays a FIXED LIGHT surface in dark mode
     // (brand.mjs REPORT_DARK_RULES), so it cannot read var(--med)/var(--clear) — those flip. They are
     // the LIGHT ramp's --med / --clear and must be recolored in lockstep with brand.mjs:90.
     const fill = on ? QC.onField : QC.secondary;
-    const X = cx.toFixed(1), Y = cy.toFixed(1), fs = on ? 12.5 : 8;
+    const X = cx.toFixed(1), Y = cy.toFixed(1), fs = large ? 12.5 : 8;
     const inner = pending
       ? `<circle cx="${X}" cy="${Y}" r="${r}" fill="${QC.pendingFill}" stroke="${fill}" stroke-width="2.5"/><text x="${X}" y="${Y}" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="900" fill="${fill}">${esc(f.ordinal)}</text>`
       : `<circle cx="${X}" cy="${Y}" r="${r}" fill="${fill}" stroke="${PALETTE.ink}" stroke-opacity=".22" stroke-width="1"/><text x="${X}" y="${Y}" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="900" fill="#fff">${esc(f.ordinal)}</text>`;
@@ -1505,8 +1516,16 @@ function keyRow(f, recordsByUri) {
   if (who) subParts.push(esc(who));
   if (cls) subParts.push(R.key.classes(esc(cls)));
   if (src) subParts.push(`<span style="white-space:nowrap">${esc(src)}</span>`);
+  // A finding with rights in several countries is one row, so the row names them all, in the list's order, on a line of
+  // their own across the row under the mark: each by the code its country group is headed with, named for a screen reader
+  // and on hover by the name the group heading prints beside it. A finding in one country has no such line.
+  const codes = placeCodes(f, KEY_ORDER);
+  const countryLine = codes.length > 1 ? `<span class="kcl">${subParts.join(' · ')} · <span class="kcs">${codes.map((c) => {
+    const name = regionName(c) || c;
+    return `<span class="rcode" title="${escAttr(name)}"><span aria-hidden="true">${esc(c)}</span><span class="vh">${esc(name)}</span></span>`;
+  }).join(' ')}</span></span>` : '';
   const t = cardTarget(f.ordinal);
-  return `<a class="keyrow"${t ? ` href="#${t}"` : ''}><span class="kn" style="background:${kn}">${esc(f.ordinal)}</span><span class="kw"><span class="cm-mark">${esc(f.mark)}</span><em>${subParts.join(' · ')}</em></span><span class="kc ${kc}">${chip}</span><span class="arr">→</span></a>`;
+  return `<a class="keyrow"${t ? ` href="#${t}"` : ''}><span class="kn" style="background:${kn}">${esc(f.ordinal)}</span><span class="kw"><span class="cm-mark">${esc(f.mark)}</span>${countryLine ? '' : `<em>${subParts.join(' · ')}</em>`}</span><span class="kc ${kc}">${chip}</span><span class="arr">→</span>${countryLine}</a>`;
 }
 
 // Rights-holder panel → cross-region groups (§2.3). Findings grouped by jurisdiction (region order = lowest
@@ -1520,10 +1539,22 @@ function keyPanel(findings, recordsByUri = new Map()) {
   const all = groupByRegion(findings, { everyRegisterCountry: true });
   const regions = all.filter(g => g.code !== COMMON_LAW);
   const clGroup = all.find(g => g.code === COMMON_LAW);
+  // ONE ROW PER FINDING (owner, 2026-12-16). A finding is listed under each country it stands in, so it can be found from
+  // any of them, but its row is drawn once: in the first of its countries in the list's order, where the row names all
+  // of them. Under each other country it is its number, linked to its card as the row is, and named for a screen
+  // reader as its chart dot is. A country's count stays the number of findings standing in it.
+  const home = new Map();
+  for (const g of all) for (const f of g.findings) if (!home.has(f)) home.set(f, g);
+  const refChip = (f) => {
+    const t = cardTarget(f.ordinal), k = keyFields(f, recordsByUri);
+    const name = [String(f.ordinal), f.mark, k.chip, k.who, k.where].filter(Boolean).join(' \u00b7 ');
+    return `<a class="kref"${t ? ` href="#${t}"` : ''} aria-label="${escAttr(name)}" title="${escAttr(name)}"><span class="kn" style="background:${isOnField(f) ? QC.onField : QC.secondary}">${esc(f.ordinal)}</span></a>`;
+  };
   const detail = (g, label, sub, collapsed = false, cls = '') => {
     const kc = g.hasOnField ? 'med' : 'low';
-    const rows = g.findings.map(f => keyRow(f, recordsByUri)).join('');
-    return `<details class="rrow${cls ? ` ${cls}` : ''}"${!collapsed && g.hasOnField ? ' open' : ''}><summary><span class="rcode">${esc(g.code)}</span><span class="rname">${esc(label ?? g.name)}</span><span class="kc ${kc}">${g.chip}</span><span class="rsub">${sub ?? esc(cap(registrationSystem(g.code) ?? ''))}</span><span class="rcount">${g.count}</span></summary><div class="rbody">${rows}</div></details>`;
+    const rows = g.findings.filter(f => home.get(f) === g).map(f => keyRow(f, recordsByUri)).join('');
+    const refs = g.findings.filter(f => home.get(f) !== g).map(refChip).join('');
+    return `<details class="rrow${cls ? ` ${cls}` : ''}"${!collapsed && g.hasOnField ? ' open' : ''}><summary><span class="rcode">${esc(g.code)}</span><span class="rname">${esc(label ?? g.name)}</span><span class="kc ${kc}">${g.chip}</span><span class="rsub">${sub ?? esc(cap(registrationSystem(g.code) ?? ''))}</span><span class="rcount">${g.count}</span></summary><div class="rbody">${rows}${refs ? `<div class="krefs">${refs}</div>` : ''}</div></details>`;
   };
   // doc-55 A2 (whitespace): open ONLY the single highest-risk region — the first on-field group in
   // exposure order (groups are sorted by lowest ordinal) — and collapse every other region to its
