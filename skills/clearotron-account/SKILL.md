@@ -26,12 +26,15 @@ filing. On a successful lookup, use `yourWatchState` for this filing. `not-watch
 means this person has no watch on it. `active` and `stopped` describe their own watch. A lookup
 that failed tells you nothing about whether a watch exists.
 
-1. For a new watch, use `watch_find` with the company, office and application number. Show the
-   mark, filing owner, office, number, status and date where known, check frequency and notification
-   destination. Say whether delivery is set up. If the office refused the read, relay its explanation
-   and stop. If the watch already exists, offer to open it.
-2. If `confirmation` is `form`, call `watch_start` to open the client's confirmation form.
-   Let the person decide there. Do not ask a second question in chat. Cancellation, refusal or
+Give only the facts returned by Watch. Never add legal interpretation, opposition periods or deadline estimates.
+
+1. For a new watch, use `watch_find` with the company, office and application number. If the office
+   refused the read, relay its explanation and stop. If the watch already exists, offer to open it.
+   **Show the full preview in chat before calling `watch_start`.** Include the mark, filing owner,
+   office, application number, status and date where known, check frequency, notification destination
+   and whether delivery is set up.
+2. If `confirmation` is `form`, open the client's confirmation form with `watch_start` after showing
+   the preview. The form asks the question. Do not ask again in chat. Cancellation, refusal or
    a missing reply means stop. Never retry a declined form or switch to another route.
 3. Otherwise, **ask the person to confirm the filing and end your turn. Never call `watch_start` in the same
    turn as `watch_find`.** The original request does not confirm the preview. **Only in a later turn**,

@@ -65,6 +65,9 @@ test("the personal connector presents the signed-in person's own watches and ask
   };
   const first = await connect(a), second = await connect(b);
   const guide = first.getInstructions().replace(/\s+/g, " ");
+  assert.match(guide, /Show the full preview in chat before calling `watch_start`.*filing owner.*check frequency.*whether delivery is set up/);
+  assert.match(guide, /Never add legal interpretation, opposition periods or deadline estimates/);
+  assert.match(guide, /The form asks the question. Do not ask again in chat/);
   assert.match(guide, /Never call `watch_start` in the same turn as `watch_find`/);
   assert.match(guide, /Only in a later turn.*explicitly confirms/);
   assert.ok(guide.includes(ACCESS_WITHDRAWN));
@@ -139,7 +142,7 @@ test("the personal connector presents the signed-in person's own watches and ask
     const question = prompt.inputRequests.watch;
     assert.equal(question.method, "elicitation/create");
     assert.deepEqual(question.params.requestedSchema.properties, {});
-    assert.match(question.params.message, /^Watch this filing\?\nZuflome\nEU 099999974\nInvented Holder\nApplication published/);
+    assert.match(question.params.message, /^Watch this filing\?\nZuflome\nEU 099999974 · Invented Holder\nApplication published/);
     const reply = (action) => ({ requestState: prompt.requestState, inputResponses: { watch: { action } } });
     return { args, reply };
   };
