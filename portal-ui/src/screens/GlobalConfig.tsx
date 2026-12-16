@@ -149,7 +149,7 @@ export function GlobalConfig({ ctx }: { readonly ctx: ShellContext }) {
         ) : null}
 
         {/* Watching: each office's source, and notifications. Drawn only where watching is on (WatchSettings.tsx). */}
-        <WatchSettings />
+        <WatchSettings owner={ctx.owner} />
 
         {/* WHAT THIS PAGE IS SHOWING, AND WHAT THE LAST RUN SAW — ruling 2026-09-05:
             the page shows LIVE configuration, always, and the age banner is retired.

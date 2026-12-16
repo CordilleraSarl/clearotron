@@ -15,7 +15,7 @@ const sourceCell = (s: SourceSetting) => (s.off || !s.label ? 'Off' : `${s.label
 const stateWords = (s: SourceSetting): string | null => (s.off || s.state === 'not-set-up' ? 'Not set up'
   : s.state === 'untested' ? 'Untested' : s.state === 'connected' ? 'Connected' : s.interrupted === 1 ? '1 filing interrupted' : null)
 
-export function WatchSettings() {
+export function WatchSettings({ owner }: { readonly owner: string | null }) {
   const [visit, setVisit] = useState(0)
   const [sending, setSending] = useState(false)
   const { result } = useLoad(() => api.watchSettings(), [visit])
@@ -23,7 +23,7 @@ export function WatchSettings() {
   if (!v?.watching) return null
   const repeat = async () => {
     setSending(true)
-    try { await api.watchDeliveryTest() } finally { setSending(false); setVisit((n) => n + 1) }
+    try { await api.watchDeliveryTest(owner) } finally { setSending(false); setVisit((n) => n + 1) }
   }
   const delivery = v.delivery
   return (

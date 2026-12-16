@@ -4,10 +4,11 @@
 //
 // WATCHING SET IN SETUP REACHES THE WORKER ITS UNITS START, ON AND OFF.
 //
-// Setup writes the command line's settings file. A worker, a portal and two connectors started by their units read the
-// units' file first, so a watching line left there would outlive every later answer. Setup changes such a line in place
-// and leaves a file with no line alone, since the command line's file is read after it. Both directions are held:
-// turning watching on, and a later Clearances only turning it off.
+// Setup writes the command line's settings file. Services started by their units read the units' file: the portal reads
+// nothing else, and the worker reads setup's file only for a name the units left unset. So a watching line left in the
+// units' file would outlive every later answer, and setup changes such a line in place. A units' file with no line gains
+// it from setup's file on the next `clearotron start`, which adds every setting that file lacks and which setup's last
+// screen names. Both directions are held: turning watching on, and a later Clearances only turning it off.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -15,8 +16,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { carryWatchSettings, workerSettings } from "../../bin/onboard.mjs";
+import { parseEnvFile } from "../../shared/env-file-merge.mjs";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const { BACKGROUND_UNITS } = await import("../../bin/start.mjs");
+const { BACKGROUND_UNITS, unitsFileAfterStart } = await import("../../bin/start.mjs");
 
 const TEMP = [];
 after(() => { for (const d of TEMP) rmSync(d, { recursive: true, force: true }); });
@@ -37,11 +39,15 @@ function install({ cli, units }) {
 }
 const seen = (i) => workerSettings({ home: i.home, cliFile: i.cliFile });
 
-test("a units' file with no watching line is left alone, and the worker reads setup's own answer", { skip: SKIP }, () => {
-  const i = install({ cli: "CLEAROTRON_WATCHING=on\nCLEAROTRON_WATCH_EU_SOURCE=off\n", units: "PORTAL_SECRET=invented\n" });
+test("a units' file with no watching line is left to the next start, which adds setup's answer to it", { skip: SKIP }, () => {
+  const cli = "CLEAROTRON_WATCHING=on\nCLEAROTRON_WATCH_EU_SOURCE=off\n";
+  const i = install({ cli, units: "PORTAL_SECRET=invented\n" });
   assert.deepEqual(carryWatchSettings({ CLEAROTRON_WATCHING: "on", CLEAROTRON_WATCH_EU_SOURCE: "off" }, { home: i.home, written: i.cliFile }), []);
   assert.equal(readFileSync(i.unitsFile, "utf8"), "PORTAL_SECRET=invented\n");
-  assert.deepEqual([seen(i).CLEAROTRON_WATCHING, seen(i).CLEAROTRON_WATCH_EU_SOURCE], ["on", "off"]);
+  // `clearotron start` reads setup's file into its own settings and adds to the units' file each one it lacks.
+  const after = parseEnvFile(unitsFileAfterStart(readFileSync(i.unitsFile, "utf8"), parseEnvFile(cli)).merged.text);
+  assert.deepEqual([after.CLEAROTRON_WATCHING, after.CLEAROTRON_WATCH_EU_SOURCE, after.PORTAL_SECRET], ["on", "off", "invented"],
+    "the units' file the portal reads holds watching after the next start");
 });
 
 test("a watching line left in the units' file takes the new answer, on and then off, and nothing else changes", { skip: SKIP }, () => {
