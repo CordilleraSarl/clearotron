@@ -1409,7 +1409,7 @@
         },
         "a-knockout-is-reviewed-once-for-facts-and-ratings.test.mjs": {
           "tests": 7,
-          "asserts": 28,
+          "asserts": 29,
           "skips": 0,
           "todos": 0
         },
@@ -10150,8 +10150,8 @@
           "todos": 0
         },
         "what-each-owner-does-is-one-shape-on-both-levels.test.mjs": {
-          "tests": 12,
-          "asserts": 45,
+          "tests": 13,
+          "asserts": 49,
           "skips": 0,
           "todos": 0
         },

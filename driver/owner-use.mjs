@@ -27,6 +27,8 @@ export const OWNER_USE_STATUSES = Object.freeze(["found", "not found where looke
 export const OWNER_USE_FILE = "owner-use.json";
 // The heading is design's wording, character for character (2026-12-15): it says what the lines read, and what they do not.
 export const OWNER_USE_HEADING = "What each owner does with its mark, from the owner checks asked before rating and the use checks the writer recorded. Each line says whether one of them looked, where, and what it found, with the source. Other research the run holds is not read into these lines.";
+// A Knockout has no writer and no use checks, and each block says only what it reads (design, 2026-12-16).
+export const KNOCKOUT_OWNER_USE_HEADING = "What each owner does with its mark, from the owner checks asked before rating. Each line says whether one of them looked, where, and what it found, with the source. Other research the run holds is not read into these lines.";
 // An answer longer than this is quoted to here and points at the whole answer, as the Knockout's review evidence does.
 export const OWNER_USE_ANSWER_CHARS = 1500;
 // The code-owned answer of a lookup that found nothing (owner-use-check.mjs, the clearance's use check).

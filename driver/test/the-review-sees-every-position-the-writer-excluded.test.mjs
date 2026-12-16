@@ -453,7 +453,7 @@ test("every review is handed the writer's research as a file, never a review's o
   assert.equal(ctx.writerExclusions.answered, 2, "a review's own questions were handed to a review as the writer's research");
   assert.equal(readFileSync(held, "utf8"), writersOnly);
   const text = String(STAGES["narrative-refutation"].message({ intakeAsks: [], job: {}, registerOnly: false, profileSelection: null, ...ctx }));
-  assert.equal(reviewResearchHeldLine(2), "THE WRITER'S RESEARCH: this run asked 2 research questions before this review and got their answers. They are in research-answers.md, one question and its answer per line. Where a claim about an owner rests on research, search the file for the owner's name with search_run_artifacts.");
+  assert.equal(reviewResearchHeldLine(2), "THE WRITER'S RESEARCH: this run holds the answers to 2 research questions asked before this review. They are in research-answers.md, one question and its answer per line. Where a claim about an owner rests on research, search the file for the owner's name with search_run_artifacts.");
   assert.equal(text.split(reviewResearchHeldLine(2)).length - 1, 1, "the full review's message does not name the writer's research once");
   assert.equal(searchRunArtifacts(P.runDir, { file: RESEARCH_ANSWERS_MD, terms: ["Epsilon BV"] }).matches[0]?.text, "Question 2: Does Epsilon BV sell game servers? Answer 2: No: logistics software only.");
   // A review after a repair: the writer's research as the run holds it when that review's message is built, in the same
@@ -465,7 +465,7 @@ test("every review is handed the writer's research as a file, never a review's o
   // The recheck after a correction continues the first review's session: its follow-up names the file as it reads now.
   const recheck = repairFollowup("narrative-refutation:verdict-recheck", { narrative: "narrative.md", findings: "findings.json", seniorEyeReview: "senior-eye-review.md", writerExclusions: later });
   assert.equal(recheck.split(reviewResearchHeldLine(3)).length - 1, 1, "the verdict recheck is not told where the writer's research now stands");
-  assert.equal(reviewResearchHeldLine(1), "THE WRITER'S RESEARCH: this run asked 1 research question before this review and got its answer. It is in research-answers.md, one question and its answer per line. Where a claim about an owner rests on research, search the file for the owner's name with search_run_artifacts.");
+  assert.equal(reviewResearchHeldLine(1), "THE WRITER'S RESEARCH: this run holds the answer to 1 research question asked before this review. It is in research-answers.md, one question and its answer per line. Where a claim about an owner rests on research, search the file for the owner's name with search_run_artifacts.");
   assert.equal(reviewResearchHeldLine(0), "");
 });
 

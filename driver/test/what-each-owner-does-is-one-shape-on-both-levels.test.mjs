@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  OWNER_USE_HEADING, OWNER_USE_STATUSES, OWNER_USE_ANSWER_CHARS, OWNER_USE_NO_RESULT, OWNER_USE_NOT_CHECKED,
+  OWNER_USE_HEADING, KNOCKOUT_OWNER_USE_HEADING, OWNER_USE_STATUSES, OWNER_USE_ANSWER_CHARS, OWNER_USE_NO_RESULT, OWNER_USE_NOT_CHECKED,
   fromOwnerCheck, knockoutOwnerUse, ownerUseBlock, ownerUseLine, ownerUseRecord, ownerUseDocument,
 } from "../owner-use.mjs";
 
@@ -22,6 +22,8 @@ test("the four statuses are the only ones, and an unknown one is refused", () =>
   assert.equal(OWNER_USE_NOT_CHECKED, OWNER_USE_STATUSES[3]);
   // The heading says what the lines read, and that the run's other research is not read into them.
   assert.equal(OWNER_USE_HEADING, "What each owner does with its mark, from the owner checks asked before rating and the use checks the writer recorded. Each line says whether one of them looked, where, and what it found, with the source. Other research the run holds is not read into these lines.");
+  // A Knockout has no writer and no use checks: its heading names only the owner checks.
+  assert.equal(KNOCKOUT_OWNER_USE_HEADING, "What each owner does with its mark, from the owner checks asked before rating. Each line says whether one of them looked, where, and what it found, with the source. Other research the run holds is not read into these lines.");
   assert.throws(() => ownerUseRecord({ owner: "Quillan", status: "none" }), /is not a status/);
 });
 
@@ -192,4 +194,20 @@ test("offline, the demo's saved Knockout: every owner of a held filing, each wit
   for (const r of got.records) assert.ok(OWNER_USE_STATUSES.includes(r.status));
   const checks = JSON.parse(readFileSync(join(REPO, "demo", "knockout-search", "run", "_driver", "owner-checks.json"), "utf8")).checks;
   assert.ok(got.records.filter((r) => r.status !== OWNER_USE_NOT_CHECKED).length >= 1 || checks.length === 0, "a lookup the run made reads as one");
+});
+
+test("every dispatch of the clearance review is handed the owner lines as the run holds them when it is dispatched", () => {
+  // Five dispatches open a review session, and none resumes another (no engine resumes by key): the full review, the review
+  // after a repair, the two verdict rechecks after a correction, and the review asked again over a degenerate verdict. An
+  // owner check asked for a newly named owner before the writer's repeat is not in the research file, so a review that is
+  // not handed the block as the run holds it then cannot see it.
+  const files = ["dispatch-extras.mjs", "repair-review-run.mjs", "steps/correction-cycle.mjs", "steps/verdict-gate.mjs"];
+  const sites = files.flatMap((f) => {
+    const src = readFileSync(join(REPO, "driver", f), "utf8");
+    assert.doesNotMatch(src, /skip: \[[^\]]*"refute-owner-use"/, `${f} skips the owner lines by name`);
+    return [...src.matchAll(/stage\("narrative-refutation", ctx/g)].map((m) => ({ f, near: src.slice(Math.max(0, m.index - 400), m.index + 900) }));
+  });
+  assert.equal(sites.length, 5, "a dispatch of the review was added or removed: say here whether it is handed the owner lines");
+  for (const { f, near } of sites)
+    assert.match(near, /composeDispatchExtra\("narrative-refutation"|extra: ownerLines|ownerLines\]|ownerUseExtra\(ctx, \{ stage: "refute" \}\)/, `a review dispatched in ${f} is not handed the owner lines`);
 });

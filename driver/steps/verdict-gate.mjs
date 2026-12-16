@@ -27,6 +27,7 @@ import { countCitedDefects, parseCorrections, parseVerdict } from "../verify.mjs
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { stopsWithTheRun } from "../cancel.mjs";   // every paid call the code makes itself reads the stop first
 import { planAuditExtra } from "../dispatch-extras.mjs";
+import { ownerUseExtra } from "../owner-use-block.mjs";
 import { conditionsFollowingTheRecord, enrichFindingDeadlines, lateRecordsUnaddressed, loadScreenGateUnresolved, owedUrisFor, refusedRecordsLeftOut, registerGapConditions } from "../floor-and-gap-checks.mjs";
 import { defaultRecordFetcher } from "../provider-calls.mjs";
 import { loadCoverageLedger } from "../register-digest-run.mjs";
@@ -944,6 +945,8 @@ export async function runVerdictGate({ P, agent, applyVerdictFrontMatter, correc
           `Record the review again with \`record_narrative_refutation\`: the verdict (CLEAR / CONDITIONAL / BLOCKING) and any flags that still stand.`,
           `If your verdict is BLOCKING: cite at least one concrete, file-anchored defect per blocking reason (name the file and the exact claim). A BLOCKING with no cited defects is invalid output.`,
           planAuditExtra(ctx) || "",
+          // What each owner does with its mark, built as this fresh review is dispatched, as the full review's was.
+          ownerUseExtra(ctx, { stage: "refute" }),
         ),
       });
       reviewLedger.record("reviewer-degenerate-reask", run.codename, rr.ok ? "ok" : `failed: ${rr.fail}`, { max: degenerateReaskMax });

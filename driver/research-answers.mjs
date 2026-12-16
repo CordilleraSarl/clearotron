@@ -182,8 +182,9 @@ export function handReviewResearch(runDir, answers) { return handAnswersFile(run
 /** The block line that names the review's file, or "" when it was handed none. Model-facing wording. PURE. */
 export function reviewResearchHeldLine(n) {
   if (!(n > 0)) return "";
-  const asked = n === 1 ? "asked 1 research question before this review and got its answer" : `asked ${n} research questions before this review and got their answers`;
-  return `THE WRITER'S RESEARCH: this run ${asked}. ${n === 1 ? "It is" : "They are"} in ${RESEARCH_ANSWERS_MD}, one question and its answer per line. `
+  // What the file holds, answered questions only, rather than what was asked (design, 2026-12-16).
+  const holds = n === 1 ? "holds the answer to 1 research question asked before this review" : `holds the answers to ${n} research questions asked before this review`;
+  return `THE WRITER'S RESEARCH: this run ${holds}. ${n === 1 ? "It is" : "They are"} in ${RESEARCH_ANSWERS_MD}, one question and its answer per line. `
     + "Where a claim about an owner rests on research, search the file for the owner's name with search_run_artifacts.";
 }
 
