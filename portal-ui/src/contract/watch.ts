@@ -274,3 +274,42 @@ export function decodeWatchSettings(b: Record<string, unknown>): WatchSettings {
   const d = rec(b['delivery'])['state']
   return { watching: true, sources, delivery: DELIVERY_STATES.find((s) => s === d) ?? 'off', address: str(b['address']) }
 }
+
+/** One filing a delivered report cites, as publish saved it, with the reader's own watch on it. */
+export type ReportFiling = {
+  readonly office: 'US' | 'EU'
+  readonly applicationNumber: string | null
+  readonly registrationNumber: string | null
+  readonly mark: string | null
+  readonly owner: string | null
+  readonly status: string | null
+  /** The document whose table shows it on a Knockout batch; null on a run with one document. */
+  readonly document: string | null
+  readonly watch: { readonly id: string; readonly state: 'active' | 'stopped' } | null
+  /** Its application number, normalised, where a watch can be started from the row; null where it cannot. */
+  readonly number: string | null
+}
+export type ReportFilings =
+  | { readonly watching: false }
+  | { readonly watching: true; readonly account: string | null; readonly statusesAt: string | null; readonly filings: readonly ReportFiling[] }
+
+/**
+ * Filings in this report, read closed: a row from another office is dropped, a watch in a state this screen does not
+ * know is none, a row the server refused offers no watch, and a date that is not a date is none.
+ */
+export function decodeReportFilings(b: Record<string, unknown>): ReportFilings {
+  if (b['watching'] !== true) return { watching: false }
+  const filings = arr(b['filings']).flatMap((v): ReportFiling[] => {
+    const r = rec(v)
+    const office = r['office'] === 'US' || r['office'] === 'EU' ? r['office'] : null
+    if (!office) return []
+    const w = rec(r['watch'])
+    const id = str(w['id'])
+    const state = w['state'] === 'active' || w['state'] === 'stopped' ? w['state'] : null
+    return [{ office, applicationNumber: str(r['applicationNumber']), registrationNumber: str(r['registrationNumber']), mark: str(r['mark']),
+      owner: str(r['owner']), status: str(r['status']), document: str(r['document']), watch: id && state ? { id, state } : null,
+      number: r['refused'] == null ? str(r['number']) : null }]
+  })
+  const at = str(b['statusesAt'])
+  return { watching: true, account: str(rec(b['company'])['account']), statusesAt: at && !Number.isNaN(Date.parse(at)) ? at : null, filings }
+}

@@ -57,7 +57,7 @@ test("each row is the list's as saved, with the reader's own watch matched on of
   const d = door();
   const before = await d.ask(ANNA, "GET", REPORT);
   assert.equal(before.status, 200);
-  assert.deepEqual([before.json.watching, before.json.statusesAt, before.json.company], [true, LIST.issued, { account: "example-studio", organisation: null }]);
+  assert.deepEqual([before.json.watching, before.json.statusesAt, before.json.company], [true, LIST.issuedAt, { account: "example-studio", organisation: null }]);
   assert.deepEqual(before.json.filings.map((r) => [r.office, r.applicationNumber, r.number, r.watch, r.refused]), [
     ["EU", "99999952", "099999952", null, null],
     ["US", "00000045", "00000045", null, null],

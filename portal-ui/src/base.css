@@ -3848,3 +3848,9 @@ ol.steps > li::before {
 .watch-home-line { grid-column: 1; color: var(--text-muted); font-size: 13px; overflow-wrap: anywhere; }
 .watch-home-row .chip { grid-column: 2; grid-row: 1 / span 2; }
 .nav-count { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent-wash); color: var(--text-accent); font-size: 12px; font-weight: 700; text-align: center; }
+
+/* Filings in this report: one row per cited filing, its values and its watch control side by side. */
+.report-filings-at { margin: 6px 0 12px; color: var(--text-muted); }
+.report-filings-list { list-style: none; margin: 0; padding: 0; }
+.report-filing { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border-hairline); }
+.report-filing-line, .report-filing-status { color: var(--text-muted); font-size: 13px; overflow-wrap: anywhere; }

@@ -89,7 +89,7 @@ export async function watchRoutes(svc, { method, parts, principal, body, query }
     // A watch started from a row belongs to the report's company.
     const reportWho = { account: owner, organisation: owner === "generic" ? organisation : null, email: principal.email };
     return { status: 200, json: { watching: true, company: { account: owner, organisation: reportWho.organisation },
-      statusesAt: list.issued ?? null, filings: reportFilings(svc.workspaceRoot, reportWho, list) } };
+      statusesAt: list.issuedAt ?? null, filings: reportFilings(svc.workspaceRoot, reportWho, list) } };
   }
   const account = assertPrincipal(principal, { account: params.account ?? null, tenant: params.tenant ?? null, run: true });
   if (!account) return { status: 400, json: { error: "name an account (?account=)" } };

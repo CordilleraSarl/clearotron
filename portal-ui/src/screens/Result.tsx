@@ -29,6 +29,7 @@ import { useLoad } from '../state/useApi.ts'
 import { resultPath } from '../nav/nav.config.ts'
 import type { ShellContext } from '../shell/AppShell.tsx'
 import { runKey } from '../contract/genericKey.ts'
+import { ReportFilings } from '../components/ReportFilings.tsx'
 
 /**
  * Size the frame to its document, and drive the document's own controls from outside it.
@@ -892,12 +893,16 @@ export function Result({
            every knockout ever published — the shell contradicting the document it framed.
            `heading` is the NAME being read: the run's on a single-document run, and the one picked name
            on a batch — so a reader with two of a batch's names open in two tabs can tell them apart. */
+        <>
         <ReportFrame
           src={doc}
           title={product ? `${product} — ${heading}` : heading}
           frameRef={frame.ref}
           height={frame.height}
         />
+        {/* The filings this document cites, for a reader who may watch them; nothing at all for anyone else. */}
+        <ReportFilings runId={run.runId} document={run.reports.length > 1 ? markSlug ?? null : null} ctx={ctx} />
+        </>
       ) : missing ? (
         /* A SLUG THAT NAMES NOTHING SAYS SO. The tempting repair is to fall through to the family list,
            which turns a stale or mistyped link into a silent redirect — the reader asked for one name

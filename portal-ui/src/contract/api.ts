@@ -25,7 +25,7 @@ import { asTone } from './tone.ts'
 import type { BriefRead } from './composeRead.ts'
 import type { CompanyFacts } from './companyFacts.ts'
 import { wireAccount } from './genericKey.ts'
-import { decodeWatchList, decodeWatchDetail, decodeFound, decodeStarted, decodeSummary, decodeWatchSettings, type WatchList, type WatchDetail, type WatchFilter, type Found, type Started, type Summary, type WatchSettings } from './watch.ts'
+import { decodeWatchList, decodeWatchDetail, decodeFound, decodeStarted, decodeSummary, decodeWatchSettings, decodeReportFilings, type ReportFilings, type WatchList, type WatchDetail, type WatchFilter, type Found, type Started, type Summary, type WatchSettings } from './watch.ts'
 import type { BillingRefusal } from './engineState.ts'
 
 /** Each of this person's searches and its state, as the last answer to `runsMine` gave them; null before one. */
@@ -2476,6 +2476,13 @@ export const api = {
   /** What Home shows of the watches of the signed-in person, across every company they may watch in. */
   watchSummary: (): Promise<Result<Summary>> =>
     call(`/portal/api/watch/summary`, (b) => { return decodeSummary(b) }),
+
+  /**
+   * Filings in this report: the US and EU filings a delivered report cites, for a reader who may read it and order
+   * clearances in its company, with watching on. Anything else is a 404 or watching off, and the screen draws nothing.
+   */
+  watchReportFilings: (runId: string): Promise<Result<ReportFilings>> =>
+    call(`/portal/api/watch/report/${encodeURIComponent(runId)}`, (b) => { return decodeReportFilings(b) }),
 
   /** Installation settings' watching: each office's source, and where notification setup stands. */
   watchSettings: (): Promise<Result<WatchSettings>> =>

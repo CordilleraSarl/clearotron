@@ -115,14 +115,16 @@ export function WatchList({ ctx }: { readonly ctx: ShellContext }) {
  * The board has no sentence yet for a refusal (an unknown number, an office not set up), so a refused search marks
  * the number field and says nothing it would have to make up.
  */
-function AddWatch({ account, ctx, onCancel, onDone }: {
+/** The Add step: find a filing by office and number, confirm it, start watching. `initial` fills the form in. */
+export function AddWatch({ account, ctx, onCancel, onDone, initial }: {
   readonly account: string
   readonly ctx: ShellContext
   readonly onCancel: () => void
   readonly onDone: (id: string) => void
+  readonly initial?: { readonly office: 'US' | 'EU'; readonly number: string }
 }) {
-  const [office, setOffice] = useState<'US' | 'EU'>('US')
-  const [number, setNumber] = useState('')
+  const [office, setOffice] = useState<'US' | 'EU'>(initial?.office ?? 'US')
+  const [number, setNumber] = useState(initial?.number ?? '')
   const [found, setFound] = useState<Found | null>(null)
   const [known, setKnown] = useState<{ readonly kind: 'existing' | 'stopped'; readonly id: string } | null>(null)
   const [busy, setBusy] = useState(false)
