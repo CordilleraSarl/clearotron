@@ -129,6 +129,21 @@ test("a Generic notice is listed and settled by a courier scoped to Generic, and
 
 const admin = { account: "example-studio", organisation: null, organisationName: "Rovimel Atelier", email: "admin@example.invalid", agent: "example-assistant" };
 
+test("a test without a company is two lines and only an installation-wide courier can see and settle it", () => {
+  const all = { kind: "ops", sub: "courier", accounts: "*" };
+  const { test: t } = requestDeliveryTest(ROOT, { ...admin, account: null, organisationName: null }, { now: at(2), handOff: writeOutboxPacket });
+  const packet = filterByAccounts(all, "list_outbox_events", listOutboxEvents()).events.find((p) => p.deliveryId === t.id);
+  assert.deepEqual([packet.to, packet.title, packet.sentence, packet.unworded],
+    [admin.email, "Test notification", "Watch notifications will arrive like this.", []]);
+  assert.equal(Object.hasOwn(packet, "line"), false);
+  assert.ok(!listed(MINE).includes(packet.file));
+  const proof = { deliveryId: t.id, outcome: "sent", via: "email", messageId: "invented-test-confirmation" };
+  assert.throws(() => markSent(proof, { scope: MINE }), /no watch notice/);
+  assert.equal(markSent(proof, { scope: all }).alreadySent, false);
+  assert.equal(markSent(proof, { scope: all }).alreadySent, true);
+  assert.ok(!listed(all).includes(packet.file));
+});
+
 test("an administrator's delivery test is listed, settled and refused exactly as a notice is, inside its company", async () => {
   const before = new Set(readdirSync(OUTBOX));
   const { test: t } = requestDeliveryTest(ROOT, admin, { now: at(3), handOff: writeOutboxPacket });

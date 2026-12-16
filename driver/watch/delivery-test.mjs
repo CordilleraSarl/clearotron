@@ -35,7 +35,6 @@ const iso = (t) => (t instanceof Date ? t.toISOString() : String(t));
 export function requestDeliveryTest(root, who, { now = new Date(), handOff, removePacket = () => {}, reusePending = false, id = randomBytes(12).toString("hex") } = {}) {
   const file = deliveryTestFile(root);
   const name = typeof who.organisationName === "string" ? who.organisationName.trim() : "";
-  if (!name) return { refused: "organisation_name_required" };
   const out = withLockSync(file, () => {
     const prev = load(file);
     if (reusePending && prev?.state === "pending" && prev.handedOffAt && prev.to === who.email &&
@@ -48,8 +47,9 @@ export function requestDeliveryTest(root, who, { now = new Date(), handOff, remo
       organisationName: name, requestedAt: at, handedOffAt: null, state: "pending", settled: null };
     save(file, record);
     const packet = { kind: DELIVERY_TEST_KIND, deliveryId: id, to: record.to, account: record.account, organisation: record.organisation,
-      agent: record.agent, requestedAt: at, title: "Test notification", line: name,
-      sentence: `Watch notifications for ${name} will arrive like this.`, unworded: [] };
+      agent: record.agent, requestedAt: at, title: "Test notification",
+      ...(name ? { line: name, sentence: `Watch notifications for ${name} will arrive like this.` }
+        : { sentence: "Watch notifications will arrive like this." }), unworded: [] };
     // A packet the outbox did not accept has no delivery service to confirm it.
     try { if (handOff(testPacketName(id), packet)) record.handedOffAt = at; } catch { /* same as a failed write */ }
     if (!record.handedOffAt) record.state = "unverified";
