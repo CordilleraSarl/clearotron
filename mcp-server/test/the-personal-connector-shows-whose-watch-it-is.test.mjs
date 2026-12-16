@@ -45,6 +45,7 @@ test("the personal connector presents the signed-in person's own watches and ask
   await new Promise((resolve, reject) => server.once("error", reject).listen(0, "127.0.0.1", resolve));
   const url = new URL(`http://127.0.0.1:${server.address().port}/mcp`);
   let reads = 0;
+  let owner = "Invented Holder";
   const localFetch = globalThis.fetch;
   t.mock.method(globalThis, "fetch", async (request, init) => {
     const target = String(request.url ?? request);
@@ -53,7 +54,7 @@ test("the personal connector presents the signed-in person's own watches and ask
     assert.ok(target.endsWith("/trademarks/099999974"), "unexpected request");
     reads++;
     return Response.json({ applicationNumber: "099999974", status: "APPLICATION_PUBLISHED", statusDate: "2026-10-25",
-      wordMarkSpecification: { verbalElement: "Zuflome" }, applicants: [{ name: "Invented Holder" }] });
+      wordMarkSpecification: { verbalElement: "Zuflome" }, applicants: [{ name: owner }] });
   });
   const connect = async (sub) => {
     const key = mintToken({ scope: "account", sub });
@@ -149,6 +150,13 @@ test("the personal connector presents the signed-in person's own watches and ask
     assert.equal((await call("watch_start", args, reply("accept"))).isError, true);
     assert.equal((await ask(second, "watch_list")).counts.all, 0);
   }
+  const earlier = await form();
+  owner = "Another Invented Holder";
+  const changed = await call("watch_start", earlier.args, earlier.reply("accept"));
+  assert.equal(changed.structuredContent.outcome, "changed");
+  assert.deepEqual(changed.structuredContent.changed.owners, [owner]);
+  assert.equal((await ask(second, "watch_list")).counts.all, 0);
+  owner = "Invented Holder";
   const { args, reply } = await form();
   assert.equal((await call("watch_start", { ...args, confirm: true })).isError, true);
   assert.equal((await call("watch_start", args, reply("accept"), mintToken({ scope: "account", sub: a }))).isError, true);
