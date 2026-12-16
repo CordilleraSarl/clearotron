@@ -524,11 +524,11 @@ test("compareBlockingPower: disposition mode — adversarial outranks a higher-c
   // band first: the adversarial C3s lead the coexistence C4; within band: enforcer high + deadline first
   assert.deepEqual(sorted.map((f) => f.ordinal), [5, 3, 4, 1, 2]);
   assert.equal(bandOf(coexistC4), 2);
-  // LEGACY (no dispositions): byte-identical to the old composite-desc/ordinal-asc sort
+  // LEGACY (no dispositions): byte-identical to the old composite-descending/ordinal-ascending sort
   const legacy = [F(1, 2, "B"), F(2, 4, "D"), F(3, 4, "C"), F(4, 3, "C")].map((f) => ({ ...f, disposition: undefined }));
   assert.equal(inDispositionMode(legacy), false);
   const ls = [...legacy].sort((a, b) => compareBlockingPower(a, b, inDispositionMode(legacy)));
-  assert.deepEqual(ls.map((f) => f.ordinal), [2, 3, 4, 1], "composite desc, ordinal asc — unchanged");
+  assert.deepEqual(ls.map((f) => f.ordinal), [2, 3, 4, 1], "composite descending, ordinal ascending — unchanged");
 });
 
 // ── wp50: deterministic client-summary block → finding join ─────────────────────────────────────────────
