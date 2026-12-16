@@ -217,6 +217,12 @@ export function claudeModel(model) {
 // that one exception rather than letting the tables drift generally. No stage uses `max` today.
 const EFFORT = { off: "low", low: "low", medium: "medium", adaptive: "medium", high: "high", max: "max" };
 export function effortFor(thinking) { return EFFORT[thinking] ?? "medium"; }
+
+/** The effort a Claude launch was made at, read from the command it was started with; null when the command names none. */
+export function launchedClaudeEffort(args) {
+  const at = Array.isArray(args) ? args.indexOf("--effort") : -1;
+  return at >= 0 && typeof args[at + 1] === "string" ? args[at + 1] : null;
+}
 /** The tiers whose mapping MUST be identical on every engine (see the note above; `max` is the exception). */
 export const CROSS_ENGINE_EFFORT_TIERS = ["off", "low", "medium", "adaptive", "high"];
 export const EFFORT_TABLE = { ...EFFORT };
@@ -521,6 +527,8 @@ export const anthropicAgentEngine = {
   writeBoundary: "enforced",
   // The id a turn's rows record as asked for: the tier through Claude's catalog, `opus` → `anthropic/claude-opus`.
   resolveModelId(model) { return resolveModel(model); },
+  // What a thinking tier launches as on this engine, so a turn's record can say whether its launch is what the stage declared.
+  effortFor,
   async runTurn({ message, model, thinking, speed = "standard", footing = null, timeoutSec, resumeRef, mcpConfig, allowedTools, builtinTools = null, output = FILE_OUTPUT, cwd, skillsDir, skillsGrantRoots, profilesDir, resolveSkill, runDir, seatWrites = null, grantDispatch = null, stallSec, progressFiles, streamFile = null, webSearch = false } = {}) {
     if (!message) throw new Error("anthropic-agent.runTurn: message is required");
     const { args, input, grantNote, speed: sent } = buildClaudeArgs({ message, model, thinking, speed, footing, resumeRef, mcpConfig, allowedTools, builtinTools, output, cwd, skillsDir, skillsGrantRoots, profilesDir, resolveSkill, runDir, seatWrites, grantDispatch, webSearch });
@@ -1316,6 +1324,8 @@ function wireStreams(st) {
       // Never the requested alias, and never init's answer for a turn only the CLI answered — see the
       // declaration above.
       modelWire: st.wireModelAssistant ?? (st.answeredItself ? null : st.wireModelInit),
+      // EFFORT GAUGE: the effort the program was started at, read from its own command.
+      effort: { sent: launchedClaudeEffort(st.args) },
       // SPEED GAUGE: what the turn asked for beside what the program reported serving (speedOfClaudeTurn).
       speed: speedOfClaudeTurn({ requested: st.speed, standardBecause: st.standardBecause, result: st.resultEvent, init: st.fastInit, calls: st.speedByMessage, notice: st.fastNotice }),
       // FOOTING: what the program reported about its own session, and the hooks it reported running. Null when it said

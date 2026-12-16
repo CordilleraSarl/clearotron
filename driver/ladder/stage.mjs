@@ -30,6 +30,9 @@ export function stageOf(name, opts, stageHome, engine) {
     refreshMessage,
     model,
     thinking,
+    // The tier the dispatch declares for the stage, which `thinking` may not carry (stage-dispatch.mjs). Null from a caller
+    // that states none: the attempt row then says the declaration is unknown rather than read one off what was handed.
+    declaredThinking = null,
     sessionKey,
     timeoutSec = 600,
     stallSec,          // per-stage stall override (anthropic-agent only); falls back to global CLEAROTRON_STALL_MS
@@ -78,7 +81,7 @@ export function stageOf(name, opts, stageHome, engine) {
   // (engine/speed.mjs). Every attempt, warm resume and repair below asks for it, so none pays for its context twice; the
   // adapter sends it only where the stage's model has a faster setting, and the attempt's record says so where not.
   const speed = turnSpeed({ urgent: urgentForRun(runDir) });
-  return { name, engine, stageHome, agent, message, refreshMessage, model, thinking, speed, sessionKey, timeoutSec, stallSec, files, validate,
+  return { name, engine, stageHome, agent, message, refreshMessage, model, thinking, declaredThinking, speed, sessionKey, timeoutSec, stallSec, files, validate,
     maxRetries, runDir, followup, bandSize, derivedLimit, adds, supplementalLane, auth, gatherAllowedTools, gatherSeatWrites: seatWrites,
     declaration: declared, turnOutput: turnOutputOf(declared ?? STAGE_DECLARATIONS[declaredStageOfLabel(name)] ?? null), engineSkillsDir, engineSkillsGrantRoots, engineResolveSkill, turnConfig };
 }
