@@ -60,6 +60,7 @@ export const TSDR_STATUS = Object.freeze({
 
 /** The US source. `cfg` is `{ key }`, the installation's TSDR key; without it the source refuses before any request. */
 export function usptoTsdrWatchSource(cfg = {}, { send = globalThis.fetch, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+  let requests = 0;   // every request sent, for the pass's count (limits.mjs)
   return {
     id: "uspto-tsdr",
     office: "US",
@@ -71,6 +72,7 @@ export function usptoTsdrWatchSource(cfg = {}, { send = globalThis.fetch, timeou
       if (!/^\d{8}$/.test(serial)) return { refused: { kind: "invalid-number", reason: "not-a-serial" } };
       const url = new URL(TSDR_STATUS.path(serial), TSDR_STATUS.origin);
       if (url.origin !== TSDR_STATUS.origin) return { refused: { kind: "unavailable-source", reason: "address" } };
+      requests += 1;
       try {
         const resp = await send(url.href, {
           headers: { [TSDR_STATUS.keyHeader]: String(cfg.key).trim() }, redirect: "manual", signal: AbortSignal.timeout(timeoutMs),
@@ -80,6 +82,7 @@ export function usptoTsdrWatchSource(cfg = {}, { send = globalThis.fetch, timeou
         return { transport: e?.name === "TimeoutError" || e?.name === "AbortError" ? "timeout" : "network" };
       }
     },
+    requestCount: () => requests,
     recordsOf: tsdrRecordsOf,
     // No `provesAbsence`: no answer of TSDR's for a missing filing has been seen, so a 404 from it proves nothing.
   };
