@@ -1361,7 +1361,7 @@
         },
         "a-knockout-defect-reaches-the-step-that-can-repair-it.test.mjs": {
           "tests": 33,
-          "asserts": 183,
+          "asserts": 185,
           "skips": 0,
           "todos": 0
         },
@@ -10144,8 +10144,8 @@
           "todos": 0
         },
         "what-connects-a-trader-to-the-owner-is-kept-once-and-every-rating-step-reads-it.test.mjs": {
-          "tests": 3,
-          "asserts": 11,
+          "tests": 4,
+          "asserts": 18,
           "skips": 0,
           "todos": 0
         },

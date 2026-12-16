@@ -41,7 +41,7 @@ import { logTurnaroundReconciliation } from "./run-quote.mjs";
 import { RunCancelled, assertNotCancelledBeforePublish, isCancelled, readCancel, stopsWithTheRun } from "./cancel.mjs";   // stop-by-user: never the failure lane below
 import { attachFramework } from "./run-attachments.mjs";   // the one framework freeze, both products'
 import { stampKnockoutPlainLanguage } from "./knockout-plain-language.mjs";
-import { ownerUseRecords, KO_STAGES, KO_STEPS, KO_STEP_REGISTER_COUNT, koSteps, koPaths, kebab, knockoutGridSpec, KNOCKOUT_WEB, KNOCKOUT_MINUTES_BAR, knockoutBarVerdict, koChunks, groupRecordsDoc, filingsOnce, expandFilingsOnce, sameRecord, calibrationExcerptOf, readerProviderDoc } from "./stages-knockout.mjs";
+import { ownerUseRecords, KO_STAGES, KO_STEPS, KO_STEP_REGISTER_COUNT, koSteps, koPaths, kebab, knockoutGridSpec, KNOCKOUT_WEB, KNOCKOUT_MINUTES_BAR, knockoutBarVerdict, koChunks, groupRecordsDoc, filingsOnce, expandFilingsOnce, sameRecord, calibrationExcerptOf, disputeTypeExcerptOf, BASE_REASONING_MANUAL, readerProviderDoc } from "./stages-knockout.mjs";
 import { workedExamplesFor } from "./framework.mjs";   // which worked examples the rating's calibration comes from
 import { familiesDefect } from "./knockout-frame-record.mjs";
 import { registerTable, writeRegisterTable } from "./ko-register-tables.mjs";
@@ -130,6 +130,21 @@ function calibrationExcerptFor(ctx) {
   ctx.koCalibrationExcerpt = text == null ? null : calibrationExcerptOf(text, ref);
   runLog(ctx.run.runDir, { event: "knockout-calibration", ref, chars: ctx.koCalibrationExcerpt?.length ?? 0, ...(text == null ? { unreadable: true } : {}) });
   return ctx.koCalibrationExcerpt;
+}
+
+/**
+ * The base manual's section on the dispute type that a correction is handed (disputeTypeExcerptOf). Read once per run, at the
+ * first correction; the journal records how much, or that the section was not found and the correction reads the whole manual.
+ * A manual that cannot be read gives none, and the correction is told to read the manual itself.
+ */
+function disputeTypeExcerptFor(ctx) {
+  if (ctx.koDisputeTypeExcerpt !== undefined) return ctx.koDisputeTypeExcerpt;
+  let text = null;
+  try { text = readFileSync(config.resolveSkillPath(BASE_REASONING_MANUAL), "utf8"); } catch { text = null; }
+  ctx.koDisputeTypeExcerpt = text == null ? null : disputeTypeExcerptOf(text);
+  runLog(ctx.run.runDir, { event: "knockout-dispute-type", ref: BASE_REASONING_MANUAL, chars: ctx.koDisputeTypeExcerpt?.length ?? 0,
+    ...(text == null ? { unreadable: true } : ctx.koDisputeTypeExcerpt == null ? { wholeManual: true } : {}) });
+  return ctx.koDisputeTypeExcerpt;
 }
 
 function attachKnockoutFramework(ctx) {
@@ -343,7 +358,7 @@ async function correctOnce({ ctx, run, K, plan, chunks, composeRecord, work, mer
   await runBatched(touched, KO_CONCURRENT_TURNS, async (c) => {
     try {
       if (isCancelled(run.runDir)) throw new RunCancelled("knockout-correct", readCancel(run.runDir));
-      await koStage("knockout-correct", ctx, { chunkNo: c, msgCtx: { work, chunkMarks: chunks[c], framework: ctx.framework, frameworkMethod: ctx.frameworkMethod ?? null } });
+      await koStage("knockout-correct", ctx, { chunkNo: c, msgCtx: { work, chunkMarks: chunks[c], framework: ctx.framework, frameworkMethod: ctx.frameworkMethod ?? null, disputeTypeExcerpt: disputeTypeExcerptFor(ctx) } });
     } catch (e) {
       thrown.push({ c, e });
       failed.push({ chunk: c, reason: String(e?.message ?? e).slice(0, 200) });
