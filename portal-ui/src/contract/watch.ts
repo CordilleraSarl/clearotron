@@ -297,7 +297,7 @@ export type WatchSettings =
       readonly watching: true
       readonly sources: readonly SourceSetting[]
       readonly delivery: DeliveryState
-      readonly address: string | null
+      /** The actual recipient, even when a different administrator is viewing installation settings. */
       readonly testTo: string | null
       readonly testAction: 'Send test' | 'Repeat test' | null
     }
@@ -318,8 +318,8 @@ export function decodeWatchSettings(b: Record<string, unknown>): WatchSettings {
   })
   const delivery = rec(b['delivery'])
   const state = DELIVERY_STATES.find((s) => s === delivery['state'])
-  // An unknown state can never authorise another test. A pending test can belong to a different administrator.
-  return { watching: true, sources, delivery: state ?? 'off', address: str(b['address']),
+  // An unknown state can never authorise another test. The answer's top-level address belongs to the viewer.
+  return { watching: true, sources, delivery: state ?? 'off',
     testTo: str(rec(delivery['test'])['to']),
     testAction: state === 'off' ? 'Send test' : state === 'unverified' ? 'Repeat test' : null }
 }

@@ -63,7 +63,7 @@ export function WatchSettings({ owner }: { readonly owner: string | null }) {
             <div className="cfg-line" role="status" aria-atomic="true">
               <span className={`cfg-dot${delivery === 'verified' ? '' : delivery === 'unverified' ? ' bad' : ' off'}`} />
               <span className="cfg-name">{delivery === 'verified' ? 'Email notifications' : 'Set up notifications'}</span>
-              {delivery === 'verified' && v.address ? <span className="cfg-val" data-anon="email">{`Email · ${v.address}`}</span> : null}
+              {delivery === 'verified' && v.testTo ? <span className="cfg-val" data-anon="email">{`Email · ${v.testTo}`}</span> : null}
               {pending ? <span className="cfg-state">Waiting for confirmation</span>
                 : delivery === 'verified' ? <span className="cfg-state">Verified</span>
                 : delivery === 'unverified' ? <span className="cfg-state bad">Email delivery unverified</span>

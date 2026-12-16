@@ -40,6 +40,18 @@ test('only an initial or unsuccessful delivery test offers a send, and the reque
   assert.match(settings, /1 filing interrupted.*\$\{s.interrupted\} filings interrupted/)
 })
 
+test('confirmation keeps the test recipient when another administrator opens settings', () => {
+  const viewer = 'another-admin@example.invalid'
+  const tested = 'original-recipient@example.invalid'
+  for (const to of [tested, undefined]) {
+    const s = decodeWatchSettings({ watching: true, address: viewer, delivery: { state: 'verified', test: { to } } })
+    assert.ok(s.watching)
+    assert.equal(s.testTo, to ?? null, 'a missing test address is never filled with the viewer’s address')
+    assert.equal(s.testAction, null)
+  }
+  assert.match(settings, /delivery === 'verified' && v\.testTo.*Email · \$\{v\.testTo\}/)
+})
+
 test('the office explanation reaches the labelled input on lookup or confirmation, without displaying the reason code', () => {
   for (const [kind, message] of [
     ['invalid-number', 'This looks like a registration number. Enter the application number instead.'],
