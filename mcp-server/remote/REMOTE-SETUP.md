@@ -6,7 +6,7 @@ nothing else: `what_if_*` are never exposed remotely, to anyone, whatever their 
 
 > **The server is not read-only, and the difference matters when you decide who may reach this URL.**
 > An identity alone gets the read tools. A caller presenting an **ops token** also gets the write
-> verbs — `start_run`, `stop_run`, `feed_context`, `mark_sent`, `ack_event` — and **`start_run` bills a
+> verbs — `start_run`, `stop_run`, `feed_context`, `claim_delivery`, `mark_sent`, `ack_event` — and **`start_run` bills a
 > real search**. Minting and scoping that credential is `INSTALL.md` §8, *Ops tokens*. Size the ingress
 > below for a surface that can spend, not for one that can only read.
 

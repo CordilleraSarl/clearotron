@@ -895,6 +895,10 @@ export function promptText(kind, name) {
 // get_run and decision_timeline have no entry: every session reads them through the same projection and is told so in
 // the same words (design, 2026-11-27).
 const CLIENT_TOOL_TEXT = {
+  watch_find: () =>
+    "Preview a US or EU application for the signed-in person. Show the mark, owner, office, number, status, check frequency and notification destination. Ask for confirmation and end this turn. Never call watch_start in the same turn. This lookup saves nothing.",
+  watch_start: () =>
+    "Only in a later turn after the person explicitly confirms the watch_find preview. The initial request to watch does not count. Pass that read unchanged as evidence. If the filing changed, show the new preview and wait for another reply. Every watch returned here belongs to the signed-in person.",
   read_artifact: (kind) =>
     `Read one of this search's documents, or a single "# Section" of one. "report" is the report itself — the plain-language layer, and the right answer to almost every question about what the search concluded. Readable here: ${[...(kind === "user" ? USER_ARTIFACTS : ACCOUNT_ARTIFACTS)].join(", ")}${kind === "user" ? "" : ', or one register pass as "registerUnit:<axis>". "commonLaw" carries the off-register use layer AND the meaning-and-connotation reading — read it before saying a search did not look at what a name means'}. Anything else on the search is internal and refused by name.`,
   // THE DESCRIPTION WAS HALF THE DEFECT, and this tool had no client cut at all — so a lawyer's session
@@ -935,6 +939,14 @@ const CLIENT_TOOL_TEXT = {
 // invented a value to satisfy the schema; `model` was offered on what_if_plan while the account branch refuses it by name.
 // The gate is unchanged: what a client may send is still decided in shared/scope.mjs.
 const CLIENT_SCHEMA_CUT = {
+  // A personal connection already identifies the person. Only an operations caller can select one.
+  watch_find: { withheld: ["person"] },
+  watch_start: { withheld: ["person", "agent"] },
+  watch_list: { withheld: ["person"] },
+  watch_get: { withheld: ["person"] },
+  watch_mark_read: { withheld: ["person"] },
+  watch_stop: { withheld: ["person"] },
+  watch_resume: { withheld: ["person"] },
   plan_run: { optional: ["forwarder"] },
   start_run: { optional: ["forwarder"] },
   what_if_plan: { withheld: ["model"] },
@@ -1179,6 +1191,10 @@ export function presentForPrincipal(scope, name, result) {
     if (name === "what_if_result") return accountWhatIfResult(result);
     throw new UndeclaredPresentation(name);
   }
+  // The watch belongs to this person, even when the owner of the filing is someone else.
+  // Describe that relationship without copying a sign-in address into every answer.
+  if (declared === "passthrough" && scope.kind === "account" && name.startsWith("watch_") && result?.watching === true)
+    return { ...result, watchOwner: "you" };
   if (declared !== "scrub") return result;   // `bounded` and `passthrough` are declared decisions
 
   if (!result || typeof result !== "object") return result;

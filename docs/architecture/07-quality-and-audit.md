@@ -268,10 +268,10 @@ write nothing and 7 that do:
   path ENQUEUES into `<runDir>/_experiments/_queue/` rather than shelling — `driver/whatif-worker.mjs`,
   drained by the runner, is what spawns the sandbox. Because the token is unsigned, a call on that path must
   also name its `runId` so the grant check fires, and the enqueue refuses a token naming another run.
-- **5 ops write verbs** (`start_run` — validated atomic enqueue; `stop_run` — real cancel before
-  claim, best-effort sentinel after; `feed_context`; and the integrator write-backs `ack_event` and
-  `mark_sent`, which refuses to settle a send without a messageId or an explicit attestation) — ops
-  scope only, never on the public connector.
+- **Operations and delivery** include `start_run`, `stop_run` and `feed_context`. Couriers use
+  `ack_event` or `mark_sent` according to the event. Personal Watch notices and tests require
+  a successful `claim_delivery` before sending. Only that attempt can confirm delivery with
+  `mark_sent` and a message identifier or explicit attestation.
 
 One run = one self-auditing directory; the read layer adds no state of its own — it projects the
 run dir and the ledgers. The auth model (four principal kinds; run-bound `user` tokens reaching

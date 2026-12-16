@@ -961,7 +961,7 @@ set:
   **What it serves depends on who is asking, and one half of it spends money.** A caller the edge
   identifies gets the **read** tools (list/read/trace/search/telemetry/coverage) — no spend, no shell.
   A caller presenting an **ops token** also gets the **write verbs**: `start_run`, `stop_run`,
-  `feed_context`, `mark_sent`, `ack_event`. **`start_run` bills a real search.** The write half is
+  `feed_context`, `claim_delivery`, `mark_sent`, `ack_event`. **`start_run` bills a real search.** The write half is
   gated on that credential and account-capped (§8, *Ops tokens*), and it has its own lower rate bucket
   — but it is part of this surface, and a threat model built for a read-only endpoint is the wrong one
   for it.
@@ -1138,17 +1138,20 @@ clearotron key issue <email> [--accounts a,b] [--ttl-days 90]
 It is printed once, on stdout, and stored nowhere — possession is the credential. Enrol first: the key
 does not widen anyone's reach, because the grants file decides that.
 
-**Ops tokens are not that, and they have no verb yet.** Reading a finished run needs no token beyond the
-identity your edge proves. Three verbs do: `start_run`, `stop_run` and `feed_context`. They write into
-the data plane, and `start_run` bills a real run. The only thing that mints one is a raw script:
+**Issue a separate operations token for each service.** Give it only the actions it needs.
+For example, the following intake token allows the service to place a billable order and add context.
 
 ```
 node mcp-server/mint-token.mjs --scope ops --sub <name> --ttl-days 30 --verbs start_run,feed_context
 ```
 
-Said plainly rather than dressed as a verb, because the distinction costs real time: **`npx clearotron
-key issue` mints ACCOUNT keys only**, and `clearotron grant` mints nothing at all. This page
-previously sent readers to `grant` for an ops token, which is why the sentence is now this long.
+For a Watch-only courier use `--verbs claim_delivery,mark_sent`. To manage personal watches,
+add `watch_find,watch_start,watch_mark_read,watch_stop,watch_resume`. Use `--accounts` to limit
+the service to the companies it serves. An older restricted token needs replacement to grant a new
+action. Reconnect and verify the [delivery procedure](docs/DELIVERY.md) before sending any Watch
+message, including a test. Keep the same credential from claim through confirmation.
+
+**`npx clearotron key issue` issues account keys only.** Use the script above for operations tokens.
 
 **When you have to re-mint one.** Not on the ordinary path any more, and this paragraph used to say
 otherwise. The portal takes its ops credential afresh at the start of each call, capped to the company

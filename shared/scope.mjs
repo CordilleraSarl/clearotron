@@ -782,7 +782,7 @@ function personScope(identity, cap = null) {
     throw new Error("forbidden: client account access requires a configured grants file (refusing an unscoped wildcard)");
   const person = resolvePerson(identity, grants);
   if (!person)
-    throw new Error("forbidden: this identity is not granted any account");
+    throw Object.assign(new Error("forbidden: this identity is not granted any account"), { code: "ACCOUNT_NOT_GRANTED" });
   const whole = { accounts: person.accounts, everything: person.everything, permissions: person.permissions,
     genericOrgs: person.genericOrgs };
   if (!Array.isArray(cap) || !cap.length) return whole;
