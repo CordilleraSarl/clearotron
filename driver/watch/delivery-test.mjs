@@ -29,13 +29,15 @@ const iso = (t) => (t instanceof Date ? t.toISOString() : String(t));
 
 /**
  * Hand a test message for `who` (the administrator asking) to the outbox. `handOff(name, packet)` writes the packet and
- * returns its path, or null when it could not; `removePacket(name)` withdraws an earlier test's packet. The packet
- * carries no sentence: the board words the test's states, not the message itself.
+ * returns its path, or null when it could not. The portal reuses a pending request on a repeat click.
+ * A new test withdraws the previous packet through `removePacket(name)`.
  */
-export function requestDeliveryTest(root, who, { now = new Date(), handOff, removePacket = () => {}, id = randomBytes(12).toString("hex") } = {}) {
+export function requestDeliveryTest(root, who, { now = new Date(), handOff, removePacket = () => {}, reusePending = false, id = randomBytes(12).toString("hex") } = {}) {
   const file = deliveryTestFile(root);
   const out = withLockSync(file, () => {
     const prev = load(file);
+    if (reusePending && prev?.state === "pending" && prev.handedOffAt && prev.to === who.email &&
+        prev.account === who.account && prev.organisation === (who.organisation ?? null)) return { test: prev };
     // Whatever state it reached, the earlier test's packet goes: one that failed stays in the outbox, and once this
     // record names a new test nothing could settle it, so the delivery service would send it again on every wake.
     if (prev?.id) removePacket(testPacketName(prev.id));
@@ -44,8 +46,12 @@ export function requestDeliveryTest(root, who, { now = new Date(), handOff, remo
       requestedAt: at, handedOffAt: null, state: "pending", settled: null };
     save(file, record);
     const packet = { kind: DELIVERY_TEST_KIND, deliveryId: id, to: record.to, account: record.account, organisation: record.organisation,
-      agent: record.agent, requestedAt: at, unworded: ["delivery-test"] };
-    if (handOff(testPacketName(id), packet)) { record.handedOffAt = at; save(file, record); }
+      agent: record.agent, requestedAt: at, title: "Test notification", line: "Example organisation",
+      sentence: "Watch notifications for Example organisation will arrive like this.", unworded: [] };
+    // A packet the outbox did not accept has no delivery service to confirm it.
+    try { if (handOff(testPacketName(id), packet)) record.handedOffAt = at; } catch { /* same as a failed write */ }
+    if (!record.handedOffAt) record.state = "unverified";
+    save(file, record);
     return { test: record };
   });
   return out?.busy ? { busy: true } : out;
@@ -98,6 +104,7 @@ export function deliveryStatus(root) {
   const since = deliverySince(root);
   let test = null;
   try { test = load(deliveryTestFile(root)); } catch { test = null; }
-  const state = test?.state === "pending" ? "pending" : test?.state === "unverified" ? "unverified" : since ? "verified" : "off";
+  const state = test?.state === "pending" && test.handedOffAt ? "pending"
+    : test && test.state !== "verified" ? "unverified" : since ? "verified" : "off";
   return { state, since, test: test ? { to: test.to, requestedAt: test.requestedAt, settledAt: test.settled?.at ?? null, via: test.settled?.via ?? null } : null };
 }

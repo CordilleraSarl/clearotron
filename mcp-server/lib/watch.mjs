@@ -20,12 +20,10 @@
 import { config } from "./driver.mjs";
 import { loadGrants, accountVisible } from "../../shared/scope.mjs";
 import { portalAuthMode } from "../../shared/install-auth.mjs";
-import { makePrincipal, assertPrincipal, genericOrgOf } from "../../driver/portal-access.mjs";
+import { makePrincipal, assertPrincipal, seesEverything, genericOrgOf } from "../../driver/portal-access.mjs";
 import { watchSourceFor } from "../../driver/watch/sources.mjs";
 import { settingsFromEnv } from "../../driver/watch/schedule.mjs";
-import { deliverySince } from "../../driver/watch/deliver.mjs";
-import { HOUR_MS, DAY_MS } from "../../driver/watch/health.mjs";
-import { listWatches, watchDetail, findFiling, startFor, stopFor, resumeFor, markWatchRead } from "../../driver/watch/service.mjs";
+import { listWatches, watchDetail, previewFor, startFor, stopFor, resumeFor, markWatchRead } from "../../driver/watch/service.mjs";
 
 export const WATCH_TOOLS = Object.freeze(["watch_find", "watch_start", "watch_list", "watch_get", "watch_mark_read", "watch_stop", "watch_resume"]);
 const NEEDS_RUN = new Set(["watch_find", "watch_start", "watch_mark_read", "watch_stop", "watch_resume"]);
@@ -52,7 +50,7 @@ export function callerOf(tool, scope, args = {}, { grants = loadGrants(), env = 
   // Generic is asked of the session the way every other door asks it.
   if (!accountVisible(scope, account, organisation)) throw notHere();
   return {
-    account, organisation, email: email.trim().toLowerCase(),
+    admin: seesEverything(principal), account, organisation, email: email.trim().toLowerCase(),
     emailVerified: portalAuthMode(env) !== "local",
     agent: scope.kind === "ops" && typeof args.agent === "string" && args.agent.trim() ? args.agent.trim() : config.defaultAgent,
   };
@@ -75,13 +73,7 @@ export async function watchTool(tool, args = {}, { scope } = {}, deps = {}) {
       const watch = watchDetail(root, who, args.watchId, { sourceFor });
       return mine(watch ? { watch } : null);
     }
-    case "watch_find": {
-      const read = await findFiling({ office: args.office, number: args.number }, { sourceFor, now });
-      const source = sourceFor(args.office);
-      return { watching: true, read,
-        source: source ? { label: source.label ?? null, every: source.checks === "daily" ? DAY_MS : HOUR_MS } : null,
-        notifications: { address: who.email, delivering: Boolean(deliverySince(root)) && who.emailVerified } };
-    }
+    case "watch_find": return { watching: true, ...await previewFor(root, who, args, { sourceFor, now }) };
     case "watch_start": {
       const r = await startFor(root, who, { office: args.office, number: args.number, preview: args.evidence ?? null }, { sourceFor, now });
       if (r.busy) throw new Error("watch_start: the filing is being recorded right now; call again");

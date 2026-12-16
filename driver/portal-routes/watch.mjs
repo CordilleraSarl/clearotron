@@ -20,20 +20,18 @@
 //   POST /portal/api/watch/settings/delivery-test { account?, tenant? }   send the administrator a test through the delivery service
 //
 // With watching off every route answers `{ watching: false }`, which the screens explain.
-import { assertPrincipal, genericOrgOf, mayReadRun } from "../portal-access.mjs";
+import { assertPrincipal, seesEverything, genericOrgOf, mayReadRun } from "../portal-access.mjs";
 import { config } from "../driver.config.mjs";
 import { watchSourceFor } from "../watch/sources.mjs";
 import { settingsFromEnv } from "../watch/schedule.mjs";
-import { listWatches, watchSummary, personSummary, watchDetail, findFiling, startFor, stopFor, resumeFor, markWatchRead, reportFilings } from "../watch/service.mjs";
+import { listWatches, watchSummary, personSummary, watchDetail, previewFor, startFor, stopFor, resumeFor, markWatchRead, reportFilings } from "../watch/service.mjs";
 import { readJson } from "../run-record.mjs";
 import { WATCH_FILINGS_FILE } from "../publish/watch-filings.mjs";
-import { deliverySince } from "../watch/deliver.mjs";
 import { installationWatchSettings } from "../watch/settings.mjs";
 import { requestDeliveryTest } from "../watch/delivery-test.mjs";
 import { writeOutboxPacket } from "../outbox.mjs";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { HOUR_MS, DAY_MS } from "../watch/health.mjs";
 
 const NOT_FOUND = { status: 404, json: { error: "not_found" } };
 
@@ -64,7 +62,7 @@ export async function watchRoutes(svc, { method, parts, principal, body, query }
       const admin = { account: inCompany, organisation: inCompany === "generic" ? genericOrgOf(principal, params.tenant ?? null) : null,
         email: principal.email, agent: svc.defaultAgent ?? config.defaultAgent };
       const r = requestDeliveryTest(svc.workspaceRoot, admin, { now: (svc.now ?? (() => new Date()))(),
-        handOff: svc.handOff ?? writeOutboxPacket, removePacket: svc.removePacket ?? ((name) => rmSync(join(config.outboxDir, `${name}.pending`), { force: true })) });
+        reusePending: true, handOff: svc.handOff ?? writeOutboxPacket, removePacket: svc.removePacket ?? ((name) => rmSync(join(config.outboxDir, `${name}.pending`), { force: true })) });
       if (r.busy) return { status: 409, json: { error: "busy" } };
       return { status: 200, json: { watching: true, test: { state: r.test.state, to: r.test.to, requestedAt: r.test.requestedAt, handedOff: Boolean(r.test.handedOffAt) } } };
     }
@@ -96,7 +94,7 @@ export async function watchRoutes(svc, { method, parts, principal, body, query }
   const watching = svc.watching ?? config.envValue("CLEAROTRON_WATCHING") === "on";
   if (!watching) return { status: 200, json: { watching: false } };
   const who = {
-    account, organisation: account === "generic" ? genericOrgOf(principal, params.tenant ?? null) : null,
+    admin: seesEverything(principal), account, organisation: account === "generic" ? genericOrgOf(principal, params.tenant ?? null) : null,
     email: principal.email, emailVerified: !svc.localSignIn, agent: svc.defaultAgent ?? config.defaultAgent,
   };
   const root = svc.workspaceRoot;
@@ -112,13 +110,8 @@ export async function watchRoutes(svc, { method, parts, principal, body, query }
   }
   if (method !== "POST") return undefined;
   if (id === "find" && parts.length === 4) {
-    const read = await findFiling({ office: params.office, number: params.number }, { sourceFor, now });
-    // What the confirmation shows beside the filing: the source that would check it and how often, and where its
-    // changes would be sent, which is the sign-in's own address only once delivery works for this person.
-    const source = sourceFor(params.office);
-    return { status: 200, json: { watching: true, read,
-      source: source ? { label: source.label ?? null, every: source.checks === "daily" ? DAY_MS : HOUR_MS } : null,
-      notifications: { address: who.email, delivering: Boolean(deliverySince(root)) && who.emailVerified } } };
+    const preview = await previewFor(root, who, params, { sourceFor, now });
+    return { status: 200, json: { watching: true, ...preview } };
   }
   if (parts.length === 3) {
     const r = await startFor(root, who, { office: params.office, number: params.number, preview: params.preview ?? null }, { sourceFor, now });

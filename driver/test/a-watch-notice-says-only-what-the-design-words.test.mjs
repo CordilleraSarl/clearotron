@@ -4,8 +4,7 @@
 //
 // A WATCH NOTICE SAYS ONLY WHAT THE APPROVED DESIGN WORDS, WITH THE FILING'S OWN VALUES PUT IN.
 //
-// The three notices use the design's sentences. Where the design gives none (no office date, no status wording,
-// several filings in one notice), the packet carries the values and no sentence, and says what is unworded.
+// An undated status still reads as a change. A code with no wording stays a code.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { statusChangedPacket, episodePacket } from "../watch/notice-packets.mjs";
@@ -26,9 +25,9 @@ test("a status change reads as the design's notice", () => {
   assert.equal(p.deliveryId, "0123456789abcdef01234567");
 });
 
-test("a change with no office date, or no status wording, carries its values and no sentence", () => {
+test("a change omits a missing date and never invents status wording", () => {
   const undated = statusChangedPacket({ notice: NOTICE("watch-status-changed"), filing: filing(), entry: change({ key: "PUBLISHED", text: "Published for opposition", date: null }), company: "Example Studio" });
-  assert.deepEqual([undated.sentence, undated.unworded, undated.values.officeDate], [null, ["office-date"], null]);
+  assert.deepEqual([undated.sentence, undated.unworded, undated.values.officeDate], ["The status changed from Approved for publication to Published for opposition.", [], null]);
   const coded = statusChangedPacket({ notice: NOTICE("watch-status-changed"), filing: filing(), entry: change({ key: "630", text: null, date: "2026-12-08" }), company: "Example Studio" });
   assert.deepEqual([coded.sentence, coded.unworded], [null, ["status-wording"]], "a bare code is never turned into words");
   const named = statusChangedPacket({ notice: NOTICE("watch-status-changed"), filing: filing("Kivolune", "099999952", "EU"), entry: change({ key: "REGISTERED", date: "2026-12-20" }), company: "Example Studio" });
@@ -39,21 +38,29 @@ test("an interruption and a recovery read as the design's notices for one filing
   const i = episodePacket({ notice: NOTICE("watch-checks-interrupted"), company: "Example Studio",
     items: [{ filing: filing("Dravolex", "00000068"), entry: { kind: "interrupted", lastValidAt: "2026-12-12T10:00:00Z" } }] });
   assert.deepEqual([i.filings[0].title, i.filings[0].sentence, i.unworded], ["Dravolex · Checks interrupted",
-    "We last checked this filing successfully on 12 December at 10:00. Changes after that may be missing. We’ll keep trying.", []]);
+    "We last checked this filing successfully on 12 December at 10:00 UTC. Changes after that may be missing. We’ll keep trying.", []]);
   const r = episodePacket({ notice: NOTICE("watch-checks-resumed"), company: "Example Studio",
     items: [{ filing: filing("Dravolex", "00000068"), entry: { kind: "recovered", gap: { from: "2026-12-13T10:00:00Z", to: "2026-12-14T09:00:00Z" } } }] });
   assert.deepEqual([r.filings[0].title, r.filings[0].sentence], ["Dravolex · Checks resumed",
     "Checks resumed on 14 December. Review the office record for activity during the interruption."]);
 });
 
-test("one notice for several filings lists each, and says its heading is unworded", () => {
+test("grouped notices count filings and keep each filing's own line", () => {
   const p = episodePacket({ notice: NOTICE("watch-checks-interrupted"), company: "Example Studio",
     items: [["Dravolex", "00000068"], ["Vellunox", "00000031"]].map(([m, n]) => ({ filing: filing(m, n), entry: { kind: "interrupted", lastValidAt: "2026-12-12T10:00:00Z" } })) });
-  assert.deepEqual([p.filings.length, p.unworded], [2, ["several-filings"]]);
+  assert.deepEqual([p.title, p.filings.length, p.unworded], ["2 filings · Checks interrupted", 2, []]);
+  assert.equal(p.filings[1].title, `${p.filings[1].mark} · Checks interrupted`);
+  const items = ["00000001", "00000002", "00000003"].map((n) => ({
+    filing: filing(null, n), entry: { kind: "recovered", gap: { to: "2026-12-14T09:00:00Z" } },
+  }));
+  const r = episodePacket({ notice: NOTICE("watch-checks-resumed"), company: "Example Studio", items });
+  assert.equal(r.title, "3 filings · Checks resumed");
+  assert.equal(r.filings.length, 3);
+  assert.equal(r.filings[0].sentence, "Checks resumed on 14 December. Review the office record for activity during the interruption.");
 });
 
 test("check times are shown in the installation's time zone", () => {
   const p = episodePacket({ notice: NOTICE("watch-checks-interrupted"), company: "Example Studio", timeZone: "Europe/Zurich",
     items: [{ filing: filing("Dravolex", "00000068"), entry: { kind: "interrupted", lastValidAt: "2026-12-12T09:00:00Z" } }] });
-  assert.match(p.filings[0].sentence, /on 12 December at 10:00\./);
+  assert.match(p.filings[0].sentence, /on 12 December at 10:00 CET\./);
 });
