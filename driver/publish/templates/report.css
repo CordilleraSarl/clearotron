@@ -209,7 +209,7 @@
   .keypanel{padding:16px 18px;display:flex;flex-direction:column}
   .keypanel .label{margin-bottom:6px}
   .keyhint{font-size:11.5px;color:var(--slate);margin:0 0 12px}
-  .keyrow{display:flex;align-items:center;gap:11px;padding:9px 8px;border-radius:10px;color:var(--ink);transition:.12s;border:1px solid transparent}
+  .keyrow{display:flex;align-items:flex-start;gap:11px;padding:9px 8px;border-radius:10px;color:var(--ink);transition:.12s;border:1px solid transparent}
   .keyrow:hover{background:var(--bg2);border-color:var(--line)}
   .kn{flex:none;width:23px;height:23px;border-radius:50%;color:#fff;font-weight:900;font-size:12px;display:flex;align-items:center;justify-content:center}
   .kw{flex:1;min-width:0;font-size:13px;font-weight:700;line-height:1.2}
@@ -219,6 +219,8 @@
   .kc.med{background:var(--med-soft);color:var(--med-tx)} .kc.low{background:var(--clear-soft);color:var(--clear-tx)} .kc.off{background:#EDE6D9;color:var(--slate)}
   .keyrow .arr{flex:none;color:var(--slate);font-size:13px;opacity:0;transition:.12s}
   .krefs{display:flex;flex-wrap:wrap;gap:6px;padding:6px 8px}
+  .kcl{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+  .kcl .vh{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
   .kref{display:inline-flex;border-radius:50%}
   .kref:hover .kn,.kref:focus-visible .kn{box-shadow:0 0 0 2px var(--line)}
   .keyrow:hover .arr{opacity:1}

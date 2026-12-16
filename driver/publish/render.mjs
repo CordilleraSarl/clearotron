@@ -1510,16 +1510,22 @@ function keyRow(f, recordsByUri) {
   const cls = [...new Set((f.owner?.registrations || []).flatMap((r) => Array.isArray(r.classes) ? r.classes : []))]
     .map(Number).filter((x) => !Number.isNaN(x)).sort((a, b) => a - b).join('/');
   const src = sourceChip(f.source?.source_type || '').label;
-  const { chip: chipText, who, where } = keyFields(f, recordsByUri);
+  const { chip: chipText, who } = keyFields(f, recordsByUri);
   const chip = esc(chipText);
   const subParts = [];
   if (who) subParts.push(esc(who));
-  // A finding with rights in several countries is one row, so the row names them all, in the list's order.
-  if (registerRegionCodes(f).length > 1) subParts.push(esc(where));
+  // A finding with rights in several countries is one row, so the row names them all, in the list's order, on a line of
+  // their own under the holder: each as the code chip its country group is headed with, named for a screen reader and on
+  // hover by the name the group heading prints beside it. A finding in one country has no such line.
+  const codes = placeCodes(f, KEY_ORDER);
+  const countryLine = codes.length > 1 ? `<span class="kcl">${codes.map((c) => {
+    const name = regionName(c) || c;
+    return `<span class="rcode" title="${escAttr(name)}"><span aria-hidden="true">${esc(c)}</span><span class="vh">${esc(name)}</span></span>`;
+  }).join('')}</span>` : '';
   if (cls) subParts.push(R.key.classes(esc(cls)));
   if (src) subParts.push(`<span style="white-space:nowrap">${esc(src)}</span>`);
   const t = cardTarget(f.ordinal);
-  return `<a class="keyrow"${t ? ` href="#${t}"` : ''}><span class="kn" style="background:${kn}">${esc(f.ordinal)}</span><span class="kw"><span class="cm-mark">${esc(f.mark)}</span><em>${subParts.join(' · ')}</em></span><span class="kc ${kc}">${chip}</span><span class="arr">→</span></a>`;
+  return `<a class="keyrow"${t ? ` href="#${t}"` : ''}><span class="kn" style="background:${kn}">${esc(f.ordinal)}</span><span class="kw"><span class="cm-mark">${esc(f.mark)}</span><em>${subParts.join(' · ')}</em>${countryLine}</span><span class="kc ${kc}">${chip}</span><span class="arr">→</span></a>`;
 }
 
 // Rights-holder panel → cross-region groups (§2.3). Findings grouped by jurisdiction (region order = lowest
@@ -1542,7 +1548,7 @@ function keyPanel(findings, recordsByUri = new Map()) {
   const refChip = (f) => {
     const t = cardTarget(f.ordinal), k = keyFields(f, recordsByUri);
     const name = [String(f.ordinal), f.mark, k.chip, k.who, k.where].filter(Boolean).join(' \u00b7 ');
-    return `<a class="kref"${t ? ` href="#${t}"` : ''} aria-label="${escAttr(name)}"><span class="kn" style="background:${isOnField(f) ? QC.onField : QC.secondary}">${esc(f.ordinal)}</span></a>`;
+    return `<a class="kref"${t ? ` href="#${t}"` : ''} aria-label="${escAttr(name)}" title="${escAttr(name)}"><span class="kn" style="background:${isOnField(f) ? QC.onField : QC.secondary}">${esc(f.ordinal)}</span></a>`;
   };
   const detail = (g, label, sub, collapsed = false, cls = '') => {
     const kc = g.hasOnField ? 'med' : 'low';

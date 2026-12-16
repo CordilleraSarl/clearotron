@@ -133,8 +133,16 @@ for (const [order, regs] of Object.entries(ORDERS)) {
     assert.deepEqual([away.rows.includes(1), away.refs.filter((n) => n === 1).length], [false, 1], `${other} does not link finding 1 once by its number`);
     const row = home.body.match(/<a class="keyrow" href="#c1">[\s\S]*?<\/a>/)?.[0] ?? "";
     assert.deepEqual(namedInOrder(row, [JP, BR]), [first, other], "the row does not name both countries in the list's order");
+    // On a line of their own under the holder, as the code chips the groups are headed with, in the same order, each named
+    // for a screen reader and on hover as its group heading names it. The holder line itself names no country.
+    const codeOf = { [JP]: "JP", [BR]: "BR" };
+    const chip = (name) => `<span class="rcode" title="${name}"><span aria-hidden="true">${codeOf[name]}</span><span class="vh">${name}</span></span>`;
+    assert.ok(row.includes(`<span class="kcl">${chip(first)}${chip(other)}</span>`), "the row does not show its countries as code chips named as their groups are");
+    assert.equal(namedInOrder(row.match(/<em>([\s\S]*?)<\/em>/)?.[1] ?? "", [JP, BR]).length, 0, "the holder line names a country");
+    for (const g of [home, away]) assert.ok(html.includes(`<span class="rcode">${codeOf[g.name]}</span><span class="rname">${g.name}</span>`), `the ${g.name} group heading does not pair its code with that name`);
     const ref = away.body.match(/<a class="kref" href="#c1" aria-label="([^"]*)"/)?.[1] ?? "";
     assert.deepEqual(namedInOrder(ref, [JP, BR]), [first, other], "the number's accessible name does not say what the dot's does");
+    assert.match(away.body, new RegExp(`<a class="kref" href="#c1" aria-label="${ref.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}" title="${ref.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}">`), "the number does not show its name on hover");
     // Two Japanese records, one finding: the Japan group counts it once, and each count is the conflicts standing there.
     for (const g of [home, away]) assert.equal(g.n, g.rows.length + g.refs.length, `the ${g.name} group's count is not the number of conflicts standing in it`);
     assert.equal(count(html, /id="c1"/g), 1, "finding 1 is drawn as more than one card");
