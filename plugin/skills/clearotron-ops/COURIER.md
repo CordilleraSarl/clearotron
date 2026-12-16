@@ -50,20 +50,33 @@ You are the courier, not the author.
    The same rule applies to Watch interruptions and recoveries with `audience: "operator"`. Leave them pending.
    Never relay, mark, or acknowledge them. The operator sees the episode in `clearotron status`.
 
-9. **`kind: "watch-status-changed"`**, **`kind: "watch-checks-interrupted"`** and **`kind: "watch-checks-resumed"`** —
-   a watched trademark filing changed status, or its checks stopped or started again. For a person's notice, send it to the packet's
-   `recipient.email` over your channel: for a change, `title`, `line`, `sentence` and its `links`; for the other two,
-   `company` and then each of `filings` with its `title`, `sentence` and `officeRecord`. Where `unworded` is not empty,
-   `sentence` is null: send the values the packet holds and write no sentence of your own. Then
-   **`mark_sent { deliveryId, outcome: "sent", via, messageId }`**, or `attestation` in place of `messageId` when your
-   channel returns no id; `via` names the channel. If the send failed, **`mark_sent { deliveryId, outcome: "failed",
-   via }`**: the packet stays and the next wake retries it. If you cannot tell whether it went, `outcome: "uncertain"`,
-   and never send it again. A watch notice is never acknowledged: `ack_event` refuses it.
-10. **`kind: "watch-delivery-test"`** — an administrator asked, from the portal's Installation settings, whether watch
-   notices reach people. Send it to the packet's `to` over your channel. It carries no sentence (`unworded` says so):
-   send the values it holds and write none of your own. Then settle it exactly as step 9: **`mark_sent { deliveryId,
-   outcome, via, messageId | attestation }`**. Watch notices start only once a test is settled `sent` with that
-   evidence, so a test you cannot confirm is `failed` or `uncertain`, never `sent`.
+9. **`kind: "watch-status-changed"`**, **`kind: "watch-checks-interrupted"`**, and **`kind: "watch-checks-resumed"`** —
+   for a person's notice, send one email only to `recipient.email`. Keep the supplied wording and order. Omit null fields.
+
+   - For a change, send `title`, `line`, `sentence`, and `links`. If `sentence` is null and `unworded` names the
+     reason, use the supplied `values` in its place and write no sentence of your own.
+   - For an interruption or recovery, send the top-level `title`, then `company`, then each entry in `filings`
+     in order with its `title`, `sentence`, and `officeRecord`. For one filing, omit the repeated title if it
+     matches the heading. If an older packet has no group title, omit it and keep every filing's details.
+
+   **For both steps 9 and 10**, check `deliveryId` against your send record before sending. Skip duplicate sends.
+   Leave operator alerts alone as in step 8. If the address is missing or unusable, send nothing, report the
+   problem to the operator, and record a failed send. Never substitute another recipient.
+   Settle personal notices and tests with `mark_sent` and `via: "email"`. Never acknowledge one. `ack_event` refuses it.
+
+   - After a confirmed send, call **`mark_sent { deliveryId, outcome: "sent", via, messageId }`**. If the channel
+     returns no ID, supply written proof in `attestation` instead. If the call fails, retry only `mark_sent` with
+     the same evidence. Treat `alreadySent: true` as success.
+   - For a known failure, call **`mark_sent { deliveryId, outcome: "failed", via }`**. The packet stays for a later wake.
+   - If you cannot tell whether the email went, record `outcome: "uncertain"` and never resend it.
+
+10. **`kind: "watch-delivery-test"`** — email the administrator only at the address in `to`. Send `title`, `line`,
+    and `sentence` verbatim, in that order. Use only the supplied words and write none of your own. If an older
+    packet's `unworded` contains `delivery-test` or any of the three fields is missing or blank, send nothing. Record `failed` and
+    report the problem to the operator so the administrator can request a new test.
+
+    Settle as in step 9 with **`mark_sent { deliveryId, outcome, via, messageId | attestation }`**. Only a confirmed
+    test starts Watch notices. A test you cannot confirm is `failed` or `uncertain`, never `sent`.
 
 ## Discipline
 
@@ -73,10 +86,10 @@ You are the courier, not the author.
   it — which is how four notices were lost in one morning.
 - **Verbatim.** Every `text` and `emailBodyHtml` is ready to send. Your judgment is not wanted in
   the payload — only in faithful routing.
-- **Never invent a recipient.** Route only to the packet's forwarder/whatsappTo. A delivery event with no
-  usable route gets reported to your operator, not guessed.
-- **Idempotent, no retry loops.** `mark_sent`/`ack_event` are safe to repeat. If a SEND fails,
-  leave the event pending (no mark, no ack), log it, and let the next wake retry once — persistent
-  failures go to your operator.
+- **Never invent a recipient.** Use steps 9 and 10 for Watch. Otherwise route only to the packet's
+  forwarder/whatsappTo. A delivery event with no usable route gets reported to your operator, not guessed.
+- **Idempotent, no retry loops.** `mark_sent`/`ack_event` are safe to repeat. Record Watch failures as in
+  step 9. If any other send fails, leave the event pending (no mark, no ack), log it, and let the next
+  wake retry once. Report persistent failures to your operator.
 - **A delayed send is never data loss.** The report is already published; the event stays pending
   until you confirm it.
