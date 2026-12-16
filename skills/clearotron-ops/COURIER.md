@@ -47,9 +47,11 @@ You are the courier, not the author.
 8. **`kind: "engine-check-failed"`** — the installation’s engine failed its health check. The operator can see the
    failure in `clearotron status`. Leave this packet pending and continue with the other events. Do not relay, mark
    or acknowledge it. The next passing worker check clears it.
+   The same rule applies to Watch interruptions and recoveries with `audience: "operator"`. Leave them pending.
+   Never relay, mark, or acknowledge them. The operator sees the episode in `clearotron status`.
 
 9. **`kind: "watch-status-changed"`**, **`kind: "watch-checks-interrupted"`** and **`kind: "watch-checks-resumed"`** —
-   a watched trademark filing changed status, or its checks stopped or started again. Send it to the packet's
+   a watched trademark filing changed status, or its checks stopped or started again. For a person's notice, send it to the packet's
    `recipient.email` over your channel: for a change, `title`, `line`, `sentence` and its `links`; for the other two,
    `company` and then each of `filings` with its `title`, `sentence` and `officeRecord`. Where `unworded` is not empty,
    `sentence` is null: send the values the packet holds and write no sentence of your own. Then

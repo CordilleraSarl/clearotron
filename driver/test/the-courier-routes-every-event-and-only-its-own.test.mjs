@@ -30,8 +30,8 @@ const step = (kind) => {
 
 test("the courier contract routes every event the delivery catalog lists, and a packet writer names each", () => {
   assert.ok(CATALOG.length >= 6, `guard: the delivery catalog was read (${CATALOG.join(", ")})`);
-  // run-failed.mjs writes the failed run's packet for both products; engine/health.mjs the engine check's alert; watch/deliver.mjs a watch's three notices.
-  const writers = ["driver/pipeline.mjs", "driver/pipeline-knockout.mjs", "driver/run-failed.mjs", "driver/runner.mjs", "mcp-server/lib/ops.mjs", "driver/engine/health.mjs", "driver/watch/deliver.mjs"].map(read).join("\n");
+  // The Watch writer and the route both take their names from packet-names.mjs.
+  const writers = ["driver/pipeline.mjs", "driver/pipeline-knockout.mjs", "driver/run-failed.mjs", "driver/runner.mjs", "mcp-server/lib/ops.mjs", "driver/engine/health.mjs", "driver/watch/packet-names.mjs"].map(read).join("\n");
   for (const kind of CATALOG) {
     assert.ok(writers.includes(`kind: "${kind}"`), `the catalog lists ${kind}, which no packet writer names`);
     assert.ok(step(kind), `the courier contract has no route for ${kind}`);
@@ -43,6 +43,7 @@ test("the engine check's alert is left pending for the operator, and the no-rout
   // settle it. The next passing check takes it back. A courier that took it for a packet with no usable route would
   // report it on every wake.
   assert.match(step("engine-check-failed"), /Leave this packet pending and continue with the other events\. Do not relay, mark or acknowledge it\. The next passing worker check clears it\./);
+  assert.match(step("engine-check-failed"), /Watch interruptions and recoveries with `audience: "operator"`\. Leave them pending\. Never relay, mark, or acknowledge them\./);
   assert.ok(COURIER.includes("A delivery event with no usable route gets reported to your operator, not guessed."), "the fallback still covers every packet, the alert included");
 });
 

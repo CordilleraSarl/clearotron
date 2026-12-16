@@ -25,19 +25,14 @@
 import { join } from "node:path";
 import { readdirSync } from "node:fs";
 import { deliveryId } from "../notice-delivery.mjs";
-import { WATCHING_DIR, companyKey, load, save, withLockSync, CouldNotLook } from "./store.mjs";
+import { noticesDir, receiptFile, companyKey, load, save, withLockSync, CouldNotLook } from "./store.mjs";
+import { HOLD_MS, NOTICE_KINDS, completeEvents, episodeKey } from "./episodes.mjs";
 
-export const NOTICE_KINDS = Object.freeze({ change: "watch-status-changed", interrupted: "watch-checks-interrupted", recovered: "watch-checks-resumed" });
+export { noticesDir, receiptFile, HOLD_MS, NOTICE_KINDS };
 export const RECEIPT_STATES = Object.freeze(["saved", "pending", "sent", "failed", "uncertain"]);
-
-export const noticesDir = (root) => join(root, WATCHING_DIR, "notices");
-export const receiptFile = (root, id) => join(noticesDir(root), `${id}.json`);
 
 const recipientKey = (w) => `${companyKey(w.account, w.organisation)}\u0000${w.email}`;
 const ms = (t) => Date.parse(t);
-
-/** How long an interruption or recovery notice waits for the rest of its filings: one hourly interval and one pass. */
-export const HOLD_MS = 65 * 60_000;
 
 const coveredKey = (recipient, filing, seq) => `${recipientKey(recipient)}\u0000${filing}:${seq}`;
 
@@ -90,11 +85,9 @@ export function owedWatchNotices(pairs, { deliverySince = null, now = null, hold
     }
   }
   for (const g of groups.values()) {
-    const began = ms(g.at);
-    const complete = nowMs >= began + holdMs || (tried.get(g.peers) ?? []).every((t) => t >= began);
-    if (!complete) continue;
-    const events = [...g.events].sort((a, b) => (a.filing < b.filing ? -1 : a.filing > b.filing ? 1 : a.seq - b.seq));
-    const eventKey = `watch-${g.kind}\u0000${events.map((x) => `${x.filing}:${x.seq}`).join(",")}`;
+    const events = completeEvents(g, tried.get(g.peers), nowMs, holdMs);
+    if (!events) continue;
+    const eventKey = `watch-${g.kind}\u0000${episodeKey(events)}`;
     notices.push({ id: deliveryId(eventKey, "watcher", recipientKey(g.w)), kind: NOTICE_KINDS[g.kind], eventKey, recipient: recipientOf(g.w),
       agent: g.w.agent ?? null, watches: [...new Set(g.watches)].sort(), events, at: g.at, deliverable: deliverable(g.w, g.at) });
   }

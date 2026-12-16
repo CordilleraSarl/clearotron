@@ -14,12 +14,12 @@
 
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
-import { WATCHING_DIR, load, save, withLockSync } from "./store.mjs";
+import { WATCHING_DIR, deliveryTestFile, load, save, withLockSync } from "./store.mjs";
 import { deliverySince } from "./deliver.mjs";
 
 export const DELIVERY_TEST_KIND = "watch-delivery-test";
 export const DELIVERY_TEST_SUFFIX = "delivery-test";
-export const deliveryTestFile = (root) => join(root, WATCHING_DIR, "delivery-test.json");
+export { deliveryTestFile };
 const deliveryFile = (root) => join(root, WATCHING_DIR, "delivery.json");
 
 /** The test's outbox file, as `list_outbox_events` names it. */
