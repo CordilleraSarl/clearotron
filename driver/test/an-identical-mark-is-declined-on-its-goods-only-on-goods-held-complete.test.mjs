@@ -61,7 +61,10 @@ test("a near spelling is declined on its sign; the report's length stays refused
   const room = decline([NEAR], 0, "not-worth-the-line");
   assert.equal(room.accepted.length, 0);
   assert.match(room.refused[0].why, /sign if a buyer in this market could not take its spelling for the mark/);
-  assert.equal(DECLINATION_REASONS.sign.gloss, DIGEST_DROP_REASONS.sign.gloss, "the writer's sign is the write-up's, word for word");
+  // A saved-data trial of the writer's own reason (owner, 2026-12-16): its gloss compares the two marks as wholes. The
+  // write-up's sign is a different step and stays as ruled.
+  assert.match(DECLINATION_REASONS.sign.gloss, /^a mark a buyer in this market could not take for the applied-for mark, the two compared as wholes/);
+  assert.match(DIGEST_DROP_REASONS.sign.gloss, /^a near spelling a buyer in this market could not take for the mark/, "the write-up's sign moved");
   assert.equal(DECLINATION_REASONS.sign.discretionary, true);
 });
 

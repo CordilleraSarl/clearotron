@@ -122,7 +122,7 @@ export const DECLINATION_REASONS = Object.freeze({
   sign: {
     discretionary: true,
     rules: 'synthesis-rules.md, "The consumer confusion test — the governing gate"',
-    gloss: "a near spelling a buyer in this market could not take for the mark, by sound, by look or by meaning",
+    gloss: "a mark a buyer in this market could not take for the applied-for mark, the two compared as wholes and centred on the dominant element, by sound, look and meaning",
   },
   "not-worth-the-line": {
     discretionary: true,
