@@ -15,7 +15,8 @@
 // with all of them but no live proof is "Untested".
 export const SOURCE_CATALOGUE = Object.freeze({
   "uspto-tsdr": Object.freeze({ id: "uspto-tsdr", office: "US", name: "USPTO TSDR", label: "USPTO", checks: "hourly", proved: false,
-    configured: (cfg) => Boolean(cfg.caseUrl && cfg.keyHeader && cfg.key) }),
+    // Its one setting is the installation's TSDR key; the address and the header are USPTO's, fixed in the source.
+    configured: (cfg) => Boolean(String(cfg.key ?? "").trim()) }),
   // PROVED, 2026-12-16: one live read of a public application through the reader, in two requests (a token and the
   // record), compared with the office's page field by field. Number, mark, owner, classes and status agreed; the status
   // date is the date the current status was published (for a registration, its publication, days after the registration
@@ -31,10 +32,14 @@ export const FIXED_SOURCE = Object.freeze({ US: "uspto-tsdr", EU: "euipo" });
 /** Each office's switch, as setup writes it: the source's id, or `off`. Unset leaves the office's one source on. */
 export const OFFICE_SETTINGS = Object.freeze({ US: "CLEAROTRON_WATCH_US_SOURCE", EU: "CLEAROTRON_WATCH_EU_SOURCE" });
 
+/** The US source's key: a TSDR key of its own, never the bulk register download's `USPTO_API_KEY`. */
+export const TSDR_KEY_SETTING = "CLEAROTRON_WATCH_TSDR_KEY";
+
 /** Each source's settings from the environment, and each office's switch. */
 export function settingsFromEnv(env = process.env) {
   const offices = Object.fromEntries(Object.entries(OFFICE_SETTINGS).map(([office, name]) => [office, String(env[name] ?? "").trim() || null]));
-  return { offices, euipo: { environment: env.EUIPO_ENVIRONMENT, clientId: env.EUIPO_CLIENT_ID, clientSecret: env.EUIPO_CLIENT_SECRET } };
+  return { offices, "uspto-tsdr": { key: env[TSDR_KEY_SETTING] },
+    euipo: { environment: env.EUIPO_ENVIRONMENT, clientId: env.EUIPO_CLIENT_ID, clientSecret: env.EUIPO_CLIENT_SECRET } };
 }
 
 /**

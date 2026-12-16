@@ -9,10 +9,13 @@
 //     case-file-header with status-code and status-date, mark-identification, case-file-owners, classifications),
 //     through the same parser the local register index uses (providers/uspto-local/src/ingest.js), whose header
 //     cites the DTD. Every field this source keeps is one that DTD names.
-//   - NOT CONFIRMED: that a TSDR case-status reply arrives in that vocabulary, the address it is fetched from, and
-//     how the key is sent. None of the three is on a page reachable without a key, so none is assumed here: the
-//     address template and the key's header come from settings, and the reply is read by `tsdrRecordsOf` alone.
-//     The first live read confirms all three or changes this one file.
+//   - THE ADDRESS AND THE HEADER ARE USPTO'S DOCUMENTED ONES, fixed here (the TSDR API key manager user guide,
+//     September 2020, and the TSDR FAQ): `https://tsdrapi.uspto.gov/ts/cd/casestatus/sn{serial}/info.xml`, with the
+//     key in `USPTO-API-KEY`. The key is the only setting, a TSDR key of its own: USPTO issues it by selecting TSDR in
+//     its key manager, and a key for its other APIs is not one. So the key can go nowhere else: no setting names an
+//     address or a header, the serial is eight digits, and a redirect is never followed.
+//   - NOT CONFIRMED: that a reply arrives in the case-file vocabulary. The first live read confirms it or changes this
+//     one file; until then the reply is read by `tsdrRecordsOf` alone.
 //   - The case-file vocabulary carries the status code and its date but no wording, so a read from it carries
 //     `status-wording-missing` until the live read shows where TSDR gives the office's own wording. No wording is
 //     derived from the code.
@@ -48,10 +51,14 @@ export function tsdrRecordsOf(text) {
   });
 }
 
-/**
- * The US source. `cfg` is `{ caseUrl, keyHeader, key }`: `caseUrl` holds `{serial}` where the serial goes. With any
- * of the three missing the source refuses rather than guessing an address or a header.
- */
+/** Where a status is read, and how the key is sent, as USPTO documents them. Nothing configures either. */
+export const TSDR_STATUS = Object.freeze({
+  origin: "https://tsdrapi.uspto.gov",
+  path: (serial) => `/ts/cd/casestatus/sn${serial}/info.xml`,
+  keyHeader: "USPTO-API-KEY",
+});
+
+/** The US source. `cfg` is `{ key }`, the installation's TSDR key; without it the source refuses before any request. */
 export function usptoTsdrWatchSource(cfg = {}, { send = globalThis.fetch, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
   return {
     id: "uspto-tsdr",
@@ -59,12 +66,14 @@ export function usptoTsdrWatchSource(cfg = {}, { send = globalThis.fetch, timeou
     available: true,
     unavailableReason: null,
     async fetchOne(n) {
-      const template = String(cfg.caseUrl ?? "");
-      if (!template.startsWith("https://") || !template.includes("{serial}")) return { refused: { kind: "unavailable-source", reason: "address-unset" } };
-      if (!cfg.keyHeader || !cfg.key) return { refused: { kind: "denied", reason: "no-credential" } };
+      if (!String(cfg.key ?? "").trim()) return { refused: { kind: "denied", reason: "no-credential" } };
+      const serial = String(n.number ?? "");
+      if (!/^\d{8}$/.test(serial)) return { refused: { kind: "invalid-number", reason: "not-a-serial" } };
+      const url = new URL(TSDR_STATUS.path(serial), TSDR_STATUS.origin);
+      if (url.origin !== TSDR_STATUS.origin) return { refused: { kind: "unavailable-source", reason: "address" } };
       try {
-        const resp = await send(template.replace("{serial}", encodeURIComponent(n.number)), {
-          headers: { [cfg.keyHeader]: cfg.key }, signal: AbortSignal.timeout(timeoutMs),
+        const resp = await send(url.href, {
+          headers: { [TSDR_STATUS.keyHeader]: String(cfg.key).trim() }, redirect: "manual", signal: AbortSignal.timeout(timeoutMs),
         });
         return { httpStatus: resp.status, body: await resp.text(), parseError: null, retryAfter: resp.headers?.get?.("retry-after") ?? null };
       } catch (e) {

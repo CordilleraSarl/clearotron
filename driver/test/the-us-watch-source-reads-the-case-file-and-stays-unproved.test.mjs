@@ -26,10 +26,11 @@ const caseFile = (serial, status, date, mark = "Kivolune") => `<case-file><seria
   + `<classifications><classification><international-code>009</international-code></classification></classifications>`
   + `<case-file-owners><case-file-owner><party-name>Example Studio</party-name></case-file-owner></case-file-owners></case-file>`;
 const answer = (status, text) => ({ status, text: async () => text, headers: { get: () => null } });
-const CFG = { caseUrl: "https://tsdr.invalid/case/{serial}", keyHeader: "X-Invented-Key", key: "invented-key" };
+const CFG = { key: "invented-key" };
+const TSDR = (serial) => `https://tsdrapi.uspto.gov/ts/cd/casestatus/sn${serial}/info.xml`;
 function transport(...script) {
   const seen = [];
-  return { seen, send: async (url, init = {}) => { seen.push({ url, headers: init.headers }); return script.shift(); } };
+  return { seen, send: async (url, init = {}) => { seen.push({ url, headers: init.headers, redirect: init.redirect }); return script.shift(); } };
 }
 const read = (t, cfg = CFG, number = "00000045") => readFiling({ office: "US", number }, { source: usptoTsdrWatchSource(cfg, { send: t.send }), now: () => new Date("2026-12-15T09:00:00Z") });
 
@@ -41,12 +42,22 @@ test("a case file is read for its serial, status code and date, and says its wor
   assert.match(r.status.date, /^2026-11-02/);
   assert.ok(r.limitations.includes("status-wording-missing"), "no wording is derived from the code");
   assert.equal(r.officeRecord.href, "https://tsdr.uspto.gov/#caseNumber=00000045&caseType=SERIAL_NO&searchType=statusSearch");
-  assert.deepEqual([t.seen[0].url, t.seen[0].headers["X-Invented-Key"]], ["https://tsdr.invalid/case/00000045", "invented-key"]);
+  assert.deepEqual([t.seen[0].url, t.seen[0].headers], [TSDR("00000045"), { "USPTO-API-KEY": "invented-key" }], "USPTO's documented address and header");
+  assert.equal(t.seen[0].redirect, "manual", "a redirect is never followed with the key");
 });
 
-test("without an address or a key the source refuses and makes no request", async () => {
-  for (const [cfg, kind] of [[{ ...CFG, caseUrl: "" }, "unavailable-source"], [{ ...CFG, caseUrl: "http://tsdr.invalid/{serial}" }, "unavailable-source"],
-    [{ ...CFG, caseUrl: "https://tsdr.invalid/case" }, "unavailable-source"], [{ ...CFG, key: "" }, "denied"]]) {
+test("the key goes to USPTO's documented address alone: no setting points it elsewhere, and the bulk key is never read", async () => {
+  const t = transport(answer(200, caseFile("00000045", "630", "20261102")));
+  await read(t, { key: "invented-key", caseUrl: "https://elsewhere.invalid/{serial}", keyHeader: "X-Elsewhere" });
+  assert.deepEqual([t.seen[0].url, Object.keys(t.seen[0].headers)], [TSDR("00000045"), ["USPTO-API-KEY"]], "an address or header in settings is ignored");
+  const { settingsFromEnv, sourceStateOf } = await import("../watch/source-catalogue.mjs");
+  assert.equal(sourceStateOf("US", settingsFromEnv({ USPTO_API_KEY: "invented-bulk-key" })).configured, false, "the bulk download's key is not a TSDR key");
+  const own = sourceStateOf("US", settingsFromEnv({ CLEAROTRON_WATCH_TSDR_KEY: "invented-tsdr-key" }));
+  assert.deepEqual([own.configured, own.available, own.unavailableReason], [true, false, "not-proved"], "set, and still unproved");
+});
+
+test("without a key the source refuses and makes no request", async () => {
+  for (const [cfg, kind] of [[{}, "denied"], [{ key: "" }, "denied"], [{ key: "   " }, "denied"]]) {
     const t = transport();
     assert.equal((await read(t, cfg)).kind, kind);
     assert.equal(t.seen.length, 0);

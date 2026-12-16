@@ -28,7 +28,7 @@ export const SERVICE_CHOICES = Object.freeze([
 /** The settings each source needs, which setup asks for where they are missing. Null: none can be set up yet. */
 export const SOURCE_NEEDS = Object.freeze({
   euipo: Object.freeze(["EUIPO_CLIENT_ID", "EUIPO_CLIENT_SECRET"]),
-  // The US source's address, key header and key wait on the office's own documentation for its key.
+  // Its TSDR key is set by hand while the US source is unproved; setup asks for it once its wording is approved.
   "uspto-tsdr": null,
 });
 

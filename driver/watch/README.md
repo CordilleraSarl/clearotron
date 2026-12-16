@@ -15,7 +15,7 @@ notices.
 | `source-catalogue.mjs` | One fixed source per office, each unavailable until proved: what each needs, each office's switch, and a source's state from settings alone. Loads nothing, so setup can plan from it. |
 | `sources.mjs` | The catalogue with each source's reader attached. |
 | `sources/euipo.mjs` | The EU office's record, from EUIPO's Trademark search API, production only. |
-| `sources/uspto-tsdr.mjs` | The US office's record, in USPTO's case-file vocabulary. Its address and key header come from settings. |
+| `sources/uspto-tsdr.mjs` | The US office's record from TSDR, at USPTO's documented address with its documented header, fixed in code; the installation's TSDR key is its one setting. |
 | `compare.mjs` | What one read means against the last good one: unchanged, a change, a wording correction, a stale reply, or a source change that cannot be compared. |
 | `health.mjs` | When one filing's checks count as interrupted. |
 | `filing-state.mjs` | One filing's shared record and what one check does to it. Each change is saved with the watches it is owed to, in one write. |

@@ -49,7 +49,7 @@ test("a pass that fails is logged, and the next pass runs", async () => {
 
 test("the EU source reads the clearance settings, and each source keeps its own interval", () => {
   assert.deepEqual(settingsFromEnv({ EUIPO_ENVIRONMENT: "production", EUIPO_CLIENT_ID: "invented-id", EUIPO_CLIENT_SECRET: "invented-secret" }),
-    { offices: { US: null, EU: null }, euipo: { environment: "production", clientId: "invented-id", clientSecret: "invented-secret" } },
+    { offices: { US: null, EU: null }, "uspto-tsdr": { key: undefined }, euipo: { environment: "production", clientId: "invented-id", clientSecret: "invented-secret" } },
     "each office's switch is unset, so its one source stays on");
   assert.equal(intervalOf({ checks: "hourly" }), HOUR_MS);
   assert.equal(intervalOf({ checks: "daily" }), DAY_MS);
