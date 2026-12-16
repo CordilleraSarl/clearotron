@@ -272,6 +272,16 @@ export const TOOL_SCOPES = {
   stop_run: { write: true, accountSafe: true, present: "passthrough" },
   feed_context: { write: true },
   mark_sent: { write: true }, ack_event: { write: true },
+  // THE WATCH TOOLS. The person's own watches, whichever connector asks: reads for anyone the company admits, and
+  // `run`, the right to order clearances, wherever the call reads an office (watch_find) or changes a watch. The
+  // handler resolves the person and gates the company itself (mcp-server/lib/watch.mjs).
+  watch_find: { accountSafe: true, run: true, present: "passthrough" },
+  watch_list: { accountSafe: true, present: "passthrough" },
+  watch_get: { accountSafe: true, present: "passthrough" },
+  watch_start: { write: true, accountSafe: true, present: "passthrough" },
+  watch_mark_read: { write: true, accountSafe: true, present: "passthrough" },
+  watch_stop: { write: true, accountSafe: true, present: "passthrough" },
+  watch_resume: { write: true, accountSafe: true, present: "passthrough" },
   // The integrator delivery reads: cross-run discovery + the send payload (recipient routing + full
   // email body) — ops/internal only, never a client (user) token.
   list_outbox_events: { crossRun: true }, get_delivery_packet: {},
@@ -1008,7 +1018,7 @@ export function authorize(scope, toolName, args = {}) {
   if (kind === "ops") {
     // Verb-scoped ops token (least privilege): reads stay unrestricted; WRITE verbs must be on the
     // token's allowlist. A legacy token (verbs absent) keeps full ops authority.
-    if (rule.write && Array.isArray(scope?.verbs) && !scope.verbs.includes(toolName))
+    if ((rule.write || rule.run) && Array.isArray(scope?.verbs) && !scope.verbs.includes(toolName))
       throw new Error(`this ops token is verb-scoped to [${scope.verbs.join(", ")}] — "${toolName}" is not on it`);
     // GRANTS: an account-scoped principal may only START runs inside its grant. A job with no
     // profileKey runs under the neutral "generic" account — that too must be granted explicitly.
@@ -1082,7 +1092,7 @@ export function authorize(scope, toolName, args = {}) {
     // RUN CLEARANCES IS A SWITCH ON THE PERSON. Every write this layer reaches — start, stop, what-if —
     // spends or ends a clearance, and the preview is the first step of one, so a view-only person's key
     // reads and never writes. The portal gates the same routes on the same switch.
-    if ((rule.write || toolName === "plan_run") && scope.permissions?.run !== true)
+    if ((rule.write || rule.run || toolName === "plan_run") && scope.permissions?.run !== true)
       throw new Error(`tool "${toolName}" needs Run clearances, which this person does not hold`);
     if (toolName === "start_run" || toolName === "plan_run") {
       // The access bounds which company a person may spend against. `generic` is the neutral profile a

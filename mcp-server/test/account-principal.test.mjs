@@ -111,9 +111,14 @@ test("the account tool set is the client layer + evidence + the AUDIT CHAIN + ow
   //
   // order_status joins with start_run: a client who placed an order can ask what became of it. It reads one order by
   // its reference, held to the session's own grant before anything is read out (driver/order-receipt.mjs).
+  //
+  // THE SEVEN WATCH TOOLS join by the watching design approved for build on 2026-12-14, which offers a person's own
+  // watches on the connector they sign in to as on the portal. Each answers only for that person; reading an office or
+  // changing a watch needs Run clearances (mcp-server/lib/watch.mjs).
   assert.deepEqual(allowed, ["brief", "decision_timeline", "describe_options", "get_finding", "get_run",
     "get_search_coverage", "list_evidence", "list_findings", "list_runs", "list_searches", "order_status", "plan_run",
     "read_artifact", "server_info", "start_run", "stop_run", "trace",
+    "watch_find", "watch_get", "watch_list", "watch_mark_read", "watch_resume", "watch_start", "watch_stop",
     "what_if_plan", "what_if_result", "what_if_run"].sort());
 });
 

@@ -61,6 +61,15 @@ const feedContext = closed(["outcome", "ok", "runId", "wrote", "note"], {
 const markSent = closed(["outcome", "ok", "runId", "alreadySent", "note"], {
   outcome: { enum: ["marked-sent", "already-sent"] }, ok: { const: true }, runId: S, alreadySent: B, note: S });
 
+// A watch notice's settle, by its deliveryId: what its receipt now reads.
+const markWatchNotice = closed(["outcome", "ok", "deliveryId", "state", "alreadySent"], {
+  outcome: { enum: ["marked-sent", "marked-failed", "marked-uncertain", "already-sent"] }, ok: { const: true }, deliveryId: S,
+  state: { enum: ["sent", "failed", "uncertain"] }, alreadySent: B });
+
+// The watch verbs. Open: a watch carries the fields its record holds, and those grow with the record.
+const watchingOff = closed(["outcome", "watching"], { outcome: { const: "watching-off" }, watching: { const: false } });
+const watchVerb = (outcomes, extra = {}) => open(["outcome", "watching"], { outcome: { enum: outcomes }, watching: { const: true }, ...extra });
+
 const ackEvent = closed(["outcome", "ok", "file", "alreadyGone"], {
   outcome: { enum: ["acknowledged", "already-gone"] }, ok: { const: true }, file: S, alreadyGone: B });
 
@@ -195,8 +204,12 @@ const shapes = {
   start_run: { all: either(startRun, startRunExisting) },
   stop_run: { all: either(...stopRun) },
   feed_context: { all: either(feedContext) },
-  mark_sent: { all: either(markSent) },
+  mark_sent: { all: either(markSent, markWatchNotice) },
   ack_event: { all: either(ackEvent) },
+  watch_start: { all: either(watchVerb(["started", "already-watching", "stopped", "changed", "office-refused"]), watchingOff) },
+  watch_mark_read: { all: either(watchVerb(["marked", "not-marked"], { marked: B }), watchingOff) },
+  watch_stop: { all: either(watchVerb(["stopped"]), watchingOff) },
+  watch_resume: { all: either(watchVerb(["resumed"]), watchingOff) },
   what_if_run: { staff: either(whatIfRan("completed", true), whatIfRan("failed", false)), client: either(whatIfQueuedClient) },
   ...reads,
   ...reports,

@@ -23,7 +23,7 @@ const WAITS = "setup waits in this terminal, so run the commands below in a seco
 test("declining the turn on a subscription shows the sign-in, asks the retry, and a no goes on as before", { skip: SKIP }, () => {
   const m = machine({ claude: true });
   try {
-    const out = m.setup([[MENU, "1\r"], [MENU, "\r"], [PROVE, "n\r"], [RETRY, "\r"], ["Continue with no engine configured\\? \\[Y/n\\] $", CTRL_C]]);
+    const out = m.setup([[MENU, "\r"], [MENU, "1\r"], [MENU, "\r"], [PROVE, "n\r"], [RETRY, "\r"], ["Continue with no engine configured\\? \\[Y/n\\] $", CTRL_C]]);
     assert.ok(out.includes(WAITS), `the failed turn's opening line is missing:\n${out}`);
     assert.match(out, /if it is signed out: .*, then answer yes to "Run the turn now"\./, `the sign-in command is missing:\n${out}`);
     // No turn ran, so nothing is asked to run "again".
@@ -35,7 +35,7 @@ test("declining the turn on a subscription shows the sign-in, asks the retry, an
 test("a yes to the retry after a decline runs the turn the reader now wants", { skip: SKIP }, () => {
   const m = machine({ claude: true });
   try {
-    const out = m.setup([[MENU, "1\r"], [MENU, "\r"], [PROVE, "n\r"], [RETRY, "y\r"], [ANY, CTRL_C]]);
+    const out = m.setup([[MENU, "\r"], [MENU, "1\r"], [MENU, "\r"], [PROVE, "n\r"], [RETRY, "y\r"], [ANY, CTRL_C]]);
     assert.match(out, /Running one turn/, out);
     assert.match(out, new RegExp(`${CLAUDE.product} completed a turn`), out);
   } finally { m.done(); }

@@ -30,7 +30,11 @@ import { userOutboxPacket } from "../../driver/outbox-notices.mjs";   // so does
 import { stopReason } from "../../shared/stop-reason.mjs";   //
 import { envFrom } from "../../shared/env-aliases.mjs";   // — resolves EITHER spelling; names the retired one because that is the live-writable half
 import { driverDir, paths, readJson } from "../../driver/run-record.mjs";   // — one definition of where `_driver/` is
-import { owedPacket, sendSettled, clearSendMarkers, settleSend } from "../../driver/send-settle.mjs";   // one settle for every sender
+import { owedPacket, sendSettled, clearSendMarkers, settleSend } from "../../driver/send-settle.mjs";
+import { settleNotice, receiptFile } from "../../driver/watch/notices.mjs";   // a watch notice's receipt, settled by mark_sent
+import { outboxName, WATCH_PACKET } from "../../driver/watch/deliver.mjs";
+import { deliveryTestOf, settleDeliveryTest, testPacketName } from "../../driver/watch/delivery-test.mjs";
+import { load as loadWatchRecord } from "../../driver/watch/store.mjs";   // one settle for every sender
 
 // Queue resolution (mirrors the enqueue CLI, docs/INTAKE.md): with NO explicit agent, a
 // headless deployment's CLEAROTRON_QUEUE_DIR wins; otherwise the default agent's workspace queue. An
@@ -684,6 +688,10 @@ export function ackEvent(args = {}, { scope } = {}) {
   if (!file) throw new Error("ack_event: file is required (from list_outbox_events)");
   if (file !== basename(file) || !file.endsWith(".pending"))
     throw new Error("ack_event: file must be a bare *.pending name exactly as list_outbox_events returned it");
+  // A watch notice is settled, never acknowledged: an acknowledgement would take it out of the outbox with no record of
+  // whether it was sent. Refused on its name, before anything is read, so the answer says nothing about whether it exists.
+  if (WATCH_PACKET.test(file))
+    throw new Error("ack_event: a watch notice is settled by mark_sent { deliveryId, outcome, via } with the send's evidence, never acknowledged");
   const p = join(config.outboxDir, file);
   const ABSENT = { ok: true, file, alreadyGone: true };   // the one answer a scoped caller may ever see for a foreign event
   if (!existsSync(p)) return ABSENT;
@@ -735,8 +743,12 @@ function ackVisible(path, file, scope) {
 // So the packet is EITHER. Nothing else changes: the same .sent guard, the same atomic sendPending flip,
 // the same idempotent marker cleanup. Delivery is checked first so a run that failed, was repaired and
 // then delivered settles against its delivery — the newer, truer record of what the reader received.
-export function markSent(args = {}) {
-  if (!args.runId) throw new Error("mark_sent: runId is required");
+export function markSent(args = {}, extra = {}) {
+  if (args.deliveryId != null) {
+    if (args.runId != null) throw new Error("mark_sent: pass runId for a run's packet or deliveryId for a watch notice, not both");
+    return markWatchNoticeSent(args, extra);
+  }
+  if (!args.runId) throw new Error("mark_sent: runId is required (or deliveryId, for a watch notice)");
   const run = resolveRun(String(args.runId));
   if (!run) throw new Error(`mark_sent: run "${args.runId}" not found`);
   const owed = owedPacket(run.runDir);
@@ -765,6 +777,57 @@ export function markSent(args = {}) {
   const { statusFlipped } = settleSend({ run, askedId: args.runId, evidence: { messageId, attestation }, via: "mcp/mark_sent" });
   return { ok: true, runId: run.runId, alreadySent: false,
     note: `.sent written${statusFlipped ? ", sendPending cleared" : " (status.json flip FAILED — the rollup settles from .sent)"}, outbox marker removed.` };
+}
+
+// mark_sent FOR A WATCH NOTICE, addressed by the notice's deliveryId because a watch has no run. One settle door for
+// every sender, so the same evidence rule: `sent` needs a messageId or an attestation, and a bare call is refused. A
+// watch notice also takes the other two outcomes its receipt knows: `failed` keeps the packet in the outbox for the
+// next wake to retry, and `uncertain` takes it out, so that nothing sends it a second time blindly and the operator
+// resolves it. `via` names the channel, which the watch list shows in place of "Email sent".
+//
+// Judged on the notice's own company, as ack_event judges an event: a scoped caller outside it is told exactly what an
+// id that does not exist is told, so the answer is no oracle over another company's notices.
+export function markWatchNoticeSent(args = {}, { scope } = {}) {
+  const id = String(args.deliveryId ?? "");
+  const notFound = new Error(`mark_sent: no watch notice "${id}"`);
+  if (!/^[0-9a-f]{24}$/.test(id)) throw new Error("mark_sent: deliveryId is a watch notice's 24-character id, exactly as its packet carries it");
+  const outcome = args.outcome ?? "sent";
+  if (!["sent", "failed", "uncertain"].includes(outcome)) throw new Error(`mark_sent: outcome is sent, failed or uncertain, not "${outcome}"`);
+  const via = typeof args.via === "string" && args.via.trim() ? args.via.trim() : null;
+  if (!via) throw new Error("mark_sent: via is required for a watch notice: the channel it went through, such as email or whatsapp");
+  const root = config.workspaceRoot;
+  let receipt = null;
+  try { receipt = loadWatchRecord(receiptFile(root, id)); } catch { receipt = null; }
+  if (!receipt) return settleTest(root, id, { outcome, via, args, scope, notFound });
+  if (!seesEveryAccount(scope) && !accountVisible(scope, receipt.recipient?.account ?? null, receipt.recipient?.organisation ?? null)) throw notFound;
+  const messageId = typeof args.messageId === "string" && args.messageId.trim() ? args.messageId.trim() : null;
+  const attestation = typeof args.attestation === "string" && args.attestation.trim() ? args.attestation.trim() : null;
+  const res = settleNotice(root, id, { outcome, messageId, attestation, via, now: new Date() });
+  if (res.busy) throw new Error(`mark_sent: watch notice "${id}" is being recorded right now; call again`);
+  if (res.unknown) throw notFound;
+  if (res.refused) throw new Error(`mark_sent: ${res.refused}. If the send was blocked or failed, pass outcome "failed" so it stays owed.`);
+  // The receipt is settled first, and the packet removed after: a call cut between the two leaves a sent notice whose
+  // packet is still waiting, which the next call answers alreadySent and removes.
+  const state = res.settled.state;
+  if (state === "sent" || state === "uncertain") rmSync(join(config.outboxDir, `${outboxName(res.settled)}.pending`), { force: true });
+  return { ok: true, deliveryId: id, state, alreadySent: Boolean(res.alreadySent) };
+}
+
+// An administrator's delivery test, settled through the same call and the same company gate as a notice. A confirmed
+// send is what starts watch notices (driver/watch/delivery-test.mjs); the answer has the notice's shape.
+function settleTest(root, id, { outcome, via, args, scope, notFound }) {
+  const test = deliveryTestOf(root, id);
+  if (!test) throw notFound;
+  if (!seesEveryAccount(scope) && !accountVisible(scope, test.account ?? null, test.organisation ?? null)) throw notFound;
+  const messageId = typeof args.messageId === "string" && args.messageId.trim() ? args.messageId.trim() : null;
+  const attestation = typeof args.attestation === "string" && args.attestation.trim() ? args.attestation.trim() : null;
+  const res = settleDeliveryTest(root, id, { outcome, messageId, attestation, via, now: new Date() });
+  if (res.busy) throw new Error(`mark_sent: the delivery test "${id}" is being recorded right now; call again`);
+  if (res.unknown) throw notFound;
+  if (res.refused) throw new Error(`mark_sent: ${res.refused}. If the send was blocked or failed, pass outcome "failed".`);
+  const state = res.alreadySent || res.settled.state === "verified" ? "sent" : outcome;
+  if (state === "sent" || state === "uncertain") rmSync(join(config.outboxDir, `${testPacketName(id)}.pending`), { force: true });
+  return { ok: true, deliveryId: id, state, alreadySent: Boolean(res.alreadySent) };
 }
 
 // feed_context — late-bind the applicant + exclusions onto a run (the B5b binding the pipeline's pre-start

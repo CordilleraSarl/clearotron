@@ -1464,7 +1464,7 @@ const CLEARANCE_SHAPE = {
       return built;
     });   // a REAL exception only — the report ships without the workbook, and nothing names it
   },
-  surfaces({ writeRO, writeDataFile }, reportDocument, { doc: { searchDepth, recordsByUri, logos, webPictures, deliv, demoData } }) {
+  surfaces({ writeRO, writeDataFile, dropDataFile }, reportDocument, { doc: { searchDepth, recordsByUri, logos, webPictures, deliv, demoData } }) {
     // THE report. The render receives no QC flags — the report a lawyer signs carries no
     // caveat banner (H1/H2); the receipts live on audit.xlsx. The machine QC above decides nothing
     // about this write.
@@ -1489,6 +1489,12 @@ const CLEARANCE_SHAPE = {
     // file actually wrote, so a meta never names a data file that is not there. A producer throw never blocks the
     // report (the baked HTML above is already on disk).
     const reportSchema = writeDataFile('report-data.json', () => clearanceReportDataOf(reportDocument)) ? 'report-data/clearance-1' : null;
+    // FILINGS IN THIS REPORT (watch-filings.mjs): the US and EU filings its findings cite, from the same saved records,
+    // beside the data file and best-effort like it. No saved records, no list, and an earlier one is removed.
+    if (recordsByUri instanceof Map && recordsByUri.size) {
+      writeDataFile(WATCH_FILINGS_FILE, () => clearanceWatchFilings({ findings: reportDocument?.client?.findings, recordsByUri,
+        issued: reportDocument?.run?.issued ?? null, issuedAt: reportDocument?.run?.issuedAt ?? null }));
+    } else dropDataFile(WATCH_FILINGS_FILE);
     return { reportSchema, template: deliv?.template ?? 'standard' };
   },
   // The run's record, from the document. A document that could not be built fails the publish here, after the page
@@ -2177,6 +2183,7 @@ export function ratingTone(word, bands = EMAIL_BANDS) {
 import { recordLinksFor } from './office-record-links.mjs';
 import { driverDir, paths, readJson } from "../run-record.mjs";
 import { followUpKindsOf } from "../follow-up-twins.mjs";   // the search each deferred directive recorded
+import { clearanceWatchFilings, WATCH_FILINGS_FILE } from './watch-filings.mjs';   // Filings in this report, beside the data file
 function officeLinksFor(findings, recordsByUri, runOrigins) {
   const links = recordLinksFor(findings, recordsByUri, runOrigins);
   if (links) console.log(`[record-links] ${links.summary}`);

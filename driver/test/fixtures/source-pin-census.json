@@ -913,6 +913,10 @@
       0,
       1
     ],
+    "driver/test/setup-turns-watching-on-only-when-chosen-and-reads-no-office.test.mjs": [
+      0,
+      1
+    ],
     "driver/test/similar-group-lookup-answers-by-name.test.mjs": [
       0,
       1
