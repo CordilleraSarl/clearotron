@@ -13,7 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FIRM_WIDE_SENTENCES } from "./ruled-sentences-firm-wide-reasoning.mjs";
 import { STAGES, paths, USE_CHECK_ANSWERS_HELD } from "../stages.mjs";
-import { KO_STAGES, koPaths, disputeTypeExcerptOf, BASE_REASONING_MANUAL } from "../stages-knockout.mjs";
+import { KO_STAGES, koPaths, disputeTypeExcerptOf, BASE_REASONING_MANUAL, DISPUTE_TYPE_HEADING } from "../stages-knockout.mjs";
 
 const DRIVER = join(dirname(fileURLToPath(import.meta.url)), "..");
 const manual = (rel) => readFileSync(join(DRIVER, "skills", rel), "utf8");
@@ -56,10 +56,11 @@ test("the Knockout's correction is handed the dispute-type section whole, the wh
   assert.equal(BASE_REASONING_MANUAL, BASE);
   const section = disputeTypeExcerptOf(base);
   // The section whole: its heading, what counts as a connection and the dispute type, and nothing from the next section.
-  assert.ok(section.includes(`### The dispute type, where the framework rates one\n\n${CONNECTION}\n\n${TYPE}\n=== END MANUAL EXCERPT ===`), section);
+  assert.ok(section.includes(`${DISPUTE_TYPE_HEADING}\n\n${CONNECTION}\n\n${TYPE}\n=== END MANUAL EXCERPT ===`), section);
   assert.equal((section.match(/^#{1,3} /gm) ?? []).length, 1, "the excerpt runs into the next section");
   // A manual whose section has lost its heading gives no excerpt, and the correction reads the whole manual.
-  assert.equal(disputeTypeExcerptOf(base.replace("### The dispute type, where the framework rates one", "### Another heading")), null);
+  assert.ok(base.includes(DISPUTE_TYPE_HEADING), "the cut looks for a heading the manual does not have");
+  assert.equal(disputeTypeExcerptOf(base.replace(DISPUTE_TYPE_HEADING, "### Another heading")), null);
   for (const frameworkPath of [null, "/RUN/framework.md"]) {
     const handed = String(KO_STAGES["knockout-correct"].message({ K, chunkNo: 0, frameworkPath, disputeTypeExcerpt: section }));
     assert.ok(handed.includes(section), `the section is not in the correction's message${frameworkPath ? ", with a framework" : ""}`);
@@ -69,5 +70,5 @@ test("the Knockout's correction is handed the dispute-type section whole, the wh
     assert.ok(said(fallback), `without the section the correction is not told to read the manual${frameworkPath ? ", with a framework" : ""}`);
     for (const m of [handed, fallback]) assert.ok(!m.includes("skills/knockout-assess/SKILL.md"), "the correction was handed the rating manual");
   }
-  assert.deepEqual(KO_STAGES["knockout-correct"].skillReads, [], "declared: the correction reads no manual whole");
+  assert.deepEqual(KO_STAGES["knockout-correct"].skillReads, [BASE], "declared: the base manual, whose section the message carries and names, and not the rating manual");
 });

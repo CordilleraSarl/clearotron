@@ -9,11 +9,12 @@
 // The contexts carry no customer, mark or owner of any real matter. The knockout lane is composed the way
 // `koStage` composes it (driver/pipeline-knockout.mjs): the assess stage is also handed the framework deck
 // the lane resolves, which its static `skillReads` does not list.
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { STAGES, paths, resolveSkillReads } from "../stages.mjs";
-import { KO_STAGES, koPaths } from "../stages-knockout.mjs";
+import { KO_STAGES, koPaths, disputeTypeExcerptOf, BASE_REASONING_MANUAL } from "../stages-knockout.mjs";
 import { TRIAGE_FRAMEWORK } from "../pipeline-knockout.mjs";
 import { loadFrameworkManifest } from "../framework.mjs";
 import { PER_AXIS_STAGES, PER_CHUNK_STAGES } from "../engine/mcp/gather-config.mjs";
@@ -56,7 +57,9 @@ export function knockoutDispatches(runDir, other = null) {
     "knockout-assess": { K, job: {}, chunkNo: 0, chunkMarks: [{ name: other?.markName ?? "INVENTED NAME" }], chunkTotal: 1,
       framework, frameworkPath: TRIAGE_FRAMEWORK, frameworkMethod: null },
     "knockout-register-read": { K, job: {}, readingLines: [] },
+    // The correction is handed the base manual's section on the dispute type, cut as the pipeline cuts it once per run.
     "knockout-correct": { K, job: {}, chunkNo: 0, chunkMarks: [{ name: other?.markName ?? "INVENTED NAME" }], framework, frameworkPath: TRIAGE_FRAMEWORK, frameworkMethod: null,
+      disputeTypeExcerpt: disputeTypeExcerptOf(readFileSync(join(DRIVER, BASE_REASONING_MANUAL), "utf8")),
       work: { defects: [{ n: 1, kind: "band", mark: other?.markName ?? "INVENTED NAME", chunk: 0, problem: "The band is not supported.", rests_on: [] }] } },
     "knockout-review": { K, frameworkPath: TRIAGE_FRAMEWORK, evidenceLines: [], firstReadLines: [], exclusionNote: "" },
   };
