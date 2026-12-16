@@ -13,6 +13,7 @@
 // history; resuming is explicit, and compares the status they last knew with the one now. Who may follow is the
 // caller's question (the same permission that orders a clearance in that company), asked again on resume.
 
+import { isDeepStrictEqual } from "node:util";
 import { normaliseApplicationNumber, filingKey } from "./application-number.mjs";
 import { newFiling, afterCheck, follow, unfollow } from "./filing-state.mjs";
 import { load, save, watchFile, watchIdOf, withFilingLock, withLockSync, filingFile } from "./store.mjs";
@@ -21,7 +22,10 @@ export const WATCH_VERSION = 1;
 const MAX_READ_MARKS = 500;
 
 const iso = (t) => (t instanceof Date ? t.toISOString() : t);
-const sameEvidence = (a, b) => a.applicationNumber === b.applicationNumber && a.statusKey === b.statusKey && a.status?.date === b.status?.date;
+// The filing or its owners can change without a new status. Compare the details the person saw.
+const sameEvidence = (a, b) => a.office === b.office && a.applicationNumber === b.applicationNumber
+  && a.mark === b.mark && isDeepStrictEqual(a.owners, b.owners)
+  && a.statusKey === b.statusKey && a.status?.text === b.status?.text && a.status?.date === b.status?.date;
 
 /** The watch a person would have on a filing, whether or not it exists yet. */
 export function watchKey({ account, organisation = null, email }, { office, number }) {

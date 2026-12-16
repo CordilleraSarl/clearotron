@@ -136,6 +136,19 @@ test("another person's watch is answered exactly as one that does not exist, and
   assert.equal((await d.ask(ANNA, "GET", `/portal/api/watch/${w.id}`)).json.watch.state, "active");
 });
 
+test("the office, mark, owners and status must still match the preview even when the status key is unchanged", async () => {
+  const d = door();
+  const filing = { office: "EU", number: "99999952" };
+  const { read } = (await d.ask(ANNA, "POST", "/portal/api/watch/find", filing)).json;
+  for (const difference of [{ office: "US" }, { mark: "Zuflome" }, { owners: ["Another Invented Holder"] },
+    { status: { ...read.status, text: "Earlier wording" } }]) {
+    const r = await d.ask(ANNA, "POST", "/portal/api/watch", { ...filing, preview: { ...read, ...difference } });
+    assert.deepEqual(r.json.changed, read);
+    assert.deepEqual(watchFiles(d.root), []);
+  }
+  assert.ok((await d.ask(ANNA, "POST", "/portal/api/watch", { ...filing, preview: read })).json.started);
+});
+
 test("an office answer that changed after confirmation saves nothing and comes back to be confirmed", async () => {
   const d = door();
   const found = await d.ask(ANNA, "POST", "/portal/api/watch/find", { office: "EU", number: "99999952" });
