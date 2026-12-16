@@ -103,7 +103,7 @@ const recipientOf = (w) => ({ email: w.email, account: w.account, organisation: 
  * pass hands over under the same id. The packet carries that id, so a service that saw it once can tell a repeat.
  * Returns the receipts created, the ids handed over, and the ids whose packet could not be written.
  */
-export function recordNotices(root, notices, { now, handOff, packetOf }) {
+export function recordNotices(root, notices, { now, handOff, packetOf, maySend = () => true, onWithdraw = () => {} }) {
   const created = [], handed = [], notHanded = [];
   const at = now instanceof Date ? now.toISOString() : now;
   for (const n of notices) {
@@ -121,8 +121,21 @@ export function recordNotices(root, notices, { now, handOff, packetOf }) {
         created.push(r);
       }
       if (n.deliverable && r.state === "pending" && !r.handedOffAt) {
-        // A packet that could not be written stays pending, not handed over, and the next pass tries it again.
-        try { handOff(n.id, packetOf(n)); } catch { notHanded.push(n.id); return; }
+        // The last access check runs under the receipt lock after preparing the packet, for retries
+        // too. A refusal cancels the send. An unreadable guest list leaves it pending for a later pass.
+        let packet;
+        try { packet = packetOf(n); } catch { notHanded.push(n.id); return; }
+        const access = maySend(r.recipient);
+        if (access === false) {
+          onWithdraw(r);
+          r.state = "saved";
+          r.updatedAt = at;
+          r.attempts.push({ at, outcome: "withdrawn", via: null, why: "access-lost" });
+          save(file, r);
+          return;
+        }
+        if (access !== true) { notHanded.push(n.id); return; }
+        try { handOff(n.id, packet); } catch { notHanded.push(n.id); return; }
         r.handedOffAt = at;
         r.updatedAt = at;
         save(file, r);

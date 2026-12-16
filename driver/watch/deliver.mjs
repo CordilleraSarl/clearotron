@@ -54,7 +54,7 @@ export function watchPairs(root) {
  * the watch was started through, else `defaultAgent`, as a clearance's notice carries the agent its order came through.
  */
 export function noticePass(root, { now, handOff, outboxHas = () => true, removePacket = () => {}, companyName = (w) => w.account, openWatch = () => null, timeZone = installationZone(),
-  defaultAgent = null, since = deliverySince(root), mayFollow = () => true }) {
+  defaultAgent = null, since = deliverySince(root), mayFollow = () => true, maySend = mayFollow }) {
   const { pairs, unreadable } = watchPairs(root);
   const withdrawn = withdrawUnreachable(root, { now, removePacket, mayFollow });
   const uncertain = reconcileReceipts(root, { now, outboxHas });
@@ -91,10 +91,11 @@ export function noticePass(root, { now, handOff, outboxHas = () => true, removeP
     const items = n.events.map(({ filing: key, seq }) => { const filing = byFiling.get(key); return { filing, entry: filing.events.find((e) => e.seq === seq) }; });
     return { kind: n.kind, ...routing(n), ...episodePacket({ notice: n, items, company: companyName(watch), timeZone }) };
   };
-  const handed = recordNotices(root, notices, { now, packetOf, handOff: (id, packet) => {
-    const n = notices.find((x) => x.id === id);
-    if (!handOff(outboxName(n), packet)) throw new Error(`the outbox packet for notice ${id} was not written`);
-  } });
+  const handed = recordNotices(root, notices, { now, packetOf, maySend,
+    onWithdraw: (r) => { removePacket(outboxName(r)); withdrawn.push(r.id); },
+    handOff: (id, packet) => {
+      if (!handOff(outboxName({ id, kind: packet.kind }), packet)) throw new Error(`the outbox packet for notice ${id} was not written`);
+    } });
   // The installation's check record is independent of whether any person can receive a message.
   recordOperatorChecks(root, pairs, now);
   return { owed: owed.length + cancelled.length, withdrawn: withdrawn.length, uncertain: uncertain.length, created: handed.created.length, handedOver: handed.handed.length, notHanded: handed.notHanded.length, unreadable };
