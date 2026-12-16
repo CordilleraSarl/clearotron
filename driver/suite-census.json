@@ -10145,7 +10145,7 @@
         },
         "what-connects-a-trader-to-the-owner-is-kept-once-and-every-rating-step-reads-it.test.mjs": {
           "tests": 4,
-          "asserts": 18,
+          "asserts": 19,
           "skips": 0,
           "todos": 0
         },

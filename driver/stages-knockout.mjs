@@ -293,7 +293,7 @@ export function calibrationExcerptOf(text, ref) {
 
 /** The base reasoning manual every rating step reads, where the dispute type and what connects a trader to the owner are kept once. */
 export const BASE_REASONING_MANUAL = "skills/clearance-search/firm-wide-reasoning.md";
-const DISPUTE_TYPE_HEADING = "### The dispute type, where the framework rates one";
+export const DISPUTE_TYPE_HEADING = "### The dispute type, where the framework rates one";
 
 /**
  * The base manual's section on the dispute type, whole, framed for the correction's opening message. PURE.
@@ -835,8 +835,8 @@ export const KO_STAGES = {
     // manuals whole. It is handed its defect, what that rests on and the customer's framework. It re-rates a finding's inputs,
     // so it is handed the base manual's section on the dispute type, where what connects a trader to the owner is kept once
     // (disputeTypeExcerptOf; design, 2026-12-16): the whole manual only where that section's heading is missing, and the
-    // Knockout rating manual never.
-    skillReads: [],
+    // Knockout rating manual never. Declared because the message carries that manual's words and names it, either way.
+    skillReads: ["skills/clearance-search/firm-wide-reasoning.md"],
     out: (K, chunkNo) => knockoutCorrectionFile(K.runDir, chunkNo),
     validate: declaredValidator("knockout-correct", KO_VALIDATORS),
     reads: (K) => ({ files: [paths(K.runDir).knockoutCorrectionWork, knockoutReviewFile(K.runDir, 0), K.plan, K.instructedScope,
