@@ -25,8 +25,8 @@ const earlier = (a, b) => Date.parse(a) < Date.parse(b) ? a : b;
 // A new failure after recovery cannot enlarge the earlier count, even for the same source and reason.
 function interruptionGroups(pending, resumed) {
   const groups = [], latest = new Map();
-  for (const { filing, office, source, event } of pending.sort((a, b) => Date.parse(a.event.at) - Date.parse(b.event.at))) {
-    const { at, reason, seq, since = at } = event;
+  for (const { filing, office, source, interruption } of pending.sort((a, b) => Date.parse(a.interruption.at) - Date.parse(b.interruption.at))) {
+    const { at, reason, seq, since = at } = interruption;
     const key = `${source}\u0000${reason}`;
     let g = latest.get(key);
     if (!g || g.until <= Date.parse(at) || g.filings.has(filing)) {
@@ -64,7 +64,7 @@ export function recordOperatorChecks(root, pairs, now) {
       for (const e of f.events) {
         if (e.kind === "recovered") resumed.set(eventId(filing, e.interruption), e.at);
         if (e.kind !== "interrupted" || !e.owedTo?.length || covered.has(eventId(filing, e.seq))) continue;
-        pending.push({ filing, office, source, event: e });
+        pending.push({ filing, office, source, interruption: e });
       }
     }
     let changed = false;
