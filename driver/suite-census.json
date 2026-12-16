@@ -3442,8 +3442,8 @@
           "todos": 0
         },
         "a-watch-change-reaches-the-outbox-once-delivery-is-set-up.test.mjs": {
-          "tests": 12,
-          "asserts": 50,
+          "tests": 15,
+          "asserts": 64,
           "skips": 0,
           "todos": 0
         },
@@ -8302,8 +8302,8 @@
           "todos": 0
         },
         "the-courier-routes-every-event-and-only-its-own.test.mjs": {
-          "tests": 6,
-          "asserts": 23,
+          "tests": 8,
+          "asserts": 35,
           "skips": 0,
           "todos": 0
         },
