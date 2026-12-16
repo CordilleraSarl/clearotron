@@ -3448,8 +3448,8 @@
           "todos": 0
         },
         "a-watch-is-the-signed-in-persons-and-nobody-elses.test.mjs": {
-          "tests": 16,
-          "asserts": 76,
+          "tests": 18,
+          "asserts": 87,
           "skips": 0,
           "todos": 0
         },
@@ -11414,8 +11414,8 @@
           "todos": 0
         },
         "watchActions.test.ts": {
-          "tests": 4,
-          "asserts": 32,
+          "tests": 5,
+          "asserts": 36,
           "skips": 0,
           "todos": 0
         },

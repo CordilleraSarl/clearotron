@@ -130,10 +130,10 @@
 //                               is `reachCovers` on the write routes, which reads the FILE rather than
 //                               this row: that is deliberate and is the opposite of the defect, because
 //                               the page's copy of somebody is never what a change is applied against.
-//   · `sendFailed` in watch/service.mjs's `rowOf` is minted in the SAME object literal as the watch-list row it
-//                               summarises, from the receipts that one call read, and nothing keeps it: the list
-//                               is read afresh on every request. Settling a send reads the receipt FILE, never this
-//                               row. (CITED BY SYMBOL AND NO LINE, per CONTRIBUTING.md.)
+//   · `sendFailed` and `sendUnconfirmed` in watch/service.mjs's `rowOf` are minted in the SAME object literal as the
+//                               watch-list row they summarise, from the receipts that one call read, and nothing keeps
+//                               them: the list is read afresh on every request. Settling a send reads the receipt FILE,
+//                               never this row. (CITED BY SYMBOL AND NO LINE, per CONTRIBUTING.md.)
 //                               (CITED BY SYMBOL AND NO LINE, per CONTRIBUTING.md.)
 //   · `localLanguageDepth` declared in search-depth.mjs mints `state` in the SAME object literal as
 //                               the `lanes` map it summarises, off the one `verdicts` argument, so there
@@ -298,7 +298,7 @@ const RULED = new Map([
   ["how-it-runs.mjs", 1],
   ["synthesis-record.mjs", 1],
   ["placement-carry.mjs", 1],
-  ["watch/service.mjs", 1],
+  ["watch/service.mjs", 2],
 ]);
 
 const shortName = (f) => f.replace(/^driver\//, "");
