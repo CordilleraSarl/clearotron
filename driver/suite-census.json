@@ -2463,6 +2463,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-registration-in-another-form-reaches-rating-and-review-as-its-own-record.test.mjs": {
+          "tests": 5,
+          "asserts": 19,
+          "skips": 0,
+          "todos": 0
+        },
         "a-registrations-use-period-is-computed-from-its-dates.test.mjs": {
           "tests": 11,
           "asserts": 49,
@@ -6030,12 +6036,6 @@
         "mock-write-mandate.test.mjs": {
           "tests": 6,
           "asserts": 11,
-          "skips": 0,
-          "todos": 0
-        },
-        "name-forms.test.mjs": {
-          "tests": 12,
-          "asserts": 57,
           "skips": 0,
           "todos": 0
         },
