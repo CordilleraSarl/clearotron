@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { startWatch, stopWatch, resumeWatch } from "../watch/watches.mjs";
 import { checkPass } from "../watch/checker.mjs";
 import { startWatchChecks } from "../watch/schedule.mjs";
-import { noticePass, deliverySince, outboxName } from "../watch/deliver.mjs";
+import { noticePass, deliverySince, outboxName, watchPairs } from "../watch/deliver.mjs";
 import { receipts, receiptFile, settleNotice } from "../watch/notices.mjs";
 import { openSync, closeSync } from "node:fs";
 import { HOUR_MS } from "../watch/health.mjs";
@@ -60,21 +60,30 @@ function worker() {
   return { root, tick, waiting, writes, users, options, start };
 }
 
-test("revoking Run during an office read excludes just that person from the new change and waiting packets", async () => {
+for (const stage of ["an office read", "packet preparation"]) test(`revoking Run during ${stage} stops just that person's deliveries until explicit resume`, async () => {
   const { root, tick, options, start, writes, waiting } = worker();
-  await start(other, "A", 0);
+  const first = await start(other, "A", 0);
   await start(newcomer, "B", 0);
   noticePass(root, { now: at(0.1), handOff: (name, packet) => waiting.set(name, packet) });
   assert.equal(waiting.size, 1);
-  options.source = { ...source("C"), fetchOne: async () => {
-    options.grants.people[other.email].run = false;
-    return source("C").fetchOne();
-  } };
+  const revoke = () => { options.grants.people[other.email].run = false; };
+  options.source = source("C");
+  if (stage === "an office read") options.source.fetchOne = async () => { revoke(); return source("C").fetchOne(); };
+  else options.prepare = revoke;
   const pass = await tick();
-  assert.deepEqual([pass.read, pass.notices.withdrawn, pass.notices.handedOver], [1, 1, 1]);
+  assert.deepEqual([pass.read, pass.stopped, pass.notices.handedOver], [1, 1, 1]);
+  assert.ok(pass.notices.withdrawn >= 1);
   assert.deepEqual(writes.map((r) => r.email), [newcomer.email]);
   assert.deepEqual([...waiting.values()].map((p) => p.recipient.email), [newcomer.email]);
   assert.deepEqual(receipts(root).filter((r) => r.recipient.email === other.email).map((r) => r.state), ["saved", "saved"]);
+  const current = () => watchPairs(root).pairs.find(({ watch }) => watch.id === first.id).watch;
+  assert.equal(current().stopReason, "access-lost");
+  options.prepare = null;
+  options.grants.people[other.email].run = true;
+  assert.equal((await tick()).notices.handedOver, 0);
+  assert.equal(current().state, "stopped", "restoring permission alone cannot resume a watch");
+  await resumeWatch(root, first, { now: at(1.1) });
+  assert.equal(current().state, "active");
 });
 
 test("the second handoff checks access again even when the previous write just succeeded", async () => {
@@ -90,6 +99,7 @@ test("the second handoff checks access again even when the previous write just s
   assert.equal(writes.length, 1);
   const cancelled = receipts(root).find((r) => r.recipient.email !== writes[0].email);
   assert.deepEqual([cancelled.state, cancelled.handedOffAt, cancelled.attempts.at(-1).why], ["saved", null, "access-lost"]);
+  assert.deepEqual(watchPairs(root).pairs.filter(({ watch }) => watch.state === "active").map(({ watch }) => watch.email), [writes[0].email]);
 });
 
 test("a retry needs current access to the original Generic, even if a different organisation now admits the person", async () => {
@@ -104,6 +114,8 @@ test("a retry needs current access to the original Generic, even if a different 
   options.prepare = () => { options.grants = null; };
   assert.equal((await tick()).notices.notHanded, 1);
   assert.equal(receipts(root)[0].state, "pending");
+  const generic = () => watchPairs(root).pairs.find(({ watch }) => watch.account === "generic").watch;
+  assert.equal(generic().state, "active", "an unreadable list is no refusal");
   options.grants = grants;
   options.prepare = () => {
     delete users[ANNA.email];
@@ -111,6 +123,7 @@ test("a retry needs current access to the original Generic, even if a different 
   };
   assert.equal((await tick()).notices.withdrawn, 1);
   assert.equal(receipts(root)[0].state, "saved");
+  assert.equal(generic().stopReason, "access-lost");
   assert.deepEqual(writes, []);
 });
 
