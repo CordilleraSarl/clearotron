@@ -10900,7 +10900,7 @@
         },
         "the-personal-connector-shows-whose-watch-it-is.test.mjs": {
           "tests": 1,
-          "asserts": 55,
+          "asserts": 58,
           "skips": 0,
           "todos": 0
         },
