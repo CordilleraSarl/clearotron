@@ -26,6 +26,8 @@ in `source-catalogue.mjs`). No notice is handed to the outbox until delivery is 
 | `schedule.mjs` | Runs the passes in the background, one at a time. |
 | `service.mjs` | What a person does with their own watches, whichever surface they use: list, open, find, start, stop, resume and mark read. Another person's watch is answered as one that does not exist. |
 | `notice-packets.mjs` | What each notice says, in the approved design's sentences, and what is still unworded. |
+| `packet-names.mjs` | Names and recognises a Watch packet so the failure route can check its receipt. |
+| `episodes.mjs` | Groups interruptions across people, pairs each with its recovery, and gives status and the operator's route a count of affected filings. |
 | `deliver.mjs` | After each pass: records every watch's receipts and hands what may be sent to the outbox, from the moment delivery was set up, and marks uncertain a packet that left the outbox with no send confirmed. |
 | `notices.mjs` | The notices each person is owed, and a receipt for each: saved, pending, sent, failed or uncertain. |
 | `delivery-test.mjs` | An administrator's test message, and the only thing that starts watch notices: the moment it is confirmed sent. A later test never moves that moment. |

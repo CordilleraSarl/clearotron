@@ -14,19 +14,10 @@ import { readdirSync } from "node:fs";
 import { WATCHING_DIR, load, save, filingFile, watchFile, withLockSync, CouldNotLook } from "./store.mjs";
 import { owedWatchNotices, recordNotices, receipts, receiptFile, coveredBy, NOTICE_KINDS } from "./notices.mjs";
 import { statusChangedPacket, episodePacket } from "./notice-packets.mjs";
+import { outboxName } from "./packet-names.mjs";
+import { recordOperatorChecks } from "./episodes.mjs";
 
-/** The three packets a watch writes to the outbox, each kind with the name its file ends in before `.pending`. */
-export const WATCH_PACKETS = Object.freeze([
-  Object.freeze({ kind: "watch-status-changed", suffix: "status-changed" }),
-  Object.freeze({ kind: "watch-checks-interrupted", suffix: "checks-interrupted" }),
-  Object.freeze({ kind: "watch-checks-resumed", suffix: "checks-resumed" }),
-  // An administrator's test message (delivery-test.mjs): settled like a notice, and the only thing that starts notices.
-  Object.freeze({ kind: "watch-delivery-test", suffix: "delivery-test" }),
-]);
-export const OUTBOX_SUFFIX = Object.freeze(Object.fromEntries(WATCH_PACKETS.map((p) => [p.kind, p.suffix])));
-export const outboxName = (notice) => `watch-${notice.id}.${OUTBOX_SUFFIX[notice.kind]}`;
-/** A watch notice's outbox file, as `list_outbox_events` names it. */
-export const WATCH_PACKET = /^watch-[0-9a-f]{24}\.(status-changed|checks-interrupted|checks-resumed|delivery-test)\.pending$/;
+export { WATCH_PACKETS, OUTBOX_SUFFIX, outboxName, WATCH_PACKET } from "./packet-names.mjs";
 
 /** When delivery was set up for watch notices, or null: then everything stays in the watch list. */
 export function deliverySince(root) {
@@ -91,6 +82,8 @@ export function noticePass(root, { now, handOff, outboxHas = () => true, removeP
     const n = notices.find((x) => x.id === id);
     if (!handOff(outboxName(n), packet)) throw new Error(`the outbox packet for notice ${id} was not written`);
   } });
+  // The installation's check record is independent of whether any person can receive a message.
+  recordOperatorChecks(root, pairs, now);
   return { owed: owed.length, withdrawn: withdrawn.length, uncertain: uncertain.length, created: handed.created.length, handedOver: handed.handed.length, notHanded: handed.notHanded.length, unreadable };
 }
 

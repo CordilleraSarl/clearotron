@@ -252,8 +252,8 @@ install behaves exactly as described above.
 | `CLEAROTRON_NOTICE_AUDIENCES` | `submitter`, `operator`, or both. An audience left out stays with the courier: its packets are left in the outbox, untouched. |
 | `CLEAROTRON_NOTICE_DEDUPE` | `1` when the receiver drops a repeated `Idempotency-Key`. |
 
-**What is owed, and to whom.** Notices are read from the order's receipt in the queue and from the
-engine check's record, never from the `.pending` markers:
+**What is owed, and to whom.** The worker reads order receipts, engine and Watch check records, and the
+outbox's record of deliveries set aside.
 
 | What happened | The person who placed the order | The operator |
 |---|---|---|
@@ -261,9 +261,12 @@ engine check's record, never from the `.pending` markers:
 | Refused at dispatch (the checks before a run starts, the engine's sign-in) | yes | yes |
 | A run stopped before delivering | yes | yes |
 | The engine check failed | | yes |
+| Watch checks were interrupted | no | yes |
+| Watch checks resumed | no | only after the receiver accepted the interruption |
+| A Watch packet was set aside | no | yes, unless the service has since confirmed the send |
 | A finished report's send is stuck: the courier's wakes delivered nothing, and the outbox set its marker aside (`quarantine/STUCK-ALERTS.jsonl`) | no | yes |
 
-The route carries failures only. A finished report reaches its submitter through the courier, as before, and the
+The route carries failures and Watch recoveries. A finished report reaches its submitter through the courier, as before, and the
 receipt shows it ready. A send that is merely still owed raises nothing; only the outbox's own record of a stuck
 send does. That alert settles nothing: the report stays owed to its submitter, and the courier's delivery settles it,
 with no second search.
@@ -280,7 +283,7 @@ in `<outbox>/deliveries/route-since.json`, and an audience the route stops servi
 
 **The request.** One `POST` per notice, `Content-Type: application/json`, header `Idempotency-Key:
 <deliveryId>`. The body carries `deliveryId`, `kind` (`order-refused`, `run-stopped`,
-`engine-check-failed`, `delivery-stuck`), `audience`, `recipient` and `at`, and then:
+`engine-check-failed`, `delivery-stuck`, `watch-checks-interrupted`, `watch-checks-resumed`), `audience`, `recipient` and `at`, and then:
 
 - for the person who placed the order, `order`: the receipt as `order_status` gives it to a company
   (`reference`, `state`, `terminal`, `runId`, `reason`, which is always empty, and for an order refused
@@ -291,6 +294,13 @@ in `<outbox>/deliveries/route-since.json`, and an audience the route stops servi
   (`check-engine`, `read-the-run`, and for a stuck send `release-the-delivery`). The recorded reason, the
   stage, the engine check's own lines and the outbox's marker and recovery step are kept in the install's
   own delivery record (`diagnostic`), never in a notice.
+
+For Watch, the operator's `fault` contains `kind`, `office`, `source`, `reason`, `since`, the count of distinct
+filings (`filings`), and `nextAction` (`check-watch-source`). Recovery adds `resumedAt` and sets `nextAction` to
+`null`. The two notices share an episode and have distinct delivery ids. With or without a route,
+`clearotron status` shows interruptions and recoveries. The courier handles only the separate personal notices.
+For a Watch packet set aside, `delivery-stuck` names the packet's `deliveryId` and kind (`notice`) in `fault`,
+with `runId` set to `null`. The alert's own delivery id stays separate.
 
 Neither carries a sentence for the recipient: the words are the receiver's to choose. Nothing sent for
 one company names another company or its orders.

@@ -19,6 +19,9 @@ import { join } from "node:path";
 import { atomicWrite } from "../run-record.mjs";
 
 export const WATCHING_DIR = "watching";
+export const noticesDir = (root) => join(root, WATCHING_DIR, "notices");
+export const receiptFile = (root, id) => join(noticesDir(root), `${id}.json`);
+export const deliveryTestFile = (root) => join(root, WATCHING_DIR, "delivery-test.json");
 
 const hash = (s, n = 32) => createHash("sha256").update(s).digest("hex").slice(0, n);
 
