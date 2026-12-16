@@ -3448,8 +3448,8 @@
           "todos": 0
         },
         "a-watch-is-the-signed-in-persons-and-nobody-elses.test.mjs": {
-          "tests": 14,
-          "asserts": 49,
+          "tests": 16,
+          "asserts": 76,
           "skips": 0,
           "todos": 0
         },
@@ -3461,7 +3461,7 @@
         },
         "a-watch-notice-says-only-what-the-design-words.test.mjs": {
           "tests": 5,
-          "asserts": 13,
+          "asserts": 17,
           "skips": 0,
           "todos": 0
         },
@@ -10246,8 +10246,8 @@
           "todos": 0
         },
         "watch-notices-start-only-once-a-test-message-is-confirmed-sent.test.mjs": {
-          "tests": 4,
-          "asserts": 23,
+          "tests": 5,
+          "asserts": 26,
           "skips": 0,
           "todos": 0
         },
@@ -10509,8 +10509,8 @@
           "todos": 0
         },
         "a-watch-tool-acts-only-for-a-person-who-holds-the-access.test.mjs": {
-          "tests": 8,
-          "asserts": 19,
+          "tests": 9,
+          "asserts": 25,
           "skips": 0,
           "todos": 0
         },
