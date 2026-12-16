@@ -3454,8 +3454,8 @@
           "todos": 0
         },
         "a-watch-is-the-signed-in-persons-and-nobody-elses.test.mjs": {
-          "tests": 19,
-          "asserts": 102,
+          "tests": 20,
+          "asserts": 105,
           "skips": 0,
           "todos": 0
         },
@@ -10900,7 +10900,7 @@
         },
         "the-personal-connector-shows-whose-watch-it-is.test.mjs": {
           "tests": 1,
-          "asserts": 52,
+          "asserts": 55,
           "skips": 0,
           "todos": 0
         },
