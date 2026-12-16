@@ -3825,6 +3825,11 @@ ol.steps > li::before {
 .watch-now-status { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
 .watch-muted { color: var(--text-muted); }
 .watch-alert { color: var(--text-accent); font-weight: 600; }
+.watch-settings .cfg-line { flex-wrap: wrap; overflow-wrap: anywhere; }
+.watch-settings .cfg-name { flex-basis: 110px; }
+.watch-steps { padding-left: 18px; }
+.watch-steps li { margin-block: 8px; }
+.watch-steps b { display: block; color: var(--text-strong); }
 .watch-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
 .watch-facts { display: grid; gap: 8px; margin: 12px 0; }
 .watch-facts > div { display: grid; grid-template-columns: minmax(140px, 200px) 1fr; gap: 12px; }

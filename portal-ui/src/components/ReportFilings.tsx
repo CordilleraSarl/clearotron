@@ -7,7 +7,7 @@
 // design's, character for character, with the filing's own values put in. Nothing at all is drawn where the reader may
 // not watch the report's filings, watching is off, the report has no list or the document in view cites none: a
 // report published before the list opens as delivered, with no new sentence. Watch opens the same Add step as the
-// Watch list, filled in with the office and the saved number; a row that cannot be watched shows its values only.
+// Watch list, filled in with the office and the saved number. A row without a usable number explains why.
 import { useState } from 'react'
 import { api } from '../contract/api.ts'
 import type { ReportFiling } from '../contract/watch.ts'
@@ -30,7 +30,7 @@ export function ReportFilings({ runId, document, ctx }: { readonly runId: string
       <h2 className="watch-empty-head">Filings in this report</h2>
       {statusesAt ? <p className="report-filings-at">{`Statuses at ${reportDay(statusesAt)}. Open a watch to see the current record.`}</p> : null}
       {adding && adding.number ? (
-        <AddWatch account={account} ctx={ctx} initial={{ office: adding.office, number: adding.number }}
+        <AddWatch key={`${account}:${adding.office}:${adding.number}`} account={account} ctx={ctx} initial={{ office: adding.office, number: adding.number }} onView={openWatch}
           onCancel={() => setAdding(null)} onDone={() => { setAdding(null); reload() }} />
       ) : null}
       <ul className="report-filings-list">
@@ -43,9 +43,12 @@ export function ReportFilings({ runId, document, ctx }: { readonly runId: string
                 {f.owner ? <> · <span data-anon="owner">{f.owner}</span></> : null}
               </span>
               {f.status ? <span className="report-filing-status">{f.status}</span> : null}
+              {!f.number ? <span className="report-filing-status">{f.applicationNumber
+                ? 'Enter the application number as the office shows it: 8 digits for the US, up to 9 for the EU.'
+                : 'No application number in the saved record.'}</span> : null}
             </span>
             {f.watch ? (
-              <button type="button" className="btn-ghost btn-sm" onClick={() => openWatch(f.watch!.id)}>{f.watch.state === 'active' ? 'Watching' : 'Stopped'}</button>
+              <button type="button" className="btn-ghost btn-sm" onClick={() => openWatch(f.watch!.id)}>{f.watch.state === 'active' ? 'View watch' : 'Stopped'}</button>
             ) : f.number ? (
               <button type="button" className="btn-primary btn-sm" onClick={() => setAdding(f)}>Watch</button>
             ) : null}
