@@ -281,8 +281,8 @@ export function contradictionFor(reason, row, scope) {
   // `off-field-not-major` over any record sharing one of the matter's filed classes, on the reasoning
   // that the driver holds both class lists and they disagree with the stated reason.
   //
-  // Replayed against a delivered run (7a30934b, MERIDIAN THISTLE, classes 9 and 42) it fired on 170 of
-  // 170 findings-surface records — every one — because the register sweep IS scoped to the filed
+  // Replayed against a finished run whose order named two classes, it fired on every record of its findings
+  // surface — every one — because the register sweep IS scoped to the filed
   // classes, so every record it retrieves is in one of them by construction. A refusal that fires on
   // the whole population is not a guard, it is a ban on the reason token.
   //
