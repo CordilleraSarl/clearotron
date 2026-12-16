@@ -73,10 +73,11 @@ export function startWatchChecks({ root, env = process.env, every = PASS_EVERY_M
     running = true;
     try {
       const grants = grantsForPass(loadGrants);   // read once: access and the names in notices come from the same list
-      const done = await checkPass(root, { sourceFor: sources, intervalFor: intervalOf, mayFollow: followerAccess(grants), now, pace, holds });
+      const mayFollow = followerAccess(grants);
+      const done = await checkPass(root, { sourceFor: sources, intervalFor: intervalOf, mayFollow, now, pace, holds });
       log({ watch: "pass", ...done, events: done.events.length });
       // What the pass found is owed now: each receipt recorded, and what may be sent handed to the outbox.
-      const notices = noticePass(root, { now: now(), handOff, outboxHas, removePacket, defaultAgent: config.defaultAgent,
+      const notices = noticePass(root, { now: now(), mayFollow, handOff, outboxHas, removePacket, defaultAgent: config.defaultAgent,
         companyName: names(grants), openWatch });
       log({ watch: "notices", ...notices });
       return { ...done, notices };
