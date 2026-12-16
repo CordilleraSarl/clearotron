@@ -377,7 +377,7 @@ test("WITH NO LEDGER the artifact says so — an absence is not a zero", async (
 
 // ── 7. — AN EMPTY HISTOGRAM BESIDE A LEDGER FULL OF REFUSALS ──────────────────────────────────
 //
-// R5 round `7a30934b`, TERMINAL, delivered CONDITIONAL. The receipts artifact:
+// Measured in testing, on a run that ended TERMINAL and delivered CONDITIONAL. The receipts artifact:
 //
 //     "distinctReasons": 14, "refusalReasons": {}, "ledger": { "calls": 85 }
 //
