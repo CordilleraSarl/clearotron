@@ -8297,7 +8297,7 @@
         },
         "the-courier-routes-every-event-and-only-its-own.test.mjs": {
           "tests": 6,
-          "asserts": 22,
+          "asserts": 23,
           "skips": 0,
           "todos": 0
         },
@@ -8964,6 +8964,12 @@
         "the-open-line-says-what-to-do-when-the-page-is-not-ours.test.mjs": {
           "tests": 6,
           "asserts": 24,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-operator-hears-when-watch-checks-stop-and-resume.test.mjs": {
+          "tests": 9,
+          "asserts": 49,
           "skips": 0,
           "todos": 0
         },
@@ -11404,6 +11410,12 @@
         "useYourAI.test.ts": {
           "tests": 17,
           "asserts": 76,
+          "skips": 0,
+          "todos": 0
+        },
+        "watchNavigation.test.ts": {
+          "tests": 2,
+          "asserts": 6,
           "skips": 0,
           "todos": 0
         },
