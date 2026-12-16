@@ -3491,7 +3491,7 @@
         },
         "a-watching-only-setup-asks-nothing-about-clearances.test.mjs": {
           "tests": 3,
-          "asserts": 16,
+          "asserts": 22,
           "skips": 3,
           "todos": 0
         },
@@ -7750,8 +7750,8 @@
           "todos": 0
         },
         "setup-turns-watching-on-only-when-chosen-and-reads-no-office.test.mjs": {
-          "tests": 7,
-          "asserts": 25,
+          "tests": 8,
+          "asserts": 32,
           "skips": 0,
           "todos": 0
         },
@@ -8482,8 +8482,8 @@
           "todos": 0
         },
         "the-end-of-setup-agrees-with-what-it-left-unset.test.mjs": {
-          "tests": 9,
-          "asserts": 24,
+          "tests": 10,
+          "asserts": 27,
           "skips": 0,
           "todos": 0
         },
@@ -8968,8 +8968,8 @@
           "todos": 0
         },
         "the-operator-hears-when-watch-checks-stop-and-resume.test.mjs": {
-          "tests": 9,
-          "asserts": 49,
+          "tests": 11,
+          "asserts": 51,
           "skips": 0,
           "todos": 0
         },

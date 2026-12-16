@@ -111,7 +111,7 @@ import { whereSavesGo, storeCommitRefusal, storeInRepo, storeOutsideRepoMessage,
 import { engineInventory, engineMode, ENGINE_MODES } from "../driver/config-inventory.mjs";   //
 import { probeEngineTurn, probeFailureText, PROBE_TIMEOUT_SEC, engineEnvKeys, namingProgram } from "../driver/engine/probe.mjs";
 import { probeCliVersion } from "../driver/engine/cli-version.mjs";
-import { SERVICES_QUESTION, SERVICE_CHOICES, OFFICE_ROWS, servicesOffered, watchSetupPlan, sourceCell, officeOptions } from "../driver/watch/setup.mjs";   // loads nothing that reads an office   // the engine question reads each program's version the way a run records it
+import { SERVICES_QUESTION, SERVICE_CHOICES, OFFICE_ROWS, servicesOffered, watchSetupPlan, sourceCell, officeOptions, US_KEY_STEP, NO_OFFICE_LINE, watchingSummary } from "../driver/watch/setup.mjs";   // loads nothing that reads an office   // the engine question reads each program's version the way a run records it
 
 // THE PROVING SENTENCES NAME NO MODEL. They printed the driver's tier word, which is an Anthropic model's
 // name, on both engines, so a codex user was told setup was about to spend on a model family they do not
@@ -5133,7 +5133,9 @@ try {
     for (;;) {
       // The board's table under its heading, then its two buttons as the menu.
       const table = (plan.sources ?? []).map((x) => `    ${OFFICE_ROWS[x.office]}  ${sourceCell(x)}`);
-      const next = await choose(["Watch sources", ...table].join("\n"), [{ label: "Continue" }, { label: "Change watch sources" }], 0);
+      // Every office switched off is refused, and the line under the table says what to do about it.
+      const under = plan.refused === "no-office" ? [`    ${NO_OFFICE_LINE}`] : [];
+      const next = await choose(["Watch sources", ...table, ...under].join("\n"), [{ label: "Continue" }, { label: "Change watch sources" }], 0);
       if (next.label === "Continue" && !plan.refused) break;
       for (const office of Object.keys(OFFICE_ROWS)) {
         const options = officeOptions(office);
@@ -5143,6 +5145,14 @@ try {
       const tried = watchSetupPlan({ service: services.id, offices, env: { ...savedSettings, ...candidate } });
       if (!tried.refused) plan = tried;
       else plan = { ...plan, refused: tried.refused, sources: Object.keys(OFFICE_ROWS).map((office) => ({ office, state: "off" })) };
+    }
+    // The US source's one setting, its own TSDR key, asked masked where it is missing. Nothing reads the office here: the
+    // source stays Untested until the worker's first read with it.
+    const us = plan.sources.find((s) => s.office === "US");
+    for (const k of us?.needs ?? []) {
+      say(`\n  ${US_KEY_STEP}`);
+      const v = await askValue(`${k}:`, { secret: true, skippable: true });
+      if (v !== null) candidate[k] = v;
     }
     const eu = plan.sources.find((s) => s.office === "EU");
     const collected = [];
@@ -5562,6 +5572,8 @@ try {
     stateLine("register", candidate.CLEAROTRON_DATABASE, "no register, so every search refuses until one is chosen"),
     // Who runs it, and for Perplexity whether its key is here: a skipped key is an answer the reader cannot reconstruct.
     stateLine("web research", ((svc) => svc === "perplexity" && present(candidate.PERPLEXITY_API_KEY) ? "perplexity, a key" : svc)(String(candidate[WEB_RESEARCH_SETTING] ?? "").trim()), WEB_RESEARCH_ADMIN_SENTENCE),
+    // Each office's source as the Watch sources table shows it, or the approved "You can add watching later."
+    stateLine("watching", watchingSummary({ ...savedSettings, ...candidate }), SERVICE_CHOICES.find((c) => c.id === "clearances-only").detail),
     stateLine("data directory", candidate.CLEAROTRON_REPORTS_DIR, "unset"),
     stateLine("configuration store", candidate.CLEAROTRON_CUSTOMERS_DIR, "the bundled demo roster"),
     stateLine("notification links", candidate.CLEAROTRON_REPORTS_URL, "notifications carry no link into the report"),

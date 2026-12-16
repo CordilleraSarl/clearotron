@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { SERVICE_CHOICES, SERVICES_QUESTION, servicesOffered, watchSetupPlan } from "../watch/setup.mjs";
+import { SERVICE_CHOICES, SERVICES_QUESTION, servicesOffered, watchSetupPlan, watchingSummary, US_KEY_STEP, NO_OFFICE_LINE } from "../watch/setup.mjs";
 import { OFFICE_SETTINGS, settingsFromEnv } from "../watch/schedule.mjs";
 import { watchSourceFor } from "../watch/sources.mjs";
 import { readFiling } from "../watch/office-read.mjs";
@@ -44,7 +44,10 @@ test("watching only skips the clearance steps; a source with its settings is Unt
   const withKeys = watchSetupPlan({ service: "watching-only", env: EU_KEYS });
   assert.equal(withKeys.clearanceSteps, false);
   assert.deepEqual(withKeys.set, { CLEAROTRON_WATCHING: "on", CLEAROTRON_WATCH_US_SOURCE: "uspto-tsdr", CLEAROTRON_WATCH_EU_SOURCE: "euipo" });
-  assert.deepEqual(withKeys.sources.map((s) => [s.office, s.state, s.needs]), [["US", "not-set-up", null], ["EU", "untested", []]]);
+  assert.deepEqual(withKeys.sources.map((s) => [s.office, s.state, s.needs]), [["US", "not-set-up", ["CLEAROTRON_WATCH_TSDR_KEY"]], ["EU", "untested", []]]);
+  // The US source's own TSDR key makes it Untested, and nothing more is asked for it.
+  const usKey = watchSetupPlan({ service: "watching-only", env: { ...EU_KEYS, CLEAROTRON_WATCH_TSDR_KEY: "invented-tsdr-key" } });
+  assert.deepEqual(usKey.sources.find((s) => s.office === "US"), { office: "US", source: "uspto-tsdr", label: "USPTO", checks: "hourly", state: "untested", needs: [] });
   const without = watchSetupPlan({ service: "clearances-and-watching", env: {} });
   assert.equal(without.clearanceSteps, true);
   assert.deepEqual(without.sources.find((s) => s.office === "EU").needs, ["EUIPO_CLIENT_ID", "EUIPO_CLIENT_SECRET"]);
@@ -96,4 +99,13 @@ test("the setup program writes every name the plan can hold, each by name, and t
       for (const k of Object.keys(watchSetupPlan({ service, env }).set ?? {})) assert.ok(can.has(k), `${service} writes ${k}, which setup does not`);
   const wizard = readFileSync(new URL("../../bin/onboard.mjs", import.meta.url), "utf8");
   for (const k of can) assert.match(wizard, new RegExp(`candidate\\.${k} = watchWrites\\.${k};`), `setup does not write ${k}`);
+});
+
+test("setup's closing row for watching shows each office's source as the table does, or the approved sentence when off", () => {
+  assert.equal(watchingSummary({ CLEAROTRON_WATCHING: "on", CLEAROTRON_WATCH_EU_SOURCE: "off" }), "US watches USPTO · Hourly · EU watches Off");
+  assert.equal(watchingSummary({ CLEAROTRON_WATCHING: "on" }), "US watches USPTO · Hourly · EU watches EUIPO · Hourly");
+  assert.equal(watchingSummary({ CLEAROTRON_WATCHING: "off", CLEAROTRON_WATCH_US_SOURCE: "uspto-tsdr" }), "");
+  assert.equal(watchingSummary({}), "");
+  assert.equal(US_KEY_STEP, "Use a TSDR key for US status checks.");
+  assert.equal(NO_OFFICE_LINE, "Choose at least one office to watch.");
 });
