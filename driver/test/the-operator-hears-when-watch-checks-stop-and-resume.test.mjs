@@ -77,7 +77,7 @@ test("two workspaces, one shared filing and one other produce one count and a pa
   check(b, 80);
   pass(80, at(0));
   assert.equal((await send(80)).confirmed, 1);
-  const fields = { office, source, reason: "key-rejected", since: at(60), filings: 2 };
+  const fields = { office, source, reason: "key-refused", since: at(60), filings: 2 };
   assert.deepEqual(posts, [{ deliveryId: posts[0].deliveryId, kind: interrupted, audience: "operator", recipient: operator, at: at(60),
     fault: { kind: interrupted, ...fields, nextAction: "check-watch-source" } }]);
   assert.match(posts[0].deliveryId, /^[0-9a-f]{24}$/);
@@ -172,7 +172,7 @@ test("two reasons from one source have separate episodes and each keeps its own 
   pass(1500);
   await send(1500);
   assert.deepEqual(posts.map(({ fault }) => [fault.reason, fault.since, fault.filings]).sort(),
-    [["key-rejected", at(1500), 1], ["no-valid-read", at(1440), 1]]);
+    [["key-refused", at(1500), 1], ["no-valid-read", at(1440), 1]]);
 });
 
 test("after a restart, two interruptions of the same filing stay separate even if no notice pass ran between them", async (t) => {
