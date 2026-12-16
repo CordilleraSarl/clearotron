@@ -72,12 +72,14 @@ export function startWatchChecks({ root, env = process.env, every = PASS_EVERY_M
     if (running) return { skipped: "a pass is running" };
     running = true;
     try {
-      const grants = grantsForPass(loadGrants);   // read once: access and the names in notices come from the same list
-      const mayFollow = followerAccess(grants);
+      const mayFollow = followerAccess(grantsForPass(loadGrants));
       const done = await checkPass(root, { sourceFor: sources, intervalFor: intervalOf, mayFollow, now, pace, holds });
       log({ watch: "pass", ...done, events: done.events.length });
-      // What the pass found is owed now: each receipt recorded, and what may be sent handed to the outbox.
-      const notices = noticePass(root, { now: now(), mayFollow, handOff, outboxHas, removePacket, defaultAgent: config.defaultAgent,
+      // Office reads can take long enough for access to change. Re-read for the waiting packets and
+      // names, then check each recipient again immediately before writing their packet.
+      const grants = grantsForPass(loadGrants);
+      const notices = noticePass(root, { now: now(), handOff, outboxHas, removePacket, defaultAgent: config.defaultAgent,
+        mayFollow: followerAccess(grants), maySend: (recipient) => followerAccess(grantsForPass(loadGrants))(recipient),
         companyName: names(grants), openWatch });
       log({ watch: "notices", ...notices });
       return { ...done, notices };

@@ -47,17 +47,72 @@ function worker() {
   const grants = { tenants: { example: { accounts: [ANNA.account, other.account], users } },
     people: { [ANNA.email]: { run: true }, [newcomer.email]: { run: true } } };
   const options = { grants, writable: true };
-  const { tick } = startWatchChecks({ root, loadGrants: () => options.grants, now: () => at(1.1), setTimer: () => null,
-    sourceFor: () => assert.fail("no office is due"), names: () => (w) => w.account,
+  const { tick } = startWatchChecks({ root, loadGrants: () => structuredClone(options.grants), now: () => at(1.1), setTimer: () => null,
+    sourceFor: () => options.source ?? assert.fail("no office is due"), names: () => (w) => { options.prepare?.(); return w.account; },
     handOff: (name, packet) => {
       if (!options.writable) return null;
       writes.push(packet.recipient);
+      options.afterWrite?.(packet.recipient);
       return waiting.set(name, packet);
     }, outboxHas: (name) => waiting.has(name), removePacket: (name) => waiting.delete(name) });
   const start = async (who, status, h, number = "099999952") =>
     (await startWatch(root, who, { read: { ...read(status, h), applicationNumber: number }, now: at(h), intervalMs: HOUR_MS })).started;
   return { root, tick, waiting, writes, users, options, start };
 }
+
+test("revoking Run during an office read excludes just that person from the new change and waiting packets", async () => {
+  const { root, tick, options, start, writes, waiting } = worker();
+  await start(other, "A", 0);
+  await start(newcomer, "B", 0);
+  noticePass(root, { now: at(0.1), handOff: (name, packet) => waiting.set(name, packet) });
+  assert.equal(waiting.size, 1);
+  options.source = { ...source("C"), fetchOne: async () => {
+    options.grants.people[other.email].run = false;
+    return source("C").fetchOne();
+  } };
+  const pass = await tick();
+  assert.deepEqual([pass.read, pass.notices.withdrawn, pass.notices.handedOver], [1, 1, 1]);
+  assert.deepEqual(writes.map((r) => r.email), [newcomer.email]);
+  assert.deepEqual([...waiting.values()].map((p) => p.recipient.email), [newcomer.email]);
+  assert.deepEqual(receipts(root).filter((r) => r.recipient.email === other.email).map((r) => r.state), ["saved", "saved"]);
+});
+
+test("the second handoff checks access again even when the previous write just succeeded", async () => {
+  const { root, tick, options, start, writes } = worker();
+  await start(other, "A", 0);
+  await start(newcomer, "A", 0);
+  options.source = source("B");
+  options.afterWrite = ({ email }) => {
+    const remaining = email === other.email ? newcomer : other;
+    options.grants.people[remaining.email].run = false;
+  };
+  assert.equal((await tick()).notices.handedOver, 1);
+  assert.equal(writes.length, 1);
+  const cancelled = receipts(root).find((r) => r.recipient.email !== writes[0].email);
+  assert.deepEqual([cancelled.state, cancelled.handedOffAt, cancelled.attempts.at(-1).why], ["saved", null, "access-lost"]);
+});
+
+test("a retry needs current access to the original Generic, even if a different organisation now admits the person", async () => {
+  const { root, tick, options, users, start, writes } = worker();
+  users[ANNA.email] = "*";
+  await start({ ...ANNA, account: "generic", organisation: "example" }, "A", 0.2);
+  await start(newcomer, "B", 0.3);
+  options.writable = false;
+  assert.equal((await tick()).notices.notHanded, 1);
+  const { grants } = options;
+  options.writable = true;
+  options.prepare = () => { options.grants = null; };
+  assert.equal((await tick()).notices.notHanded, 1);
+  assert.equal(receipts(root)[0].state, "pending");
+  options.grants = grants;
+  options.prepare = () => {
+    delete users[ANNA.email];
+    grants.tenants.another = { accounts: [], users: { [ANNA.email]: "*" } };
+  };
+  assert.equal((await tick()).notices.withdrawn, 1);
+  assert.equal(receipts(root)[0].state, "saved");
+  assert.deepEqual(writes, []);
+});
 
 test("the first pass after a fresh read by someone else sends only to still authorised followers", async () => {
   for (const byChoice of [false, true]) {
