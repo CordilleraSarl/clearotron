@@ -925,7 +925,7 @@ const KNOCKOUT_SHAPE = {
     const w = knockoutWorkbookOf(reportDocument);
     return buildKnockoutWorkbook(w.findings, w.sweepReceipts, at, w.registerCounts, w.qcFlags, w.framework, w.registerRecords, w.frameworkMethod, w.ownerChecks, w.parts, w.researchService);
   }),
-  surfaces({ writeRO, writeDataFile }, reportDocument, { doc: { markRows, single, reportUrlFor, filingRecords, logos, webPictures, demoData, origin, overallBadge }, named, runId, findings, overall, searchPolicy, delivery }, _kept, { auditFile }) {
+  surfaces({ writeRO, writeDataFile, dropDataFile }, reportDocument, { doc: { markRows, single, reportUrlFor, filingRecords, registerRecords, logos, webPictures, demoData, origin, overallBadge }, named, runId, findings, overall, searchPolicy, delivery }, _kept, { auditFile }) {
     const reports = markRows.map((m, at) => {
       const { slug, file, band: markBand } = named[at];
       // The page reads the run's report document as written, for this name, with its surface beside it.
@@ -942,6 +942,13 @@ const KNOCKOUT_SHAPE = {
       const dataFile = writeDataFile(single ? 'report-data.json' : `report-data-${slug}.json`, () => knockoutReportDataOf(reportDocument, at));
       return { mark: m.name, slug, file, dataFile, url: reportUrlFor(slug), band: markBand ?? null };
     });
+    // FILINGS IN THIS REPORT (watch-filings.mjs): each name's shown US and EU filings, from the same saved records, with the
+    // document that shows them on a batch. Best-effort beside the data files; no saved records, no list, and an earlier
+    // one is removed.
+    if (filingRecords instanceof Map && filingRecords.size && registerRecords && !registerRecords.unavailable) {
+      writeDataFile(WATCH_FILINGS_FILE, () => knockoutWatchFilings({ names: markRows.map((m, at) => ({ mark: m, slug: single ? null : named[at].slug })),
+        registerRecords, filingRecords, issued: reportDocument?.run?.issued ?? null, issuedAt: reportDocument?.run?.issuedAt ?? null }));
+    } else dropDataFile(WATCH_FILINGS_FILE);
     // report.md — front-matter compatible with archive greps (title/matter/overall_label)
     //
     // — AND IT NAMES THE DOCUMENTS (knockoutDocumentRoutes, below).
@@ -1050,6 +1057,7 @@ import { researchForRun, readRunChoices } from '../engine/run-choices.mjs';   //
 import { WEB_RESEARCH_BEFORE_THE_SETTING } from '../web-research-names.mjs';
 import { readRecordArtifacts, normalizeRecordUri } from "../registry-fidelity.mjs";
 import { recordBodyFromLog } from "../../providers/_shared/ledger.mjs";   // the run record log's own index
+import { knockoutWatchFilings, WATCH_FILINGS_FILE } from './watch-filings.mjs';   // Filings in this report, beside the data file
 
 /**
  * The saved record of each filing the Knockout lists, by its normalised record id: the run's `_records/` copy where
