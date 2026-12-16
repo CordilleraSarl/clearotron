@@ -291,6 +291,30 @@ export function calibrationExcerptOf(text, ref) {
     + `${L.slice(start, end).join("\n").replace(/\s+$/, "")}\n=== END MANUAL EXCERPT ===`;
 }
 
+/** The base reasoning manual every rating step reads, where the dispute type and what connects a trader to the owner are kept once. */
+export const BASE_REASONING_MANUAL = "skills/clearance-search/firm-wide-reasoning.md";
+const DISPUTE_TYPE_HEADING = "### The dispute type, where the framework rates one";
+
+/**
+ * The base manual's section on the dispute type, whole, framed for the correction's opening message. PURE.
+ *
+ * THE SECTION, NOT THE MANUAL (design, 2026-12-16). A correction re-rates a finding's inputs, so it needs what connects a trader
+ * to the owner and the dispute type, which the section holds once. The whole manual would sit in every correction's opening
+ * message, and a correction does not read the rater's manuals (measured in testing, 2026-11-24). The section runs from its
+ * heading to the next heading.
+ *
+ * null where the heading is missing: the correction then reads the whole manual, so the section is never dropped.
+ */
+export function disputeTypeExcerptOf(text, ref = BASE_REASONING_MANUAL) {
+  const L = String(text ?? "").split("\n");
+  const start = L.findIndex((l) => l.trimEnd() === DISPUTE_TYPE_HEADING);
+  if (start < 0) return null;
+  let end = L.findIndex((l, i) => i > start && /^#{1,3} /.test(l));
+  if (end < 0) end = L.length;
+  return `=== MANUAL EXCERPT: ${ref}, the section "${DISPUTE_TYPE_HEADING.replace(/^#+ /, "")}" ===\n`
+    + `${L.slice(start, end).join("\n").replace(/\s+$/, "")}\n=== END MANUAL EXCERPT ===`;
+}
+
 // A GROUP OF CLOSELY RELATED NAMES RATED IN ONE SESSION, each name with its own rating and reasons. A group of one keeps the
 // one-name words, unchanged.
 const FAMILY_OPENER = `You are rating a group of closely related names for a Knockout screen. Each name is a client choice and gets its own rating and reasons.`;
@@ -805,13 +829,16 @@ export const KO_STAGES = {
     model: "opus", thinking: "high", timeoutSec: 1200, stallSec: 600,
     // DECLARATIVE ONLY on this lane, as the assess stage records; the effective read is in the message. A CORRECTION READS ITS DEFECT,
     // NOT THE RATER'S MANUALS: measured in testing, 2026-11-24, Claude's corrections averaged 0.85M tokens each, reading those
-    // manuals whole. It is handed its defect, what that rests on and the customer's framework.
+    // manuals whole. It is handed its defect, what that rests on and the customer's framework. It re-rates a finding's inputs,
+    // so it is handed the base manual's section on the dispute type, where what connects a trader to the owner is kept once
+    // (disputeTypeExcerptOf; design, 2026-12-16): the whole manual only where that section's heading is missing, and the
+    // Knockout rating manual never.
     skillReads: [],
     out: (K, chunkNo) => knockoutCorrectionFile(K.runDir, chunkNo),
     validate: declaredValidator("knockout-correct", KO_VALIDATORS),
     reads: (K) => ({ files: [paths(K.runDir).knockoutCorrectionWork, knockoutReviewFile(K.runDir, 0), K.plan, K.instructedScope,
       ...asRequested(K), ...frozenRules(K), K.registerRecords, K.ownerChecks], dirs: [K.researchDir], deck: true }),
-    message: ({ K, job = {}, chunkNo, work = null, chunkMarks = [], frameworkPath = null, frameworkMethod = null }) => {
+    message: ({ K, job = {}, chunkNo, work = null, chunkMarks = [], frameworkPath = null, frameworkMethod = null, disputeTypeExcerpt = null }) => {
       const asRated = (() => { try { return JSON.parse(readFileSync(K.assessChunk(chunkNo), "utf8")); } catch { return null; } })();
       const scope = chunkScope(work, chunkNo, asRated);
       const ordinalOf = (d) => (asRated?.marks ?? []).find((m) => m?.name === d.mark)?.findings?.find((f) => sameFinding(f, d.names))?.ordinal;
@@ -819,8 +846,11 @@ export const KO_STAGES = {
       // sources the finding it names cites, as the run holds them. The correction reads its defect, not the run's whole record.
       const plan = (() => { try { return JSON.parse(readFileSync(K.plan, "utf8")); } catch { return null; } })();
       const restsOn = defectEvidence(scope.defects, asRated, K.runDir, plan);
+      // The section on the dispute type, cut once per run by the pipeline; the whole manual where the section was not found.
+      const manuals = [frameworkPath, disputeTypeExcerpt ? null : BASE_REASONING_MANUAL].filter(Boolean);
       return lines(
-        frameworkPath ? reads([frameworkPath]) : "",
+        manuals.length ? reads(manuals) : "",
+        disputeTypeExcerpt ?? "",
         REVIEW_APPLIES_THE_SUPPLIED_FRAMEWORK,
         `An independent check read this rated order and raised the defects below. Repair what the evidence supports, and nothing else.`,
         requestLine(K,

@@ -37,7 +37,7 @@ const { answeredGrid } = await import("./knockout-grid-fixture.mjs");
 const { applyCorrectionCall, chunkScope, correctionOutcomes, correctionWork, knockoutCorrectionFile, mergedAnswers, movedOutsideScope, rollBackName, summaryBlock, validateKnockoutCorrectionFile, keepChunkBases, correctionWorkPath } = await import("../knockout-correction-record.mjs");
 const { knockoutAssessChunkFile } = await import("../knockout-assess-record.mjs");
 const { acceptKnockoutReview, knockoutReviewFile, recordKnockoutReview, validateKnockoutReviewFile } = await import("../knockout-review-record.mjs");
-const { KO_STAGES, koPaths } = await import("../stages-knockout.mjs");
+const { KO_STAGES, koPaths, disputeTypeExcerptOf, BASE_REASONING_MANUAL } = await import("../stages-knockout.mjs");
 const { REVIEW_APPLIES_THE_SUPPLIED_FRAMEWORK } = await import("../stages.mjs");
 const { registerLaneState, REGISTER_LANE_FILE } = await import("../verify-knockout.mjs");
 
@@ -95,6 +95,10 @@ for (const [engine, wiring] of [["anthropic-agent", {}], ["openai-agent", { CLEA
     assert.equal(record.recheck, undefined, "there is no recheck to record");
     assert.deepEqual(record.open, []);
     assert.deepEqual([r.review.outcome, r.review.material, r.review.open], ["corrected", 1, 0]);
+    // The correction is handed the base manual's section on the dispute type, cut from the manual the run reads, once a run.
+    const section = disputeTypeExcerptOf(readFileSync(join(HERE, "..", BASE_REASONING_MANUAL), "utf8"));
+    assert.ok(readFileSync(driverDir(r.dir, "knockout-correct#0.attempt1.dispatch.txt"), "utf8").includes(section), "the correction does not carry the section");
+    assert.deepEqual(r.journal.filter((e) => e.event === "knockout-dispute-type").map((e) => [e.ref, e.chars]), [[BASE_REASONING_MANUAL, section.length]]);
   });
 }
 

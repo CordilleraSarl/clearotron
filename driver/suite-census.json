@@ -1361,7 +1361,7 @@
         },
         "a-knockout-defect-reaches-the-step-that-can-repair-it.test.mjs": {
           "tests": 33,
-          "asserts": 183,
+          "asserts": 185,
           "skips": 0,
           "todos": 0
         },
@@ -9797,7 +9797,7 @@
         },
         "the-writer-writes-from-the-work-it-is-handed.test.mjs": {
           "tests": 8,
-          "asserts": 35,
+          "asserts": 36,
           "skips": 0,
           "todos": 0
         },
@@ -10140,6 +10140,12 @@
         "what-an-order-states-is-kept-with-its-source.test.mjs": {
           "tests": 10,
           "asserts": 25,
+          "skips": 0,
+          "todos": 0
+        },
+        "what-connects-a-trader-to-the-owner-is-kept-once-and-every-rating-step-reads-it.test.mjs": {
+          "tests": 4,
+          "asserts": 18,
           "skips": 0,
           "todos": 0
         },
