@@ -261,6 +261,10 @@ export function makeHttpHandler({ verify, limiter, opsLimiter = null, serve, all
         catch (e) {
           const forbidden = /^forbidden:/.test(e.message || "");
           log(`scope reject ${forbidden ? 403 : 401}: ${e.message}`);
+          // A person removed from the guest list has no scope to check further below.
+          // Keep the 403 and the same approved explanation at both refusal points.
+          if (clientSurface && e.code === "ACCOUNT_NOT_GRANTED")
+            return refuse(res, 403, { error: ACCESS_WITHDRAWN }, { email: user.email, body });
           return forbidden
             ? send(res, 403, { error: e.message.replace(/^forbidden:\s*/, "") })
             : send(res, 401, { error: `invalid trademark token: ${e.message}` });
