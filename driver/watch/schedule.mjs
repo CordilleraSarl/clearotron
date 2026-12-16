@@ -16,7 +16,9 @@ import { watchSourceFor } from "./sources.mjs";
 import { OFFICE_SETTINGS, settingsFromEnv } from "./source-catalogue.mjs";
 import { followerAccess, grantsForPass } from "./access.mjs";
 import { HOUR_MS, DAY_MS } from "./health.mjs";
-import { noticePass } from "./deliver.mjs";
+import { noticePass, watchPairs, withdrawUnreachable } from "./deliver.mjs";
+import { recipientKey } from "./notices.mjs";
+import { stopWatch } from "./watches.mjs";
 import { writeOutboxPacket } from "../outbox.mjs";
 import { config } from "../driver.config.mjs";
 import { loadProfiles } from "../profiles.mjs";
@@ -74,13 +76,37 @@ export function startWatchChecks({ root, env = process.env, every = PASS_EVERY_M
     try {
       const mayFollow = followerAccess(grantsForPass(loadGrants));
       const done = await checkPass(root, { sourceFor: sources, intervalFor: intervalOf, mayFollow, now, pace, holds });
-      log({ watch: "pass", ...done, events: done.events.length });
       // Office reads can take long enough for access to change. Re-read for the waiting packets and
       // names, then check each recipient again immediately before writing their packet.
       const grants = grantsForPass(loadGrants);
-      const notices = noticePass(root, { now: now(), handOff, outboxHas, removePacket, defaultAgent: config.defaultAgent,
-        mayFollow: followerAccess(grants), maySend: (recipient) => followerAccess(grantsForPass(loadGrants))(recipient),
-        companyName: names(grants), openWatch });
+      const revoked = new Set();
+      const allowed = (recipient, current) => {
+        const key = recipientKey(recipient);
+        if (revoked.has(key)) return false;
+        const access = followerAccess(current)(recipient);
+        if (access === false) revoked.add(key);
+        return access;
+      };
+      let notices;
+      try {
+        notices = noticePass(root, { now: now(), handOff, outboxHas, removePacket, defaultAgent: config.defaultAgent,
+          mayFollow: (w) => allowed(w, grants), maySend: (r) => allowed(r, grantsForPass(loadGrants)),
+          companyName: names(grants), openWatch });
+      } finally {
+        // A refusal seen during delivery stops this person's watches in this company, even if the
+        // grants change back before the next check. Only an explicit resume can restart them.
+        if (revoked.size) {
+          for (const { watch } of watchPairs(root).pairs) {
+            if (watch.state !== "active" || !revoked.has(recipientKey(watch))) continue;
+            const result = await stopWatch(root, watch, { now: now(), reason: "access-lost" });
+            if (result.stopped?.stopReason === "access-lost") done.stopped += 1;
+          }
+          // A last-moment refusal can also invalidate an older packet still waiting for this person.
+          const removed = withdrawUnreachable(root, { now: now(), removePacket, mayFollow: (r) => !revoked.has(recipientKey(r)) });
+          if (notices) notices.withdrawn += removed.length;
+        }
+      }
+      log({ watch: "pass", ...done, events: done.events.length });
       log({ watch: "notices", ...notices });
       return { ...done, notices };
     } catch (e) {

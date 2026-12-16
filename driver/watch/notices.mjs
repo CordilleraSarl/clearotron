@@ -31,7 +31,7 @@ import { HOLD_MS, NOTICE_KINDS, completeEvents, episodeKey } from "./episodes.mj
 export { noticesDir, receiptFile, HOLD_MS, NOTICE_KINDS };
 export const RECEIPT_STATES = Object.freeze(["saved", "pending", "sent", "failed", "uncertain"]);
 
-const recipientKey = (w) => `${companyKey(w.account, w.organisation)}\u0000${w.email}`;
+export const recipientKey = (w) => `${companyKey(w.account, w.organisation)}\u0000${w.email}`;
 const ms = (t) => Date.parse(t);
 
 const coveredKey = (recipient, filing, seq) => `${recipientKey(recipient)}\u0000${filing}:${seq}`;
