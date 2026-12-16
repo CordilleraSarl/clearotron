@@ -173,7 +173,7 @@ Assign each clearance `agent` to exactly one courier. Match the event's `agent` 
 before sending or acknowledging. A `start_run` reply names the queue used. Without an explicit agent,
 the installation uses `CLEAROTRON_DEFAULT_AGENT` (default `localagent`). Leave other agents' events pending.
 
-For Watch the agent routes a wake. Portal watches and tests use the default. An operations client can
+For Watch the agent routes a wake. Portal watches and tests use the default. An operations connection can
 supply an agent when it starts a watch. Only a courier authorised for the intended address and company
 may compete to send. A test without a company requires installation-wide access. Operator alerts
 (`audience: "operator"`) stay pending. Never send or claim them.

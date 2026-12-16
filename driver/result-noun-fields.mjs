@@ -153,7 +153,7 @@ export const RESULT_NOUN_FIELDS = Object.freeze([
   // A watch notice's settle, and an administrator's delivery test settled the same way: what the delivery service
   // reports happened to the send, written to the notice's receipt or the test's record under the workspace's watching
   // folder, never to a run's records.
-  { file: "mcp-server/lib/ops.mjs", noun: "outcome", sites: 3, atWriteSite: 0, verdict: "out-of-scope" },
+  { file: "mcp-server/lib/ops.mjs", noun: "outcome", sites: 1, atWriteSite: 0, verdict: "out-of-scope" },
   { file: "mcp-server/server.mjs", noun: "outcome", sites: 2, atWriteSite: 0, verdict: "out-of-scope" },
   { file: "scripts/backfill-started-at.mjs", noun: "outcome", sites: 5, atWriteSite: 0, verdict: "out-of-scope" },
   { file: "scripts/e2e.mjs", noun: "outcome", sites: 1, atWriteSite: 0, verdict: "out-of-scope" },
