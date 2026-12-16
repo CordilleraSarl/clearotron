@@ -119,3 +119,16 @@ test("a Knockout batch names, on each row, the document whose table shows it", (
   assert.deepEqual(list.rows.map((r) => [r.office, r.applicationNumber, r.document]), [["US", "00000045", "kivolune"], ["EU", "099999952", "kivoluna"]]);
   assert.equal(knockoutWatchFilings({ names: [], registerRecords, filingRecords: new Map() }), null, "no saved records, no list");
 });
+
+test("the Knockout demo, published through the ordinary publisher, keeps the US and EU filings its table shows", async () => {
+  const { cpSync } = await import("node:fs");
+  const { republishRun } = await import("../publish/report-registry.mjs");
+  const copy = join(ROOT, "knockout-demo");
+  cpSync(new URL("../../demo/knockout-search", import.meta.url), copy, { recursive: true });
+  const meta = JSON.parse(readFileSync(join(copy, "meta.json"), "utf8"));
+  const pool = join(ROOT, "pool-knockout");
+  await republishRun({ runId: meta.runId, meta, pool, poolUrl: "", runDir: join(copy, "run") });
+  const list = JSON.parse(readFileSync(join(pool, meta.runId, WATCH_FILINGS_FILE), "utf8"));
+  assert.deepEqual(list.rows.map((r) => r.office).sort(), ["EU", "US"]);
+  assert.ok(list.rows.every((r) => r.uri && r.applicationNumber && r.document === null), "one document, so no row names one");
+});

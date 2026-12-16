@@ -12,7 +12,7 @@
 
 // `label` is the name a screen shows beside the check frequency ("USPTO · Hourly"). `configured` says whether the
 // settings a source needs are all there, without reading anything: a source with any missing is "Not set up", and one
-// with all of them but no live proof is "Untested".
+// with all of them is "Untested" until it has read a filing on this installation (settings.mjs).
 export const SOURCE_CATALOGUE = Object.freeze({
   // PROVED, 2026-12-16: one live read of USPTO's own documented example through the reader, with a TSDR key, compared
   // with the office's public page field by field. Number, mark, owner, class, status wording and status date agreed;

@@ -4,9 +4,9 @@ Follows one US or EU trademark application by office and application number, and
 status, so the person following it hears when the office records a change. It reads the office's own record
 and never starts a clearance, runs a model or searches.
 
-The worker runs the checks only when `CLEAROTRON_WATCHING` is `on`; unset, nothing here runs. Both office sources stay
-unavailable until a live read proves them, and no notice is handed to the outbox until delivery is set up for watch
-notices.
+The worker runs the checks only when `CLEAROTRON_WATCHING` is `on`; unset, nothing here runs. A source is offered to
+watches only once a live read through it has been compared with the office's own page; both are (2026-12-16, recorded
+in `source-catalogue.mjs`). No notice is handed to the outbox until delivery is set up for watch notices.
 
 | File | What it does |
 |---|---|
