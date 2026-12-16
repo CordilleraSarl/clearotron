@@ -21,8 +21,8 @@ import { filingFile, load } from "../watch/store.mjs";
 import { HOUR_MS } from "../watch/health.mjs";
 
 // An invented reply in ST.96's shape, with the prefixes TSDR uses: one `Trademark` per filing.
-const applicant = ({ name, seq = 1, person = false }) => `<ns2:Applicant><ns1:LegalEntityName>corporation</ns1:LegalEntityName>`
-  + `<ns1:Version sequenceNumber="${seq}"><ns1:CommentText>ORIGINAL APPLICANT</ns1:CommentText></ns1:Version><ns1:Contact><ns1:Name>`
+const applicant = ({ name, role = "ORIGINAL APPLICANT", person = false }) => `<ns2:Applicant><ns1:LegalEntityName>corporation</ns1:LegalEntityName>`
+  + `<ns1:Version><ns1:CommentText ns1:sequenceNumber="1">${role}</ns1:CommentText></ns1:Version><ns1:Contact><ns1:Name>`
   + (person ? `<ns1:PersonName><ns1:PersonFullName>${name}</ns1:PersonFullName></ns1:PersonName>` : `<ns1:EntityName>${name}</ns1:EntityName>`)
   + `</ns1:Name></ns1:Contact></ns2:Applicant>`;
 const classification = (kind, n) => `<ns2:GoodsServicesClassification><ns2:ClassificationKindCode>${kind}</ns2:ClassificationKindCode>`
@@ -73,13 +73,22 @@ test("a reply is read for the filing's number, mark, owner, classes and the offi
   assert.equal(t.seen[0].redirect, "manual", "a redirect is never followed with the key");
 });
 
-test("classes are the office's Nice entries as it numbers them, a collective membership mark's 200 included; owners are the latest version", () => {
-  const [rec] = tsdrRecordsOf(reply(trademark({ classes: [["Primary", "200"], ["Nice", "200"], ["Domestic", "200"]],
-    owners: [{ name: "Example Studio", seq: 1 }, { name: "Example Holdings", seq: 2 }, { name: "Ada Example", seq: 2, person: true }] })));
+test("classes are the office's Nice entries as it numbers them, a collective membership mark's 200 included", () => {
+  const [rec] = tsdrRecordsOf(reply(trademark({ classes: [["Primary", "200"], ["Nice", "200"], ["Domestic", "200"]] })));
   assert.deepEqual(rec.classes, [200]);
-  assert.deepEqual(rec.owners, ["Example Holdings", "Ada Example"], "the owners recorded last, an entity or a person");
   const [two] = tsdrRecordsOf(reply(trademark({ classes: [["Nice", "009"], ["Nice", "042"], ["Nice", "009"]] })));
   assert.deepEqual(two.classes, [9, 42], "each once, in the reply's order");
+});
+
+test("the owner is the one recorded at the latest stage, once; an owner recorded after a stage leaves the owner unread", () => {
+  const ownersOf = (owners) => tsdrRecordsOf(reply(trademark({ owners })))[0].owners;
+  // One owner recorded at registration, at publication and on filing, in the order a live reply gave them.
+  assert.deepEqual(ownersOf([{ name: "Example Studio", role: "ORIGINAL REGISTRANT" }, { name: "EXAMPLE STUDIO", role: "OWNER AT PUBLICATION" },
+    { name: "Example Studio", role: "ORIGINAL APPLICANT" }]), ["Example Studio"]);
+  assert.deepEqual(ownersOf([{ name: "Example Studio", role: "ORIGINAL APPLICANT" }, { name: "Example Holdings", role: "OWNER AT PUBLICATION" },
+    { name: "Ada Example", role: "OWNER AT PUBLICATION", person: true }]), ["Example Holdings", "Ada Example"], "joint owners at the latest stage, an entity or a person");
+  assert.deepEqual(ownersOf([{ name: "Example Studio", role: "ORIGINAL REGISTRANT" }, { name: "Example Holdings", role: "1ST NEW OWNER ENTERED AFTER REGISTRATION" }]), [],
+    "a later owner's role is not yet seen live, so no former owner is offered as the current one");
 });
 
 test("the key goes to USPTO's documented address alone: no setting points it elsewhere, and the bulk key is never read", async () => {

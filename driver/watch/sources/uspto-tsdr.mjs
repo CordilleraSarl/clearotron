@@ -15,8 +15,9 @@
 //     `IPOfficeCode`; `MarkVerbalElementText`; `MarkCurrentStatusCode`, `MarkCurrentStatusDate` and the office's own
 //     wording, `MarkCurrentStatusExternalDescriptionText`; the Nice `ClassNumber`s of `GoodsServicesClassification`;
 //     and each applicant's `EntityName` or `PersonFullName`. An associated mark's number is never the filing's.
-//   - OWNERS: the applicants of the latest version (`Version/@sequenceNumber`). The live read had one applicant, so how
-//     TSDR orders an owner recorded after filing is not yet seen.
+//   - OWNERS: the names recorded at the latest stage of prosecution (`currentOwners`). Two live reads showed one owner
+//     recorded once, and one owner recorded at three stages; an owner recorded after a stage is not yet seen, and
+//     where one appears no owner is read rather than a former one.
 //   - NO STATUS HISTORY. The reply's `MarkEvent`s are prosecution entries with their own codes, not status codes, so
 //     none is taken for a status a filing held; the read says `latest-status-only`.
 
@@ -49,15 +50,25 @@ function niceClasses(tm) {
   return out;
 }
 
-/** The applicants of the latest version, by name. */
+// USPTO records an owner at each stage of prosecution, even where ownership did not change: as the original applicant,
+// the owner at publication and the original registrant (owner types 10, 20 and 30; "The USPTO Trademark Case Files
+// Dataset", USPTO, January 2013, p. 55). ST.96 names the stage in each applicant's `CommentText`.
+const OWNER_STAGES = Object.freeze(["ORIGINAL APPLICANT", "OWNER AT PUBLICATION", "ORIGINAL REGISTRANT"]);
+
+/**
+ * The current owners: the names recorded at the latest stage, each once. An entry for any other role (an owner recorded
+ * after a stage, which no live read has shown) leaves the current owner unknown, and no owner is read.
+ */
 function currentOwners(tm) {
-  const people = blocks(inner(tm, "ApplicantBag") ?? "", "Applicant").map(({ inner: a }) => {
-    const v = blocks(a, "Version")[0]?.open.match(/sequenceNumber="(\d+)"/);
-    return { seq: v ? Number(v[1]) : null, name: value(a, "EntityName") ?? value(a, "PersonFullName") };
-  }).filter((p) => p.name);
-  const seqs = people.map((p) => p.seq).filter((n) => n !== null);
-  const latest = seqs.length ? Math.max(...seqs) : null;
-  return people.filter((p) => latest === null || p.seq === latest).map((p) => p.name);
+  const people = blocks(inner(tm, "ApplicantBag") ?? "", "Applicant").map(({ inner: a }) => ({
+    stage: OWNER_STAGES.indexOf(String(value(a, "CommentText") ?? "").toUpperCase()),
+    name: value(a, "EntityName") ?? value(a, "PersonFullName"),
+  })).filter((p) => p.name);
+  if (people.some((p) => p.stage < 0)) return [];
+  const latest = Math.max(-1, ...people.map((p) => p.stage));
+  const names = [];
+  for (const p of people) if (p.stage === latest && !names.some((n) => n.toUpperCase() === p.name.toUpperCase())) names.push(p.name);
+  return names;
 }
 
 /** The records a case-status reply holds, one per ST.96 `Trademark`. Null when it holds none. */

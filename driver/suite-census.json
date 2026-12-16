@@ -9718,8 +9718,8 @@
           "todos": 0
         },
         "the-us-watch-source-reads-tsdrs-st96-reply.test.mjs": {
-          "tests": 8,
-          "asserts": 38,
+          "tests": 9,
+          "asserts": 40,
           "skips": 0,
           "todos": 0
         },
