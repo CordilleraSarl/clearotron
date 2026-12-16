@@ -148,6 +148,12 @@ const EFFORT = { off: "low", low: "low", medium: "medium", adaptive: "medium", h
 export function effortFor(thinking) { return EFFORT[thinking] ?? "medium"; }
 export const EFFORT_TABLE = { ...EFFORT };
 
+/** The effort a Codex launch was made at, read from the command it was started with; null when the command names none. */
+export function launchedCodexEffort(args) {
+  const set = (Array.isArray(args) ? args : []).find((a) => typeof a === "string" && a.startsWith("model_reasoning_effort="));
+  return set ? set.slice("model_reasoning_effort=".length) : null;
+}
+
 // canonical Usage (CONTRACT §2). OpenAI's `input_tokens` INCLUDES the cached hits (`cached_input_tokens`
 // is a subset), so subtract to avoid double-counting.
 //
@@ -1049,6 +1055,8 @@ export const openaiAgentEngine = {
   // Honest provenance for the telemetry stamp: on an openai run, `modelUsed` must be the GPT id, NOT the
   // anthropic-catalog resolution. Non-throwing (unknown → the input) so a stray alias never breaks logging.
   resolveModelId(model) { try { return openaiModel(model) ?? model; } catch { return model; } },
+  // What a thinking tier launches as on this engine, so a turn's record can say whether its launch is what the stage declared.
+  effortFor,
   // — `stageHome` is the CALLER'S if it passes one, and the caller then owns its lifetime.
   //
   // codex stores sessions under $CODEX_HOME/sessions/ and resolves `resume <id>` against them. Creating
@@ -1152,6 +1160,8 @@ export const openaiAgentEngine = {
       // A resumed turn's turn.completed states its thread's running total, earlier turns included. Its own share is in the same rollout; where that cannot be read the total stands, overstated and never understated.
       else if (resumeRef) ev.usage = readRolloutUsage(codexHome, spawnedAtMs) ?? ev.usage;
       const settled = settleTuple({ r, ev, resumeRef, speed: sent });
+      // EFFORT GAUGE: the effort the program was started at, read from its own command.
+      settled.effort = { sent: launchedCodexEffort(args) };
       // MEMORY GAUGE: whether the program's memories were on, from the config it was handed, and whose home it ran in.
       settled.memory = codexAutoMemory({ configToml, home: ownHome ? "this turn's own Codex home, removed after it" : "the stage's own Codex home, removed after the stage" });
       // How many starts were made again, on the turn's record: a count of the race, which nothing else would show.

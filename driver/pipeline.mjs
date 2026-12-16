@@ -82,6 +82,7 @@ import { loadProfiles, applicantMatchesProfile } from "./profiles.mjs";   // add
 import { NATIVE_LANGUAGE_REMEDY } from "./products.mjs";
 import { meaningLanguagePlan } from "./meaning-language-plan.mjs";   // the languages the meaning check owes, frozen at intake
 import { defaultTerritoryState } from "./effective-scope.mjs";   // the ONE territory ladder (the geography stamp included) + the stored-defaults reading
+import { lastLaunch } from "./ladder/attempt-record.mjs";   // what an experiment arm's session was launched with, from its own attempt row
 import { acquireSlot, releaseSlot } from "./slot-lock.mjs";
 import { runLog, note, fileMeta } from "./log.mjs"; import { armProduced, readArmSurfaces, producedNothingLine } from "./experiment-honesty.mjs"; import { correctiveReadiness, correctiveRefusalLine, correctivePassState } from "./corrective-arm.mjs";
 import { repairFollowup } from "./repair-composers.mjs";
@@ -1700,10 +1701,16 @@ async function runExperimentInner(job, opts) {
       driverPath: (base, ...parts) => driverDir(base, ...parts),
     },
   }));
+  // WHAT THE ARM'S SESSION WAS LAUNCHED WITH, from its own last attempt row: the model asked for and served, and the effort
+  // the program was started at beside the one the stage declared. An arm is compared on these, so they ride its result,
+  // and a launch that is not what the stage declared is said before anything else is.
+  const launched = lastLaunch(shadowDir, name + (axis ? `:${axis}` : ""));
+  if (launched?.effort?.mismatch === true)
+    note(`--experiment ${name}: the session was started at effort ${launched.effort.sent}, not the ${launched.effort.expected} its declared tier ${launched.effort.declared} asks for`);
   if (produced.verdict === "produced-nothing") {
     note(producedNothingLine(name, produced.why));
     runLog(ctx.paths.runDir, { event: "experiment-refused", stage: name + (axis ? `:${axis}` : ""), reason: "produced-nothing" });
-    return { ok: false, shadowDir, output: out, fail: "produced_nothing" };
+    return { ok: false, shadowDir, output: out, fail: "produced_nothing", launched };
   }
   // COULD-NOT-TELL IS SAID OUT LOUD rather than absorbed into the green: an arm nobody could check is not
   // an arm that passed, and the reader deciding whether to trust this one needs to know which it is.
@@ -1715,7 +1722,7 @@ async function runExperimentInner(job, opts) {
   // same floor-duty artifact a run would and a replay can be judged on it.
   if (name === "placement-inquiry") deriveFloorDuty(shadowCtx, r, "experiment");
   note(`--experiment ${name} ${r.ok ? "OK" : `FAILED (${r.fail})`} → ${out ?? shadowDir} (canonical run untouched)`);
-  return { ok: r.ok, shadowDir, output: out, fail: r.fail };
+  return { ok: r.ok, shadowDir, output: out, fail: r.fail, launched };
 }
 
 // ---- CLI entrypoint --------------------------------------------------------------------------------------

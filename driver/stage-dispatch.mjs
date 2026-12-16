@@ -801,6 +801,8 @@ function clearanceRunStageOptions({ def, name, ctx, opts, out, tier, label, mode
     message,
     model,
     thinking,
+    // The tier the stage declares, before the gate above: every attempt row records it beside the effort its launch was made at.
+    declaredThinking: effThinking ?? null,
     // opts.sessionKey names the key a prior run won on (winning-key hardening), so a followup's records sit
     // beside it; else the canonical base key. No engine resumes by key (A-1): a followup is fresh either way.
     sessionKey: opts.sessionKey ?? stageSessionKey(ctx, name, keyAxis),

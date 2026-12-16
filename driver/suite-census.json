@@ -3699,6 +3699,12 @@
           "skips": 0,
           "todos": 0
         },
+        "an-attempt-records-the-effort-its-session-was-started-at.test.mjs": {
+          "tests": 5,
+          "asserts": 22,
+          "skips": 0,
+          "todos": 0
+        },
         "an-audit-lists-only-its-own-companys-recall-checks.test.mjs": {
           "tests": 4,
           "asserts": 11,

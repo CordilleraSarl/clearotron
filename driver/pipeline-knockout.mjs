@@ -542,7 +542,8 @@ export const KNOCKOUT_LANE = {   // @internal — a test runs a stage table of i
       dispatch: () => ({
         agent: ctx.agent,
         message,
-        model, thinking: def.thinking,
+        // The lane hands every engine its stage's tier as declared, so what is declared is what is handed.
+        model, thinking: def.thinking, declaredThinking: def.thinking ?? null,
         sessionKey: `clearance-${ctx.run.slug}-${ctx.run.codename}-${label}`,
         timeoutSec: def.timeoutSec, stallSec: def.stallSec,
         expectFile: out, validate: def.validate, runDir,
