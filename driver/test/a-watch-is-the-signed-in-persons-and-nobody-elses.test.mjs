@@ -75,6 +75,27 @@ test("finding a filing reads the office and saves nothing", async () => {
     "the source that would check it, and no destination while delivery is not set up");
 });
 
+test("starting without a successful preview is refused before asking the office or saving a watch", async () => {
+  const d = door();
+  const filing = { office: "EU", number: "99999952" };
+  const { read } = (await d.ask(ANNA, "POST", "/portal/api/watch/find", filing)).json;
+  const fetchOne = d.o.source.fetchOne;
+  let requests = 0;
+  d.o.source.fetchOne = async (n) => { requests++; return fetchOne(n); };
+  for (const preview of [undefined, null, {}, [], "yes", 1, { ...read, ok: false }, { ...read, office: "" },
+    { ...read, applicationNumber: " " }, { ...read, statusKey: null }, { ...read, status: null }, { ...read, status: [] }]) {
+    const r = await d.ask(ANNA, "POST", "/portal/api/watch", preview === undefined ? filing : { ...filing, preview });
+    assert.equal(r.status, 400);
+    assert.equal(requests, 0);
+    assert.deepEqual(watchFiles(d.root), []);
+  }
+  const start = () => d.ask(ANNA, "POST", "/portal/api/watch", { ...filing, preview: read });
+  const first = (await start()).json.started;
+  assert.equal((await start()).json.existing.id, first.id);
+  assert.equal(requests, 2);
+  assert.equal(watchFiles(d.root).length, 1);
+});
+
 test("who a watch is for comes from the sign-in, whatever the body says", async () => {
   const d = door({ localSignIn: true });
   const w = await started(d, ANNA, { email: "someone@example.invalid", emailVerified: true, agent: "another-assistant" });
@@ -122,6 +143,9 @@ test("an office answer that changed after confirmation saves nothing and comes b
   const r = await d.ask(ANNA, "POST", "/portal/api/watch", { office: "EU", number: "99999952", preview: found.json.read });
   assert.equal(r.json.changed.statusKey, "REGISTERED");
   assert.deepEqual(watchFiles(d.root), []);
+  const corrected = await d.ask(ANNA, "POST", "/portal/api/watch", { office: "EU", number: "99999952", preview: r.json.changed });
+  assert.equal(corrected.json.started.startKey, "REGISTERED");
+  assert.equal(watchFiles(d.root).length, 1);
 });
 
 test("stopping keeps the history, and starting again offers the stopped watch to resume", async () => {
@@ -398,7 +422,9 @@ test("a grouped receipt covers only the named sequence on each filing", async ()
   d.o.status = ["REGISTERED", "2026-12-14"];
   await passAt(d, 1);
   d.later(1);
-  const second = (await d.ask(ANNA, "POST", "/portal/api/watch", { office: "EU", number: "000000002" })).json.started;
+  const filing = { office: "EU", number: "000000002" };
+  const { read } = (await d.ask(ANNA, "POST", "/portal/api/watch/find", filing)).json;
+  const second = (await d.ask(ANNA, "POST", "/portal/api/watch", { ...filing, preview: read })).json.started;
   d.o.refusing = true;
   await passAt(d, 2);
   const now = new Date(T0 + 2 * HOUR_MS);
