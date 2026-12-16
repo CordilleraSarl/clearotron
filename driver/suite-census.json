@@ -11413,6 +11413,12 @@
           "skips": 0,
           "todos": 0
         },
+        "watchActions.test.ts": {
+          "tests": 4,
+          "asserts": 32,
+          "skips": 0,
+          "todos": 0
+        },
         "watchNavigation.test.ts": {
           "tests": 2,
           "asserts": 6,
