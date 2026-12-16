@@ -12,23 +12,14 @@
 // is fetched. On a phone one record shows at a time, and Back returns to the list and its filter.
 import { useState } from 'react'
 import { api, companyRead, mustPickCompany } from '../contract/api.ts'
-import { WATCH_FILTERS, statusWords, tileLetter, type Found, type FoundFiling, type WatchDetail, type WatchEvent, type WatchFilter, type WatchRow } from '../contract/watch.ts'
+import { WATCH_FILTERS, watchPath, watchRoute, statusWords, tileLetter, type Found, type FoundFiling, type WatchDetail, type WatchEvent, type WatchFilter, type WatchRow } from '../contract/watch.ts'
 import { useLoad } from '../state/useApi.ts'
 import type { ShellContext } from '../shell/AppShell.tsx'
 import { CompanyGate } from '../shell/CompanyPicker.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { Icon } from '../components/Icon.tsx'
 
-const BASE = '/portal/watch'
 const FILTER_LABEL: Readonly<Record<WatchFilter, string>> = { all: 'All', unread: 'Unread', interrupted: 'Interrupted', stopped: 'Stopped' }
-
-/** The selected watch and filter, read from the address so a filing and its filter are linkable. */
-function route(): { readonly id: string | null; readonly filter: WatchFilter } {
-  const id = window.location.pathname.slice(BASE.length).replace(/^\/+/, '').split('/')[0] || null
-  const f = new URLSearchParams(window.location.search).get('filter')
-  return { id, filter: WATCH_FILTERS.includes(f as WatchFilter) ? (f as WatchFilter) : 'all' }
-}
-const pathFor = (id: string | null, filter: WatchFilter) => `${BASE}${id ? `/${id}` : ''}${filter === 'all' ? '' : `?filter=${filter}`}`
 
 // An office's date is a calendar day, so it is shown as that day wherever the reader is. A check happened at an
 // instant, shown in the reader's own time.
@@ -41,12 +32,9 @@ const checkTime = (iso: string | null) => (iso
 export function WatchList({ ctx }: { readonly ctx: ShellContext }) {
   const account = ctx.owner
   const needsOwner = mustPickCompany(ctx.me, account)
-  const [{ id, filter }, setRoute] = useState(route)
-  const open = (next: { id?: string | null; filter?: WatchFilter }) => {
-    const r = { id: next.id === undefined ? id : next.id, filter: next.filter ?? filter }
-    ctx.go(pathFor(r.id, r.filter))
-    setRoute(r)
-  }
+  // The shell renders again on Back and Forward, including a change to the filter alone.
+  const { id, filter } = watchRoute(window.location.pathname, window.location.search)
+  const open = (nextId: string | null, nextFilter = filter) => ctx.go(watchPath(nextId, nextFilter))
   const { result, reload } = useLoad(() => companyRead(needsOwner, () => api.watchList(account ?? '', filter)), [account, needsOwner, filter])
   const [adding, setAdding] = useState(false)
 
@@ -73,7 +61,7 @@ export function WatchList({ ctx }: { readonly ctx: ShellContext }) {
       <PageHeader title="Watch list" actions={adding ? null : add} />
       {adding ? (
         <AddWatch account={account ?? ''} ctx={ctx} onCancel={() => setAdding(false)}
-          onDone={(watchId) => { setAdding(false); reload(); open({ id: watchId, filter: 'all' }) }} />
+          onDone={(watchId) => { setAdding(false); reload(); open(watchId, 'all') }} />
       ) : null}
       {none ? (
         <div className="notice prose">
@@ -88,17 +76,17 @@ export function WatchList({ ctx }: { readonly ctx: ShellContext }) {
             <div className="watch-list-pane">
               <div className="clr-tabs">
                 {WATCH_FILTERS.map((f) => (
-                  <button key={f} type="button" aria-pressed={f === filter} className="clr-tab" onClick={() => open({ filter: f, id: null })}>
+                  <button key={f} type="button" aria-pressed={f === filter} className="clr-tab" onClick={() => open(null, f)}>
                     {FILTER_LABEL[f]} <span className="clr-tab-count">{counts[f]}</span>
                   </button>
                 ))}
               </div>
               <ul className="watch-rows">
-                {items.map((row) => <Row key={row.id} row={row} selected={row.id === id} onOpen={() => open({ id: row.id })} />)}
+                {items.map((row) => <Row key={row.id} row={row} selected={row.id === id} onOpen={() => open(row.id)} />)}
               </ul>
             </div>
             {id ? (
-              <Record key={id} account={account ?? ''} id={id} ctx={ctx} onBack={() => open({ id: null })} onChanged={reload} />
+              <Record key={id} account={account ?? ''} id={id} ctx={ctx} onBack={() => open(null)} onChanged={reload} />
             ) : null}
           </div>
         </>

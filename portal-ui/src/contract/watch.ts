@@ -9,6 +9,19 @@
 export type WatchFilter = 'all' | 'unread' | 'interrupted' | 'stopped'
 export const WATCH_FILTERS: readonly WatchFilter[] = ['all', 'unread', 'interrupted', 'stopped']
 
+const WATCH_PATH = '/portal/watch'
+
+/** The list filter stays in the address while a filing is open. */
+export function watchRoute(pathname: string, search: string): { readonly id: string | null; readonly filter: WatchFilter } {
+  const id = pathname.slice(WATCH_PATH.length).replace(/^\/+/, '').split('/')[0] || null
+  const filter = new URLSearchParams(search).get('filter')
+  return { id, filter: WATCH_FILTERS.find((f) => f === filter) ?? 'all' }
+}
+
+export function watchPath(id: string | null, filter: WatchFilter): string {
+  return `${WATCH_PATH}${id ? `/${id}` : ''}${filter === 'all' ? '' : `?filter=${filter}`}`
+}
+
 /** A status as the office recorded it: its own wording where it gives one, its own code, its own date. */
 export type OfficeStatus = { readonly text: string | null; readonly code: string | null; readonly date: string | null }
 
