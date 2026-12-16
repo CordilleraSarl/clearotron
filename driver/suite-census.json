@@ -1821,6 +1821,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-missing-watch-key-is-said-to-be-missing-and-a-refused-one-refused.test.mjs": {
+          "tests": 3,
+          "asserts": 6,
+          "skips": 0,
+          "todos": 0
+        },
         "a-mixed-alphabet-look-alike-is-not-sent-where-the-register-drops-its-letters.test.mjs": {
           "tests": 10,
           "asserts": 46,
