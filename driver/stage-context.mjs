@@ -34,9 +34,9 @@
 // must have it too or the dispatch is refused by name. If the canonical run does not have it,
 // `pipeline()` would not have handed it either, and its absence in the sandbox is faithful.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { RUN_RECORD_LOG_FILE } from "../providers/_shared/ledger-path.mjs";   // the record log, which an archived run keeps as .gz
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { REVIEW_EXCLUSIONS_FILE } from "./narrative-refutation-record.mjs";   // the exclusions the last review was shown   //
 
 import { STAGES, stageInputs, REGISTER_AXES } from "./stages.mjs";
@@ -45,6 +45,7 @@ import { toolGroupsForStage } from "./engine/mcp/gather-config.mjs";
 import { FACTS_FILE as DIGEST_FACTS_FILE, ACCOUNTING_STAMP as DIGEST_ACCOUNTING_STAMP } from "./register-digest-record.mjs";
 import { driverDir, paths } from "./run-record.mjs";
 import { ACCEPTED_ORDER_FILE } from "./accepted-order.mjs";
+import { FROZEN_METHOD_FILE } from "./framework-method.mjs";   // the run's frozen framework method, which the writer's record tool reads
 
 /*
  * The five ways an artifact reaches a stage. A declaration can express the first one; production uses
@@ -366,7 +367,10 @@ export const VALIDATOR_SIDECARS = {
   // validators.registerFindings judges. Without it in the sandbox an experiment arm would judge the
   // register digest under different rules than production did — the exact defect this table generalises.
   "register-digest": ["coverage-enum.json", "plan-execution.json", "register-plan.json", "register-coverage-form.form.json"],
-  synthesis: ["intake-asks.json", "coverage-closure.json", "framework.json"],
+  // The frozen framework method beside the framework: the writer's record tool (synthesis-record.mjs) and the findings
+  // gate read it from the run dir to require, or refuse, each rated finding's inputs. Without it in the copy, an arm on a
+  // run whose framework has a method was told to record the inputs and then refused them (finding_inputs_forbidden).
+  synthesis: ["intake-asks.json", "coverage-closure.json", "framework.json", FROZEN_METHOD_FILE],
   "narrative-refutation": ["plan-execution.json"],
 };
 // The half-spec is axis-parameterised, so it is declared as an edge (UNDECLARED below) rather than a
@@ -752,6 +756,29 @@ export function sandboxManifest(name, P, opts = {}) {
     }
   }
   return [...out.values()];
+}
+
+/**
+ * Copy a sandbox manifest's files and folders from the canonical run into `shadowDir`, at the same relative paths.
+ * What the canonical run does not hold is skipped: `sandboxGaps` decides whether that absence is honest. A run's
+ * record log may be held only as its archived .gz (providers/_shared/record-log-file.mjs), and is copied in that form.
+ */
+export function copySandbox(manifest, runDir, shadowDir) {
+  const copyTree = (src, dst) => {
+    for (const ent of readdirSync(src, { withFileTypes: true })) {
+      const s = join(src, ent.name), d = join(dst, ent.name);
+      if (ent.isDirectory()) { mkdirSync(d, { recursive: true }); copyTree(s, d); }
+      else if (ent.isFile()) copyFileSync(s, d);
+    }
+  };
+  for (const e of manifest) {
+    const src = existsSync(e.path) ? e.path
+      : !e.dir && basename(e.path) === RUN_RECORD_LOG_FILE && existsSync(`${e.path}.gz`) ? `${e.path}.gz` : null;
+    if (!src) continue;
+    const dst = join(shadowDir, src.slice(runDir.length + 1));
+    if (e.dir) { mkdirSync(dst, { recursive: true }); copyTree(src, dst); }
+    else { mkdirSync(dirname(dst), { recursive: true }); copyFileSync(src, dst); }
+  }
 }
 
 /** The derivation ids whose output `name`'s sandbox needs, in registry order. */
