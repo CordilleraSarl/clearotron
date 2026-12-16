@@ -145,3 +145,38 @@ test("an organisation's Generic is reached by a person who holds it, on both con
   assert.equal((await watchTool("watch_find", { ...onGeneric, person: "dana@example.invalid" }, { scope: OPS }, d)).read.ok, true, "the operations door");
   await refusedAsNotHere(watchTool("watch_find", { ...onGeneric, person: "erin@example.invalid" }, { scope: OPS }, d));
 });
+
+test("the assistant explains a refused filing the same way at lookup and confirmation", async () => {
+  const d = deps();
+  const valid = { office: "EU", number: "000000001" };
+  const failed = async (input, message, reply) => {
+    d.office.source.fetchOne = async () => reply;
+    const args = { account: "example-studio", ...valid, ...input };
+    const found = await watchTool("watch_find", args, { scope: ANNA_SIGNED_IN }, d);
+    assert.deepEqual([found.read.ok, found.read.message, found.watch], [false, message, null]);
+    const start = await watchTool("watch_start", { ...args, evidence: {} }, { scope: ANNA_SIGNED_IN }, d);
+    assert.equal(start.message, message);
+    assert.equal(start.refused.message, message);
+    assert.equal(structuredResult("watch_start", start).outcome, "office-refused");
+  };
+  await failed({ number: "00.1" }, "Enter the application number as the office shows it: 8 digits for the US, up to 9 for the EU.");
+  await failed({ office: "US", number: "1234567" }, "This looks like a registration number. Enter the application number instead.");
+  await failed({ office: "ZZ" }, "Only US and EU applications can be watched.");
+  await failed({ number: "W12345678" }, "Only US and EU applications can be watched.");
+  await failed({}, "The office has no application with this number. Check the number and try again.", { httpStatus: 200, body: [] });
+  const mismatch = "The office's answer didn't match this number, so nothing was started. Try again later.";
+  const row = { office: "EU", applicationNumber: valid.number, kind: "application", statusCode: "A" };
+  await failed({}, mismatch, { httpStatus: 200, body: [{ ...row, applicationNumber: "000000002" }] });
+  await failed({}, mismatch, { httpStatus: 200, body: [row, { ...row, statusCode: "B" }] });
+  await failed({}, mismatch, { httpStatus: 404 });
+  await failed({}, "The office didn't answer just now. Try again in a few minutes.", { transport: "timeout" });
+  await failed({}, "The office refused this installation's key. Ask your administrator to check the EU connection.", { httpStatus: 403 });
+  const unavailable = "EU filings aren't being checked on this installation. Ask your administrator.";
+  await failed({}, unavailable, { refused: { kind: "denied", reason: "no-credential" } });
+  d.office.source.available = false;
+  await failed({ admin: true }, unavailable);
+  assert.equal((await watchTool("watch_list", { account: "example-studio" }, { scope: ANNA_SIGNED_IN }, d)).counts.all, 0);
+  d.grants = { ...grants, people: { ...grants.people, "admin@example.invalid": { run: true, everything: true } } };
+  const admin = await find(d, OPS, { person: "admin@example.invalid" });
+  assert.equal(admin.read.message, "Change sources and keys in terminal setup.");
+});

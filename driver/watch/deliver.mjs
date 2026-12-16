@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { readdirSync } from "node:fs";
 import { WATCHING_DIR, load, save, filingFile, watchFile, withLockSync, CouldNotLook } from "./store.mjs";
 import { owedWatchNotices, recordNotices, receipts, receiptFile, coveredBy, NOTICE_KINDS } from "./notices.mjs";
-import { statusChangedPacket, episodePacket } from "./notice-packets.mjs";
+import { statusChangedPacket, episodePacket, installationZone } from "./notice-packets.mjs";
 import { outboxName } from "./packet-names.mjs";
 import { recordOperatorChecks } from "./episodes.mjs";
 
@@ -53,7 +53,7 @@ export function watchPairs(root) {
  * company and organisation it belongs to, which a courier's access is judged by, and the assistant it is for: the one
  * the watch was started through, else `defaultAgent`, as a clearance's notice carries the agent its order came through.
  */
-export function noticePass(root, { now, handOff, outboxHas = () => true, removePacket = () => {}, companyName = (w) => w.account, openWatch = () => null, timeZone = "UTC",
+export function noticePass(root, { now, handOff, outboxHas = () => true, removePacket = () => {}, companyName = (w) => w.account, openWatch = () => null, timeZone = installationZone(),
   defaultAgent = null, since = deliverySince(root) }) {
   const { pairs, unreadable } = watchPairs(root);
   const withdrawn = withdrawUnreachable(root, { now, removePacket });

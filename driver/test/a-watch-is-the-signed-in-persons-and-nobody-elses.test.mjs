@@ -16,6 +16,10 @@ import { tmpdir } from "node:os";
 import { makePrincipal, PortalDeny } from "../portal-access.mjs";
 import { watchRoutes } from "../portal-routes/watch.mjs";
 import { checkPass } from "../watch/checker.mjs";
+import { settleDeliveryTest } from "../watch/delivery-test.mjs";
+import { noticePass, watchPairs } from "../watch/deliver.mjs";
+import { owedWatchNotices, recordNotices, settleNotice } from "../watch/notices.mjs";
+import { watchDetail } from "../watch/service.mjs";
 import { HOUR_MS } from "../watch/health.mjs";
 
 const MADE = [];
@@ -126,8 +130,20 @@ test("stopping keeps the history, and starting again offers the stopped watch to
   const list = await d.ask(ANNA, "GET", "/portal/api/watch", { filter: "stopped" });
   assert.deepEqual([list.json.counts.all, list.json.counts.stopped, list.json.items.length], [0, 1, 1]);
   const found = await d.ask(ANNA, "POST", "/portal/api/watch/find", { office: "EU", number: "99999952" });
+  assert.deepEqual(found.json.watch, { id: w.id, state: "stopped" });
   assert.ok((await d.ask(ANNA, "POST", "/portal/api/watch", { office: "EU", number: "99999952", preview: found.json.read })).json.stopped, "a stopped watch needs resuming, never a silent restart");
-  assert.equal((await d.ask(ANNA, "POST", `/portal/api/watch/${w.id}/resume`)).json.resumed.state, "active");
+  d.later(24);
+  const resumed = (await d.ask(ANNA, "POST", `/portal/api/watch/${w.id}/resume`)).json;
+  assert.equal(resumed.resumed.state, "active");
+  assert.equal(resumed.message, "Checks resumed on 16 December. Review the office record for activity while checks were stopped.");
+  await d.ask(ANNA, "POST", `/portal/api/watch/${w.id}/resume`);
+  const detail = (await d.ask(ANNA, "GET", `/portal/api/watch/${w.id}`)).json.watch;
+  assert.deepEqual(detail.history.map((e) => [e.kind, e.read, e.send, e.message]),
+    [["resumed", true, null, "Checks resumed on 16 December. Review the office record for activity while checks were stopped."]]);
+  assert.deepEqual(detail.unread, []);
+  const lookup = (person) => d.ask(person, "POST", "/portal/api/watch/find", { office: "EU", number: "099999952" });
+  assert.deepEqual((await lookup(ANNA)).json.watch, { id: w.id, state: "active" });
+  assert.equal((await lookup(BEN)).json.watch, null);
 });
 
 const passAt = (d, h) => checkPass(d.root, { sourceFor: () => d.o.source, intervalFor: () => HOUR_MS, mayFollow: () => true, now: () => new Date(T0 + h * HOUR_MS) });
@@ -138,11 +154,15 @@ test("an interruption and a recovery are shown but never counted unread; only a 
   d.o.refusing = true;
   await passAt(d, 2);
   const during = (await d.ask(ANNA, "GET", "/portal/api/watch")).json;
+  const detail = () => watchDetail(d.root, { account: "example-studio", email: ANNA.email }, during.items[0].id, { timeZone: "Europe/Zurich" });
+  assert.equal(detail().lastSuccessfulCheckMessage, "We last checked this filing successfully on 15 December at 10:00 CET.");
   assert.deepEqual([during.counts.interrupted, during.counts.unread, during.items[0].unread], [1, 0, 0]);
   d.o.refusing = false;
   await passAt(d, 3);
   const after = (await d.ask(ANNA, "GET", "/portal/api/watch", { filter: "unread" })).json;
   assert.deepEqual([after.counts.interrupted, after.counts.unread, after.items.length], [0, 0, 0]);
+  assert.equal(detail().lastSuccessfulCheckMessage, null);
+  assert.deepEqual(detail().history.map((e) => e.kind), ["interrupted", "recovered"]);
 });
 
 test("two unread changes are read one at a time, newest first, and only then is the filing read", async () => {
@@ -230,6 +250,17 @@ test("Installation settings is for a person who sees everything: each office's s
   assert.deepEqual([packets.length, packets[0].packet.account, packets[0].packet.to], [1, "example-studio", "admin@example.invalid"]);
   assert.equal((await d.ask(admin, "GET", "/portal/api/watch/settings")).json.delivery.state, "pending");
   assert.equal(existsSync(join(d.root, "watching", "delivery.json")), false, "asking for a test starts no notices");
+  assert.equal(packets[0].packet.title, "Test notification");
+  await d.ask(admin, "POST", "/portal/api/watch/settings/delivery-test");
+  assert.equal(packets.length, 1, "a repeat click reuses the pending test");
+  const state = async () => (await d.ask(admin, "GET", "/portal/api/watch/settings")).json.delivery.state;
+  settleDeliveryTest(d.root, packets[0].packet.deliveryId, { outcome: "uncertain" });
+  assert.equal(await state(), "unverified");
+  await d.ask(admin, "POST", "/portal/api/watch/settings/delivery-test");
+  assert.equal(packets.length, 2, "a repeat after a failed test sends a new test");
+  assert.equal(await state(), "pending");
+  settleDeliveryTest(d.root, packets[1].packet.deliveryId, { outcome: "sent", messageId: "example-proof" });
+  assert.equal(await state(), "verified");
 });
 
 test("an untested source is shown as untested, and with watching off settings say so", async () => {
@@ -251,8 +282,11 @@ test("an office switched off is not read, so its watchers are not told their che
   let d;
   const sourceFor = () => (off ? { ...d.o.source, configured: false, off: true, available: false, unavailableReason: "off" } : { ...d.o.source, configured: true });
   d = door({ svc: { watchSourceFor: sourceFor } });
-  await started(d, anna);
+  const w = await started(d, anna);
   off = true;
+  const detail = (await d.ask(anna, "GET", `/portal/api/watch/${w.id}`)).json.watch;
+  assert.equal(detail.source.off, true);
+  assert.equal(detail.source.message, "EU filings aren't being checked on this installation. Ask your administrator.");
   const passes = [];
   for (const h of [2, 4, 8, 30]) passes.push(await checkPass(d.root, { sourceFor, intervalFor: () => HOUR_MS, mayFollow: () => true, now: () => new Date(T0 + h * HOUR_MS) }));
   assert.deepEqual(passes.map((p) => [p.read, p.off]), [[0, 1], [0, 1], [0, 1], [0, 1]], "nothing is read");
@@ -260,4 +294,46 @@ test("an office switched off is not read, so its watchers are not told their che
   assert.equal((await d.ask(anna, "GET", "/portal/api/watch")).json.counts.interrupted, 0);
   const eu = (await d.ask(admin, "GET", "/portal/api/watch/settings")).json.sources.find((x) => x.office === "EU");
   assert.deepEqual([eu.off, eu.interrupted], [true, 0]);
+});
+
+test("an uncertain email stays separate from a failed send until delivery is confirmed", async () => {
+  const d = door();
+  const w = await started(d);
+  d.o.status = ["REGISTERED", "2026-12-14"];
+  await passAt(d, 2);
+  const handed = [];
+  const now = new Date(T0 + 2 * HOUR_MS);
+  noticePass(d.root, { now, since: new Date(T0).toISOString(), handOff: (name, packet) => { handed.push(packet); return name; } });
+  assert.equal(handed.length, 1);
+  const confirm = (outcome) => settleNotice(d.root, handed[0].deliveryId, { now, outcome, via: "email", messageId: "example-proof" });
+  const detail = async () => (await d.ask(ANNA, "GET", `/portal/api/watch/${w.id}`)).json.watch;
+  const summary = async () => (await d.ask(ANNA, "GET", "/portal/api/watch/summary")).json;
+  confirm("uncertain");
+  assert.equal((await detail()).history[0].send.message, "We can't confirm the email was sent. The change is saved.");
+  assert.deepEqual((await summary()).sendUnconfirmed.map((x) => x.id), [w.id]);
+  assert.deepEqual((await summary()).sendFailed, []);
+  confirm("sent");
+  assert.deepEqual((await summary()).sendUnconfirmed, []);
+  assert.equal((await detail()).history[0].send.state, "sent");
+  assert.equal((await detail()).history[0].send.message, undefined);
+});
+
+test("a grouped receipt covers only the named sequence on each filing", async () => {
+  const d = door();
+  const first = await started(d);
+  d.o.status = ["REGISTERED", "2026-12-14"];
+  await passAt(d, 1);
+  d.later(1);
+  const second = (await d.ask(ANNA, "POST", "/portal/api/watch", { office: "EU", number: "000000002" })).json.started;
+  d.o.refusing = true;
+  await passAt(d, 2);
+  const now = new Date(T0 + 2 * HOUR_MS);
+  const grouped = owedWatchNotices(watchPairs(d.root).pairs, { deliverySince: new Date(T0).toISOString(), now })
+    .filter((n) => n.kind === "watch-checks-interrupted");
+  assert.deepEqual(grouped.map((n) => n.events.length), [2]);
+  recordNotices(d.root, grouped, { now, handOff: () => true, packetOf: () => ({}) });
+  settleNotice(d.root, grouped[0].id, { outcome: "uncertain", via: "email", now });
+  const history = async (id) => (await d.ask(ANNA, "GET", `/portal/api/watch/${id}`)).json.watch.history.map((e) => [e.seq, e.send?.state]);
+  assert.deepEqual(await history(first.id), [[1, undefined], [2, "uncertain"]]);
+  assert.deepEqual(await history(second.id), [[1, "uncertain"]]);
 });

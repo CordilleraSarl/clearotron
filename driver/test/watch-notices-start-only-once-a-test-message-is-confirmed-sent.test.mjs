@@ -4,7 +4,7 @@
 //
 // WATCH NOTICES START ONLY ONCE A TEST MESSAGE IS CONFIRMED SENT, AND A LATER FAILED TEST NEVER STOPS THEM.
 //
-// Asking for a test hands a packet with no sentence to the outbox and writes nothing that starts notices. A failed or
+// Asking for a test hands an example notification to the outbox and writes nothing that starts notices. A failed or
 // uncertain send leaves notices off; a sent one needs a message id or a written proof, and only then is the moment
 // written that notices start from. A change before that moment is never sent; a change after it is. A second test
 // withdraws the first one's packet, and a failed test after a good one leaves the moment where it was. Every person,
@@ -33,13 +33,14 @@ function outbox() {
   return o;
 }
 
-test("asking for a test hands a packet with no sentence to the outbox, and starts nothing", () => {
+test("asking for a test hands an example notification to the outbox, and starts nothing", () => {
   const root = fresh(), o = outbox();
   const { test: t } = requestDeliveryTest(root, ADMIN, { now: at(1), handOff: o.handOff, removePacket: o.removePacket });
   const packet = o.packets.get(testPacketName(t.id));
   assert.deepEqual([packet.kind, packet.deliveryId, packet.to, packet.account, packet.agent, packet.unworded],
-    [DELIVERY_TEST_KIND, t.id, "admin@example.invalid", "example-studio", "example-assistant", ["delivery-test"]]);
-  for (const k of ["line", "text", "subject", "body"]) assert.equal(k in packet, false, `the packet carries no ${k}`);
+    [DELIVERY_TEST_KIND, t.id, "admin@example.invalid", "example-studio", "example-assistant", []]);
+  assert.deepEqual([packet.title, packet.line, packet.sentence],
+    ["Test notification", "Example organisation", "Watch notifications for Example organisation will arrive like this."]);
   assert.ok(WATCH_PACKET.test(`${testPacketName(t.id)}.pending`), "its file is a watch packet, so ack_event refuses it");
   assert.equal(deliverySince(root), null);
   assert.equal(deliveryStatus(root).state, "pending");
@@ -108,4 +109,15 @@ test("a change before the confirmed test is never sent; a change after it is", a
   await pass(6);
   assert.equal(notices().length, 1, "a change after it is");
   assert.equal(existsSync(join(root, "watching", "delivery.json")), true);
+});
+
+test("an outbox write failure never appears as waiting for delivery confirmation", () => {
+  for (const handOff of [() => null, () => { throw new Error("write failed"); }]) {
+    const root = fresh();
+    const { test: t } = requestDeliveryTest(root, ADMIN, { now: at(1), handOff });
+    assert.deepEqual([t.handedOffAt, t.state, deliveryStatus(root).state, deliverySince(root)], [null, "unverified", "unverified", null]);
+    const retry = requestDeliveryTest(root, ADMIN, { now: at(2), handOff: outbox().handOff, reusePending: true });
+    assert.notEqual(retry.test.id, t.id);
+    assert.equal(deliveryStatus(root).state, "pending");
+  }
 });
