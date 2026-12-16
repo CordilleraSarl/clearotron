@@ -297,27 +297,44 @@ test("the test names the organisation in the administrator's grants, even withou
   assert.equal(packets.length, 5);
 });
 
-test("a test needs a known organisation name and never borrows a key, a request value or another organisation", async () => {
+test("without an unambiguous organisation the test sends two lines to the administrator and never borrows a name", async () => {
   const user = "operator@example.invalid";
   const { grants: g } = installerGrants(null, { user });
   const packets = [];
-  const d = door({ grantsHere: g, svc: { handOff: (name, packet) => { packets.push(packet); return name; } } });
-  const refused = async (data) => {
+  const d = door({ grantsHere: g, svc: { handOff: (name, packet) => { packets.push(packet); return name; }, removePacket: () => {} } });
+  const path = "/portal/api/watch/settings/delivery-test";
+  await assert.rejects(d.ask(ANNA, "POST", path, { account: null, email: user }), (e) => e instanceof PortalDeny && e.status === 404);
+  assert.equal(packets.length, 0);
+  const check = async (data) => {
     const principal = makePrincipal({ email: user, grants: g });
-    const r = await d.ask(principal, "POST", "/portal/api/watch/settings/delivery-test",
-      { account: null, organisationName: "Forged", ...data });
-    assert.deepEqual(r, { status: 422, json: { error: "organisation_name_required" } });
-    assert.equal((await d.ask(principal, "GET", "/portal/api/watch/settings")).json.delivery.state, "off");
+    const body = { account: null, organisationName: "Forged", line: "Forged", email: "someone@example.invalid", ...data };
+    const before = packets.length;
+    const r = await d.ask(principal, "POST", path, body);
+    assert.deepEqual([r.status, r.json.test.state, r.json.test.to], [200, "pending", user]);
+    await d.ask(principal, "POST", path, body);
+    assert.equal(packets.length, before + 1);
+    const packet = packets.at(-1);
+    assert.deepEqual([packet.to, packet.title, packet.sentence, packet.unworded],
+      [user, "Test notification", "Watch notifications will arrive like this.", []]);
+    assert.equal(Object.hasOwn(packet, "line"), false);
+    return packet;
   };
-  await refused({});
+  const first = await check({});
+  const state = async () => (await d.ask(makePrincipal({ email: user, grants: g }), "GET", "/portal/api/watch/settings")).json.delivery.state;
+  assert.equal(await state(), "pending");
+  settleDeliveryTest(d.root, first.deliveryId, { outcome: "failed" });
+  assert.equal(await state(), "unverified");
+  const retry = await check({});
+  assert.notEqual(retry.deliveryId, first.deliveryId);
+  settleDeliveryTest(d.root, retry.deliveryId, { outcome: "sent", messageId: "invented-confirmation" });
+  assert.equal(await state(), "verified");
   g.tenants.first = { name: "Rovimel Atelier", accounts: [], users: {} };
-  await refused({ account: "unplaced" });
+  await check({ account: "unplaced" });
   g.tenants.second = { accounts: ["example-studio"], users: {} };
-  await refused({});
-  await refused({ account: "generic" });
-  await refused({ account: "generic", tenant: "second" });
-  await refused({ account: "example-studio", tenant: "first" });
-  assert.deepEqual(packets, []);
+  await check({});
+  await check({ account: "generic" });
+  await check({ account: "generic", tenant: "second" });
+  await check({ account: "example-studio", tenant: "first" });
 });
 
 test("an untested source is shown as untested, and with watching off settings say so", async () => {

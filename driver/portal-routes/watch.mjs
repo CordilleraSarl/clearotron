@@ -68,7 +68,6 @@ export async function watchRoutes(svc, { method, parts, principal, grantsHere, b
         email: principal.email, agent: svc.defaultAgent ?? config.defaultAgent };
       const r = requestDeliveryTest(svc.workspaceRoot, admin, { now: (svc.now ?? (() => new Date()))(),
         reusePending: true, handOff: svc.handOff ?? writeOutboxPacket, removePacket: svc.removePacket ?? ((name) => rmSync(join(config.outboxDir, `${name}.pending`), { force: true })) });
-      if (r.refused) return { status: 422, json: { error: r.refused } };
       if (r.busy) return { status: 409, json: { error: "busy" } };
       return { status: 200, json: { watching: true, test: { state: r.test.state, to: r.test.to, requestedAt: r.test.requestedAt, handedOff: Boolean(r.test.handedOffAt) } } };
     }

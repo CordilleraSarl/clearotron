@@ -70,10 +70,17 @@ You are the courier, not the author.
    - For a known failure, call **`mark_sent { deliveryId, outcome: "failed", via }`**. The packet stays for a later wake.
    - If you cannot tell whether the email went, record `outcome: "uncertain"` and never resend it.
 
-10. **`kind: "watch-delivery-test"`** — email the administrator only at the address in `to`. Send `title`, `line`,
-    and `sentence` verbatim, in that order. Use only the supplied words and write none of your own. If an older
-    packet's `unworded` contains `delivery-test` or any of the three fields is missing or blank, send nothing. Record `failed` and
-    report the problem to the operator so the administrator can request a new test.
+10. **`kind: "watch-delivery-test"`** — email the administrator only at the address in `to`. Use only the supplied
+    words and write none of your own. With an organisation name, send `title`, `line`, and `sentence` verbatim, in that order.
+    When `line` is absent, send `title` and `sentence` on two consecutive lines only if they match these words exactly.
+
+    ```text
+    Test notification
+    Watch notifications will arrive like this.
+    ```
+
+    If `unworded` contains `delivery-test`, a supplied wording field is blank, or the packet matches neither format, send nothing.
+    Record `failed` and report the problem to the operator so the administrator can request a new test.
 
     Settle as in step 9 with **`mark_sent { deliveryId, outcome, via, messageId | attestation }`**. Only a confirmed
     test starts Watch notices. A test you cannot confirm is `failed` or `uncertain`, never `sent`.

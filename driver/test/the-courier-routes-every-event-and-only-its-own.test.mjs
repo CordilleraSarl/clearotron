@@ -104,6 +104,9 @@ test("the courier uses the test's own address and wording and never assembles a 
   const t = step("watch-delivery-test");
   assert.match(t, /only at the address in `to`/);
   assert.match(t, /`title`, `line`, and `sentence` verbatim, in that order/);
+  assert.match(t, /When `line` is absent, send `title` and `sentence` on two consecutive lines only if they match these words exactly/);
+  assert.match(read("skills/clearotron-ops/COURIER.md"), /\n    Test notification\n    Watch notifications will arrive like this\.\n/);
+  assert.match(t, /a supplied wording field is blank, or the packet matches neither format, send nothing/);
   assert.match(t, /`unworded` contains `delivery-test`.*send nothing.*`failed`/);
   assert.doesNotMatch(t, /send the values|carries no sentence/i);
 });
