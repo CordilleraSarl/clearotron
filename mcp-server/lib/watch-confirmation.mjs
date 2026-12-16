@@ -29,7 +29,8 @@ export function confirmationFor(req, who, preview) {
 }
 
 function question(read) {
-  const values = [read.mark, [read.office, read.applicationNumber].join(" "), read.owners?.join(", "),
+  const filing = [`${read.office} ${read.applicationNumber}`, read.owners?.join(", ")].filter(Boolean).join(" · ");
+  const values = [read.mark, filing,
     [read.status?.text ?? read.statusKey, read.status?.date].filter(Boolean).join(" · ")];
   return ["Watch this filing?", ...values.filter(Boolean).map((value) => String(value).replace(/\s+/g, " ").trim())].join("\n");
 }
