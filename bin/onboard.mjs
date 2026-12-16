@@ -5151,7 +5151,9 @@ try {
     const us = plan.sources.find((s) => s.office === "US");
     for (const k of us?.needs ?? []) {
       say(`\n  ${US_KEY_STEP}`);
-      const v = await askValue(`${k}:`, { secret: true, skippable: true });
+      // No register's entry describes this source, so askedMasked is given none and masks the key: the safe side.
+      const spec = null;
+      const v = await askValue(`${k}:`, { secret: askedMasked(spec, k), skippable: true });
       if (v !== null) candidate[k] = v;
     }
     const eu = plan.sources.find((s) => s.office === "EU");
