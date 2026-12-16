@@ -11,6 +11,7 @@
 // read settles its address and key, so it refuses, and it is unavailable to watches in any case until proved.
 
 import { checkPass } from "./checker.mjs";
+import { pacer } from "./limits.mjs";
 import { watchSourceFor } from "./sources.mjs";
 import { OFFICE_SETTINGS, settingsFromEnv } from "./source-catalogue.mjs";
 import { followerAccess, grantsForPass } from "./access.mjs";
@@ -57,15 +58,22 @@ export function startWatchChecks({ root, env = process.env, every = PASS_EVERY_M
   removePacket = (name) => rmSync(join(config.outboxDir, `${name}.pending`), { force: true }),
   // The pass's own guest list is handed in, so a notice names an organisation from the list the pass checked access on.
   names = (grants) => companyNamesFrom({ profiles: safely(() => loadProfiles()), grants }),
-  openWatch = openWatchFrom(config.poolUrl), setTimer = setInterval, clearTimer = clearInterval, log = () => {} } = {}) {
+  openWatch = openWatchFrom(config.poolUrl), setTimer = setInterval, clearTimer = clearInterval, log = () => {},
+  // How the pass waits between two reads of one office (limits.mjs): handed in so a test runs on an invented clock.
+  sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   let running = false;
   const sources = sourceFor ?? ((office) => watchSourceFor(office, { settings: settingsFromEnv(env) }));
+  // EACH OFFICE WITHIN ITS ALLOWANCE, kept for as long as this worker runs: the spacing between reads of one office,
+  // and the time before which an office that answered with a Retry-After is not read. Both live in this process only;
+  // a restart starts them afresh, and a person's find, in the portal's or the connector's process, is paced by neither.
+  const pace = pacer({ now, sleep });
+  const holds = new Map();
   const tick = async () => {
     if (running) return { skipped: "a pass is running" };
     running = true;
     try {
       const grants = grantsForPass(loadGrants);   // read once: access and the names in notices come from the same list
-      const done = await checkPass(root, { sourceFor: sources, intervalFor: intervalOf, mayFollow: followerAccess(grants), now });
+      const done = await checkPass(root, { sourceFor: sources, intervalFor: intervalOf, mayFollow: followerAccess(grants), now, pace, holds });
       log({ watch: "pass", ...done, events: done.events.length });
       // What the pass found is owed now: each receipt recorded, and what may be sent handed to the outbox.
       const notices = noticePass(root, { now: now(), handOff, outboxHas, removePacket, defaultAgent: config.defaultAgent,

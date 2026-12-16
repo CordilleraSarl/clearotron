@@ -14,7 +14,14 @@
 //
 // This source keeps its own token, separate from the clearance client's, and takes its transport as an argument,
 // so every reply can be played back from invented data and nothing here reaches the network in a test.
+//
+// ONE TOKEN PER CREDENTIAL, REUSED (design, 2026-12-16). A token is kept for its credential context (the environment,
+// the client id and the secret, through one transport) and shared by every source this process makes for it: the
+// background pass and each find. It is used until the expiry its own answer gives, less a minute, and dropped at the
+// first 401, when one fresh token is fetched and the read tried once more. Kept in this process's memory only, under a
+// digest of the credential, never written anywhere. Every request is counted, the token's included (`requestCount`).
 
+import { createHash } from "node:crypto";
 import { ENV } from "../../../providers/euipo/src/euipo-client.js";
 import { parseJsonBody } from "../../../providers/_shared/http-body.mjs";
 
@@ -45,13 +52,27 @@ export function euipoRecordsOf(body) {
   return null;
 }
 
+// The tokens this process holds: by transport, then by a digest of the credential context.
+const TOKENS = new WeakMap();
+const NO_TRANSPORT = {};
+const EXPIRY_MARGIN_MS = 60_000;
+const contextOf = (cfg) => createHash("sha256").update(JSON.stringify([cfg.environment ?? null, cfg.clientId ?? null, cfg.clientSecret ?? null])).digest("hex");
+
 /**
- * The EU source. `cfg` is `{ environment, clientId, clientSecret }`; `send` is the transport (fetch's signature).
+ * The EU source. `cfg` is `{ environment, clientId, clientSecret }`; `send` is the transport (fetch's signature), and
+ * `now()` the clock in epoch ms that a token's expiry is read against.
  */
-export function euipoWatchSource(cfg = {}, { send = globalThis.fetch, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
-  let token = null;
+export function euipoWatchSource(cfg = {}, { send = globalThis.fetch, timeoutMs = DEFAULT_TIMEOUT_MS, now = () => Date.now() } = {}) {
+  const bucket = typeof send === "function" ? send : NO_TRANSPORT;
+  if (!TOKENS.has(bucket)) TOKENS.set(bucket, new Map());
+  const held = TOKENS.get(bucket);
+  const context = contextOf(cfg);
+  let requests = 0;
+  const current = () => { const h = held.get(context); return h && (h.expiresAt == null || now() < h.expiresAt) ? h.token : null; };
+  const drop = (tok) => { if (held.get(context)?.token === tok) held.delete(context); };
 
   const call = async (url, init) => {
+    requests += 1;
     try {
       const resp = await send(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
       const raw = await resp.text();
@@ -72,8 +93,9 @@ export function euipoWatchSource(cfg = {}, { send = globalThis.fetch, timeoutMs 
     // A token request the server answered with a refusal is a refused credential, whatever code it chose.
     if (r.httpStatus >= 400 && r.httpStatus < 500 && r.httpStatus !== 429) return { reply: { httpStatus: 401, stage: "token" } };
     if (!(r.httpStatus >= 200 && r.httpStatus <= 299) || !r.body?.access_token) return { reply: { ...r, stage: "token" } };
-    token = r.body.access_token;
-    return { token };
+    const life = Number(r.body.expires_in);
+    held.set(context, { token: r.body.access_token, expiresAt: Number.isFinite(life) && life > 0 ? now() + Math.max(0, life * 1000 - EXPIRY_MARGIN_MS) : null });
+    return { token: r.body.access_token };
   };
 
   return {
@@ -88,15 +110,19 @@ export function euipoWatchSource(cfg = {}, { send = globalThis.fetch, timeoutMs 
       if (!cfg.clientId || !cfg.clientSecret) return { refused: { kind: "denied", reason: "no-credential" } };
       const url = `${ENV.production.api}/trademarks/${encodeURIComponent(n.number)}`;
       const get = (tok) => call(url, { headers: { Authorization: `Bearer ${tok}`, "X-IBM-Client-Id": cfg.clientId, Accept: "application/json" } });
-      if (!token) { const t = await fetchToken(); if (!t.token) return t.reply; }
+      let token = current();
+      if (!token) { const t = await fetchToken(); if (!t.token) return t.reply; token = t.token; }
       let r = await get(token);
-      if (r.httpStatus === 401) {            // a held token may have expired: one fresh token, one retry
+      if (r.httpStatus === 401) {            // a held token may have expired or been withdrawn: one fresh token, one retry
+        drop(token);
         const t = await fetchToken();
         if (!t.token) return t.reply;
-        r = await get(token);
+        r = await get(t.token);
+        if (r.httpStatus === 401) drop(t.token);
       }
       return r;
     },
+    requestCount: () => requests,
     recordsOf: euipoRecordsOf,
     provesAbsence: euipoProvesAbsence,
   };

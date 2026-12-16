@@ -46,7 +46,7 @@ test("one rejected key behind forty filings: one interruption notice, then one r
     fetchOne: async (n) => (rejected ? { httpStatus: 401, body: null }
       : { httpStatus: 200, body: [{ office: "EU", applicationNumber: n.number ?? n, kind: "application", statusCode: "REGISTERED", statusText: "REGISTERED", statusDate: "2026-11-01" }] }) };
   const sent = [];
-  const s = startWatchChecks({ root, now, sourceFor: () => source, loadGrants: () => null, setTimer: () => ({}), clearTimer: () => {},
+  const s = startWatchChecks({ root, now, sourceFor: () => source, loadGrants: () => null, setTimer: () => ({}), clearTimer: () => {}, sleep: async () => {},
     handOff: (name, packet) => { sent.push(packet); return `/outbox/${name}.pending`; } });
   const passes = async (n) => { for (let k = 0; k < n; k++) { await s.tick(); t += PASS_EVERY_MS; } };
 
@@ -70,7 +70,7 @@ test("an interruption notice is held until the rest of that person's filings on 
   const now = () => new Date(t++);
   const source = { id: "euipo", office: "EU", available: true, recordsOf: (b) => b, fetchOne: async () => ({ httpStatus: 401, body: null }) };
   const sent = [];
-  const s = startWatchChecks({ root, now, sourceFor: () => source, loadGrants: () => null, setTimer: () => ({}), clearTimer: () => {},
+  const s = startWatchChecks({ root, now, sourceFor: () => source, loadGrants: () => null, setTimer: () => ({}), clearTimer: () => {}, sleep: async () => {},
     handOff: (name, packet) => { sent.push(packet); return `/outbox/${name}.pending`; } });
   await s.tick();
   assert.equal(sent.length, 0, "the first pass found some filings refused, and others not yet due: nothing is sent yet");
@@ -94,7 +94,7 @@ test("a scheduled pass names the company as people know it and links the watch, 
   // Anna holds the organisation, so its Generic, and Example Studio inside it; the pass checks her access on this list.
   const loadGrants = () => ({ tenants: { example: { name: "Example Organisation", accounts: ["example-studio"], users: { "anna@example.invalid": "*" } } },
     people: { "anna@example.invalid": { run: true } } });
-  const s = startWatchChecks({ root, now: () => new Date(t++), sourceFor: () => source, loadGrants, setTimer: () => ({}), clearTimer: () => {},
+  const s = startWatchChecks({ root, now: () => new Date(t++), sourceFor: () => source, loadGrants, setTimer: () => ({}), clearTimer: () => {}, sleep: async () => {},
     names, openWatch: openWatchFrom("https://portal.example.invalid/"), handOff: (name, packet) => { sent.push(packet); return name; } });
   await s.tick();
   assert.deepEqual(sent.map((p) => p.line.split(" · ")[0]).sort(), ["Example Organisation", "Example Studio"]);
@@ -117,7 +117,7 @@ test("left to its defaults, a pass names an organisation from the guest list it 
   const sent = [];
   // Only the guest list is handed in, as the worker hands in nothing at all: names and links take their defaults.
   const grants = { tenants: { example: { name: "Example Organisation", accounts: [], users: { "anna@example.invalid": "*" } } }, people: { "anna@example.invalid": { run: true } } };
-  const s = startWatchChecks({ root, now: () => new Date(t++), sourceFor: () => source, loadGrants: () => grants, setTimer: () => ({}), clearTimer: () => {},
+  const s = startWatchChecks({ root, now: () => new Date(t++), sourceFor: () => source, loadGrants: () => grants, setTimer: () => ({}), clearTimer: () => {}, sleep: async () => {},
     handOff: (name, packet) => { sent.push(packet); return name; } });
   await s.tick();
   assert.equal(sent.length, 1, JSON.stringify(sent.map((p) => p.kind)));
