@@ -806,8 +806,8 @@ const synthesisSkillReads = ({ profile, job }) => [
   ...(pharmaMatter(job) ? ["skills/clearance-search/field-doctrine-pharma.md"] : []),
   REPORT_PROSE, CROWD_DOC, "skills/clearance-search/synthesis-finding-rules.md",
 ];
-const reportOverviewSkillReads = ({ profile }) =>
-  ["skills/clearance-search/synthesis-rules.md", SPINE_DOC, frameworkFor(profile), "skills/clearance-search/delivery-contract.md", REPORT_PROSE, CROWD_DOC];
+const reportOverviewSkillReads = ({ profile }) =>   // the overview never rates: the base reasoning manual is not its to read
+  ["skills/clearance-search/synthesis-rules.md", frameworkFor(profile), "skills/clearance-search/delivery-contract.md", REPORT_PROSE, CROWD_DOC];
 const reportCardSkillReads = ({ profile }) =>
   ["skills/clearance-search/delivery-contract.md", frameworkFor(profile), REPORT_PROSE, CROWD_DOC, "skills/clearance-search/report-card-rules.md"];
 // THE REVIEW READS WHAT IT ENFORCES. Its manual judges a rating on the framework's own method, at the framework's
