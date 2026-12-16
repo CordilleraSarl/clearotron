@@ -55,6 +55,7 @@ import { receiptIn } from "./order-receipt.mjs";
 import { NOTICE_AUDIENCES, noticeRoute, postNotice } from "./notice-route.mjs";
 import { engineCheckDir } from "./engine/health.mjs";
 import { NOTICE_KINDS, operatorChecks } from "./watch/episodes.mjs";
+import { SOURCE_CATALOGUE } from "./watch/source-catalogue.mjs";
 import { watchPacket } from "./watch/packet-names.mjs";
 import { receiptFile, deliveryTestFile } from "./watch/store.mjs";
 import { owedPacket, sendSettled, settleSend } from "./send-settle.mjs";
@@ -467,11 +468,24 @@ export function reconcileNotice(id, answer, { now = Date.now() } = {}) {
 // In the words approved for status (2026-11-27), counted and worded for the state the install is in. A notice a later event
 // superseded asks nothing and is not shown; a confirmed one is not listed at all.
 
+// The operator's Watch lines, in the approved words: the source by its board name, the time as the board shows it in UTC,
+// and for a refused key the office's reason. Every other cause names no reason: the operator's action is the same.
+const UNREADABLE_CHECKS = "· whether Watch checks are interrupted could not be determined — the check record was unreadable. This is not a report that checks are running.";
+const KEY_REFUSED = "The office refused this installation's key.";
+const CHANGE_SOURCES = "Change sources and keys in terminal setup.";
+const MAY_BE_MISSING = "Changes during the interruption may be missing.";
+const utcWhen = (iso) => {
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return "";
+  const fmt = (o) => new Intl.DateTimeFormat("en-GB", { ...o, timeZone: "UTC" }).format(d);
+  return ` ${fmt({ day: "numeric", month: "short" })} ${fmt({ hour: "2-digit", minute: "2-digit", hour12: false })} UTC`;
+};
+
 /** Every open episode, and the most recent recovery per source and reason when none is open. */
 export function watchStatusLines(root = config.workspaceRoot) {
   let episodes;
   try { episodes = operatorChecks(root); }
-  catch { return ["Watch check record unreadable."]; }
+  catch { return [UNREADABLE_CHECKS]; }
   const open = [], closed = new Map();
   for (const e of episodes) {
     const group = `${e.source}\u0000${e.reason}`;
@@ -479,9 +493,11 @@ export function watchStatusLines(root = config.workspaceRoot) {
     else if (!closed.has(group) || atMs(e.resumedAt) > atMs(closed.get(group).resumedAt)) closed.set(group, e);
   }
   for (const e of open) closed.delete(`${e.source}\u0000${e.reason}`);
-  return [...open, ...closed.values()].map(({ office, source, reason, since, filings, resumedAt }) =>
-    `${office} · ${source} · ${filings} ${filings === 1 ? "filing" : "filings"} · ${reason} · ${resumedAt
-      ? `Checks resumed ${resumedAt}` : `Checks interrupted ${since} · ${NEXT_ACTIONS["check-watch-source"]}`}`);
+  return [...open, ...closed.values()].map(({ office, source, reason, since, filings, resumedAt }) => {
+    const head = `Watch · ${SOURCE_CATALOGUE[source]?.label ?? office}:`, count = `${filings} ${filings === 1 ? "filing" : "filings"}`;
+    return resumedAt ? `${head} Checks resumed${utcWhen(resumedAt)} · ${count}. ${MAY_BE_MISSING}`
+      : `${head} Checks interrupted${utcWhen(since)} · ${count} · ${reason === "key-rejected" ? `${KEY_REFUSED} ` : ""}${CHANGE_SOURCES}`;
+  });
 }
 
 /**

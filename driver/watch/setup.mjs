@@ -15,7 +15,7 @@
 //    settings and every watch's history stay as they are.
 
 // Only the catalogue: nothing that reads an office or loads a source's code is loaded with setup.
-import { FIXED_SOURCE, OFFICE_SETTINGS, SOURCE_CATALOGUE, settingsFromEnv, sourceStateOf } from "./source-catalogue.mjs";
+import { FIXED_SOURCE, OFFICE_SETTINGS, SOURCE_CATALOGUE, TSDR_KEY_SETTING, settingsFromEnv, sourceStateOf } from "./source-catalogue.mjs";
 
 /** The board's first question and its three answers, in the board's words. */
 export const SERVICES_QUESTION = "What do you want to set up?";
@@ -28,9 +28,27 @@ export const SERVICE_CHOICES = Object.freeze([
 /** The settings each source needs, which setup asks for where they are missing. Null: none can be set up yet. */
 export const SOURCE_NEEDS = Object.freeze({
   euipo: Object.freeze(["EUIPO_CLIENT_ID", "EUIPO_CLIENT_SECRET"]),
-  // Its TSDR key is set by hand until setup's prompt for it is approved; then setup asks for it here.
-  "uspto-tsdr": null,
+  "uspto-tsdr": Object.freeze([TSDR_KEY_SETTING]),
 });
+
+/** The step line setup prints before it asks for the US source's key, in the approved words. */
+export const US_KEY_STEP = "Use a TSDR key for US status checks.";
+
+/** The line under the Watch sources table when every office is switched off, in the approved words. */
+export const NO_OFFICE_LINE = "Choose at least one office to watch.";
+
+/**
+ * Setup's closing summary for watching: each office's row and its source, as the Watch sources table shows them
+ * ("US watches USPTO · Hourly · EU watches Off"), or "" where watching is off, for the summary's "not set" form.
+ */
+export function watchingSummary(env = {}) {
+  if (!isOn(env)) return "";
+  const settings = settingsFromEnv(env);
+  return Object.keys(OFFICE_SETTINGS).map((office) => {
+    const s = sourceStateOf(office, settings);
+    return `${OFFICE_ROWS[office]} ${sourceCell(s.off ? { state: "off" } : { label: s.label, checks: s.checks })}`;
+  }).join(" · ");
+}
 
 /** The board's name for each office's row in the Watch sources table. */
 export const OFFICE_ROWS = Object.freeze({ US: "US watches", EU: "EU watches" });

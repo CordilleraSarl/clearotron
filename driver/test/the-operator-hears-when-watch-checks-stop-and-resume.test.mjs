@@ -116,7 +116,9 @@ test("without an operator route status carries the episode and adding the route 
   pass(60);
   assert.equal((await send(60)).sent, 0);
   assert.equal((await send(61, "confirmed", {})).skipped, "no-route");
-  assert.match(status(), /1 filing .*key-rejected .*Checks interrupted .*check-watch-source/);
+  // The approved operator line: the source by its board name, the board's time in UTC, and a refused key's reason.
+  assert.ok(status().includes("  Watch · EUIPO: Checks interrupted 3 Jan 01:00 UTC · 1 filing · The office refused this installation's key. Change sources and keys in terminal setup.\n"),
+    "status does not carry the approved interrupted line");
   assert.equal(handed.length, 0);
   markRouteSeen({ env: route, now: Date.parse(at(70)) });
   check(a, 120, good(first, 120));
@@ -124,8 +126,9 @@ test("without an operator route status carries the episode and adding the route 
   assert.equal((await send(120, "confirmed", route)).sent, 0);
   assert.deepEqual(posts, []);
   const closed = status();
-  assert.match(closed, /Checks resumed 2026-01-03T02:00:00/);
-  assert.doesNotMatch(closed, /Checks interrupted|check-watch-source|000000041|example-a/);
+  assert.ok(closed.includes("  Watch · EUIPO: Checks resumed 3 Jan 02:00 UTC · 1 filing. Changes during the interruption may be missing.\n"),
+    "status does not carry the approved resumed line");
+  assert.doesNotMatch(closed, /Checks interrupted|check-watch-source|key-rejected|euipo|\d{4}-\d\d-\d\dT|000000041|example-a/);
 });
 
 test("a recovery waits for the receiver to confirm the interruption and both retry with stable ids", async (t) => {
@@ -250,4 +253,21 @@ test("existing order, stopped run, stuck run and engine check event keys and del
     const id = createHash("sha256").update([key, n.audience, who].join("\0")).digest("hex").slice(0, 24);
     assert.deepEqual([n.eventKey, n.id], [key, id]);
   }
+});
+
+test("a check record status cannot read is said to be unreadable, never taken as no interruption", (t) => {
+  const { root } = install(t);
+  mkdirSync(join(root, "watching"), { recursive: true });
+  writeFileSync(join(root, "watching", "operator-checks.json"), "{ not json");
+  assert.deepEqual(watchStatusLines(root),
+    ["· whether Watch checks are interrupted could not be determined — the check record was unreadable. This is not a report that checks are running."]);
+});
+
+test("a check that stopped for any reason but a refused key names no reason, and gives the operator the same action", (t) => {
+  const { root } = install(t);
+  mkdirSync(join(root, "watching"), { recursive: true });
+  writeFileSync(join(root, "watching", "operator-checks.json"), JSON.stringify({ episodes: [
+    { key: "k1", at: at(30), office: "US", source: "uspto-tsdr", reason: "no-valid-read", since: at(30), resumedAt: null, members: ["a", "b", "c"] }] }));
+  assert.deepEqual(watchStatusLines(root),
+    ["Watch · USPTO: Checks interrupted 3 Jan 00:30 UTC · 3 filings · Change sources and keys in terminal setup."]);
 });
