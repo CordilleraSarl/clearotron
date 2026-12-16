@@ -24,7 +24,7 @@ const CATALOG = [...read("docs/DELIVERY.md").matchAll(/^\| \*\*([a-z-]+)\*\* \|/
 const step = (kind) => {
   const i = COURIER.indexOf(`**\`kind: "${kind}"\`**`);
   if (i < 0) return "";
-  const j = COURIER.slice(i + 1).search(/ \d\. \*\*`kind: /);
+  const j = COURIER.slice(i + 1).search(/ \d+\. \*\*`kind: | ## /);
   return COURIER.slice(i, j < 0 ? undefined : i + 1 + j);
 };
 
@@ -76,7 +76,7 @@ test("a watch notice settles with mark_sent by its deliveryId and its evidence, 
     const s = step(kind);
     assert.match(s, /mark_sent \{ deliveryId, outcome: "sent", via, messageId \}/, `${kind}: settled by its deliveryId with evidence`);
     assert.match(s, /`ack_event` refuses it/, `${kind}: never acknowledged`);
-    assert.match(s, /write no sentence of your own/, `${kind}: an unworded notice is sent as its values`);
+    assert.match(s, /write no sentence of your own/, `${kind}: never compose missing wording`);
   }
   assert.ok(read("driver/deliver-trigger.sh").includes("watch-checks-resumed, watch-delivery-test → send it + mark_sent with deliveryId, outcome and via"),
     "the reference wake still tells a courier to acknowledge a watch notice or the delivery test");
@@ -84,6 +84,26 @@ test("a watch notice settles with mark_sent by its deliveryId and its evidence, 
   // confirmed test is what starts watch notices for the installation.
   const t = step("watch-delivery-test");
   assert.match(t, /mark_sent \{ deliveryId,\s+outcome, via, messageId \| attestation \}/, "the test is settled by its deliveryId with evidence");
-  assert.match(t, /write none of your own/, "the test carries no sentence and none is added");
+  assert.match(t, /write none of your own/, "the courier adds no wording");
   assert.match(t, /never `sent`/, "a test the courier cannot confirm is failed or uncertain");
+});
+
+test("the courier keeps the group heading and the supplied details of each filing in one email", () => {
+  const notice = step("watch-status-changed");
+  assert.match(notice, /only to `recipient\.email`/);
+  assert.match(notice, /`title`, `line`, `sentence`, and `links`/);
+  assert.match(notice, /top-level `title`, then `company`, then each entry in `filings`/);
+  assert.match(notice, /`title`, `sentence`, and `officeRecord`/);
+  assert.match(notice, /omit the repeated title/);
+  assert.match(notice, /older packet has no group title, omit it/);
+  assert.match(notice, /check `deliveryId` against your send record before sending/);
+  assert.match(notice, /retry only `mark_sent`/);
+});
+
+test("the courier uses the test's own address and wording and never assembles a message from an older packet", () => {
+  const t = step("watch-delivery-test");
+  assert.match(t, /only at the address in `to`/);
+  assert.match(t, /`title`, `line`, and `sentence` verbatim, in that order/);
+  assert.match(t, /`unworded` contains `delivery-test`.*send nothing.*`failed`/);
+  assert.doesNotMatch(t, /send the values|carries no sentence/i);
 });
