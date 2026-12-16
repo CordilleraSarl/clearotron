@@ -24,7 +24,7 @@ const MADE = [];
 after(() => { for (const d of MADE) rmSync(d, { recursive: true, force: true }); });
 const T0 = Date.parse("2026-12-15T09:00:00Z");
 const at = (h) => new Date(T0 + h * HOUR_MS);
-const ADMIN = { account: "example-studio", organisation: null, email: "admin@example.invalid", agent: "example-assistant" };
+const ADMIN = { account: "example-studio", organisation: null, organisationName: "Tuvori & Velpène", email: "admin@example.invalid", agent: "example-assistant" };
 const fresh = () => { const r = mkdtempSync(join(tmpdir(), "watch-delivery-test-")); MADE.push(r); return r; };
 function outbox() {
   const o = { packets: new Map(), removed: [] };
@@ -40,7 +40,7 @@ test("asking for a test hands an example notification to the outbox, and starts 
   assert.deepEqual([packet.kind, packet.deliveryId, packet.to, packet.account, packet.agent, packet.unworded],
     [DELIVERY_TEST_KIND, t.id, "admin@example.invalid", "example-studio", "example-assistant", []]);
   assert.deepEqual([packet.title, packet.line, packet.sentence],
-    ["Test notification", "Example organisation", "Watch notifications for Example organisation will arrive like this."]);
+    ["Test notification", "Tuvori & Velpène", "Watch notifications for Tuvori & Velpène will arrive like this."]);
   assert.ok(WATCH_PACKET.test(`${testPacketName(t.id)}.pending`), "its file is a watch packet, so ack_event refuses it");
   assert.equal(deliverySince(root), null);
   assert.equal(deliveryStatus(root).state, "pending");
@@ -101,7 +101,7 @@ test("a change before the confirmed test is never sent; a change after it is", a
   const notices = () => [...o.packets.values()].filter((p) => p.kind === "watch-status-changed");
   assert.equal(notices().length, 0, "a change while notices are off is saved in the watch list only");
 
-  const t = requestDeliveryTest(root, { ...who, email: "admin@example.invalid" }, { now: at(3), handOff: o.handOff, removePacket: o.removePacket }).test;
+  const t = requestDeliveryTest(root, ADMIN, { now: at(3), handOff: o.handOff, removePacket: o.removePacket }).test;
   settleDeliveryTest(root, t.id, { outcome: "sent", via: "email", messageId: "invented-test-2", now: at(3) });
   await pass(4.5);
   assert.equal(notices().length, 0, "the change from before the confirmed test is still not sent");

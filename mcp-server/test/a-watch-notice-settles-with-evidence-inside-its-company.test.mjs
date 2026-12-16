@@ -127,10 +127,11 @@ test("a Generic notice is listed and settled by a courier scoped to Generic, and
   assert.equal(markSent({ deliveryId: id, outcome: "sent", via: "email", messageId: "invented-message-6" }, { scope: GENERIC }).state, "sent");
 });
 
+const admin = { account: "example-studio", organisation: null, organisationName: "Rovimel Atelier", email: "admin@example.invalid", agent: "example-assistant" };
+
 test("an administrator's delivery test is listed, settled and refused exactly as a notice is, inside its company", async () => {
   const before = new Set(readdirSync(OUTBOX));
-  const { test: t } = requestDeliveryTest(ROOT, { account: "example-studio", organisation: null, email: "admin@example.invalid", agent: "example-assistant" },
-    { now: at(3), handOff: writeOutboxPacket });
+  const { test: t } = requestDeliveryTest(ROOT, admin, { now: at(3), handOff: writeOutboxPacket });
   const file = readdirSync(OUTBOX).find((f) => !before.has(f));
   assert.equal(file, `watch-${t.id}.delivery-test.pending`);
   assert.ok(listed(MINE).includes(file));
@@ -148,7 +149,6 @@ test("an administrator's delivery test is listed, settled and refused exactly as
 });
 
 test("a failed test's packet leaves the outbox when the administrator repeats the test, so nothing re-sends it", async () => {
-  const admin = { account: "example-studio", organisation: null, email: "admin@example.invalid", agent: "example-assistant" };
   const removePacket = (name) => rmSync(join(OUTBOX, `${name}.pending`), { force: true });
   const first = requestDeliveryTest(ROOT, admin, { now: at(5), handOff: writeOutboxPacket, removePacket }).test;
   const firstFile = `watch-${first.id}.delivery-test.pending`;
