@@ -72,5 +72,6 @@ export function usptoTsdrWatchSource(cfg = {}, { send = globalThis.fetch, timeou
       }
     },
     recordsOf: tsdrRecordsOf,
+    // No `provesAbsence`: no answer of TSDR's for a missing filing has been seen, so a 404 from it proves nothing.
   };
 }

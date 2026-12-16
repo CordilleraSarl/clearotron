@@ -8,8 +8,9 @@
 //    answer writes nothing at all. Watching is on only where someone chose it.
 // 2. EVERY NAME WRITTEN IS ONE THE WORKER READS: `CLEAROTRON_WATCHING` (runner.mjs) and each office's switch
 //    (source-catalogue.mjs OFFICE_SETTINGS, read by the worker through schedule.mjs). A name nothing read would leave the setting unset with no error anywhere.
-// 3. A SOURCE IS SHOWN UNTESTED until a live read proves it, which setup never makes: a metered connection is not
-//    tested by spending in setup. One with a setting missing is Not set up, and the plan names what it needs.
+// 3. A SOURCE WITH EVERY SETTING IS SHOWN UNTESTED: setup reads no office, so it cannot know this installation's key
+//    works, and a metered connection is not tested by spending in setup. The worker's first good read makes it
+//    Connected (settings.mjs). One with a setting missing is Not set up, and the plan names what it needs.
 // 4. CLEARANCE SETTINGS ARE LEFT ALONE. Choosing or removing watching touches only the names above, so clearance
 //    settings and every watch's history stay as they are.
 
@@ -74,7 +75,7 @@ export function watchSetupPlan({ service, offices = {}, env = {} }) {
     if (s.off) return { office, source: null, state: "off", needs: [] };
     const needs = SOURCE_NEEDS[s.id];
     return { office, source: s.id, label: s.label, checks: s.checks,
-      state: !s.configured ? "not-set-up" : s.available ? "connected" : "untested",
+      state: !s.configured ? "not-set-up" : "untested",
       needs: needs === null ? null : needs.filter((k) => !String(env[k] ?? "").trim()) };
   });
   return { set, clearanceSteps: choice.clearances, sources };

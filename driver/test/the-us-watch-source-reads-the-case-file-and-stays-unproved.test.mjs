@@ -12,6 +12,13 @@ import assert from "node:assert/strict";
 import { usptoTsdrWatchSource, tsdrRecordsOf } from "../watch/sources/uspto-tsdr.mjs";
 import { WATCH_SOURCES, FIXED_SOURCE, watchSourceFor } from "../watch/sources.mjs";
 import { readFiling } from "../watch/office-read.mjs";
+import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { startWatch } from "../watch/watches.mjs";
+import { checkPass } from "../watch/checker.mjs";
+import { filingFile, load } from "../watch/store.mjs";
+import { HOUR_MS } from "../watch/health.mjs";
 
 const caseFile = (serial, status, date, mark = "Kivolune") => `<case-file><serial-number>${serial}</serial-number><registration-number>0000000</registration-number>`
   + `<case-file-header><filing-date>20260301</filing-date><status-code>${status}</status-code><status-date>${date}</status-date>`
@@ -54,10 +61,12 @@ test("another serial, two differing case files, or none at all is never a read",
   assert.equal(tsdrRecordsOf(null), null);
 });
 
-test("both offices' sources stay unavailable to watches until a live read proves them", async () => {
-  assert.deepEqual(Object.values(WATCH_SOURCES).map((s) => [s.id, s.office, s.proved]), [["uspto-tsdr", "US", false], ["euipo", "EU", false]]);
+test("the US source stays unavailable to watches until a live read proves it; the EU source, proved, is offered", async () => {
+  assert.deepEqual(Object.values(WATCH_SOURCES).map((s) => [s.id, s.office, s.proved]), [["uspto-tsdr", "US", false], ["euipo", "EU", true]]);
   assert.deepEqual({ ...FIXED_SOURCE }, { US: "uspto-tsdr", EU: "euipo" });
-  for (const office of ["US", "EU"]) {
+  const eu = watchSourceFor("EU", { settings: { euipo: { environment: "production", clientId: "c", clientSecret: "s" } } });
+  assert.deepEqual([eu.available, eu.unavailableReason], [true, null]);
+  for (const office of ["US"]) {
     const t = transport();
     const s = watchSourceFor(office, { settings: { "uspto-tsdr": CFG, euipo: { environment: "production", clientId: "c", clientSecret: "s" } }, transport: { send: t.send } });
     assert.deepEqual([s.available, s.unavailableReason], [false, "not-proved"]);
@@ -66,4 +75,25 @@ test("both offices' sources stay unavailable to watches until a live read proves
     assert.equal(t.seen.length, 0, "an unproved source makes no request");
   }
   assert.equal(watchSourceFor("GB"), null);
+});
+
+test("TSDR's gateway 404 proves nothing about the filing: it is never read as absent, and the last good record stays", async () => {
+  // The gateway's own answer, as the office's API gave it for an address that served nothing: plain text, no record.
+  const gateway = () => answer(404, " BACKEND RESPONSE STATUS: 404");
+  const r = await read(transport(gateway()));
+  assert.deepEqual([r.ok, r.kind, r.cause, r.httpStatus], [false, "incomplete", "unconfirmed-not-found", 404]);
+
+  const root = mkdtempSync(join(tmpdir(), "tsdr-404-"));
+  try {
+    const at = new Date("2026-12-15T09:00:00Z");
+    const good = await read(transport(answer(200, caseFile("00000045", "630", "20261102"))));
+    const w = await startWatch(root, { account: "example-studio", organisation: null, email: "anna@example.invalid", emailVerified: true },
+      { read: good, now: at, intervalMs: HOUR_MS });
+    const source = usptoTsdrWatchSource(CFG, { send: async () => gateway() });
+    const done = await checkPass(root, { sourceFor: () => source, intervalFor: () => HOUR_MS, mayFollow: () => true, now: () => new Date(at.getTime() + 2 * HOUR_MS) });
+    const filing = load(filingFile(root, w.started.filingKey));
+    assert.equal(done.read, 1);
+    assert.deepEqual([filing.lastGood.statusKey, filing.lastGood.status.code], [good.statusKey, "630"], "the last good record is kept");
+    assert.equal(filing.events.filter((e) => e.kind === "change").length, 0, "no change is made of a 404");
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });

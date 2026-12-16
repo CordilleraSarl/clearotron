@@ -71,7 +71,7 @@ test("a record without its number makes the read incomplete, not a mismatch", as
 
 test("each kind of failed answer is named, and none is a read", async () => {
   const cases = [
-    [{ httpStatus: 404, body: null }, "absent"],
+    [{ httpStatus: 404, body: null }, "incomplete"],
     [{ httpStatus: 401, body: null }, "denied"],
     [{ httpStatus: 403, body: null }, "denied"],
     [{ httpStatus: 429, body: null, retryAfter: "120" }, "temporary"],
@@ -118,4 +118,15 @@ test("the office's wording is shown in sentence case and never made up", () => {
   assert.equal(sentenceCase("a statement of use has been filed and is under examination."), "A statement of use has been filed and is under examination.");
   assert.equal(sentenceCase(""), null);
   assert.equal(sentenceCase(null), null);
+});
+
+test("a 404 is an absent filing only where the source shows its office said so; a bare 404 proves nothing", async () => {
+  const gateway = { httpStatus: 404, body: null, parseError: "not json" };   // a gateway's plain-text 404, read as no body
+  const bare = await read("099999952", source(gateway));
+  assert.deepEqual([bare.ok, bare.kind, bare.cause], [false, "incomplete", "unconfirmed-not-found"]);
+  const said = source({ httpStatus: 404, body: { status: 404, type: "not-found" }, parseError: null });
+  said.provesAbsence = (r) => r.body?.type === "not-found";
+  assert.equal((await read("099999952", said)).kind, "absent");
+  said.provesAbsence = () => false;
+  assert.equal((await read("099999952", said)).kind, "incomplete", "the source's own test decides, not the status code");
 });

@@ -11,7 +11,8 @@
 //   invalid-number      the number cannot key a watch at that office (application-number.mjs says why)
 //   unsupported-office  no source reads that office
 //   unavailable-source  the office's source is not proved yet, or points at a test environment
-//   absent              the office has no such filing
+//   absent              the office has no such filing, as the source's own not-found answer shows; a 404 that does
+//                       not show it (a gateway's, or an address that moved) is `incomplete`, never absent
 //   ambiguous           the reply holds more than one differing record for the filing
 //   mismatch            the reply holds records, none of them the filing asked for
 //   incomplete          the reply could not be read, or the record lacks its identity or its status
@@ -34,13 +35,14 @@ const refusal = (kind, detail = {}) => ({ ok: false, kind, ...detail });
 /**
  * What a source's HTTP answer means before its body is read. `reply` is a source's raw answer:
  * `{ transport: "timeout" | "network" }` when nothing came back, else `{ httpStatus, body, parseError, retryAfter }`.
- * Returns a refusal, or null when the body should be read.
+ * `provesAbsence(reply)` is the source's own test that a 404 is its office saying the filing does not exist; without
+ * it a 404 proves nothing about the filing. Returns a refusal, or null when the body should be read.
  */
-export function classifyReply(reply) {
+export function classifyReply(reply, { provesAbsence = null } = {}) {
   if (!reply || reply.transport) return refusal("temporary", { cause: reply?.transport ?? "network" });
   const s = Number(reply.httpStatus);
   if (s === 401 || s === 403) return refusal("denied", { httpStatus: s });
-  if (s === 404) return refusal("absent", { httpStatus: s });
+  if (s === 404) return provesAbsence?.(reply) ? refusal("absent", { httpStatus: s }) : refusal("incomplete", { cause: "unconfirmed-not-found", httpStatus: s });
   if (s === 429) return refusal("temporary", { cause: "throttled", httpStatus: s, retryAfter: reply.retryAfter ?? null });
   if (s >= 500 && s <= 599) return refusal("temporary", { cause: "server", httpStatus: s });
   if (!(s >= 200 && s <= 299)) return refusal("incomplete", { cause: "unexpected-status", httpStatus: s });
@@ -97,7 +99,7 @@ export async function readFiling({ office, number }, { source, now = () => new D
   let reply;
   try { reply = await source.fetchOne(n); } catch { reply = { transport: "network" }; }
   if (reply?.refused) return refusal(reply.refused.kind, { source: source.id, reason: reply.refused.reason });
-  const failed = classifyReply(reply);
+  const failed = classifyReply(reply, { provesAbsence: source.provesAbsence ?? null });
   if (failed) return { ...failed, source: source.id };
 
   const records = source.recordsOf(reply.body);

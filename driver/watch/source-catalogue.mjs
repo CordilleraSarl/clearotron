@@ -16,7 +16,11 @@
 export const SOURCE_CATALOGUE = Object.freeze({
   "uspto-tsdr": Object.freeze({ id: "uspto-tsdr", office: "US", name: "USPTO TSDR", label: "USPTO", checks: "hourly", proved: false,
     configured: (cfg) => Boolean(cfg.caseUrl && cfg.keyHeader && cfg.key) }),
-  euipo: Object.freeze({ id: "euipo", office: "EU", name: "EUIPO", label: "EUIPO", checks: "hourly", proved: false,
+  // PROVED, 2026-12-16: one live read of a public application through the reader, in two requests (a token and the
+  // record), compared with the office's page field by field. Number, mark, owner, classes and status agreed; the status
+  // date is the date the current status was published (for a registration, its publication, days after the registration
+  // date). The record carries no history, and the read says so (`latest-status-only`).
+  euipo: Object.freeze({ id: "euipo", office: "EU", name: "EUIPO", label: "EUIPO", checks: "hourly", proved: true,
     // Production only: the source refuses EUIPO's sandbox, so a credential for it is not this source's setting.
     configured: (cfg) => Boolean(cfg.clientId && cfg.clientSecret && String(cfg.environment ?? "").trim() === "production") }),
 });

@@ -98,5 +98,13 @@ export function euipoWatchSource(cfg = {}, { send = globalThis.fetch, timeoutMs 
       return r;
     },
     recordsOf: euipoRecordsOf,
+    provesAbsence: euipoProvesAbsence,
   };
+}
+
+/** The office's own not-found answer: a 404 carrying its problem object, which a gateway's or a moved address's does not. */
+export function euipoProvesAbsence(reply) {
+  const b = reply?.body;
+  return Number(reply?.httpStatus) === 404 && Boolean(b) && typeof b === "object" && Number(b.status) === 404
+    && /not-found/.test(String(b.type ?? "") + String(b.code ?? ""));
 }

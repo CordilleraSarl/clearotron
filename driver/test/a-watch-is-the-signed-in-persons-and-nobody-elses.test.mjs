@@ -214,10 +214,12 @@ test("Installation settings is for a person who sees everything: each office's s
   await assert.rejects(d.ask(anna, "GET", "/portal/api/watch/settings"), (e) => e instanceof PortalDeny && e.status === 404,
     "a manager of one company sees nothing installation-wide: another organisation's counts, or a test that starts notices for everyone");
   const before = (await d.ask(admin, "GET", "/portal/api/watch/settings")).json;
-  assert.deepEqual(before.sources.map((x) => [x.office, x.state]), [["US", "not-set-up"], ["EU", "connected"]]);
+  assert.deepEqual(before.sources.map((x) => [x.office, x.state]), [["US", "not-set-up"], ["EU", "untested"]], "proved, but nothing read here yet");
   assert.deepEqual([before.delivery.state, before.address], ["off", "admin@example.invalid"]);
 
   await started(d, anna);
+  assert.equal((await d.ask(admin, "GET", "/portal/api/watch/settings")).json.sources.find((x) => x.office === "EU").state, "connected",
+    "a filing read on this installation makes it Connected");
   d.o.refusing = true;
   await passAt(d, 2);
   const eu = (await d.ask(admin, "GET", "/portal/api/watch/settings")).json.sources.find((x) => x.office === "EU");
