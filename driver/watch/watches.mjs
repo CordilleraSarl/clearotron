@@ -15,7 +15,7 @@
 
 import { normaliseApplicationNumber, filingKey } from "./application-number.mjs";
 import { newFiling, afterCheck, follow, unfollow } from "./filing-state.mjs";
-import { load, save, watchFile, watchIdOf, withFilingLock } from "./store.mjs";
+import { load, save, watchFile, watchIdOf, withFilingLock, withLockSync, filingFile } from "./store.mjs";
 
 export const WATCH_VERSION = 1;
 const MAX_READ_MARKS = 500;
@@ -66,19 +66,27 @@ export async function startWatch(root, who, { preview, read, now, intervalMs }) 
 
 /** Stop a person's watch: their checks end, their history stays. `reason` is "requested" or "access-lost". */
 export async function stopWatch(root, watch, { now, reason = "requested" }) {
-  return withFilingLock(root, watch.filingKey, (file) => {
-    const w = load(watchFile(root, watch));
-    if (!w || w.state !== "active") return { stopped: w };
-    const r = unfollow(load(file), w.id);
-    w.state = "stopped";
-    w.stopReason = reason;
-    w.knownKeyAtStop = r.knownKey;
-    w.lastCheckAtStop = r.filing.lastGood?.readAt ?? null;
-    w.periods[w.periods.length - 1] = { ...w.periods[w.periods.length - 1], toSeq: r.atSeq, to: iso(now) };
-    save(file, r.filing);
-    save(watchFile(root, w), w);
-    return { stopped: w };
-  });
+  return withFilingLock(root, watch.filingKey, (file) => stopLocked(root, file, watch, now, reason));
+}
+
+// A delivery claim is synchronous. A recognised denial here must survive a restoration before the next worker pass.
+export function stopForLostAccess(root, watch, now) {
+  const file = filingFile(root, watch.filingKey);
+  return withLockSync(file, () => stopLocked(root, file, watch, now, "access-lost"));
+}
+
+function stopLocked(root, file, watch, now, reason) {
+  const w = load(watchFile(root, watch));
+  if (!w || w.state !== "active") return { stopped: w };
+  const r = unfollow(load(file), w.id);
+  w.state = "stopped";
+  w.stopReason = reason;
+  w.knownKeyAtStop = r.knownKey;
+  w.lastCheckAtStop = r.filing.lastGood?.readAt ?? null;
+  w.periods[w.periods.length - 1] = { ...w.periods[w.periods.length - 1], toSeq: r.atSeq, to: iso(now) };
+  save(file, r.filing);
+  save(watchFile(root, w), w);
+  return { stopped: w };
 }
 
 /** Resume a stopped watch, explicitly. A status that moved while it was stopped is one change owed to this watch. */

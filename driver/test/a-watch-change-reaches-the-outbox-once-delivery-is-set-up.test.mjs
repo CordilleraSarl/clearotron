@@ -7,6 +7,7 @@
 // A person starts a watch, a check finds a change, and the notice pass records its receipt. Before delivery is set
 // up the change stays in the watch list. Once it is, the next change is handed to the outbox under its own name, in
 // the design's words, once; an outbox that could not be written leaves it pending for the next pass. Invented data.
+import { settleNotice } from "./_watch-courier.mjs";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
@@ -16,7 +17,7 @@ import { startWatch, stopWatch, resumeWatch } from "../watch/watches.mjs";
 import { checkPass } from "../watch/checker.mjs";
 import { startWatchChecks } from "../watch/schedule.mjs";
 import { noticePass, deliverySince, outboxName, watchPairs } from "../watch/deliver.mjs";
-import { receipts, receiptFile, settleNotice } from "../watch/notices.mjs";
+import { receipts, receiptFile } from "../watch/notices.mjs";
 import { openSync, closeSync } from "node:fs";
 import { HOUR_MS } from "../watch/health.mjs";
 

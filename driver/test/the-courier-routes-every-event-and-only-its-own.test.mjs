@@ -54,13 +54,19 @@ test("a failed run's notice settles with mark_sent, and a request that became no
   assert.match(step("pre-run-failed"), /Then \*\*`ack_event \{ file \}`\*\*/);
 });
 
-test("the courier takes only its own agent's events, and an only assistant takes them all", () => {
-  // Its own agent is the one start_run's reply names (ops start_run returns `agent`, the default when none is
-  // passed), so an assistant that passes none still knows it; one that is alone never leaves an event uncouriered.
-  assert.ok(COURIER.includes("Courier only the events whose `agent` is yours: the `agent` that `start_run`'s reply names."));
-  assert.ok(COURIER.includes("leave another agent's event pending, with no mark and no ack"));
-  assert.ok(COURIER.includes("Where you are the only assistant, every event is yours."), "an assistant alone on its deployment may courier nothing");
-  assert.ok(!COURIER.includes("the one you pass to `start_run`"), "the courier still ties its own events to an agent it may never pass");
+test("clearances use the operator's assignment and Watch requires a compatible connection before sending", () => {
+  assert.ok(COURIER.includes("The operator assigns each clearance agent to one courier."));
+  assert.ok(COURIER.includes("match the event's `agent` to your operator's assignment"));
+  assert.ok(COURIER.includes("Leave another agent's event pending, with no mark and no ack"));
+  assert.ok(!COURIER.includes("every event is yours"));
+  for (const guide of [COURIER, flat("docs/DELIVERY.md")]) {
+    assert.match(guide, /CLEAROTRON_DEFAULT_AGENT.*localagent/);
+    assert.match(guide, /pinned stable.*tools\/list.*claim_delivery.*mark_sent.*claimToken.*runId.*send nothing/i);
+    assert.match(guide, /65 minutes/);
+    assert.match(guide, /fresh claim/);
+    assert.match(guide, /Repeat test/);
+  }
+  assert.match(read("plugin/README.md"), /Without a successful claim, send nothing/);
 });
 
 test("the delivery loop and the reference wake say the same", () => {
@@ -68,22 +74,24 @@ test("the delivery loop and the reference wake say the same", () => {
     + "`late-bind-ack` — route the"));
   const wake = read("driver/deliver-trigger.sh");
   assert.ok(wake.includes("run-failed → relay its text + mark_sent"), "the reference wake still has a failed run's notice acknowledged");
-  assert.ok(wake.includes("only the events whose agent is you"), "the reference wake does not keep the courier to its own events");
+  assert.ok(wake.includes("for assigned clearance events only"), "the reference wake does not keep the courier to its own events");
 });
 
 test("a watch notice settles with mark_sent by its deliveryId and its evidence, never with ack_event", () => {
   for (const kind of ["watch-status-changed", "watch-checks-interrupted", "watch-checks-resumed"]) {
     const s = step(kind);
-    assert.match(s, /mark_sent \{ deliveryId, outcome: "sent", via, messageId \}/, `${kind}: settled by its deliveryId with evidence`);
+    assert.match(s, /claim_delivery \{ deliveryId, courier \}.*claimed: true.*claimToken.*expiresAt/);
+    assert.match(s, /mark_sent \{ deliveryId, courier, claimToken, outcome: "sent", via, messageId \}/, `${kind}: settled by its deliveryId with evidence`);
     assert.match(s, /`ack_event` refuses it/, `${kind}: never acknowledged`);
     assert.match(s, /write no sentence of your own/, `${kind}: never compose missing wording`);
   }
-  assert.ok(read("driver/deliver-trigger.sh").includes("watch-checks-resumed, watch-delivery-test → send it + mark_sent with deliveryId, outcome and via"),
+  assert.ok(read("driver/deliver-trigger.sh").includes("watch-delivery-test, require claim_delivery first. Send only once on claimed=true"),
     "the reference wake still tells a courier to acknowledge a watch notice or the delivery test");
   // The administrator's test settles the same way, and a test the courier cannot confirm is never reported sent: a
   // confirmed test is what starts watch notices for the installation.
   const t = step("watch-delivery-test");
-  assert.match(t, /mark_sent \{ deliveryId,\s+outcome, via, messageId \| attestation \}/, "the test is settled by its deliveryId with evidence");
+  assert.match(t, /first call `claim_delivery`/);
+  assert.match(t, /mark_sent \{ deliveryId, courier, claimToken,\s+outcome, via, messageId \| attestation \}/, "the test is settled by its deliveryId with evidence");
   assert.match(t, /write none of your own/, "the courier adds no wording");
   assert.match(t, /never `sent`/, "a test the courier cannot confirm is failed or uncertain");
 });

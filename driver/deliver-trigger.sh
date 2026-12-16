@@ -36,7 +36,7 @@ DRAIN_WAIT="${CLEAROTRON_OUTBOX_DRAIN_WAIT:-180}"
 # (openclaw models); set CLEAROTRON_OUTBOX_WAKE_MODEL="" to fall back to the agent default. `-` (not `:-`) so
 # an explicit empty value disables the override, while unset keeps the Haiku default.
 WAKE_MODEL="${CLEAROTRON_OUTBOX_WAKE_MODEL-anthropic/claude-haiku-4-5}"
-MSG="The trademark engine's outbox has pending events. Run the clearotron-deliver skill now: list_outbox_events, route each event (delivered → get_delivery_packet + send VERBATIM + mark_sent; run-failed → relay its text + mark_sent; watch-status-changed, watch-checks-interrupted, watch-checks-resumed, watch-delivery-test → send it + mark_sent with deliveryId, outcome and via; every other kind → relay its text + ack_event; only the events whose agent is you)."
+MSG="The trademark engine's outbox has pending events. Run the clearotron-deliver skill now: list_outbox_events, for assigned clearance events only (delivered → get_delivery_packet + send VERBATIM + mark_sent; run-failed → relay its text + mark_sent; other clearance notices → relay text + ack_event). Leave operator alerts pending. For authorised personal Watch notices and watch-delivery-test, require claim_delivery first. Send only once on claimed=true with a fresh private claimToken, recheck the packet before sending, then mark_sent with the same deliveryId, courier, claimToken, outcome and via. No claim means no send. Never log the token."
 
 # THE WALL, RESOLVED ONCE AND NAMED WHEN IT IS ABSENT.
 #

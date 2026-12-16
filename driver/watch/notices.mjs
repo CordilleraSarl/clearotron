@@ -22,6 +22,7 @@
 // Only events after delivery was set up for a person are sent: a new connection does not mail the whole history.
 // Marking a change read never cancels its send.
 
+import { checkClaim } from "./delivery-claims.mjs";
 import { join } from "node:path";
 import { readdirSync } from "node:fs";
 import { deliveryId } from "../notice-delivery.mjs";
@@ -157,11 +158,12 @@ export function settleNotice(root, id, opts) {
   return out?.busy ? { busy: id } : out;
 }
 
-function settleLocked(file, id, { outcome, messageId = null, attestation = null, via = null, now }) {
+function settleLocked(file, id, { outcome, messageId = null, attestation = null, via = null, now = new Date(), caller, removePacket }) {
   const r = load(file);
   if (!r) return { unknown: id };
   const at = now instanceof Date ? now.toISOString() : now;
-  if (r.state === "sent") return { settled: r, alreadySent: true };
+  const result = checkClaim(file, r, { caller, now, outcome, removePacket });
+  if (result) return result;
   if (outcome === "sent") {
     if (!String(messageId ?? "").trim() && !String(attestation ?? "").trim()) return { refused: "a send is confirmed only with a message identifier or a written proof of the send" };
     r.state = "sent";

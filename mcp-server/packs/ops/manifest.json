@@ -27,6 +27,7 @@
     "get_telemetry",
     "list_outbox_events",
     "get_delivery_packet",
+    "claim_delivery",
     "mark_sent",
     "ack_event"
   ]

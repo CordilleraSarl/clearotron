@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // @tier fast — invented filings, a temporary workspace, and an in-memory receiver.
+import { settleNotice } from "./_watch-courier.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -16,7 +17,7 @@ import { startWatch } from "../watch/watches.mjs";
 import { afterCheck } from "../watch/filing-state.mjs";
 import { noticePass, outboxName, WATCH_PACKETS } from "../watch/deliver.mjs";
 import { deliveryTestFile, filingFile, load, receiptFile, save } from "../watch/store.mjs";
-import { receipts, settleNotice } from "../watch/notices.mjs";
+import { receipts } from "../watch/notices.mjs";
 
 const at = (minute) => new Date(Date.UTC(2026, 0, 3, 0, minute)).toISOString();
 const route = { CLEAROTRON_NOTICE_URL: "http://localhost/notices", CLEAROTRON_NOTICE_AUDIENCES: "operator" };

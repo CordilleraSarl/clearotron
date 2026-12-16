@@ -169,9 +169,24 @@ action, whatsappTo, text }` — confirmation that a mid-run applicant binding (`
 
 ## The PURE-MCP integrator loop (no filesystem access needed)
 
-An agent-platform integrator (e.g. one whose file sandbox cannot reach the product's data plane)
-drives the whole delivery side over the ops MCP face — mint its token verb-scoped:
-`--verbs start_run,feed_context,mark_sent,ack_event`.
+Assign each clearance `agent` to exactly one courier. Match the event's `agent` to that assignment
+before sending or acknowledging. A `start_run` reply names the queue used. Without an explicit agent,
+the installation uses `CLEAROTRON_DEFAULT_AGENT` (default `localagent`). Leave other agents' events pending.
+
+For Watch the agent routes a wake. Portal watches and tests use the default. An operations client can
+supply an agent when it starts a watch. Only a courier authorised for the intended address and company
+may compete to send. A test without a company requires installation-wide access. Operator alerts
+(`audience: "operator"`) stay pending. Never send or claim them.
+
+**Check the connected server before sending any Watch message.** Use the installation's `clearotron mcp`
+or its operations HTTP connector. The plugin runs a pinned stable version which may lack Watch delivery.
+Check `tools/list` on the intended connection for `claim_delivery` and for `mark_sent` accepting `deliveryId`,
+`courier`, `claimToken`, `outcome` and `via` without a required `runId`. If these are missing, send nothing.
+For intake and delivery over HTTP, issue a separate key per service with
+`--verbs start_run,feed_context,claim_delivery,mark_sent,ack_event`. A Watch-only courier needs
+`--verbs claim_delivery,mark_sent`. Both permissions are required to win a claim.
+Replace an older restricted key when enabling these actions. Check the companies it can serve and
+reconnect with the new key. Keep the same key through confirmation.
 
 1. **`list_outbox_events`** — every pending event, parsed (legacy delivered markers normalized to
    `{kind:"delivered", runId}`; the other kinds return their full self-contained packet).
@@ -191,14 +206,20 @@ drives the whole delivery side over the ops MCP face — mint its token verb-sco
 5. Leave `engine-check-failed` pending. It is for this install's operator, who sees the failure in
    `clearotron status`, and it has no requester: do not route, mark or acknowledge it. The next passing
    engine check takes it back.
-6. For the three watch kinds — `watch-status-changed`, `watch-checks-interrupted`, `watch-checks-resumed` — send the
-   notice to the packet's `recipient.email`, then settle it with **`mark_sent(deliveryId, outcome, via, messageId |
-   attestation)`**, never `ack_event`, which refuses them. `sent` needs the same evidence as a run's settle; `failed`
-   keeps the packet for the next wake; `uncertain` removes it, and nothing sends it again. A packet that leaves the
-   outbox any other way makes its notice uncertain. Nothing reaches the outbox until delivery is set up for watch notices.
-7. For `watch-delivery-test`, an administrator's test from Installation settings, send it to the packet's `to` and
-   settle it the same way. Watch notices start from the moment a test is settled `sent` with its evidence, and only
-   then: `<CLEAROTRON_WORK_DIR>/watching/delivery.json` records that moment, and a later test never moves it.
+6. For `watch-status-changed`, `watch-checks-interrupted`, `watch-checks-resumed` and `watch-delivery-test`,
+   check the address and your send record, then call **`claim_delivery { deliveryId, courier }`**. Give each
+   courier a configured name of 1–100 characters. Only `ok: true`, `claimed: true`, the matching ID,
+   a private `claimToken` and an unexpired `expiresAt` permit one submission. A missing, lost, expired or
+   negative reply means no send. Keep the token private to this attempt and out of logs.
+7. Immediately before submitting, recheck that the same packet is still pending. Follow
+   [the courier guide](../skills/clearotron-ops/COURIER.md) for the exact fields to email to
+   `recipient.email` or, for a test, `to`. Confirm with
+   **`mark_sent { deliveryId, courier, claimToken, outcome, via: "email", messageId | attestation }`**.
+   A confirmed `sent` needs evidence. Retry lost confirmations with identical evidence and token.
+   A definite rejection (`failed`) allows a fresh claim. Unknown acceptance (`uncertain`) and an
+   unsettled claim after 65 minutes forbid another submission. Never use `ack_event` for Watch.
+   After an uncertain test the administrator may choose **Repeat test**. Only a confirmed test starts
+   notices. A later test preserves the start recorded in `<CLEAROTRON_WORK_DIR>/watching/delivery.json`.
 
 **Poll at any hour.** Owed work does not keep office hours: a run that fails at 03:00 owes its requester
 a notice at 03:00. Ask the door directly with **`list_runs({ sendPending: true })`** — the no-filesystem
@@ -212,7 +233,7 @@ those companies' runs, so a run for a company the token does not carry is invisi
 mint the integrator's token to cover every company it delivers for, and re-mint it when one is added.
 And a `limit` you pass yourself is obeyed as given: for this query, do not pass one.
 
-The filesystem loop below remains equivalent for integrators that do have data-plane access.
+Use the filesystem loop below for clearances only. Watch always requires the operations claim and confirmation above.
 
 ## The integrator's loop
 

@@ -68,12 +68,26 @@ function takeLock(file) {
       closeSync(fd);
       return () => { try { rmSync(lock, { force: true }); } catch { /* already gone */ } };
     } catch {
-      let pid = 0;
-      try { pid = Number(readFileSync(lock, "utf8").trim()); } catch { /* removed meanwhile */ }
-      let alive = false;
-      try { if (pid > 0 && pid !== process.pid) { process.kill(pid, 0); alive = true; } } catch { /* not running */ }
-      if (alive || pid === process.pid) return null;
-      try { rmSync(lock, { force: true }); } catch { /* raced */ }
+      // Another writer may still be between open("wx") and writing its pid. An empty or
+      // unreadable file proves nothing. Only a definitely dead process gives up its lock.
+      let pid;
+      try { pid = Number(readFileSync(lock, "utf8").trim()); } catch { continue; }
+      if (!Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid) return null;
+      try { process.kill(pid, 0); return null; } catch (e) { if (e.code !== "ESRCH") return null; }
+      // Serialize removal as well. Two contenders that read the same stale pid must never
+      // let the slower one remove a new owner's lock after the faster one reclaimed it.
+      const cleanup = `${lock}.cleanup`;
+      let fd;
+      try {
+        fd = openSync(cleanup, "wx");
+        if (Number(readFileSync(lock, "utf8").trim()) === pid) rmSync(lock, { force: true });
+      } catch { return null; }
+      finally {
+        if (fd !== undefined) {
+          closeSync(fd);
+          try { rmSync(cleanup, { force: true }); } catch { /* already gone */ }
+        }
+      }
     }
   }
   return null;

@@ -8,12 +8,13 @@
 // pass touched; nothing sent for events before delivery was set up, or to an address that is no destination. A
 // receipt is written before its packet and never twice, so a restart or two passes at once hand nothing over twice.
 // A send is confirmed only with a message identifier or a written proof. Every person and filing here is invented.
+import { settleNotice } from "./_watch-courier.mjs";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { owedWatchNotices, recordNotices, settleNotice, receipts, coveredBy, NOTICE_KINDS } from "../watch/notices.mjs";
+import { owedWatchNotices, recordNotices, receipts, coveredBy, NOTICE_KINDS } from "../watch/notices.mjs";
 
 const MADE = [];
 after(() => { for (const d of MADE) rmSync(d, { recursive: true, force: true }); });

@@ -20,15 +20,24 @@ const OUTBOX = join(ROOT, "clearance-outbox");
 pinEnv(process.env, "CLEAROTRON_WORK_DIR", ROOT);
 pinEnv(process.env, "CLEAROTRON_OUTBOX_DIR", OUTBOX);
 mkdirSync(OUTBOX, { recursive: true });
+const accessFile = join(ROOT, "guest-list.json");
+pinEnv(process.env, "CLEAROTRON_ACCESS_FILE", accessFile);
+const allow = (run = true, organisation = "example") => writeFileSync(accessFile, JSON.stringify({
+  tenants: { [organisation]: { accounts: ["example-studio"], users: { "anna@example.invalid": "*" } } },
+  people: { "anna@example.invalid": { run } },
+}));
+allow();
 
-const { markSent, ackEvent, listOutboxEvents } = await import("../lib/ops.mjs");
+const { claimDelivery, markSent, ackEvent, listOutboxEvents } = await import("../lib/ops.mjs");
 const { filterByAccounts } = await import("../server.mjs");
 const { writeOutboxPacket } = await import("../../driver/outbox.mjs");
 const { startWatch } = await import("../../driver/watch/watches.mjs");
 const { checkPass } = await import("../../driver/watch/checker.mjs");
-const { noticePass } = await import("../../driver/watch/deliver.mjs");
+const { noticePass, watchPairs } = await import("../../driver/watch/deliver.mjs");
+const driverClaims = await import("../../driver/watch/delivery-claims.mjs");
+const { withLockSync } = await import("../../driver/watch/store.mjs");
 const { receipts } = await import("../../driver/watch/notices.mjs");
-const { requestDeliveryTest, deliveryStatus } = await import("../../driver/watch/delivery-test.mjs");
+const { requestDeliveryTest, deliveryStatus, deliveryTestOf } = await import("../../driver/watch/delivery-test.mjs");
 const { HOUR_MS } = await import("../../driver/watch/health.mjs");
 const { structuredResult, outputSchemaFor } = await import("../lib/result-shapes.mjs");
 const { AjvJsonSchemaValidator } = await import("@modelcontextprotocol/sdk/validation/ajv-provider.js");
@@ -57,6 +66,12 @@ async function oneNotice(number, home = { account: "example-studio", organisatio
   return { file, id: file.slice("watch-".length, "watch-".length + 24) };
 }
 const listed = (scope) => filterByAccounts(scope, "list_outbox_events", listOutboxEvents()).events.map((e) => e.file);
+const claim = (deliveryId, scope = MINE, courier = "example-service") => {
+  const result = claimDelivery({ deliveryId, courier }, { scope });
+  assert.equal(result.claimed, true);
+  assert.ok(result.claimToken);
+  return { deliveryId, courier, claimToken: result.claimToken };
+};
 const stateOf = (id) => receipts(ROOT).find((r) => r.id === id)?.state;
 
 test("a courier scoped to the notice's company lists it, and one scoped elsewhere does not", async () => {
@@ -67,19 +82,20 @@ test("a courier scoped to the notice's company lists it, and one scoped elsewher
 
 test("sent needs a message id or an attestation; with one the receipt reads sent and the packet leaves", async () => {
   const { file, id } = await oneNotice("099999971");
-  assert.throws(() => markSent({ deliveryId: id, outcome: "sent", via: "email" }, { scope: MINE }), /message identifier or a written proof/);
-  assert.throws(() => markSent({ deliveryId: id, outcome: "sent", messageId: "invented-message-4" }, { scope: MINE }), /via is required/);
+  const grant = claim(id);
+  assert.throws(() => markSent({ ...grant, outcome: "sent", via: "email" }, { scope: MINE }), /message identifier or a written proof/);
+  assert.throws(() => markSent({ ...grant, outcome: "sent", messageId: "invented-message-4" }, { scope: MINE }), /via is required/);
   assert.equal(stateOf(id), "pending");
-  const r = markSent({ deliveryId: id, outcome: "sent", via: "email", attestation: "the mail step reported the message accepted" }, { scope: MINE });
+  const r = markSent({ ...grant, outcome: "sent", via: "email", attestation: "the mail step reported the message accepted" }, { scope: MINE });
   assert.deepEqual([r.state, r.alreadySent, existsSync(join(OUTBOX, file))], ["sent", false, false]);
-  assert.equal(markSent({ deliveryId: id, outcome: "sent", via: "email", messageId: "x" }, { scope: MINE }).alreadySent, true, "a repeat is success");
+  assert.equal(markSent({ ...grant, outcome: "sent", via: "email", messageId: "x" }, { scope: MINE }).alreadySent, true, "a repeat is success");
 });
 
 test("failed keeps the packet for the next wake; uncertain takes it out", async () => {
   const one = await oneNotice("099999988");
-  assert.equal(markSent({ deliveryId: one.id, outcome: "failed", via: "whatsapp" }, { scope: MINE }).state, "failed");
+  assert.equal(markSent({ ...claim(one.id), outcome: "failed", via: "whatsapp" }, { scope: MINE }).state, "failed");
   assert.ok(existsSync(join(OUTBOX, one.file)), "a failed send stays owed");
-  assert.equal(markSent({ deliveryId: one.id, outcome: "uncertain", via: "whatsapp" }, { scope: MINE }).state, "uncertain");
+  assert.equal(markSent({ ...claim(one.id), outcome: "uncertain", via: "whatsapp" }, { scope: MINE }).state, "uncertain");
   assert.ok(!existsSync(join(OUTBOX, one.file)), "an uncertain send is never sent again blindly");
 });
 
@@ -108,11 +124,12 @@ test("every answer a watch settle gives matches the shape mark_sent declares, an
   const valid = new AjvJsonSchemaValidator().getValidator(outputSchemaFor("mark_sent"));
   const one = await oneNotice("099999933");
   const two = await oneNotice("099999944");
+  let grant;
   const answers = [
-    markSent({ deliveryId: one.id, outcome: "failed", via: "email" }, { scope: MINE }),
-    markSent({ deliveryId: one.id, outcome: "sent", via: "email", messageId: "invented-message-5" }, { scope: MINE }),
-    markSent({ deliveryId: one.id, outcome: "sent", via: "email", messageId: "invented-message-5" }, { scope: MINE }),
-    markSent({ deliveryId: two.id, outcome: "uncertain", via: "email" }, { scope: MINE }),
+    markSent({ ...claim(one.id), outcome: "failed", via: "email" }, { scope: MINE }),
+    markSent({ ...(grant ??= claim(one.id)), outcome: "sent", via: "email", messageId: "invented-message-5" }, { scope: MINE }),
+    markSent({ ...(grant ??= claim(one.id)), outcome: "sent", via: "email", messageId: "invented-message-5" }, { scope: MINE }),
+    markSent({ ...claim(two.id), outcome: "uncertain", via: "email" }, { scope: MINE }),
   ].map((a) => structuredResult("mark_sent", a));
   assert.deepEqual(answers.map((a) => a.outcome), ["marked-failed", "marked-sent", "already-sent", "marked-uncertain"]);
   for (const a of answers) assert.equal(valid(a).valid, true, JSON.stringify(a));
@@ -124,7 +141,7 @@ test("a Generic notice is listed and settled by a courier scoped to Generic, and
   assert.ok(listed(GENERIC).includes(file));
   assert.ok(!listed(THEIRS).includes(file));
   assert.throws(() => markSent({ deliveryId: id, outcome: "sent", via: "email", messageId: "x" }, { scope: THEIRS }), /no watch notice/);
-  assert.equal(markSent({ deliveryId: id, outcome: "sent", via: "email", messageId: "invented-message-6" }, { scope: GENERIC }).state, "sent");
+  assert.equal(markSent({ ...claim(id, GENERIC), outcome: "sent", via: "email", messageId: "invented-message-6" }, { scope: GENERIC }).state, "sent");
 });
 
 const admin = { account: "example-studio", organisation: null, organisationName: "Rovimel Atelier", email: "admin@example.invalid", agent: "example-assistant" };
@@ -137,7 +154,7 @@ test("a test without a company is two lines and only an installation-wide courie
     [admin.email, "Test notification", "Watch notifications will arrive like this.", []]);
   assert.equal(Object.hasOwn(packet, "line"), false);
   assert.ok(!listed(MINE).includes(packet.file));
-  const proof = { deliveryId: t.id, outcome: "sent", via: "email", messageId: "invented-test-confirmation" };
+  const proof = { ...claim(t.id, all), outcome: "sent", via: "email", messageId: "invented-test-confirmation" };
   assert.throws(() => markSent(proof, { scope: MINE }), /no watch notice/);
   assert.equal(markSent(proof, { scope: all }).alreadySent, false);
   assert.equal(markSent(proof, { scope: all }).alreadySent, true);
@@ -153,9 +170,10 @@ test("an administrator's delivery test is listed, settled and refused exactly as
   assert.ok(!listed(THEIRS).includes(file));
   assert.throws(() => ackEvent({ file }, { scope: MINE }), /settled by mark_sent/);
   assert.throws(() => markSent({ deliveryId: t.id, outcome: "sent", via: "email", messageId: "x" }, { scope: THEIRS }), /no watch notice/);
-  assert.throws(() => markSent({ deliveryId: t.id, outcome: "sent", via: "email" }, { scope: MINE }), /message identifier or a written proof/);
+  const grant = claim(t.id);
+  assert.throws(() => markSent({ ...grant, outcome: "sent", via: "email" }, { scope: MINE }), /message identifier or a written proof/);
   const since = deliveryStatus(ROOT).since;
-  const r = markSent({ deliveryId: t.id, outcome: "sent", via: "email", messageId: "invented-test-7" }, { scope: MINE });
+  const r = markSent({ ...grant, outcome: "sent", via: "email", messageId: "invented-test-7" }, { scope: MINE });
   assert.deepEqual([r.state, r.alreadySent], ["sent", false]);
   const shaped = structuredResult("mark_sent", r);
   assert.equal(new AjvJsonSchemaValidator().getValidator(outputSchemaFor("mark_sent"))(shaped).valid, true, JSON.stringify(shaped));
@@ -167,9 +185,178 @@ test("a failed test's packet leaves the outbox when the administrator repeats th
   const removePacket = (name) => rmSync(join(OUTBOX, `${name}.pending`), { force: true });
   const first = requestDeliveryTest(ROOT, admin, { now: at(5), handOff: writeOutboxPacket, removePacket }).test;
   const firstFile = `watch-${first.id}.delivery-test.pending`;
-  markSent({ deliveryId: first.id, outcome: "failed", via: "email" }, { scope: MINE });
+  markSent({ ...claim(first.id), outcome: "failed", via: "email" }, { scope: MINE });
   assert.ok(listed(MINE).includes(firstFile), "a failed test stays for the delivery service to see");
   const second = requestDeliveryTest(ROOT, admin, { now: at(6), handOff: writeOutboxPacket, removePacket }).test;
   assert.ok(!listed(MINE).includes(firstFile), "the repeat takes the failed one out");
   assert.ok(listed(MINE).includes(`watch-${second.id}.delivery-test.pending`));
+});
+
+test("one claim before submission, even for the same name, and only its authenticated key can confirm", async () => {
+  const { id } = await oneNotice("099999956");
+  const args = { deliveryId: id, courier: "example-service" };
+  const scope = { ...MINE, jti: "invented-first" };
+  const other = { ...MINE, jti: "invented-second" };
+  const listedBefore = [scope, other].map((s) => listed(s).some((file) => file.includes(id)));
+  assert.deepEqual(listedBefore, [true, true]);
+  assert.throws(() => claimDelivery(args, { scope: THEIRS }), /no watch notice/);
+  assert.throws(() => claimDelivery(args, { scope: { ...scope, verbs: ["claim_delivery"] } }), /requires mark_sent/);
+  assert.throws(() => claimDelivery(args, { scope: { ...scope, verbs: ["mark_sent"] } }), /verb-scoped/);
+  assert.throws(() => claimDelivery({ ...args, courier: " " }, { scope }), /courier/);
+  const contenders = [scope, other, scope].map((s) => claimDelivery(args, { scope: s }));
+  const submitted = contenders.filter((c) => c.claimed);
+  assert.equal(submitted.length, 1);
+  const [winner, lost, repeated] = contenders;
+  assert.equal(winner.claimed, true);
+  assert.deepEqual(lost, { ok: true, deliveryId: id, claimed: false });
+  assert.deepEqual(repeated, lost);
+  assert.deepEqual(claimDelivery({ ...args, courier: "different-service" }, { scope: other }), lost);
+  const receipt = receipts(ROOT).find((r) => r.id === id);
+  assert.equal(Date.parse(winner.expiresAt) - Date.parse(receipt.claim.claimedAt), 65 * 60_000);
+  assert.ok(!JSON.stringify([receipt, listOutboxEvents()]).includes(winner.claimToken));
+  const proof = { ...args, outcome: "sent", via: "email", messageId: "invented-acceptance" };
+  assert.throws(() => markSent(proof, { scope }), /current delivery claim/);
+  proof.claimToken = winner.claimToken;
+  assert.throws(() => markSent(proof, { scope: other }), /current delivery claim/);
+  assert.throws(() => markSent(proof, { scope: { ...scope, sub: "different" } }), /current delivery claim/);
+  assert.throws(() => markSent({ ...proof, courier: "different-service" }, { scope }), /current delivery claim/);
+  assert.equal(markSent(proof, { scope }).alreadySent, false);
+  assert.equal(markSent(proof, { scope }).alreadySent, true);
+  assert.deepEqual(claimDelivery(args, { scope }), lost);
+  assert.equal(receipts(ROOT).find((r) => r.id === id).attempts.length, 1);
+});
+
+test("only proved rejection opens a fresh attempt and old proof cannot supersede the winner", async () => {
+  const { id } = await oneNotice("099999957");
+  const first = { ...claim(id), via: "email", outcome: "failed" };
+  assert.equal(markSent(first, { scope: MINE }).state, "failed");
+  assert.equal(markSent(first, { scope: MINE }).state, "failed");
+  const second = { ...claim(id), via: "email", outcome: "sent", messageId: "invented-retry" };
+  assert.ok(first.claimToken !== second.claimToken);
+  assert.throws(() => markSent(first, { scope: MINE }), /current delivery claim/);
+  assert.equal(markSent(second, { scope: MINE }).state, "sent");
+  assert.throws(() => markSent(first, { scope: MINE }), /current delivery claim/);
+  assert.equal(stateOf(id), "sent");
+});
+
+test("a lost response becomes uncertain at 65 minutes and no other sender can submit", async () => {
+  const { id, file } = await oneNotice("099999958");
+  const first = claim(id);
+  const { expiresAt } = receipts(ROOT).find((r) => r.id === id).claim;
+  const again = () => claimDelivery({ deliveryId: id, courier: "second" }, { scope: MINE });
+  const pass = (ms) => noticePass(ROOT, { now: new Date(ms), handOff: writeOutboxPacket,
+    removePacket: (name) => rmSync(join(OUTBOX, name + ".pending"), { force: true }) });
+  pass(Date.parse(expiresAt) - 1);
+  assert.equal(stateOf(id), "pending");
+  assert.equal(again().claimed, false);
+  pass(Date.parse(expiresAt));
+  assert.equal(stateOf(id), "uncertain");
+  assert.equal(existsSync(join(OUTBOX, file)), false);
+  assert.equal(again().claimed, false);
+  assert.throws(() => markSent({ ...first, outcome: "failed", via: "email" }, { scope: MINE }), /attempt has ended/);
+  assert.equal(stateOf(id), "uncertain");
+  assert.equal(again().claimed, false);
+});
+
+test("withdrawal removes an in-flight claim's authority, even after access returns", async () => {
+  const { id } = await oneNotice("099999959");
+  const first = claim(id);
+  noticePass(ROOT, { now: new Date(), mayFollow: () => false, handOff: writeOutboxPacket,
+    removePacket: (name) => rmSync(join(OUTBOX, name + ".pending"), { force: true }) });
+  noticePass(ROOT, { now: new Date(), mayFollow: () => true, handOff: writeOutboxPacket });
+  assert.equal(stateOf(id), "saved");
+  assert.equal(claimDelivery({ deliveryId: id, courier: "another" }, { scope: MINE }).claimed, false);
+  assert.throws(() => markSent({ ...first, outcome: "failed", via: "email" }, { scope: MINE }), /current delivery claim/);
+});
+
+test("an expired test is unverified and unclaimable until an administrator asks for a new test", () => {
+  const removePacket = (name) => rmSync(join(OUTBOX, name + ".pending"), { force: true });
+  const request = (who = admin) => requestDeliveryTest(ROOT, who, { handOff: writeOutboxPacket, removePacket, reusePending: true });
+  const id = request().test.id;
+  const { claimDelivery: acquire } = driverClaims;
+  const result = acquire(ROOT, id, { test: true, caller: { courier: "first" }, now: new Date(Date.now() - 66 * 60_000),
+    outboxHas: () => true, removePacket });
+  assert.equal(result.claimed, true);
+  assert.equal(claimDelivery({ deliveryId: id, courier: "second" }, { scope: MINE }).claimed, false);
+  assert.equal(deliveryTestOf(ROOT, id).settled.outcome, "uncertain");
+  assert.equal(deliveryStatus(ROOT).state, "unverified");
+  assert.ok(!listed(MINE).some((file) => file.includes(id)));
+  const fresh = request().test;
+  assert.notEqual(fresh.id, id);
+  const grant = claim(fresh.id);
+  assert.equal(request().test.id, fresh.id);
+  assert.equal(request({ ...admin, email: "other@example.invalid" }).busy, true);
+  assert.equal(claimDelivery({ deliveryId: fresh.id, courier: "other" }, { scope: MINE }).claimed, false);
+  const proof = { ...grant, outcome: "sent", via: "email", messageId: "invented-repeat" };
+  assert.equal(markSent(proof, { scope: MINE }).state, "sent");
+  assert.equal(markSent(proof, { scope: MINE }).alreadySent, true);
+});
+
+test("a second process cannot steal the receipt lock before its owner's pid is written", () => {
+  const file = join(ROOT, "example-receipt.json");
+  writeFileSync(file + ".lock", "");
+  assert.equal(withLockSync(file, () => assert.fail("second writer"), { waitMs: 0 }).busy, true);
+  rmSync(file + ".lock");
+  assert.equal(withLockSync(file, () => "available", { waitMs: 0 }), "available");
+});
+
+test("simultaneous pickups from separate workers permit exactly one submission", async () => {
+  const { Worker } = await import("node:worker_threads");
+  const { id } = await oneNotice("099999960");
+  const signal = new SharedArrayBuffer(4);
+  const url = new URL("../../driver/watch/delivery-claims.mjs", import.meta.url).href;
+  const contenders = Array.from({ length: 6 }, () => new Worker(`
+    const { parentPort, workerData: { root, id, url, signal } } = require("node:worker_threads");
+    import(url).then(({ claimDelivery }) => {
+      parentPort.postMessage("ready");
+      Atomics.wait(new Int32Array(signal), 0, 0, 5000);
+      const result = claimDelivery(root, id, { caller: { courier: "same" }, outboxHas: () => true, removePacket: () => {} });
+      parentPort.postMessage(result.claimed ? "submitted" : result.claimed === false ? "skipped" : "unexpected");
+    });
+  `, { eval: true, workerData: { root: ROOT, id, url, signal } }));
+  const receive = (worker) => new Promise((resolve, reject) => {
+    worker.once("error", reject);
+    worker.once("message", resolve);
+  });
+  const ready = await Promise.all(contenders.map(receive));
+  assert.ok(ready.every((message) => message === "ready"));
+  const results = Promise.all(contenders.map(receive));
+  Atomics.store(new Int32Array(signal), 0, 1);
+  Atomics.notify(new Int32Array(signal), 0);
+  assert.deepEqual((await results).sort(), ["skipped", "skipped", "skipped", "skipped", "skipped", "submitted"]);
+});
+
+test("current access is checked on pickup and retry, and unreadable grants preserve the packet", async () => {
+  const { id, file } = await oneNotice("099999961");
+  const tryClaim = () => claimDelivery({ deliveryId: id, courier: "service" }, { scope: MINE });
+  try {
+    rmSync(accessFile);
+    assert.equal(tryClaim().claimed, false);
+    writeFileSync(accessFile, "{");
+    assert.equal(tryClaim().claimed, false);
+    assert.equal(stateOf(id), "pending");
+    assert.ok(existsSync(join(OUTBOX, file)));
+    allow();
+    const grant = claim(id);
+    markSent({ ...grant, outcome: "failed", via: "email" }, { scope: MINE });
+    allow(false);
+    assert.equal(tryClaim().claimed, false);
+    assert.equal(stateOf(id), "saved");
+    assert.equal(existsSync(join(OUTBOX, file)), false);
+    allow();
+    assert.equal(tryClaim().claimed, false);
+    const { watch } = watchPairs(ROOT).pairs.find((pair) => pair.watch.number === "099999961");
+    assert.deepEqual([watch.state, watch.stopReason], ["stopped", "access-lost"]);
+  } finally { allow(); }
+});
+
+test("a move to another organisation before the first pickup withdraws a Generic notice", async () => {
+  const { id, file } = await oneNotice("099999962", { account: "generic", organisation: "example" });
+  try {
+    allow(true, "different");
+    const result = claimDelivery({ deliveryId: id, courier: "service" }, { scope: { ...MINE, accounts: ["generic"] } });
+    assert.equal(result.claimed, false);
+    assert.equal(stateOf(id), "saved");
+    assert.ok(!existsSync(join(OUTBOX, file)));
+  } finally { allow(); }
 });

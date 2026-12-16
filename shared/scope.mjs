@@ -271,7 +271,7 @@ export const TOOL_SCOPES = {
   start_run: { write: true, crossRun: true, accountSafe: true, present: "passthrough" },
   stop_run: { write: true, accountSafe: true, present: "passthrough" },
   feed_context: { write: true },
-  mark_sent: { write: true }, ack_event: { write: true },
+  claim_delivery: { write: true }, mark_sent: { write: true }, ack_event: { write: true },
   // THE WATCH TOOLS. The person's own watches, whichever connector asks: reads for anyone the company admits, and
   // `run`, the right to order clearances, wherever the call reads an office (watch_find) or changes a watch. The
   // handler resolves the person and gates the company itself (mcp-server/lib/watch.mjs).
@@ -714,7 +714,7 @@ export function mintToken({ scope, runId = null, ttlSec = 30 * 24 * 3600, sub = 
     if (scope !== "ops") throw new Error("mintToken: verbs[] is only meaningful on an ops token");
     if (!Array.isArray(verbs) || !verbs.length || verbs.some((v) => typeof v !== "string"))
       throw new Error("mintToken: verbs must be a non-empty array of tool names");
-    const writable = Object.keys(TOOL_SCOPES).filter((t) => TOOL_SCOPES[t].write);
+    const writable = Object.keys(TOOL_SCOPES).filter((t) => TOOL_SCOPES[t].write || TOOL_SCOPES[t].run);
     const unknown = verbs.filter((v) => !writable.includes(v));
     if (unknown.length) throw new Error(`mintToken: unknown write verb(s) ${unknown.join(", ")} (known: ${writable.join(", ")})`);
   }
@@ -881,7 +881,7 @@ export function resolveScope({ local = false, innerToken = null, email = null, f
     // downstream would then wave through. Refuse it here instead.
     if (t.scope === "account") throw new Error(`forbidden: an account key is only accepted on the client surface${otherDoor("client")}`);
     return t.scope === "ops"
-      ? { kind: "ops", runId: null, sub: t.sub, verbs: t.verbs, accounts: t.accounts ?? "*" }
+      ? { kind: "ops", runId: null, sub: t.sub, jti: t.jti, verbs: t.verbs, accounts: t.accounts ?? "*" }
       : { kind: "user", runId: t.runId, sub: t.sub, verbs: null, accounts: null }; // run-bound — accounts moot
   }
   // `sub` carries the VERIFIED identity for every other principal (attribution, the audit log, the
@@ -1020,6 +1020,9 @@ export function authorize(scope, toolName, args = {}) {
     // token's allowlist. A legacy token (verbs absent) keeps full ops authority.
     if ((rule.write || rule.run) && Array.isArray(scope?.verbs) && !scope.verbs.includes(toolName))
       throw new Error(`this ops token is verb-scoped to [${scope.verbs.join(", ")}] — "${toolName}" is not on it`);
+    // A claimant must be able to report the outcome. A claim-only key would strand the message.
+    if (toolName === "claim_delivery" && Array.isArray(scope.verbs) && !scope.verbs.includes("mark_sent"))
+      throw new Error("claim_delivery requires mark_sent on the same ops token");
     // GRANTS: an account-scoped principal may only START runs inside its grant. A job with no
     // profileKey runs under the neutral "generic" account — that too must be granted explicitly.
     if ((toolName === "start_run" || toolName === "plan_run") && Array.isArray(scope?.accounts)) {
