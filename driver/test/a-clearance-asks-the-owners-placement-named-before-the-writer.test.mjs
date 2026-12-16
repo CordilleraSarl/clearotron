@@ -189,7 +189,7 @@ test("a stop is not an unanswered check: it ends the step", async () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("the writer's and the reviewer's blocks read the answers; every other owner reads not looked for; both sandboxes carry them", async () => {
+test("the writer's and the reviewer's blocks read the answers; every other owner reads no owner check or use check; both sandboxes carry them", async () => {
   const { dir, P } = run();
   try {
     const rec = await askNamedOwners(dir, { exec: executor().exec, service: "invented-service" });
@@ -200,8 +200,8 @@ test("the writer's and the reviewer's blocks read the answers; every other owner
     assert.match(line("Brennick Cider Works"), /source https:\/\/brennick\.example\/ciders\. asked of web research, invented-service, xhigh; on /);
     assert.match(line("Halvorn Optics Ltd"), /: not found where looked\./);
     assert.match(line("Sedgewater Foods"), /: looked, no answer\./);
-    assert.match(line("Marrowby Ltd"), /: not looked for$/);
-    assert.match(line(OWNER_NOT_STATED), /: not looked for$/);
+    assert.match(line("Marrowby Ltd"), /: no owner check or use check$/);
+    assert.match(line(OWNER_NOT_STATED), /: no owner check or use check$/);
     // The reviewer reads the same answers, and the writer's own check where the run asked nothing first.
     writeFileSync(P.findings, JSON.stringify({ findings: [{ ordinal: 1, owner: { name: "Marrowby Ltd" }, use_check: { source: "https://marrowby.example/shop", question: "q" } }] }));
     const review = ownerUseExtra({ paths: P }, { stage: "refute" });

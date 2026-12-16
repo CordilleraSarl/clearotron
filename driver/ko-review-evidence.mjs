@@ -134,7 +134,7 @@ function sourceLine(ref, held, { runDir, plan, name, goods = true }) {
 
 /**
  * What each owner of a name's filings does with its mark, as the run found it (owner-use.mjs): one line per owner, the
- * lookup made for it with its question and answer where there is one, else `not looked for`.
+ * lookup made for it with its question and answer where there is one, else `no owner check or use check`.
  */
 function ownerCheckLines(held, names) {
   const answerOf = (file) => held.owners.find((x) => x.file === file && !x.prose)?.text ?? null;

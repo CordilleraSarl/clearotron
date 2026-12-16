@@ -168,8 +168,28 @@ export const researchAnswerKey = ({ task, text }) => createHash("sha256").update
  * how many; with none, remove a file an earlier reading wrote. 0 when the file could not be written: a message must
  * never name a file that is not there. IMPURE.
  */
-export function handResearchAfterReview(runDir, answers) {
-  const p = join(runDir, RESEARCH_AFTER_REVIEW_MD);
+export function handResearchAfterReview(runDir, answers) { return handAnswersFile(runDir, RESEARCH_AFTER_REVIEW_MD, answers); }
+
+/**
+ * EVERY REVIEW IS HANDED THE WRITER'S RESEARCH (design, 2026-12-15): the answers the run holds when the review's message is
+ * built, but for the review's own, written to `research-answers.md`, the file a later attempt of the writer is handed.
+ * On a clearance only the writer and the review ask research questions, so what remains is the writer's. These answers
+ * exist before the review starts: nothing obtained later reaches it. Returns how many; with none, removes a file an
+ * earlier stage wrote, so the review is never left a file its message does not name. IMPURE.
+ */
+export function handReviewResearch(runDir, answers) { return handAnswersFile(runDir, RESEARCH_ANSWERS_MD, answers); }
+
+/** The block line that names the review's file, or "" when it was handed none. Model-facing wording. PURE. */
+export function reviewResearchHeldLine(n) {
+  if (!(n > 0)) return "";
+  // What the file holds, answered questions only, rather than what was asked (design, 2026-12-16).
+  const holds = n === 1 ? "holds the answer to 1 research question asked before this review" : `holds the answers to ${n} research questions asked before this review`;
+  return `THE WRITER'S RESEARCH: this run ${holds}. ${n === 1 ? "It is" : "They are"} in ${RESEARCH_ANSWERS_MD}, one question and its answer per line. `
+    + "Where a claim about an owner rests on research, search the file for the owner's name with search_run_artifacts.";
+}
+
+function handAnswersFile(runDir, name, answers) {
+  const p = join(runDir, name);
   try {
     if (!answers?.length) { rmSync(p, { force: true }); return 0; }
     writeFileSync(`${p}.tmp`, answers.map((a, i) => researchAnswerLine(i + 1, a)).join("\n") + "\n");
