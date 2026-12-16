@@ -5,9 +5,10 @@
 // list beside the chart, and the audit workbook's Findings row named one country too. The second country and its
 // registration number were only inside the folded register details, so a reader looking under the second country
 // could conclude that nothing had been found there. Now the card heading, the dot and the workbook name every country
-// the finding's own records stand in, all in the rights-holders list's order of countries, and the list shows the
-// finding under each of them, once per country, linking to the one card. Only a cited register record puts a country
-// there: an owner's address or a market where the name is used never does.
+// the finding's own records stand in, all in the rights-holders list's order of countries, and the list can find the
+// finding from each of them, linking to the one card: its row once, under the first of its countries, naming them all,
+// and its number under each of the others (owner, 2026-12-16). Only a cited register record puts a country there: an
+// owner's address or a market where the name is used never does.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -69,11 +70,15 @@ const page = (regs) => renderHtml(REPORT, findingsFor(regs), [], { runId: "every
 const count = (html, re) => (html.match(re) ?? []).length;
 const cardHeading = (html, n) => html.match(new RegExp(`id="c${n}"[\\s\\S]*?<h3 class="who mark-first">([\\s\\S]*?)</h3>`))?.[1] ?? "";
 const dot = (html, n) => html.match(new RegExp(`<a href="#c${n}" aria-label="([^"]*)"[^>]*data-tip-sub="([^"]*)"`));
-// The rights-holders list: each country's group, its count, and the conflicts listed in it, in the list's order.
+// The rights-holders list: each country's group, its count, the conflicts drawn as rows in it and the conflicts it links
+// by number, in the list's order.
 const groups = (html) => {
-  const panel = html.match(/<div class="panel keypanel">([\s\S]*?)<\/div>\s*<\/div>/)?.[1] ?? "";
+  const at = html.indexOf('<div class="panel keypanel">');
+  const panel = at < 0 ? "" : html.slice(at, html.indexOf('<div class="sec" id="conflicts">', at));
   return [...panel.matchAll(/<details class="rrow[^"]*"[^>]*><summary><span class="rcode">([^<]*)<\/span><span class="rname">([^<]*)<\/span>[\s\S]*?<span class="rcount">(\d+)<\/span><\/summary><div class="rbody">([\s\S]*?)<\/div><\/details>/g)]
-    .map(([, code, name, n, body]) => ({ code, name, n: Number(n), rows: [...body.matchAll(/<a class="keyrow" href="#c(\d+)">/g)].map((m) => Number(m[1])) }));
+    .map(([, code, name, n, body]) => ({ code, name, n: Number(n), body,
+      rows: [...body.matchAll(/<a class="keyrow" href="#c(\d+)">/g)].map((m) => Number(m[1])),
+      refs: [...body.matchAll(/<a class="kref" href="#c(\d+)"/g)].map((m) => Number(m[1])) }));
 };
 const groupNamed = (html, name) => groups(html).find((g) => g.name === name);
 // The countries a text names, in the order it names them, out of those given.
@@ -119,15 +124,19 @@ for (const [order, regs] of Object.entries(ORDERS)) {
     }
   });
 
-  test(`${order}: the list beside the chart shows the finding once under each country, both linking to its one card`, () => {
-    for (const c of [JP, BR]) {
-      const g = groupNamed(html, c);
-      assert.ok(g, `the list has no ${c} group`);
-      assert.equal(g.rows.filter((n) => n === 1).length, 1, `finding 1 is not listed exactly once under ${c}`);
-    }
-    // Two Japanese records, one finding: the Japan group counts it once.
-    const jp = groupNamed(html, JP);
-    assert.equal(jp.n, jp.rows.length, "the Japan group's count is not the number of conflicts it lists");
+  test(`${order}: the list beside the chart draws the finding's row once, naming both countries, and links it from the other`, () => {
+    const [first, other] = listOrder(html, [JP, BR]);
+    const home = groupNamed(html, first), away = groupNamed(html, other);
+    assert.ok(home && away, "the list lacks one of the finding's countries");
+    assert.equal(groups(html).reduce((a, g) => a + g.rows.filter((n) => n === 1).length, 0), 1, "finding 1 is not drawn as exactly one row");
+    assert.deepEqual([home.rows.includes(1), home.refs.includes(1)], [true, false], `finding 1's row is not under ${first}, the first of its countries`);
+    assert.deepEqual([away.rows.includes(1), away.refs.filter((n) => n === 1).length], [false, 1], `${other} does not link finding 1 once by its number`);
+    const row = home.body.match(/<a class="keyrow" href="#c1">[\s\S]*?<\/a>/)?.[0] ?? "";
+    assert.deepEqual(namedInOrder(row, [JP, BR]), [first, other], "the row does not name both countries in the list's order");
+    const ref = away.body.match(/<a class="kref" href="#c1" aria-label="([^"]*)"/)?.[1] ?? "";
+    assert.deepEqual(namedInOrder(ref, [JP, BR]), [first, other], "the number's accessible name does not say what the dot's does");
+    // Two Japanese records, one finding: the Japan group counts it once, and each count is the conflicts standing there.
+    for (const g of [home, away]) assert.equal(g.n, g.rows.length + g.refs.length, `the ${g.name} group's count is not the number of conflicts standing in it`);
     assert.equal(count(html, /id="c1"/g), 1, "finding 1 is drawn as more than one card");
     assert.match(html, /Chart of 5 conflicts/, "the report's total counts a finding more than once");
   });
@@ -151,7 +160,9 @@ for (const [order, regs] of Object.entries(ORDERS)) {
 
   test(`${order}: a one-country finding stays under its one country`, () => {
     assert.match(cardHeading(html, 2), new RegExp(CH));
-    assert.deepEqual(groups(html).filter((g) => g.rows.includes(2)).map((g) => g.name), [CH]);
+    assert.deepEqual(groups(html).filter((g) => g.rows.includes(2) || g.refs.includes(2)).map((g) => g.name), [CH]);
+    assert.doesNotMatch(groupNamed(html, CH).body.match(/<a class="keyrow" href="#c2">[\s\S]*?<\/a>/)?.[0] ?? "", new RegExp(`${JP}|${BR}`),
+      "a one-country finding's row names a country it does not stand in");
   });
 
   test(`${order}: beside a record with an office, a market of use or an owner's address never adds a country`, () => {
