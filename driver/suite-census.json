@@ -3455,7 +3455,7 @@
         },
         "a-watch-is-the-signed-in-persons-and-nobody-elses.test.mjs": {
           "tests": 18,
-          "asserts": 87,
+          "asserts": 94,
           "skips": 0,
           "todos": 0
         },
@@ -8303,7 +8303,7 @@
         },
         "the-courier-routes-every-event-and-only-its-own.test.mjs": {
           "tests": 8,
-          "asserts": 35,
+          "asserts": 38,
           "skips": 0,
           "todos": 0
         },
@@ -10509,8 +10509,8 @@
           "todos": 0
         },
         "a-watch-notice-settles-with-evidence-inside-its-company.test.mjs": {
-          "tests": 10,
-          "asserts": 38,
+          "tests": 11,
+          "asserts": 45,
           "skips": 0,
           "todos": 0
         },
