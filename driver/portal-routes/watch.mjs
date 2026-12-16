@@ -35,6 +35,13 @@ import { join } from "node:path";
 
 const NOT_FOUND = { status: 404, json: { error: "not_found" } };
 
+// A direct request must include the same successful office read as the confirmation screen.
+// The start operation compares it with a fresh answer and returns any change for confirmation.
+const isRecord = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const filled = (v) => typeof v === "string" && v.trim() !== "";
+const isConfirmedRead = (r) => isRecord(r) && r.ok === true && filled(r.office) && filled(r.applicationNumber)
+  && filled(r.statusKey) && isRecord(r.status);
+
 export async function watchRoutes(svc, { method, parts, principal, grantsHere, body, query }) {
   if (parts[1] !== "api" || parts[2] !== "watch") return undefined;
   const params = method === "GET" ? (query ?? {}) : (body ?? {});
@@ -119,7 +126,8 @@ export async function watchRoutes(svc, { method, parts, principal, grantsHere, b
     return { status: 200, json: { watching: true, ...preview } };
   }
   if (parts.length === 3) {
-    const r = await startFor(root, who, { office: params.office, number: params.number, preview: params.preview ?? null }, { sourceFor, now });
+    if (!isConfirmedRead(params.preview)) return { status: 400, json: { error: "preview_required" } };
+    const r = await startFor(root, who, { office: params.office, number: params.number, preview: params.preview }, { sourceFor, now });
     if (r.busy) return { status: 409, json: { error: "busy" } };
     return { status: 200, json: { watching: true, ...r } };
   }
