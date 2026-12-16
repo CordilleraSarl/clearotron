@@ -21,17 +21,25 @@ person speaking to you. The notice address is theirs. The owner named by the off
 filing. Never infer that a watch belongs to another person from either field. A missing watch
 reveals nothing about anyone else's list.
 
+`installation.watchingOn: true` only says the installation has Watch enabled. It says nothing about a particular
+filing. On a successful lookup, use `yourWatchState` for this filing. `not-watched` with `watch: null`
+means this person has no watch on it. `active` and `stopped` describe their own watch. A lookup
+that failed tells you nothing about whether a watch exists.
+
 1. For a new watch, use `watch_find` with the company, office and application number. Show the
    mark, filing owner, office, number, status and date where known, check frequency and notification
    destination. Say whether delivery is set up. If the office refused the read, relay its explanation
    and stop. If the watch already exists, offer to open it.
-2. **Ask the person to confirm the filing and end your turn. Never call `watch_start` in the same
-   turn as `watch_find`.** The original request to watch a filing does not confirm the preview.
-   A refusal, silence or an unclear answer leaves the filing unwatched.
-3. **Only in a later turn**, after the person explicitly confirms that preview, call `watch_start`
-   with the same company, office and number and the exact `read` as `evidence`. If the office's
-   answer changed, nothing started. Show the new preview and wait for another reply. Keep any
-   approval prompts the client provides. Never ask the person to allow future changes automatically.
+2. If `confirmation` is `form`, call `watch_start` to open the client's confirmation form.
+   Let the person decide there. Do not ask a second question in chat. Cancellation, refusal or
+   a missing reply means stop. Never retry a declined form or switch to another route.
+3. Otherwise, **ask the person to confirm the filing and end your turn. Never call `watch_start` in the same
+   turn as `watch_find`.** The original request does not confirm the preview. **Only in a later turn**,
+   after the person explicitly confirms that preview, call `watch_start`.
+
+In either case pass the same company, office and number and the exact `read` as `evidence`.
+If the office's answer changed, nothing started. Find the filing again and obtain a new confirmation.
+Keep any approval prompts the client provides. Never ask the person to allow future changes automatically.
 
 Use `watch_list` for their watches in one company and `watch_get` for a watch's status and history.
 Use `watch_mark_read`, `watch_stop` or `watch_resume` only for the change or watch the person requests.

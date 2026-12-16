@@ -86,6 +86,10 @@ test("the personal connector presents the signed-in person's own watches and ask
   const filing = { office: "EU", number: "099999974" };
   const preview = await ask(first, "watch_find", filing);
   assert.equal(preview.read.ok, true);
+  assert.equal(preview.confirmation, "later-reply");
+  assert.deepEqual([preview.installation.watchingOn, preview.watch, preview.yourWatchState], [true, null, "not-watched"]);
+  assert.equal(Object.hasOwn(preview, "watching"), false);
+  assert.match(guide, /watchingOn: true.*installation has Watch enabled/);
   assert.equal(preview.notifications.address, a);
   assert.equal((await ask(first, "watch_list")).counts.all, 0);
   assert.equal(reads, 1);
@@ -93,16 +97,70 @@ test("the personal connector presents the signed-in person's own watches and ask
   // permission prompt are outside this protocol test.
   const started = await ask(first, "watch_start", { ...filing, evidence: preview.read });
   assert.equal(reads, 2);
+  assert.equal(started.started.confirmedBy, "assistant");
   const watchId = started.started.id;
+  assert.equal((await ask(first, "watch_find", filing)).yourWatchState, "active");
+  assert.equal((await ask(second, "watch_find", filing)).yourWatchState, "not-watched");
   assert.equal((await ask(first, "watch_get", { watchId })).watch.state, "active");
   assert.equal((await ask(second, "watch_list", { person: a })).counts.all, 0);
   const foreign = await second.callTool({ name: "watch_get", arguments: { account, watchId } });
   assert.equal(foreign.isError, true);
   assert.ok(!foreign.content[0].text.includes(a));
   assert.equal((await ask(first, "watch_stop", { watchId })).stopped.state, "stopped");
+  assert.equal((await ask(first, "watch_find", filing)).yourWatchState, "stopped");
   assert.equal((await ask(first, "watch_resume", { watchId })).resumed.state, "active");
+  // Exercise the newer protocol on the same personal connector. Only the protocol reply to the
+  // matching prompt can confirm. A tool argument, a stale reply or a different identity cannot.
+  const key = mintToken({ scope: "account", sub: b });
+  const call = async (name, args, extra = {}, bearer = key) => {
+    const version = "2026-07-28";
+    const reply = await fetch(url, { method: "POST", headers: {
+      "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${bearer}`,
+      "mcp-protocol-version": version, "mcp-method": "tools/call", "mcp-name": name,
+    }, body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/call", params: {
+      name, arguments: { account, ...args }, ...extra, _meta: {
+        "io.modelcontextprotocol/protocolVersion": version, "io.modelcontextprotocol/clientInfo": { name: "form-test", version: "1" },
+        "io.modelcontextprotocol/clientCapabilities": { elicitation: { form: {} } },
+      },
+    } }) });
+    const body = await reply.text();
+    const response = JSON.parse(body.startsWith("{") ? body : body.split("data: ")[1].split("\n")[0]);
+    assert.ok(!response.error, response.error?.message);
+    return response.result;
+  };
+  const form = async () => {
+    const found = JSON.parse((await call("watch_find", filing)).content[0].text);
+    assert.equal(found.confirmation, "form");
+    const args = { ...filing, evidence: found.read };
+    const prompt = await call("watch_start", args);
+    assert.equal(prompt.resultType, "input_required");
+    assert.ok(prompt.requestState);
+    const question = prompt.inputRequests.watch;
+    assert.equal(question.method, "elicitation/create");
+    assert.deepEqual(question.params.requestedSchema.properties, {});
+    assert.match(question.params.message, /^Watch this filing\?\nZuflome\nEU 099999974\nInvented Holder\nApplication published/);
+    const reply = (action) => ({ requestState: prompt.requestState, inputResponses: { watch: { action } } });
+    return { args, reply };
+  };
+  for (const action of ["cancel", "decline"]) {
+    const { args, reply } = await form();
+    assert.equal((await ask(second, "watch_list")).counts.all, 0);
+    assert.equal((await call("watch_start", args, reply(action))).structuredContent.outcome, "cancelled");
+    assert.equal((await call("watch_start", args, reply("accept"))).isError, true);
+    assert.equal((await ask(second, "watch_list")).counts.all, 0);
+  }
+  const { args, reply } = await form();
+  assert.equal((await call("watch_start", { ...args, confirm: true })).isError, true);
+  assert.equal((await call("watch_start", args, reply("accept"), mintToken({ scope: "account", sub: a }))).isError, true);
+  assert.equal((await call("watch_start", { ...args, number: "099999975" }, reply("accept"))).isError, true);
+  assert.equal((await ask(second, "watch_list")).counts.all, 0);
+  const yes = await call("watch_start", args, reply("accept"));
+  assert.equal(yes.structuredContent.outcome, "started");
+  assert.equal(yes.structuredContent.started.confirmedBy, "person");
+  assert.equal((await call("watch_start", args, reply("accept"))).isError, true);
+  assert.equal((await ask(second, "watch_list")).counts.all, 1);
   enrol(b);
   await assert.rejects(ask(first, "watch_list"), (e) => e.message.includes(ACCESS_WITHDRAWN));
-  assert.equal((await ask(second, "watch_list")).counts.all, 0);
+  assert.equal((await ask(second, "watch_list")).counts.all, 1);
   assert.deepEqual(presentForPrincipal({ kind: "ops" }, "watch_list", { watching: true }), { watching: true });
 });

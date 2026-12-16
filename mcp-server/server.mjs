@@ -896,9 +896,9 @@ export function promptText(kind, name) {
 // the same words (design, 2026-11-27).
 const CLIENT_TOOL_TEXT = {
   watch_find: () =>
-    "Preview a US or EU application for the signed-in person. Show the mark, owner, office, number, status, check frequency and notification destination. Ask for confirmation and end this turn. Never call watch_start in the same turn. This lookup saves nothing.",
+    "Preview a US or EU application for the signed-in person. installation.watchingOn is the installation setting. Check yourWatchState for this filing. Show the mark, owner, office, number, status, check frequency and notification destination. If confirmation is form, call watch_start to open the confirmation form and let the person decide there. Otherwise ask the person and end this turn without calling watch_start. This lookup saves nothing.",
   watch_start: () =>
-    "Only in a later turn after the person explicitly confirms the watch_find preview. The initial request to watch does not count. Pass that read unchanged as evidence. If the filing changed, show the new preview and wait for another reply. Every watch returned here belongs to the signed-in person.",
+    "For a watch_find preview with confirmation form, call this to ask the person directly in the client. Otherwise call only in a later turn after the person explicitly confirms the preview. The initial request does not count. Pass that read unchanged as evidence. If the filing changed, show the new preview and wait for another reply. Every watch returned here belongs to the signed-in person.",
   read_artifact: (kind) =>
     `Read one of this search's documents, or a single "# Section" of one. "report" is the report itself — the plain-language layer, and the right answer to almost every question about what the search concluded. Readable here: ${[...(kind === "user" ? USER_ARTIFACTS : ACCOUNT_ARTIFACTS)].join(", ")}${kind === "user" ? "" : ', or one register pass as "registerUnit:<axis>". "commonLaw" carries the off-register use layer AND the meaning-and-connotation reading — read it before saying a search did not look at what a name means'}. Anything else on the search is internal and refused by name.`,
   // THE DESCRIPTION WAS HALF THE DEFECT, and this tool had no client cut at all — so a lawyer's session
@@ -1026,7 +1026,7 @@ export function attachHandlers(server, { scope = { kind: "ops", runId: null }, l
     return { messages: [{ role: "user", content: { type: "text", text } }] };
   });
 
-  server.setRequestHandler("tools/call", async (req) => {
+  server.setRequestHandler("tools/call", async (req, ctx) => {
     const { name, arguments: args = {} } = req.params;
     const fn = tools[name];
     if (!fn) return { isError: true, content: [{ type: "text", text: `unknown tool "${name}"` }] };
@@ -1059,7 +1059,8 @@ export function attachHandlers(server, { scope = { kind: "ops", runId: null }, l
     }
     try {
       // Run inside the call's own record of which report document it read (lib/document-reads.mjs).
-      const { value, documents } = await withDocumentReads(() => fn(authedArgs, { scope }));
+      const { value, documents } = await withDocumentReads(() => fn(authedArgs, { scope, mcpReq: ctx?.mcpReq }));
+      if (name === "watch_start" && scope.kind === "account" && value?.resultType === "input_required") return value;
       let result = value;
       // ACCOUNT FILTER: enumeration results narrow to the grant. Events with no resolvable run
       // (intake rejections before a run exists) stay visible only to full-grant sessions.
@@ -1193,8 +1194,15 @@ export function presentForPrincipal(scope, name, result) {
   }
   // The watch belongs to this person, even when the owner of the filing is someone else.
   // Describe that relationship without copying a sign-in address into every answer.
-  if (declared === "passthrough" && scope.kind === "account" && name.startsWith("watch_") && result?.watching === true)
-    return { ...result, watchOwner: "you" };
+  if (declared === "passthrough" && scope.kind === "account" && name.startsWith("watch_") && typeof result?.watching === "boolean") {
+    // Only a successful lookup answers whether this person already watches this filing.
+    const { watching, ...answer } = result;
+    const installation = { watchingOn: watching };
+    if (!watching) return { installation };
+    const personal = { installation, watchOwner: "you", ...answer };
+    if (name === "watch_find" && result.read?.ok) personal.yourWatchState = result.watch?.state ?? "not-watched";
+    return personal;
+  }
   if (declared !== "scrub") return result;   // `bounded` and `passthrough` are declared decisions
 
   if (!result || typeof result !== "object") return result;
