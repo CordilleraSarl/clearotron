@@ -133,12 +133,14 @@ for (const [order, regs] of Object.entries(ORDERS)) {
     assert.deepEqual([away.rows.includes(1), away.refs.filter((n) => n === 1).length], [false, 1], `${other} does not link finding 1 once by its number`);
     const row = home.body.match(/<a class="keyrow" href="#c1">[\s\S]*?<\/a>/)?.[0] ?? "";
     assert.deepEqual(namedInOrder(row, [JP, BR]), [first, other], "the row does not name both countries in the list's order");
-    // On a line of their own under the holder, as the code chips the groups are headed with, in the same order, each named
-    // for a screen reader and on hover as its group heading names it. The holder line itself names no country.
+    // After the holder, classes and source, on the one line the row's holder line becomes: the codes the groups are headed
+    // with, in the same order, each named for a screen reader and on hover as its group heading names it.
     const codeOf = { [JP]: "JP", [BR]: "BR" };
     const chip = (name) => `<span class="rcode" title="${name}"><span aria-hidden="true">${codeOf[name]}</span><span class="vh">${name}</span></span>`;
-    assert.ok(row.includes(`<span class="kcl">${chip(first)}${chip(other)}</span>`), "the row does not show its countries as code chips named as their groups are");
-    assert.equal(namedInOrder(row.match(/<em>([\s\S]*?)<\/em>/)?.[1] ?? "", [JP, BR]).length, 0, "the holder line names a country");
+    const line = row.match(/<span class="kcl">([\s\S]*)<\/span><\/a>$/)?.[1] ?? "";
+    assert.ok(line.startsWith("Hesketh Botanicals KK · "), "the line does not open with the holder");
+    assert.ok(line.endsWith(` · <span class="kcs">${chip(first)} ${chip(other)}</span>`), "the line does not end with the countries' codes, named as their groups are");
+    assert.doesNotMatch(row, /<em>/, "a multi-country row keeps a second holder line");
     for (const g of [home, away]) assert.ok(html.includes(`<span class="rcode">${codeOf[g.name]}</span><span class="rname">${g.name}</span>`), `the ${g.name} group heading does not pair its code with that name`);
     const ref = away.body.match(/<a class="kref" href="#c1" aria-label="([^"]*)"/)?.[1] ?? "";
     assert.deepEqual(namedInOrder(ref, [JP, BR]), [first, other], "the number's accessible name does not say what the dot's does");

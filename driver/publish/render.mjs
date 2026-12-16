@@ -1514,18 +1514,18 @@ function keyRow(f, recordsByUri) {
   const chip = esc(chipText);
   const subParts = [];
   if (who) subParts.push(esc(who));
-  // A finding with rights in several countries is one row, so the row names them all, in the list's order, on a line of
-  // their own under the holder: each as the code chip its country group is headed with, named for a screen reader and on
-  // hover by the name the group heading prints beside it. A finding in one country has no such line.
-  const codes = placeCodes(f, KEY_ORDER);
-  const countryLine = codes.length > 1 ? `<span class="kcl">${codes.map((c) => {
-    const name = regionName(c) || c;
-    return `<span class="rcode" title="${escAttr(name)}"><span aria-hidden="true">${esc(c)}</span><span class="vh">${esc(name)}</span></span>`;
-  }).join('')}</span>` : '';
   if (cls) subParts.push(R.key.classes(esc(cls)));
   if (src) subParts.push(`<span style="white-space:nowrap">${esc(src)}</span>`);
+  // A finding with rights in several countries is one row, so the row names them all, in the list's order, on a line of
+  // their own across the row under the mark: each by the code its country group is headed with, named for a screen reader
+  // and on hover by the name the group heading prints beside it. A finding in one country has no such line.
+  const codes = placeCodes(f, KEY_ORDER);
+  const countryLine = codes.length > 1 ? `<span class="kcl">${subParts.join(' · ')} · <span class="kcs">${codes.map((c) => {
+    const name = regionName(c) || c;
+    return `<span class="rcode" title="${escAttr(name)}"><span aria-hidden="true">${esc(c)}</span><span class="vh">${esc(name)}</span></span>`;
+  }).join(' ')}</span></span>` : '';
   const t = cardTarget(f.ordinal);
-  return `<a class="keyrow"${t ? ` href="#${t}"` : ''}><span class="kn" style="background:${kn}">${esc(f.ordinal)}</span><span class="kw"><span class="cm-mark">${esc(f.mark)}</span><em>${subParts.join(' · ')}</em>${countryLine}</span><span class="kc ${kc}">${chip}</span><span class="arr">→</span></a>`;
+  return `<a class="keyrow"${t ? ` href="#${t}"` : ''}><span class="kn" style="background:${kn}">${esc(f.ordinal)}</span><span class="kw"><span class="cm-mark">${esc(f.mark)}</span>${countryLine ? '' : `<em>${subParts.join(' · ')}</em>`}</span><span class="kc ${kc}">${chip}</span><span class="arr">→</span>${countryLine}</a>`;
 }
 
 // Rights-holder panel → cross-region groups (§2.3). Findings grouped by jurisdiction (region order = lowest

@@ -219,7 +219,13 @@
   .kc.med{background:var(--med-soft);color:var(--med-tx)} .kc.low{background:var(--clear-soft);color:var(--clear-tx)} .kc.off{background:#EDE6D9;color:var(--slate)}
   .keyrow .arr{flex:none;color:var(--slate);font-size:13px;opacity:0;transition:.12s}
   .krefs{display:flex;flex-wrap:wrap;gap:6px;padding:6px 8px}
-  .kcl{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+  .kcl{display:block;padding-left:34px;margin-top:-.7px;font-size:11px;font-weight:500;line-height:1.35;color:var(--slate)}
+  .kcl .rcode{font:inherit;color:inherit;min-width:0;padding:0;border:0;background:none;border-radius:0}
+  .kcl .kcs{word-spacing:.45em}
+  .keyrow:has(.kcl){display:flow-root;position:relative}
+  .keyrow:has(.kcl) .kn{float:left;margin-right:11px}
+  .keyrow:has(.kcl) .kc{float:right;margin:0 20.3px 0 11px}
+  .keyrow:has(.kcl) .arr{position:absolute;right:8px;top:9px}
   .kcl .vh{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
   .kref{display:inline-flex;border-radius:50%}
   .kref:hover .kn,.kref:focus-visible .kn{box-shadow:0 0 0 2px var(--line)}
