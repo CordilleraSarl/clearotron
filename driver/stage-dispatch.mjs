@@ -50,6 +50,7 @@ import { runOrderedTitles } from "./report-overview-record.mjs";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { recordLinkExcerptFor } from "./record-link-excerpt.mjs";
 
 export const safeReadJson = (p) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return null; } };
 
@@ -550,8 +551,10 @@ export function messageCtxFor(name, ctx) {   // @internal — driven by its test
   // the run folder when the message is built: none on a run that has asked nothing yet, whose message is unchanged.
   // A sandbox arm reproducing a FIRST attempt hands on nothing: its copy holds the run's own answers under this stage's
   // key, which a first attempt in a run never has (`researchHandOff`, set by the experiment).
-  // The writer and the overview are handed the titles the client ordered, as data (ordered-titles.mjs).
-  if (name === "report-overview") return { ...ctx, orderedTitles: runOrderedTitles(ctx.paths.runDir, { job: ctx.job }) };
+  // The writer and the overview are handed the titles the client ordered, as data (ordered-titles.mjs). The overview is also
+  // handed the writer's record-link section (record-link-excerpt.mjs), read as the engine resolves it when the message is built.
+  if (name === "report-overview") return { ...ctx, orderedTitles: runOrderedTitles(ctx.paths.runDir, { job: ctx.job }),
+    recordLinkExcerpt: recordLinkExcerptFor((ref) => config.resolveSkillPath(ref)) };
   if (name === "synthesis") return { ...ctx, placementSetAsides: placementSetAsideLines(ctx.paths),
     orderedTitles: runOrderedTitles(ctx.paths.runDir, { job: ctx.job }),
     researchAnswered: ctx.run && ctx.researchHandOff !== false ? handResearchAnswers(ctx.paths.runDir, stageSessionKey(ctx, name), { ofRun: true }) : 0,
