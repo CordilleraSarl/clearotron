@@ -11,9 +11,9 @@
 //     cites the DTD. Every field this source keeps is one that DTD names.
 //   - THE ADDRESS AND THE HEADER ARE USPTO'S DOCUMENTED ONES, fixed here (the TSDR API key manager user guide,
 //     September 2020, and the TSDR FAQ): `https://tsdrapi.uspto.gov/ts/cd/casestatus/sn{serial}/info.xml`, with the
-//     key in `USPTO-API-KEY`. The key is the only setting, a TSDR key of its own: USPTO issues it by selecting TSDR in
-//     its key manager, and a key for its other APIs is not one. So the key can go nowhere else: no setting names an
-//     address or a header, the serial is eight digits, and a redirect is never followed.
+//     key in `USPTO-API-KEY`. The key is the only setting, a TSDR key of its own from USPTO's API key manager, not
+//     the Open Data Portal key the bulk download uses. So the key can go nowhere else: no setting names an address or
+//     a header, the serial is eight digits, and a redirect is never followed.
 //   - NOT CONFIRMED: that a reply arrives in the case-file vocabulary. The first live read confirms it or changes this
 //     one file; until then the reply is read by `tsdrRecordsOf` alone.
 //   - The case-file vocabulary carries the status code and its date but no wording, so a read from it carries
