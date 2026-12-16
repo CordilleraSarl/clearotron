@@ -29,7 +29,8 @@ const classification = (kind, n) => `<ns2:GoodsServicesClassification><ns2:Class
   + `<ns2:${kind === "Nice" ? "ClassNumber" : "NationalClassNumber"}>${n}</ns2:${kind === "Nice" ? "ClassNumber" : "NationalClassNumber"}></ns2:GoodsServicesClassification>`;
 const trademark = ({ serial = "00000045", office = "US", code = "630", text = "NEW APPLICATION - RECORD INITIALIZED NOT ASSIGNED TO EXAMINER",
   date = "2026-11-02", mark = "Kivolune", owners = [{ name: "Example Studio" }], classes = [["Primary", "009"], ["Nice", "009"], ["Domestic", "021"]],
-  associated = null } = {}) => `<ns2:Trademark>`
+  associated = null, listedFirst = null } = {}) => `<ns2:Trademark>`
+  + (listedFirst ? `<ns2:PriorityBag><ns2:Priority><ns1:ApplicationNumber><ns1:IPOfficeCode>US</ns1:IPOfficeCode><ns1:ApplicationNumberText>${listedFirst}</ns1:ApplicationNumberText></ns1:ApplicationNumber></ns2:Priority></ns2:PriorityBag>` : "")
   + `<ns1:ApplicationNumber><ns1:IPOfficeCode>${office}</ns1:IPOfficeCode><ns1:ApplicationNumberText>${serial}</ns1:ApplicationNumberText></ns1:ApplicationNumber>`
   + `<ns2:ApplicationDate>2026-03-01-05:00</ns2:ApplicationDate>`
   + (code === null ? "" : `<ns2:MarkCurrentStatusCode>${code}</ns2:MarkCurrentStatusCode>`)
@@ -113,6 +114,8 @@ test("another serial, an associated mark's number, another office, two differing
   assert.equal((await read(transport(answer(200, reply(trademark({ serial: "00000068" })))))).kind, "mismatch");
   assert.equal((await read(transport(answer(200, reply(trademark({ serial: "00000068", associated: "00000045" })))))).kind, "mismatch",
     "the asked number only as an associated mark's");
+  assert.equal((await read(transport(answer(200, reply(trademark({ serial: "00000068", listedFirst: "00000045" })))))).kind, "mismatch",
+    "the asked number in a bag before the filing's own is another filing's");
   assert.notEqual((await read(transport(answer(200, reply(trademark({ office: "EM" })))))).ok, true, "a record another office numbers");
   assert.equal((await read(transport(answer(200, reply(trademark(), trademark({ code: "700", date: "2026-12-01" })))))).kind, "ambiguous");
   assert.equal((await read(transport(answer(200, "<html>sign in</html>")))).kind, "incomplete");

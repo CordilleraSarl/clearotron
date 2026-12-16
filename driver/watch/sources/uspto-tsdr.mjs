@@ -14,7 +14,8 @@
 //     filing. The fields kept, each by its ST.96 element name: `ApplicationNumber/ApplicationNumberText` and
 //     `IPOfficeCode`; `MarkVerbalElementText`; `MarkCurrentStatusCode`, `MarkCurrentStatusDate` and the office's own
 //     wording, `MarkCurrentStatusExternalDescriptionText`; the Nice `ClassNumber`s of `GoodsServicesClassification`;
-//     and each applicant's `EntityName` or `PersonFullName`. An associated mark's number is never the filing's.
+//     and each applicant's `EntityName` or `PersonFullName`. The filing's number is the `ApplicationNumber` outside
+//     every `…Bag`, so an associated mark's, a priority's or any other listed filing's number is never the filing's.
 //   - OWNERS: the names recorded at the latest stage of prosecution (`currentOwners`). Two live reads showed one owner
 //     recorded once, and one owner recorded at three stages; an owner recorded after a stage is not yet seen, and
 //     where one appears no owner is read rather than a former one.
@@ -35,6 +36,12 @@ const value = (xml, name) => {
   return t || null;
 };
 const without = (xml, name) => String(xml ?? "").replace(element(name), "");
+/** The element's own content with every `…Bag` inside it taken out: what belongs to it, not to what it lists. */
+const ownLevel = (xml) => {
+  let out = String(xml ?? "");
+  for (const name of new Set([...out.matchAll(/<(?:[\w.-]+:)?(\w+Bag)(?=[\s>])/g)].map((m) => m[1]))) out = without(out, name);
+  return out;
+};
 
 /**
  * The classes the office files under the Nice kind, each once, in the reply's order and as the office numbers them: a
@@ -78,7 +85,9 @@ export function tsdrRecordsOf(text) {
   if (!marks.length) return null;
   return marks.map(({ inner: whole }) => {
     const tm = without(whole, "AssociatedMarkBag");
-    const number = inner(tm, "ApplicationNumber");
+    // The filing's own number is the one outside every bag: an associated mark's, a priority's or any listed filing's
+    // number sits inside one, so it is never taken for the filing's.
+    const number = inner(ownLevel(whole), "ApplicationNumber");
     const serial = value(number, "ApplicationNumberText");
     const officeCode = value(number, "IPOfficeCode");
     const date = value(tm, "MarkCurrentStatusDate");
