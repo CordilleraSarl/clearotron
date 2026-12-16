@@ -15,15 +15,18 @@
 //   POST /portal/api/watch/find   { account, tenant, office, number }            the office's record, saving nothing
 //   POST /portal/api/watch        { account, tenant, office, number, preview }   start watching what was confirmed
 //   POST /portal/api/watch/<id>/stop | /resume | /read { account, tenant, seq }
+//   GET  /portal/api/watch/report/<runId>                    Filings in this report: the US and EU filings it cites
 //   GET  /portal/api/watch/settings                           Installation settings: each office's source, and notifications
 //   POST /portal/api/watch/settings/delivery-test { account?, tenant? }   send the administrator a test through the delivery service
 //
 // With watching off every route answers `{ watching: false }`, which the screens explain.
-import { assertPrincipal, genericOrgOf } from "../portal-access.mjs";
+import { assertPrincipal, genericOrgOf, mayReadRun } from "../portal-access.mjs";
 import { config } from "../driver.config.mjs";
 import { watchSourceFor } from "../watch/sources.mjs";
 import { settingsFromEnv } from "../watch/schedule.mjs";
-import { listWatches, watchSummary, personSummary, watchDetail, findFiling, startFor, stopFor, resumeFor, markWatchRead } from "../watch/service.mjs";
+import { listWatches, watchSummary, personSummary, watchDetail, findFiling, startFor, stopFor, resumeFor, markWatchRead, reportFilings } from "../watch/service.mjs";
+import { readJson } from "../run-record.mjs";
+import { WATCH_FILINGS_FILE } from "../publish/watch-filings.mjs";
 import { deliverySince } from "../watch/deliver.mjs";
 import { installationWatchSettings } from "../watch/settings.mjs";
 import { requestDeliveryTest } from "../watch/delivery-test.mjs";
@@ -66,6 +69,27 @@ export async function watchRoutes(svc, { method, parts, principal, body, query }
       return { status: 200, json: { watching: true, test: { state: r.test.state, to: r.test.to, requestedAt: r.test.requestedAt, handedOff: Boolean(r.test.handedOffAt) } } };
     }
     return undefined;
+  }
+  // FILINGS IN THIS REPORT: the list publish saved beside a delivered report, behind three checks in order: who may read
+  // the report (from its record, as the report's own route asks), then who may order clearances in its company, then
+  // watching on. Any check failing gives no list; a report published before the list has none, and says nothing new.
+  if (method === "GET" && parts[3] === "report" && parts.length === 5) {
+    assertPrincipal(principal, { door: true });
+    const runId = String(parts[4] ?? "");
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,180}$/.test(runId) || runId.includes("..") || !svc.poolRoot) return NOT_FOUND;
+    const dir = join(svc.poolRoot, runId);
+    let meta; try { meta = readJson(join(dir, "meta.json")); } catch { return NOT_FOUND; }
+    const owner = meta.customerKey || "generic", organisation = meta.organisation ?? null;
+    if (!mayReadRun(principal, { owner, organisation })) return NOT_FOUND;
+    let orders; try { orders = assertPrincipal(principal, { account: owner, tenant: organisation, run: true }) === owner; } catch { orders = false; }
+    if (!orders) return NOT_FOUND;
+    if (!(svc.watching ?? config.envValue("CLEAROTRON_WATCHING") === "on")) return { status: 200, json: { watching: false } };
+    let list = null; try { list = readJson(join(dir, WATCH_FILINGS_FILE)); } catch { list = null; }
+    if (!list) return { status: 200, json: { watching: true, filings: null } };
+    // A watch started from a row belongs to the report's company.
+    const reportWho = { account: owner, organisation: owner === "generic" ? organisation : null, email: principal.email };
+    return { status: 200, json: { watching: true, company: { account: owner, organisation: reportWho.organisation },
+      statusesAt: list.issued ?? null, filings: reportFilings(svc.workspaceRoot, reportWho, list) } };
   }
   const account = assertPrincipal(principal, { account: params.account ?? null, tenant: params.tenant ?? null, run: true });
   if (!account) return { status: 400, json: { error: "name an account (?account=)" } };

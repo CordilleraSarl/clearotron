@@ -11,7 +11,7 @@
 import { join } from "node:path";
 import { readdirSync } from "node:fs";
 import { load, watchesDir, filingFile, WATCHING_DIR, CouldNotLook } from "./store.mjs";
-import { startWatch, stopWatch, resumeWatch, markRead, viewOf } from "./watches.mjs";
+import { startWatch, stopWatch, resumeWatch, markRead, viewOf, watchKey } from "./watches.mjs";
 import { readFiling } from "./office-read.mjs";
 import { receipts } from "./notices.mjs";
 import { deliverySince } from "./deliver.mjs";
@@ -28,6 +28,23 @@ export function ownWatch(root, who, id) {
   if (!WATCH_ID.test(String(id ?? ""))) return null;
   const w = tryLoad(join(watchesDir(root, who.account, who.organisation ?? null), `${id}.json`));
   return w && w.email === emailOf(who) && w.account === who.account ? w : null;
+}
+
+/**
+ * Filings in this report, for who in the report's company: each row of the list publish saved beside it, as saved, with
+ * who's own watch on it matched on office and normalised number, never on a name. A row with no application number, or
+ * one the office's reader would not take, offers no watch and says which (`refused`), as the Add step would.
+ */
+export function reportFilings(root, who, list) {
+  return (Array.isArray(list?.rows) ? list.rows : []).map((r) => {
+    const row = { office: r.office ?? null, applicationNumber: r.applicationNumber ?? null, registrationNumber: r.registrationNumber ?? null,
+      mark: r.mark ?? null, owner: r.owner ?? null, status: r.status ?? null, uri: r.uri ?? null, document: r.document ?? null };
+    if (!row.applicationNumber) return { ...row, number: null, watch: null, refused: "no-application-number" };
+    const k = watchKey(who, { office: row.office, number: row.applicationNumber });
+    if (!k.ok) return { ...row, number: null, watch: null, refused: k.reason };
+    const w = ownWatch(root, who, k.id);
+    return { ...row, number: k.number, watch: w ? { id: w.id, state: w.state } : null, refused: null };
+  });
 }
 
 /** Every watch who has in their company, with each one's filing. */

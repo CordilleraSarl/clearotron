@@ -5607,6 +5607,12 @@
           "skips": 1,
           "todos": 0
         },
+        "filings-in-a-report-are-offered-to-who-may-read-it-and-order-in-its-company.test.mjs": {
+          "tests": 3,
+          "asserts": 13,
+          "skips": 0,
+          "todos": 0
+        },
         "findings-gate-token.test.mjs": {
           "tests": 5,
           "asserts": 16,
