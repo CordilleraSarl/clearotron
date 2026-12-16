@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { installerGrants } from "../../bin/start.mjs";
 import { makePrincipal, PortalDeny } from "../portal-access.mjs";
 import { watchRoutes } from "../portal-routes/watch.mjs";
 import { checkPass } from "../watch/checker.mjs";
@@ -40,13 +41,13 @@ function office() {
       statusCode: o.status[0], statusText: o.status[0], statusDate: o.status[1] }] }) };
   return o;
 }
-function door({ watching = true, localSignIn = false, svc: extra = {} } = {}) {
+function door({ watching = true, localSignIn = false, grantsHere = grants, svc: extra = {} } = {}) {
   const root = mkdtempSync(join(tmpdir(), "watch-routes-"));
   MADE.push(root);
   const o = office();
   let t = T0;
   const svc = { workspaceRoot: root, watching, localSignIn, defaultAgent: "example-assistant", now: () => new Date(t), watchSourceFor: () => o.source, ...extra };
-  const ask = (principal, method, path, data = {}) => watchRoutes(svc, { method, parts: path.split("/").filter(Boolean), principal,
+  const ask = (principal, method, path, data = {}) => watchRoutes(svc, { method, parts: path.split("/").filter(Boolean), principal, grantsHere,
     query: method === "GET" ? { account: "example-studio", ...data } : {}, body: method === "POST" ? { account: "example-studio", ...data } : undefined });
   return { root, o, ask, later: (h) => { t = T0 + h * HOUR_MS; } };
 }
@@ -230,7 +231,7 @@ test("Installation settings is for a person who sees everything: each office's s
   let d;
   // The EU source has its settings and the US one none; the EU one is proved here so that an interruption can show.
   const sourceFor = (office) => (office === "EU" ? { ...d.o.source, configured: true } : { label: "USPTO", checks: "hourly", configured: false, available: false });
-  d = door({ svc: { watchSourceFor: sourceFor, handOff: (name, packet) => { packets.push({ name, packet }); return name; }, removePacket: () => {} } });
+  d = door({ grantsHere: g, svc: { watchSourceFor: sourceFor, handOff: (name, packet) => { packets.push({ name, packet }); return name; }, removePacket: () => {} } });
   await assert.rejects(d.ask(anna, "GET", "/portal/api/watch/settings"), (e) => e instanceof PortalDeny && e.status === 404,
     "a manager of one company sees nothing installation-wide: another organisation's counts, or a test that starts notices for everyone");
   const before = (await d.ask(admin, "GET", "/portal/api/watch/settings")).json;
@@ -261,6 +262,62 @@ test("Installation settings is for a person who sees everything: each office's s
   assert.equal(await state(), "pending");
   settleDeliveryTest(d.root, packets[1].packet.deliveryId, { outcome: "sent", messageId: "example-proof" });
   assert.equal(await state(), "verified");
+});
+
+test("the test names the organisation in the administrator's grants, even without a company profile", async () => {
+  const user = "operator@example.invalid";
+  const { grants: g } = installerGrants(null, { user, organisation: "Tuvori & Velpène" });
+  const [key] = Object.keys(g.tenants);
+  const packets = [];
+  const d = door({ grantsHere: g, svc: {
+    loadProfilesImpl: () => assert.fail("the test must not need a company profile"),
+    handOff: (name, packet) => { packets.push(packet); return name; }, removePacket: () => {},
+  } });
+  const send = async (data) => {
+    const principal = makePrincipal({ email: user, grants: g });
+    await d.ask(principal, "POST", "/portal/api/watch/settings/delivery-test", { account: null, ...data });
+    return packets.at(-1);
+  };
+  const alone = await send({});
+  assert.deepEqual([alone.account, alone.organisation, alone.line, alone.sentence],
+    [null, null, "Tuvori & Velpène", "Watch notifications for Tuvori & Velpène will arrive like this."]);
+  const generic = await send({ account: "generic" });
+  assert.deepEqual([generic.account, generic.organisation, generic.line], ["generic", key, alone.line]);
+
+  g.tenants.other = { name: "Rovimel Atelier", accounts: ["example-studio"], users: {} };
+  const company = await send({ account: "example-studio", tenant: key, organisationName: "Forged", email: "someone@example.invalid" });
+  assert.deepEqual([company.to, company.organisation, company.line, company.sentence],
+    [user, null, "Rovimel Atelier", "Watch notifications for Rovimel Atelier will arrive like this."]);
+  const selected = await send({ account: "generic", tenant: key });
+  assert.deepEqual([selected.organisation, selected.line, selected.sentence], [key, alone.line, alone.sentence]);
+  await assert.rejects(send({ account: "generic", tenant: "absent" }), (e) => e instanceof PortalDeny && e.status === 404);
+  g.tenants[key].name = "Tuvori Atelier";
+  const renamed = await send({ account: "generic", tenant: key });
+  assert.equal(renamed.line, "Tuvori Atelier", "a pending test with the old name cannot be reused");
+  assert.equal(packets.length, 5);
+});
+
+test("a test needs a known organisation name and never borrows a key, a request value or another organisation", async () => {
+  const user = "operator@example.invalid";
+  const { grants: g } = installerGrants(null, { user });
+  const packets = [];
+  const d = door({ grantsHere: g, svc: { handOff: (name, packet) => { packets.push(packet); return name; } } });
+  const refused = async (data) => {
+    const principal = makePrincipal({ email: user, grants: g });
+    const r = await d.ask(principal, "POST", "/portal/api/watch/settings/delivery-test",
+      { account: null, organisationName: "Forged", ...data });
+    assert.deepEqual(r, { status: 422, json: { error: "organisation_name_required" } });
+    assert.equal((await d.ask(principal, "GET", "/portal/api/watch/settings")).json.delivery.state, "off");
+  };
+  await refused({});
+  g.tenants.first = { name: "Rovimel Atelier", accounts: [], users: {} };
+  await refused({ account: "unplaced" });
+  g.tenants.second = { accounts: ["example-studio"], users: {} };
+  await refused({});
+  await refused({ account: "generic" });
+  await refused({ account: "generic", tenant: "second" });
+  await refused({ account: "example-studio", tenant: "first" });
+  assert.deepEqual(packets, []);
 });
 
 test("an untested source is shown as untested, and with watching off settings say so", async () => {

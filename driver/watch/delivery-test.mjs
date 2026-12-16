@@ -34,20 +34,22 @@ const iso = (t) => (t instanceof Date ? t.toISOString() : String(t));
  */
 export function requestDeliveryTest(root, who, { now = new Date(), handOff, removePacket = () => {}, reusePending = false, id = randomBytes(12).toString("hex") } = {}) {
   const file = deliveryTestFile(root);
+  const name = typeof who.organisationName === "string" ? who.organisationName.trim() : "";
+  if (!name) return { refused: "organisation_name_required" };
   const out = withLockSync(file, () => {
     const prev = load(file);
     if (reusePending && prev?.state === "pending" && prev.handedOffAt && prev.to === who.email &&
-        prev.account === who.account && prev.organisation === (who.organisation ?? null)) return { test: prev };
+        prev.account === who.account && prev.organisation === (who.organisation ?? null) && prev.organisationName === name) return { test: prev };
     // Whatever state it reached, the earlier test's packet goes: one that failed stays in the outbox, and once this
     // record names a new test nothing could settle it, so the delivery service would send it again on every wake.
     if (prev?.id) removePacket(testPacketName(prev.id));
     const at = iso(now);
     const record = { version: 1, id, to: who.email, account: who.account, organisation: who.organisation ?? null, agent: who.agent ?? null,
-      requestedAt: at, handedOffAt: null, state: "pending", settled: null };
+      organisationName: name, requestedAt: at, handedOffAt: null, state: "pending", settled: null };
     save(file, record);
     const packet = { kind: DELIVERY_TEST_KIND, deliveryId: id, to: record.to, account: record.account, organisation: record.organisation,
-      agent: record.agent, requestedAt: at, title: "Test notification", line: "Example organisation",
-      sentence: "Watch notifications for Example organisation will arrive like this.", unworded: [] };
+      agent: record.agent, requestedAt: at, title: "Test notification", line: name,
+      sentence: `Watch notifications for ${name} will arrive like this.`, unworded: [] };
     // A packet the outbox did not accept has no delivery service to confirm it.
     try { if (handOff(testPacketName(id), packet)) record.handedOffAt = at; } catch { /* same as a failed write */ }
     if (!record.handedOffAt) record.state = "unverified";

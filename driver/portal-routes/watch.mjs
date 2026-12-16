@@ -35,7 +35,7 @@ import { join } from "node:path";
 
 const NOT_FOUND = { status: 404, json: { error: "not_found" } };
 
-export async function watchRoutes(svc, { method, parts, principal, body, query }) {
+export async function watchRoutes(svc, { method, parts, principal, grantsHere, body, query }) {
   if (parts[1] !== "api" || parts[2] !== "watch") return undefined;
   const params = method === "GET" ? (query ?? {}) : (body ?? {});
   // HOME, ACROSS EVERY COMPANY: the summary with no company named answers for each company this person may watch in,
@@ -59,10 +59,16 @@ export async function watchRoutes(svc, { method, parts, principal, body, query }
     if (method === "GET" && parts.length === 4)
       return { status: 200, json: { watching: true, ...installationWatchSettings(svc.workspaceRoot, { sourceFor }), address: principal.email } };
     if (method === "POST" && parts.length === 5 && parts[4] === "delivery-test") {
-      const admin = { account: inCompany, organisation: inCompany === "generic" ? genericOrgOf(principal, params.tenant ?? null) : null,
+      // The display name comes from the same grants that admitted this request. A company belongs to its
+      // recorded organisation. With no company selected there is a name only if the choice is unambiguous.
+      // Only Generic needs an organisation key for routing.
+      const organisation = inCompany === "generic" ? genericOrgOf(principal, params.tenant ?? null) : null;
+      const key = inCompany === "generic" ? organisation : inCompany ? principal.accountOrgs[inCompany] : genericOrgOf(principal);
+      const admin = { account: inCompany, organisation, organisationName: key ? grantsHere?.tenants?.[key]?.name : null,
         email: principal.email, agent: svc.defaultAgent ?? config.defaultAgent };
       const r = requestDeliveryTest(svc.workspaceRoot, admin, { now: (svc.now ?? (() => new Date()))(),
         reusePending: true, handOff: svc.handOff ?? writeOutboxPacket, removePacket: svc.removePacket ?? ((name) => rmSync(join(config.outboxDir, `${name}.pending`), { force: true })) });
+      if (r.refused) return { status: 422, json: { error: r.refused } };
       if (r.busy) return { status: 409, json: { error: "busy" } };
       return { status: 200, json: { watching: true, test: { state: r.test.state, to: r.test.to, requestedAt: r.test.requestedAt, handedOff: Boolean(r.test.handedOffAt) } } };
     }
