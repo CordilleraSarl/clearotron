@@ -10898,6 +10898,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-personal-connector-shows-whose-watch-it-is.test.mjs": {
+          "tests": 1,
+          "asserts": 25,
+          "skips": 0,
+          "todos": 0
+        },
         "the-plugin-folder-is-what-the-directory-installs.test.mjs": {
           "tests": 3,
           "asserts": 18,
