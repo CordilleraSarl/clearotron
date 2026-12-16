@@ -40,7 +40,7 @@ function clearanceRun(t) {
   writeFileSync(P.placementModel, JSON.stringify({ schema_version: 1, placements: FORMS.map((r) => ({
     mark: r.mark_text, owner: r.owner_name, jurisdiction: "XX", records: [r.record_id], tier: "sheet-2", reason: "invented" })) }));
   const fw = parseFrameworkManifest(JSON.parse(readFileSync(join(DRIVER, "skills/clearance-search/risk-framework.manifest.json"), "utf8")));
-  const ctx = { paths: P, job: { markName: NAME, marks: [{ text: NAME, classes: ["9"] }], classes: ["9"], goods: "invented goods", jurisdictions: ["XX"] },
+  const ctx = { paths: P, job: { markName: NAME, marks: [{ name: NAME, classes: ["9"] }], classes: ["9"], goods: "invented goods", jurisdictions: ["XX"] },
     profile: null, framework: fw, registerOnly: false, orderedTitles: [NAME] };
   return { runDir, P, ctx };
 }
