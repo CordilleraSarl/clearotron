@@ -62,11 +62,13 @@ test("a source whose codes are not the office's own cannot be compared, and anno
   assert.equal(compareReads(A, read("REGISTERED", "2026-12-10", "2026-12-10T09:00:00Z", { source: "another-source" })).kind, "source-changed");
 });
 
-test("a rejected key interrupts at once; another failure only after a full day with a missed attempt", () => {
+test("a refused or missing key interrupts at once, each named for what it was; another failure only after a full day", () => {
   const lastValidAt = "2026-12-10T09:00:00Z";
   const at = (h) => new Date(Date.parse(lastValidAt) + h * HOUR_MS);
-  assert.deepEqual(interruptionOf({ lastValidAt, lastAttempt: { at: at(1).toISOString(), kind: "denied" }, now: at(1), intervalMs: HOUR_MS }),
-    { interrupted: true, reason: "key-rejected", since: at(1).toISOString() });
+  assert.deepEqual(interruptionOf({ lastValidAt, lastAttempt: { at: at(1).toISOString(), kind: "denied", cause: null }, now: at(1), intervalMs: HOUR_MS }),
+    { interrupted: true, reason: "key-refused", since: at(1).toISOString() }, "the office refused the key it was sent");
+  assert.deepEqual(interruptionOf({ lastValidAt, lastAttempt: { at: at(1).toISOString(), kind: "denied", cause: "no-credential" }, now: at(1), intervalMs: HOUR_MS }),
+    { interrupted: true, reason: "key-missing", since: at(1).toISOString() }, "no key was there to send, so no request was made");
   assert.equal(interruptionOf({ lastValidAt, lastAttempt: { at: at(23).toISOString(), kind: "temporary" }, now: at(23), intervalMs: HOUR_MS }).interrupted, false);
   assert.deepEqual(interruptionOf({ lastValidAt, lastAttempt: { at: at(24).toISOString(), kind: "temporary" }, now: at(24), intervalMs: HOUR_MS }),
     { interrupted: true, reason: "no-valid-read", since: new Date(Date.parse(lastValidAt) + DAY_MS).toISOString() });

@@ -469,9 +469,13 @@ export function reconcileNotice(id, answer, { now = Date.now() } = {}) {
 // superseded asks nothing and is not shown; a confirmed one is not listed at all.
 
 // The operator's Watch lines, in the approved words: the source by its board name, the time as the board shows it in UTC,
-// and for a refused key the office's reason. Every other cause names no reason: the operator's action is the same.
+// and the reason where the check knows it: the office refused the key, or the installation has none (no request was
+// made). Every other cause, and a legacy `key-rejected` that cannot tell those two apart, names no reason: the
+// operator's action is the same.
 const UNREADABLE_CHECKS = "· whether Watch checks are interrupted could not be determined — the check record was unreadable. This is not a report that checks are running.";
-const KEY_REFUSED = "The office refused this installation's key.";
+// Each reason as approved, with what follows it: W15's sentence keeps its full stop, and the label "A key is needed",
+// approved without one, takes the line's own separator.
+const REASONS = Object.freeze({ "key-refused": "The office refused this installation's key. ", "key-missing": "A key is needed · " });
 const CHANGE_SOURCES = "Change sources and keys in terminal setup.";
 const MAY_BE_MISSING = "Changes during the interruption may be missing.";
 const utcWhen = (iso) => {
@@ -496,7 +500,7 @@ export function watchStatusLines(root = config.workspaceRoot) {
   return [...open, ...closed.values()].map(({ office, source, reason, since, filings, resumedAt }) => {
     const head = `Watch · ${SOURCE_CATALOGUE[source]?.label ?? office}:`, count = `${filings} ${filings === 1 ? "filing" : "filings"}`;
     return resumedAt ? `${head} Checks resumed${utcWhen(resumedAt)} · ${count}. ${MAY_BE_MISSING}`
-      : `${head} Checks interrupted${utcWhen(since)} · ${count} · ${reason === "key-rejected" ? `${KEY_REFUSED} ` : ""}${CHANGE_SOURCES}`;
+      : `${head} Checks interrupted${utcWhen(since)} · ${count} · ${Object.hasOwn(REASONS, reason) ? REASONS[reason] : ""}${CHANGE_SOURCES}`;
   });
 }
 

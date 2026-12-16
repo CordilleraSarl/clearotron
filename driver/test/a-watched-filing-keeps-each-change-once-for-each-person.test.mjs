@@ -160,7 +160,7 @@ test("a rejected key interrupts at once", async () => {
   const root = store();
   await start(root, ANNA, "A", 0);
   await pass(root, source([401]), 1);
-  assert.deepEqual(view(root, ANNA).events.map((e) => [e.kind, e.reason]), [["interrupted", "key-rejected"]]);
+  assert.deepEqual(view(root, ANNA).events.map((e) => [e.kind, e.reason]), [["interrupted", "key-refused"]]);
 });
 
 test("a machine that was down reads first, then records its gap, with no interruption to announce", async () => {

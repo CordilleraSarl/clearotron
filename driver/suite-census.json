@@ -3479,7 +3479,7 @@
         },
         "a-watch-reports-each-status-change-once-and-no-other.test.mjs": {
           "tests": 9,
-          "asserts": 21,
+          "asserts": 22,
           "skips": 0,
           "todos": 0
         },
