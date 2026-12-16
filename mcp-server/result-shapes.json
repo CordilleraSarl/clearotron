@@ -445,6 +445,85 @@
       ]
     }
   },
+  "claim_delivery": {
+    "all": {
+      "type": "object",
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "ok",
+            "deliveryId",
+            "claimed",
+            "claimToken",
+            "expiresAt"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "claimed"
+            },
+            "ok": {
+              "const": true
+            },
+            "deliveryId": {
+              "type": "string"
+            },
+            "claimed": {
+              "const": true
+            },
+            "claimToken": {
+              "type": "string"
+            },
+            "expiresAt": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "ok",
+            "deliveryId",
+            "claimed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "not-claimed"
+            },
+            "ok": {
+              "const": true
+            },
+            "deliveryId": {
+              "type": "string"
+            },
+            "claimed": {
+              "const": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "refused"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    }
+  },
   "mark_sent": {
     "all": {
       "type": "object",

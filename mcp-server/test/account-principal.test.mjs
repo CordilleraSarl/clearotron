@@ -175,7 +175,7 @@ test("COST and the UNRULED reads stay sealed to a client account", () => {
   const scope = clientScope();
   for (const tool of ["get_telemetry", "get_provider_usage", "get_coverage", "search", "search_runs",
     "diff_artifact", "run_changes", "list_profiles", "get_delivery_packet", "list_outbox_events",
-    "feed_context", "mark_sent", "ack_event"]) {
+    "feed_context", "claim_delivery", "mark_sent", "ack_event"]) {
     assert.throws(() => authorize(scope, tool, { runId: "r1" }), /not available to a client account session/,
       `"${tool}" was reachable by a client account`);
   }

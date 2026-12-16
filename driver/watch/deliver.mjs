@@ -9,6 +9,7 @@
 // every notice is saved in the watch list and nothing is handed over, so an installation whose delivery service does
 // not know these notices yet is never sent one.
 
+import { claimExpired, expireClaim, expireTestClaim } from "./delivery-claims.mjs";
 import { join } from "node:path";
 import { readdirSync } from "node:fs";
 import { WATCHING_DIR, load, save, filingFile, watchFile, withLockSync, CouldNotLook } from "./store.mjs";
@@ -57,7 +58,8 @@ export function noticePass(root, { now, handOff, outboxHas = () => true, removeP
   defaultAgent = null, since = deliverySince(root), mayFollow = () => true, maySend = mayFollow }) {
   const { pairs, unreadable } = watchPairs(root);
   const withdrawn = withdrawUnreachable(root, { now, removePacket, mayFollow });
-  const uncertain = reconcileReceipts(root, { now, outboxHas });
+  const uncertain = reconcileReceipts(root, { now, outboxHas, removePacket });
+  expireTestClaim(root, now, removePacket);
   const existing = receipts(root);
   // A fresh read by someone else can put a change in the filing before this pass checks access.
   // Check stopped watches too: a person who stopped by choice is still owed earlier changes while
@@ -107,15 +109,17 @@ export function noticePass(root, { now, handOff, outboxHas = () => true, removeP
  * unknown, so it becomes `uncertain`, which the operator sees, and is never handed over a second time blindly.
  * `outboxHas(name)` says whether the packet is still waiting. Returns the ids marked.
  */
-export function reconcileReceipts(root, { now, outboxHas }) {
+export function reconcileReceipts(root, { now, outboxHas, removePacket = () => {} }) {
   const at = now instanceof Date ? now.toISOString() : now;
   const marked = [];
   for (const r of receipts(root)) {
-    if (r.state !== "pending" || !r.handedOffAt || outboxHas(outboxName(r))) continue;
+    if (r.state !== "pending" || !r.handedOffAt || (!claimExpired(r, now) && outboxHas(outboxName(r)))) continue;
     const file = receiptFile(root, r.id);
     withLockSync(file, () => {
       const cur = load(file);
-      if (cur?.state !== "pending" || !cur.handedOffAt || outboxHas(outboxName(cur))) return;
+      if (cur?.state !== "pending" || !cur.handedOffAt) return;
+      if (expireClaim(file, cur, now, removePacket)) { marked.push(cur.id); return; }
+      if (outboxHas(outboxName(cur))) return;
       save(file, { ...cur, state: "uncertain", updatedAt: at, attempts: [...cur.attempts, { at, outcome: "uncertain", via: null, why: "left-the-outbox-unconfirmed" }] });
       marked.push(cur.id);
     });

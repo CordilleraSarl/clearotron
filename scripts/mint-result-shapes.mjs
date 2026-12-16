@@ -204,6 +204,11 @@ const shapes = {
   start_run: { all: either(startRun, startRunExisting) },
   stop_run: { all: either(...stopRun) },
   feed_context: { all: either(feedContext) },
+  claim_delivery: { all: either(
+    closed(["outcome", "ok", "deliveryId", "claimed", "claimToken", "expiresAt"], {
+      outcome: { const: "claimed" }, ok: { const: true }, deliveryId: S, claimed: { const: true }, claimToken: S, expiresAt: S }),
+    closed(["outcome", "ok", "deliveryId", "claimed"], {
+      outcome: { const: "not-claimed" }, ok: { const: true }, deliveryId: S, claimed: { const: false } })) },
   mark_sent: { all: either(markSent, markWatchNotice) },
   ack_event: { all: either(ackEvent) },
   watch_start: { all: either(watchVerb(["started", "already-watching", "stopped", "changed", "office-refused"]), watchingOff) },

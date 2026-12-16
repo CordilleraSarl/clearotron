@@ -30,13 +30,14 @@ export function outputSchemaFor(name, { client = false } = {}) {
   return entry.all ?? entry[client ? "client" : "staff"] ?? null;
 }
 
-// THE SIX VERBS THAT CHANGE SOMETHING, and how each says whether it happened. Each reads a field the verb already
+// THE VERBS THAT CHANGE SOMETHING, and how each says whether it happened. Each reads a field the verb already
 // returns, so the outcome is the verb's own fact under one name, never a second judgement of it.
 const OUTCOMES = {
   start_run: (r) => (r?.queued === true ? "queued" : r?.existing === true ? "already-filed" : null),
   stop_run: (r) => (typeof r?.action === "string" ? r.action : null),
   feed_context: (r) => (r?.ok === true ? "written" : null),
   // A watch notice's settle says which of its three outcomes it recorded; a run's settle is only ever a send.
+  claim_delivery: (r) => (r?.claimed === true ? "claimed" : r?.claimed === false ? "not-claimed" : null),
   mark_sent: (r) => (r?.alreadySent === true ? "already-sent"
     : r?.deliveryId != null ? ({ sent: "marked-sent", failed: "marked-failed", uncertain: "marked-uncertain" }[r?.state] ?? null)
     : r?.alreadySent === false ? "marked-sent" : null),

@@ -12,6 +12,7 @@
 // One test at a time. A new request withdraws the earlier test's packet, whatever became of it. A failed or uncertain send leaves the
 // installation where it was: a moment already written stays, so a later test that fails never drops notices.
 
+import { checkClaim, expireClaim, claimExpired } from "./delivery-claims.mjs";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { WATCHING_DIR, deliveryTestFile, load, save, withLockSync } from "./store.mjs";
@@ -37,8 +38,10 @@ export function requestDeliveryTest(root, who, { now = new Date(), handOff, remo
   const name = typeof who.organisationName === "string" ? who.organisationName.trim() : "";
   const out = withLockSync(file, () => {
     const prev = load(file);
+    expireClaim(file, prev, now, removePacket);
     if (reusePending && prev?.state === "pending" && prev.handedOffAt && prev.to === who.email &&
         prev.account === who.account && prev.organisation === (who.organisation ?? null) && prev.organisationName === name) return { test: prev };
+    if (prev?.state === "pending" && prev.claim) return { busy: true };
     // Whatever state it reached, the earlier test's packet goes: one that failed stays in the outbox, and once this
     // record names a new test nothing could settle it, so the delivery service would send it again on every wake.
     if (prev?.id) removePacket(testPacketName(prev.id));
@@ -74,12 +77,14 @@ export function deliveryTestOf(root, id) {
  * verified and, where no moment is written yet, writes the moment watch notices start from. `failed` and `uncertain`
  * mark it unverified and change nothing else. Answers as settleNotice does: settled, alreadySent, refused, unknown or busy.
  */
-export function settleDeliveryTest(root, id, { outcome, messageId = null, attestation = null, via = null, now = new Date() }) {
+export function settleDeliveryTest(root, id, { outcome, messageId = null, attestation = null, via = null, now, caller, removePacket }) {
   const file = deliveryTestFile(root);
   const out = withLockSync(file, () => {
     const r = load(file);
     if (!r || r.id !== id) return { unknown: id };
-    if (r.state === "verified") return { settled: r, alreadySent: true };
+    now ??= new Date();
+    const result = checkClaim(file, r, { caller, now, outcome, removePacket });
+    if (result) return result;
     const at = iso(now);
     if (outcome === "sent") {
       if (!String(messageId ?? "").trim() && !String(attestation ?? "").trim())
@@ -102,11 +107,11 @@ export function settleDeliveryTest(root, id, { outcome, messageId = null, attest
  * is waiting for the delivery service), `verified`, or `unverified` (the last test failed or could not be confirmed).
  * `since` is the moment notices start from; it stays through a later failed test.
  */
-export function deliveryStatus(root) {
+export function deliveryStatus(root, now = new Date()) {
   const since = deliverySince(root);
   let test = null;
   try { test = load(deliveryTestFile(root)); } catch { test = null; }
-  const state = test?.state === "pending" && test.handedOffAt ? "pending"
+  const state = claimExpired(test, now) ? "unverified" : test?.state === "pending" && test.handedOffAt ? "pending"
     : test && test.state !== "verified" ? "unverified" : since ? "verified" : "off";
   return { state, since, test: test ? { to: test.to, requestedAt: test.requestedAt, settledAt: test.settled?.at ?? null, via: test.settled?.via ?? null } : null };
 }

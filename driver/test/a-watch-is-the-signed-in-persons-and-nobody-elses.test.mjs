@@ -8,6 +8,7 @@
 // the address, whether the sign-in verified it, and the assistant the portal's orders go through. Another person's
 // watch is answered exactly as one that does not exist. Finding a filing saves nothing; opening a watch marks
 // nothing read; a changed office answer saves nothing until it is confirmed. Every person and filing is invented.
+import { settleNotice, settleDeliveryTest } from "./_watch-courier.mjs";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, existsSync, readdirSync } from "node:fs";
@@ -17,9 +18,8 @@ import { installerGrants } from "../../bin/start.mjs";
 import { makePrincipal, PortalDeny } from "../portal-access.mjs";
 import { watchRoutes } from "../portal-routes/watch.mjs";
 import { checkPass } from "../watch/checker.mjs";
-import { settleDeliveryTest } from "../watch/delivery-test.mjs";
 import { noticePass, watchPairs } from "../watch/deliver.mjs";
-import { owedWatchNotices, recordNotices, settleNotice } from "../watch/notices.mjs";
+import { owedWatchNotices, recordNotices } from "../watch/notices.mjs";
 import { watchDetail } from "../watch/service.mjs";
 import { HOUR_MS } from "../watch/health.mjs";
 

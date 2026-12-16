@@ -3,7 +3,7 @@
 //
 // A WRITE VERB SAYS WHETHER IT HAPPENED, IN THE SHAPE IT DECLARES.
 //
-// The six verbs that change something (start_run, stop_run, feed_context, what_if_run, mark_sent, ack_event) each
+// The verbs that change something each
 // declare the shape of their result, and their result carries `outcome`: what the verb did, or `refused` with the
 // refusal's own sentence in `reason`. The text block a host reads is unchanged.
 //
@@ -155,6 +155,23 @@ async function exercise(client, verb) {
       await refused({ file: "../escape.pending" });
       return ["acknowledged", "already-gone", "refused"];
     }
+    case "claim_delivery": {
+      const { requestDeliveryTest } = await import("../../driver/watch/delivery-test.mjs");
+      const { writeOutboxPacket } = await import("../../driver/outbox.mjs");
+      const { test: record } = requestDeliveryTest(ROOT, { account: "example-studio", email: "operator@example.invalid" }, { handOff: writeOutboxPacket });
+      const args = { deliveryId: record.id, courier: "example-courier" };
+      const first = await call(args);
+      assert.equal(first.outcome, "claimed");
+      assert.ok(first.claimToken);
+      const again = await call(args);
+      assert.equal(again.outcome, "not-claimed");
+      assert.ok(!Object.hasOwn(again, "claimToken"));
+      const settled = await client.callTool({ name: "mark_sent", arguments: { ...args, claimToken: first.claimToken, via: "email", messageId: "invented-proof" } });
+      assert.equal(settled.structuredContent.outcome, "marked-sent");
+      assert.ok(!readFileSync(process.env.TRADEMARK_MCP_AUDIT_LOG, "utf8").includes(first.claimToken));
+      await refused({ ...args, courier: "" });
+      return [first.outcome, again.outcome, "refused"];
+    }
     case "mark_sent": {
       // A run with a delivery packet waiting: the first door to mark it settles it, every later call finds it settled.
       if (!existsSync(driverDir(fixture.runDir, "delivery.json"))) writeFileSync(driverDir(fixture.runDir, "delivery.json"), JSON.stringify({ runId: RUN_ID }));
@@ -220,10 +237,10 @@ test("every write verb a door offers declares its result, and answers in that sh
   }
   // EVERY SUCCESS FORM WAS SEEN, not only the refusals: each outcome below came back through the SDK client's check.
   const all = new Set(Object.values(outcomes).flat());
-  for (const o of ["queued", "already-filed", "dequeued", "written", "acknowledged", "already-gone", "already-sent", "refused"])
+  for (const o of ["queued", "already-filed", "dequeued", "written", "claimed", "not-claimed", "acknowledged", "already-gone", "already-sent", "refused"])
     assert.ok(all.has(o), `no verb answered "${o}" — ${JSON.stringify(outcomes)}`);
   assert.ok(outcomes["client HTTP door (account key)"].includes("queued (what-if)"), "the account's what-if queued");
-  // POSITIVE EVIDENCE OF COVERAGE: the ops doors offer all six, an account key the three it may use, a report link none.
+  // POSITIVE EVIDENCE OF COVERAGE: the ops doors offer all write verbs, an account key the three it may use, a report link none.
   assert.deepEqual(seen["stdio door (ops)"], [...WRITE_VERBS].sort());
   assert.ok(seen["client HTTP door (account key)"].includes("start_run"), JSON.stringify(seen));
   assert.deepEqual(seen["client HTTP door (report link)"], []);

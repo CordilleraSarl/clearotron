@@ -4,12 +4,29 @@ The engine never sends anything. Every requester-facing event lands in its **out
 self-contained packet; your job is to route each one EXACTLY as written and confirm it over MCP.
 You are the courier, not the author.
 
+## Before sending
+
+The operator assigns each clearance agent to one courier. Ask for that assignment before handling
+a run. The `agent` in a `start_run` reply identifies the queue used for that order. A courier can
+receive orders it never started. Orders without a named agent use `CLEAROTRON_DEFAULT_AGENT`
+(`localagent` by default).
+
+For personal Watch notices and tests, work only for recipients and companies the operator has
+authorised you to serve. The packet's `agent` routes a wake. Several couriers may serve the same
+recipient. Only the winner of **`claim_delivery`** may send.
+
+**Check the actual operations connection before handling Watch.** Use the installation's
+`clearotron mcp` or its operations HTTP connector. The plugin starts a pinned stable version,
+which may lack Watch delivery. Inspect `tools/list` on the connection you will use. Require
+`claim_delivery` and `mark_sent` with `deliveryId`, `courier`, `claimToken`, `outcome` and `via`
+and no required `runId`. Require both permissions on the same key. If anything is missing or
+unverified, **send nothing**, leave the Watch event pending and tell the operator.
+
 ## The loop (idempotent — safe to run on every wake)
 
-1. **`list_outbox_events`** — every pending event. Courier only the events whose `agent` is yours: the `agent` that
-   `start_run`'s reply names. Two assistants can see one outbox, and an event both of them courier reaches its
-   requester twice, so leave another agent's event pending, with no mark and no ack. Where you are the only
-   assistant, every event is yours. Handle each of yours by `kind`:
+1. **`list_outbox_events`** — every pending event. For clearances, match the event's `agent` to
+   your operator's assignment. Leave another agent's event pending, with no mark and no ack.
+   For Watch follow steps 8–10. Handle each event by `kind`.
 
 2. **`kind: "delivered"`** — a finished run's report is ready to send:
    a. **`get_delivery_packet { runId }`**. If `sent: true`, it is already couriered — skip (do NOT
@@ -51,7 +68,8 @@ You are the courier, not the author.
    Never relay, mark, or acknowledge them. The operator sees the episode in `clearotron status`.
 
 9. **`kind: "watch-status-changed"`**, **`kind: "watch-checks-interrupted"`**, and **`kind: "watch-checks-resumed"`** —
-   for a person's notice, send one email only to `recipient.email`. Keep the supplied wording and order. Omit null fields.
+   for a person's notice, first follow the claim procedure below. Send one email only to `recipient.email`.
+   Keep the supplied wording and order. Omit null fields.
 
    - For a change, send `title`, `line`, `sentence`, and `links`. If `sentence` is null and `unworded` names the
      reason, use the supplied `values` in its place and write no sentence of your own.
@@ -59,18 +77,29 @@ You are the courier, not the author.
      in order with its `title`, `sentence`, and `officeRecord`. For one filing, omit the repeated title if it
      matches the heading. If an older packet has no group title, omit it and keep every filing's details.
 
-   **For both steps 9 and 10**, check `deliveryId` against your send record before sending. Skip duplicate sends.
-   Leave operator alerts alone as in step 8. If the address is missing or unusable, send nothing, report the
-   problem to the operator, and record a failed send. Never substitute another recipient.
-   Settle personal notices and tests with `mark_sent` and `via: "email"`. Never acknowledge one. `ack_event` refuses it.
+   **For both steps 9 and 10**, check `deliveryId` against your send record before sending.
+   Leave operator alerts alone as in step 8. Verify the intended recipient and your authority to deliver.
+   If no route is available, leave the event for a service that can deliver it. Never substitute a recipient.
 
-   - After a confirmed send, call **`mark_sent { deliveryId, outcome: "sent", via, messageId }`**. If the channel
-     returns no ID, supply written proof in `attestation` instead. If the call fails, retry only `mark_sent` with
-     the same evidence. Treat `alreadySent: true` as success.
-   - For a known failure, call **`mark_sent { deliveryId, outcome: "failed", via }`**. The packet stays for a later wake.
-   - If you cannot tell whether the email went, record `outcome: "uncertain"` and never resend it.
+   - Before submitting, call **`claim_delivery { deliveryId, courier }`** with your configured service name
+     (1–100 characters). Send only on `ok: true`, `claimed: true`, a matching ID, a private `claimToken`
+     and an unexpired `expiresAt`. Keep the token out of logs, chat, messages and the outbox.
+     If a response is missing, negative, expired or unclear, **send nothing**. A repeat with the same
+     name is a second claim.
+   - Recheck the intended packet in `list_outbox_events` immediately before submission. If it has
+     disappeared or changed, stop. A successful claim permits one submission. Use the same key,
+     courier name and token for every confirmation. Set `via` to `"email"`. Never acknowledge a Watch
+     message. `ack_event` refuses it.
+   - After a confirmed send, call **`mark_sent { deliveryId, courier, claimToken, outcome: "sent", via, messageId }`**.
+     If the channel returns no ID, supply written proof in `attestation` instead. On a lost reply,
+     retry only `mark_sent` with the same proof and token. Treat `alreadySent: true` as success.
+   - Only for a definite rejection or a known failure before submission, call
+     **`mark_sent { deliveryId, courier, claimToken, outcome: "failed", via }`**. A retry requires a fresh claim.
+   - If acceptance is unknown, record `outcome: "uncertain"` with the same claim and never resend.
+     A claim left open for 65 minutes also becomes uncertain. Nobody can claim that message again.
 
-10. **`kind: "watch-delivery-test"`** — email the administrator only at the address in `to`. Use only the supplied
+10. **`kind: "watch-delivery-test"`** — first call `claim_delivery` as in step 9. Only the winner may
+    email the administrator, only at the address in `to`. Use only the supplied
     words and write none of your own. With an organisation name, send `title`, `line`, and `sentence` verbatim, in that order.
     When `line` is absent, send `title` and `sentence` on two consecutive lines only if they match these words exactly.
 
@@ -80,10 +109,11 @@ You are the courier, not the author.
     ```
 
     If `unworded` contains `delivery-test`, a supplied wording field is blank, or the packet matches neither format, send nothing.
-    Record `failed` and report the problem to the operator so the administrator can request a new test.
+    If you hold the claim, record `failed` and report the problem to the operator so the administrator can request a new test.
 
-    Settle as in step 9 with **`mark_sent { deliveryId, outcome, via, messageId | attestation }`**. Only a confirmed
+    Settle as in step 9 with **`mark_sent { deliveryId, courier, claimToken, outcome, via, messageId | attestation }`**. Only a confirmed
     test starts Watch notices. A test you cannot confirm is `failed` or `uncertain`, never `sent`.
+    After an uncertain test the administrator can choose **Repeat test** to request a new message.
 
 ## Discipline
 

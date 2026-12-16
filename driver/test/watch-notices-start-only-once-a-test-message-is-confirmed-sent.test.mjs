@@ -9,12 +9,13 @@
 // written that notices start from. A change before that moment is never sent; a change after it is. A second test
 // withdraws the first one's packet, and a failed test after a good one leaves the moment where it was. Every person,
 // company and filing here is invented.
+import { settleDeliveryTest } from "./_watch-courier.mjs";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { requestDeliveryTest, settleDeliveryTest, deliveryStatus, testPacketName, DELIVERY_TEST_KIND } from "../watch/delivery-test.mjs";
+import { requestDeliveryTest, deliveryStatus, testPacketName, DELIVERY_TEST_KIND } from "../watch/delivery-test.mjs";
 import { deliverySince, noticePass, WATCH_PACKET } from "../watch/deliver.mjs";
 import { startWatch } from "../watch/watches.mjs";
 import { checkPass } from "../watch/checker.mjs";

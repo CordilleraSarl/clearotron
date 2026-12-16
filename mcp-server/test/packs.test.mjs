@@ -47,7 +47,7 @@ test("account pack stays inside the account layer — accountSafe tools only, de
 
 test("ops pack: its write verbs match the recommended mint (intake + courier, no stop_run in the default recipe)", () => {
   const writes = load("ops").tools.filter((t) => TOOL_SCOPES[t]?.write);
-  assert.deepEqual(writes.sort(), ["ack_event", "feed_context", "mark_sent", "start_run", "stop_run"].sort());
+  assert.deepEqual(writes.sort(), ["ack_event", "claim_delivery", "feed_context", "mark_sent", "start_run", "stop_run"].sort());
   const connect = readFileSync(join(PACKS, "ops", "CONNECT.md"), "utf8");
-  assert.match(connect, /--verbs start_run,feed_context,mark_sent,ack_event/, "the least-privilege mint recipe drifted");
+  assert.match(connect, /--verbs start_run,feed_context,claim_delivery,mark_sent,ack_event/, "the least-privilege mint recipe drifted");
 });
