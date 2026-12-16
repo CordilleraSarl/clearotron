@@ -15,6 +15,16 @@ For personal Watch notices and tests, work only for recipients and companies the
 authorised you to serve. The packet's `agent` routes a wake. Several couriers may serve the same
 recipient. Only the winner of **`claim_delivery`** may send.
 
+**Every Watch email, including a test, requires two outbox reads.**
+
+`list_outbox_events` → `claim_delivery` → **`list_outbox_events` again** → one email → `mark_sent`.
+
+The second read must be the last call before the email. Never send directly from a claim or the first list.
+Copy the top-level `title` exactly as the subject and as the first line of the body.
+If it is absent, leave the subject blank and omit the missing line.
+Use a link's supplied label verbatim or the plain URL alone. Add no punctuation.
+Never add a label, a greeting, a signature or any other words.
+
 **Check the actual operations connection before handling Watch.** Use the installation's
 `clearotron mcp` or its operations HTTP connector. The plugin starts a pinned stable version,
 which may lack Watch delivery. Inspect `tools/list` on the connection you will use. Require
@@ -86,8 +96,12 @@ unverified, **send nothing**, leave the Watch event pending and tell the operato
      and an unexpired `expiresAt`. Keep the token out of logs, chat, messages and the outbox.
      If a response is missing, negative, expired or unclear, **send nothing**. A repeat with the same
      name is a second claim.
-   - Recheck the intended packet in `list_outbox_events` immediately before submission. If it has
-     disappeared or changed, stop. A successful claim permits one submission. Use the same key,
+   - **After each successful claim, call `list_outbox_events` again immediately before sending.**
+     Find exactly one matching `deliveryId`. Verify that the kind, company, recipient, wording and links
+     match the first packet, the route is still authorised and the claim has not expired. If the read
+     fails or the packet is missing, ambiguous or changed, send nothing. Use only the second read
+     to address and write the email. Copy `title` exactly as the subject and first body line.
+     Use the supplied link label or the plain URL. A successful claim permits one submission. Use the same key,
      courier name and token for every confirmation. Set `via` to `"email"`. Never acknowledge a Watch
      message. `ack_event` refuses it.
    - After a confirmed send, call **`mark_sent { deliveryId, courier, claimToken, outcome: "sent", via, messageId }`**.
@@ -98,10 +112,13 @@ unverified, **send nothing**, leave the Watch event pending and tell the operato
    - If acceptance is unknown, record `outcome: "uncertain"` with the same claim and never resend.
      A claim left open for 65 minutes also becomes uncertain. Nobody can claim that message again.
 
-10. **`kind: "watch-delivery-test"`** — first call `claim_delivery` as in step 9. Only the winner may
-    email the administrator, only at the address in `to`. Use only the supplied
+10. **`kind: "watch-delivery-test"`** — first call `claim_delivery` as in step 9. After winning,
+    **call `list_outbox_events` again** and apply all the checks in step 9 immediately before sending.
+    Email the administrator only at the address in `to` on that second read. Copy `title` exactly as
+    the subject without adding the organisation name. Repeat it on the first body line. Use only the supplied
     words and write none of your own. With an organisation name, send `title`, `line`, and `sentence` verbatim, in that order.
     When `line` is absent, send `title` and `sentence` on two consecutive lines only if they match these words exactly.
+    Both lines belong in the body.
 
     ```text
     Test notification

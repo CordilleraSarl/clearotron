@@ -31,10 +31,12 @@ import { stopReason } from "../../shared/stop-reason.mjs";   //
 import { envFrom } from "../../shared/env-aliases.mjs";   // — resolves EITHER spelling; names the retired one because that is the live-writable half
 import { driverDir, paths, readJson } from "../../driver/run-record.mjs";   // — one definition of where `_driver/` is
 import { owedPacket, sendSettled, clearSendMarkers, settleSend } from "../../driver/send-settle.mjs";
-import { claimDelivery as acquireDelivery } from "../../driver/watch/delivery-claims.mjs";
+import { claimDelivery as acquireDelivery, claimExpired } from "../../driver/watch/delivery-claims.mjs";
+import { followerAccess, grantsForPass } from "../../driver/watch/access.mjs";
 import { stopForLostAccess } from "../../driver/watch/watches.mjs";
 import { settleNotice, receiptFile, recipientKey } from "../../driver/watch/notices.mjs";   // a watch notice's receipt, settled by mark_sent
 import { outboxName, WATCH_PACKET, watchPairs, withdrawUnreachable } from "../../driver/watch/deliver.mjs";
+import { watchPacket } from "../../driver/watch/packet-names.mjs";
 import { deliveryTestOf, settleDeliveryTest, testPacketName } from "../../driver/watch/delivery-test.mjs";
 import { load as loadWatchRecord } from "../../driver/watch/store.mjs";   // one settle for every sender
 
@@ -612,9 +614,32 @@ export async function stopRun(args = {}, { scope, endTurn = endEngineChild } = {
 export function listOutboxEvents() {
   let names = [];
   try { names = readdirSync(config.outboxDir).filter((f) => f.endsWith(".pending")); } catch { /* no outbox yet */ }
+  let maySend;
   const events = names.sort().map((file) => {
     let raw;
     try { raw = readFileSync(join(config.outboxDir, file), "utf8"); } catch { return null; } // raced an ack — skip
+    const watch = watchPacket(file);
+    if (watch) {
+      try {
+        const packet = JSON.parse(raw);
+        const test = watch.notice === "watch-delivery-test";
+        const record = test ? deliveryTestOf(config.workspaceRoot, watch.deliveryId)
+          : loadWatchRecord(receiptFile(config.workspaceRoot, watch.deliveryId));
+        if (!record || record.id !== watch.deliveryId || packet?.kind !== watch.notice || !packetMatches(packet, record)) return null;
+        const failed = test ? record.state === "unverified" && record.settled?.outcome === "failed" : record.state === "failed";
+        if (record.state !== "pending" && !failed) return null;
+        // The second read before submission can follow a withdrawal or a lost grant.
+        // Listing never acquires or releases a claim. Only the claim holder can settle it.
+        if (record.claim && record.state === "pending") {
+          if (claimExpired(record, new Date())) return null;
+          if (!test) {
+            maySend ??= followerAccess(grantsForPass());
+            if (maySend(record.recipient) !== true) return null;
+          }
+        }
+        return { ...packet, file };
+      } catch { return null; }
+    }
     try { return { file, ...JSON.parse(raw) }; }
     catch { return { file, kind: "delivered", runId: file.replace(/\.pending$/, ""), agent: raw.trim() || null }; }
   }).filter(Boolean)
@@ -805,10 +830,17 @@ const removePacket = (name) => rmSync(pendingPacket(name), { force: true });
 function outboxHas(name, record) {
   let packet;
   try { packet = readJson(pendingPacket(name)); } catch { return false; }
+  return packetMatches(packet, record);
+}
+
+function packetMatches(packet, record) {
   const route = record.recipient ?? record;
-  return packet?.deliveryId === record.id && packet.kind === (record.kind ?? "watch-delivery-test")
-    && (packet.recipient?.email ?? packet.to) === (route.email ?? route.to)
-    && packet.account === route.account && (packet.organisation ?? null) === (route.organisation ?? null);
+  if (packet?.deliveryId !== record.id || packet.kind !== (record.kind ?? "watch-delivery-test")
+      || packet.audience === "operator" || packet.account !== route.account
+      || (packet.organisation ?? null) !== (route.organisation ?? null)) return false;
+  if (!record.recipient) return packet.to === route.to && packet.recipient == null;
+  return packet.recipient?.email === route.email && packet.to == null && packet.recipient.account === route.account
+    && (packet.recipient.organisation ?? null) === (route.organisation ?? null);
 }
 
 export function claimDelivery(args = {}, { scope } = {}) {
