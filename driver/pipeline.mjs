@@ -61,7 +61,7 @@ import { crossBuildResumeRefusal } from "./one-build-per-run.mjs";   // a run is
 import { paths, STAGES, axisTier, decideAxes, whatsappRouting, stageOrdinal, stageInputs, dependencyOrder, REGISTER_AXES } from "./stages.mjs";
 import { RESEARCH_ANSWERS_FILE, RESEARCH_REPLAY_FILE, replayAnswersFile, savedResearchCount } from "./research-answers.mjs";   // the research a stage's earlier attempts got, handed to a later one; a replay of it
 import { readPartNotCompleted } from "./parts-not-completed.mjs";
-import { CONTEXT_DERIVATIONS, DISPATCH_EXTRAS, INLINE_CONTEXT, sandboxManifest, sandboxGaps, derivationsFor } from "./stage-context.mjs";   // — what a stage is actually handed
+import { CONTEXT_DERIVATIONS, DISPATCH_EXTRAS, INLINE_CONTEXT, sandboxManifest, sandboxGaps, derivationsFor, copySandbox } from "./stage-context.mjs";   // — what a stage is actually handed
 import { derivedStateOf, recordedDerivedState, replayOfDerivation } from "./derived-state.mjs";   // the register picture a dispatch was handed, so a replay can be checked against it
 import { parseCorrectionKinds } from "./verify.mjs";
 import { readEnvelopeDecision, settledDeferralsSection } from "./envelope-settle.mjs";
@@ -1458,23 +1458,10 @@ async function runExperimentInner(job, opts) {
   // own processes, what the DRIVER reads to build its prompt blocks, and the transitive inputs of every
   // derivation whose output any of those needs. Directories are copied whole (`_records/` is how
   // band_record serves official records, and the positions projection cannot be derived without it).
-  const copyTree = (src, dst) => {
-    for (const ent of readdirSync(src, { withFileTypes: true })) {
-      const s = join(src, ent.name), d = join(dst, ent.name);
-      if (ent.isDirectory()) { mkdirSync(d, { recursive: true }); copyTree(s, d); }
-      else if (ent.isFile()) copyFileSync(s, d);
-    }
-  };
-  for (const e of manifest) {
-    // A run's record log may be held only as its archived .gz (providers/_shared/record-log-file.mjs), and the sandbox
-    // takes it in that form: its readers read either, and a write there unpacks the sandbox's copy, never the run's.
-    const src = existsSync(e.path) ? e.path
-      : !e.dir && basename(e.path) === RUN_RECORD_LOG_FILE && existsSync(`${e.path}.gz`) ? `${e.path}.gz` : null;
-    if (!src) continue;   // not on the canonical run — step 3 decides whether that is honest
-    const dst = join(shadowDir, src.slice(ctx.paths.runDir.length + 1));
-    if (e.dir) { mkdirSync(dst, { recursive: true }); copyTree(src, dst); }
-    else { mkdirSync(dirname(dst), { recursive: true }); copyFileSync(src, dst); }
-  }
+  // A run's record log may be held only as its archived .gz, and the sandbox takes it in that form: its readers read
+  // either, and a write there unpacks the sandbox's copy, never the run's. What the canonical run does not hold is not
+  // copied, and step 3 decides whether that is honest.
+  copySandbox(manifest, ctx.paths.runDir, shadowDir);
   // ── 2. DERIVE — inside the sandbox, through the pipeline's own functions ──────────────────────────
   //
   // Copying a derived artifact would replay it; running the derivation re-executes its seams. That is

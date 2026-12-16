@@ -2223,6 +2223,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-rating-experiment-carries-the-runs-frozen-method.test.mjs": {
+          "tests": 2,
+          "asserts": 14,
+          "skips": 0,
+          "todos": 0
+        },
         "a-re-run-unit-is-told-why-a-row-is-not-its-to-close.pipeline.test.mjs": {
           "tests": 2,
           "asserts": 9,
