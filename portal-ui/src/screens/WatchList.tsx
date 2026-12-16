@@ -10,7 +10,7 @@
 // interruption and a failed send are two different facts and are shown as two. A status runs to its full length and
 // wraps; it is never cut short. The tile carries the mark's first letter: it is not the filed image, and no image
 // is fetched. On a phone one record shows at a time, and Back returns to the list and its filter.
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { api, companyRead, mustPickCompany } from '../contract/api.ts'
 import { WATCH_FILTERS, watchPath, watchRoute, statusWords, tileLetter, type Found, type FoundFiling, type WatchDetail, type WatchEvent, type WatchFilter, type WatchRow } from '../contract/watch.ts'
 import { useLoad } from '../state/useApi.ts'
@@ -38,7 +38,7 @@ export function WatchList({ ctx }: { readonly ctx: ShellContext }) {
   const { result, reload } = useLoad(() => companyRead(needsOwner, () => api.watchList(account ?? '', filter)), [account, needsOwner, filter])
   const [adding, setAdding] = useState(false)
 
-  if (needsOwner || result?.kind === 'pickAccount') return <CompanyGate ctx={ctx} heading="Watch list" line="" />
+  if (needsOwner || result?.kind === 'pickAccount') return <CompanyGate ctx={ctx} heading="Watch list" line="Pick a company to see its watch list." />
   if (!result) return <div className="screen" />
   if (result.kind !== 'ok') return <div className="screen"><PageHeader title="Watch list" /></div>
   const list = result.value
@@ -60,7 +60,7 @@ export function WatchList({ ctx }: { readonly ctx: ShellContext }) {
     <div className="screen">
       <PageHeader title="Watch list" actions={adding ? null : add} />
       {adding ? (
-        <AddWatch account={account ?? ''} ctx={ctx} onCancel={() => setAdding(false)}
+        <AddWatch key={account} account={account ?? ''} ctx={ctx} onCancel={() => setAdding(false)}
           onDone={(watchId) => { setAdding(false); reload(); open(watchId, 'all') }} />
       ) : null}
       {none ? (
@@ -99,16 +99,14 @@ export function WatchList({ ctx }: { readonly ctx: ShellContext }) {
  * Watch a filing: an office and an application number, then the office's own record to confirm. Nothing is saved
  * until Start watching, and the office is read again then; if its answer changed, the new answer is shown to confirm.
  * A filing already watched offers View watch, and a stopped one Resume watching, never a silent restart.
- *
- * The board has no sentence yet for a refusal (an unknown number, an office not set up), so a refused search marks
- * the number field and says nothing it would have to make up.
+ * The server checks again at confirmation in case another tab started the watch in the meantime.
  */
-/** The Add step: find a filing by office and number, confirm it, start watching. `initial` fills the form in. */
-export function AddWatch({ account, ctx, onCancel, onDone, initial }: {
+export function AddWatch({ account, ctx, onCancel, onDone, onView = onDone, initial }: {
   readonly account: string
   readonly ctx: ShellContext
   readonly onCancel: () => void
   readonly onDone: (id: string) => void
+  readonly onView?: (id: string) => void
   readonly initial?: { readonly office: 'US' | 'EU'; readonly number: string }
 }) {
   const [office, setOffice] = useState<'US' | 'EU'>(initial?.office ?? 'US')
@@ -116,12 +114,19 @@ export function AddWatch({ account, ctx, onCancel, onDone, initial }: {
   const [found, setFound] = useState<Found | null>(null)
   const [known, setKnown] = useState<{ readonly kind: 'existing' | 'stopped'; readonly id: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [refusal, setRefusal] = useState<string | null>(null)
+  const errorId = useId()
   const find = async () => {
     setBusy(true)
     setKnown(null)
+    setRefusal(null)
     const r = await api.watchFind(account, office, number)
     setBusy(false)
     setFound(r.kind === 'ok' ? r.value : null)
+    if (r.kind === 'ok' && r.value.watching && r.value.watch) {
+      const { id, state } = r.value.watch
+      setKnown({ kind: state === 'active' ? 'existing' : 'stopped', id })
+    }
   }
   const start = async (f: FoundFiling) => {
     setBusy(true)
@@ -132,15 +137,20 @@ export function AddWatch({ account, ctx, onCancel, onDone, initial }: {
     if (s.kind === 'started') onDone(s.id)
     else if (s.kind === 'existing' || s.kind === 'stopped') setKnown({ kind: s.kind, id: s.id })
     else if (s.kind === 'changed') await find()
+    else if (s.kind === 'refused') {
+      setFound(null)
+      setRefusal(s.message ?? null)
+    }
   }
   const resume = async (id: string) => {
     setBusy(true)
-    await api.watchAct(account, id, 'resume')
+    const r = await api.watchAct(account, id, 'resume')
     setBusy(false)
-    onDone(id)
+    if (r.kind === 'ok') onDone(id)
   }
   const on = found?.watching ? found : null
   const f = on?.filing ?? null
+  const message = refusal ?? on?.message
   const every = on?.source.every === 'hourly' ? 'Hourly' : on?.source.every === 'daily' ? 'Daily' : null
 
   if (on && f) {
@@ -158,7 +168,7 @@ export function AddWatch({ account, ctx, onCancel, onDone, initial }: {
         <div className="watch-actions">
           <button type="button" className="btn-ghost btn-sm" onClick={onCancel}>Cancel</button>
           {known?.kind === 'existing' ? (
-            <button type="button" className="btn-primary btn-sm" onClick={() => onDone(known.id)}>View watch</button>
+            <button type="button" className="btn-primary btn-sm" onClick={() => onView(known.id)}>View watch</button>
           ) : known?.kind === 'stopped' ? (
             <button type="button" className="btn-primary btn-sm" disabled={busy} onClick={() => void resume(known.id)}>Resume watching</button>
           ) : (
@@ -174,16 +184,19 @@ export function AddWatch({ account, ctx, onCancel, onDone, initial }: {
       <p style={{ margin: '6px 0 12px' }}>Follow changes to a filing’s status. A new document alone won’t trigger an alert.</p>
       <label className="watch-field">
         <span className="field-label">Office</span>
-        <select className="ctx-select" value={office} onChange={(e) => { setOffice(e.target.value === 'EU' ? 'EU' : 'US'); setFound(null) }}>
+        <select className="ctx-select" value={office} disabled={busy} onChange={(e) => { setOffice(e.target.value === 'EU' ? 'EU' : 'US'); setFound(null); setRefusal(null) }}>
           <option value="US">United States</option>
           <option value="EU">European Union</option>
         </select>
       </label>
       <label className="watch-field">
         <span className="field-label">Application number</span>
-        <input className="ctx-input" value={number} inputMode="numeric" autoComplete="off" spellCheck={false}
-          aria-invalid={on && on.refusal ? true : undefined} onChange={(e) => { setNumber(e.target.value); setFound(null) }} />
+        <input className="ctx-input" value={number} inputMode="numeric" autoComplete="off" spellCheck={false} readOnly={busy}
+          aria-invalid={on?.refusal === 'invalid-number' || on?.refusal === 'absent' ? true : undefined}
+          aria-describedby={message ? errorId : undefined}
+          onChange={(e) => { setNumber(e.target.value); setFound(null); setRefusal(null) }} />
       </label>
+      {message ? <p className="watch-alert" id={errorId} role="alert">{message}</p> : null}
       <div className="watch-actions">
         <button type="button" className="btn-ghost btn-sm" onClick={onCancel}>Cancel</button>
         <button type="submit" className="btn-primary btn-sm" disabled={busy || !number.trim()}>Find filing</button>
@@ -208,6 +221,7 @@ function Row({ row, selected, onOpen }: { readonly row: WatchRow; readonly selec
             <span data-anon="number">{row.office} {row.number}</span>
             {row.interrupted ? <span className="watch-flag">Check interrupted</span> : null}
             {row.sendFailed ? <span className="watch-flag">Send failed</span> : null}
+            {row.sendUnconfirmed ? <span className="watch-flag">Send not confirmed</span> : null}
           </span>
         </span>
       </button>
@@ -222,6 +236,7 @@ function sendWords(e: WatchEvent): string | null {
   const email = s.via === null || s.via === 'email'
   if (s.state === 'pending') return 'Send pending'
   if (s.state === 'failed' && email) return 'Send failed'
+  if (s.state === 'uncertain' && email) return 'Send not confirmed'
   if (s.state === 'sent' && email) return 'Email sent'
   return null
 }
@@ -229,8 +244,10 @@ function sendWords(e: WatchEvent): string | null {
 /** The history, newest first: each change, interruption and recovery, then the start of the watch. */
 function historyRows(w: WatchDetail): readonly { readonly key: string; readonly what: string | null; readonly send: string | null; readonly when: string | null }[] {
   const events = [...w.history].reverse().flatMap((e) => {
-    const what = e.kind === 'change' ? statusWords(e.to) : e.kind === 'interrupted' ? 'Checks interrupted' : e.kind === 'recovered' ? 'Checks resumed' : null
-    return what ? [{ key: String(e.seq), what, send: sendWords(e), when: shortDay(e.at) }] : []
+    const what = e.kind === 'change' ? statusWords(e.to) : e.kind === 'interrupted' ? 'Checks interrupted'
+      : e.kind === 'resumed' ? e.message : e.kind === 'recovered' ? 'Checks resumed' : null
+    // The resume sentence already includes the date in the installation's zone.
+    return what ? [{ key: String(e.seq), what, send: sendWords(e), when: e.kind === 'resumed' ? null : shortDay(e.at) }] : []
   })
   return [...events, { key: 'started', what: 'Watch started', send: statusWords(w.started.status), when: shortDay(w.started.at) }]
 }
@@ -263,6 +280,7 @@ function Record({ account, id, ctx, onBack, onChanged }: {
   // Mark as read reads the newest unread change; pressed again, the one before it.
   const unreadChange = [...w.history].reverse().find((e) => e.kind === 'change' && w.unread.includes(e.seq)) ?? null
   const failedEmail = latestChange?.send?.state === 'failed' && (latestChange.send.via === null || latestChange.send.via === 'email')
+  const uncertain = w.history.find((e) => e.send?.state === 'uncertain' && e.send.message)?.send?.message
   const active = w.state === 'active'
   const every = w.source.every === 'hourly' ? 'Hourly' : w.source.every === 'daily' ? 'Daily' : null
 
@@ -279,11 +297,11 @@ function Record({ account, id, ctx, onBack, onChanged }: {
       </div>
 
       <div className="watch-now">
-        {active && w.interrupted ? (
+        {active && (w.interrupted || w.source.off) ? (
           <>
-            <p className="watch-muted">This filing could not be read. This is the last known status.</p>
+            <p className="watch-muted">{w.source.off ? w.source.message : 'This filing could not be read. This is the last known status.'}</p>
             <p className="watch-now-status">{statusWords(w.status)}</p>
-            <p className="watch-muted">Last checked {checkTime(w.lastSuccessfulCheck)}</p>
+            {w.lastSuccessfulCheckMessage ? <p className="watch-muted">{w.lastSuccessfulCheckMessage}</p> : null}
             <p className="watch-muted">Changes during the interruption may be missing.</p>
           </>
         ) : active && latestChange ? (
@@ -300,6 +318,7 @@ function Record({ account, id, ctx, onBack, onChanged }: {
           </>
         ) : null}
         {failedEmail ? <p className="watch-alert" role="status">The email failed. The change is saved and delivery is still pending.</p> : null}
+        {uncertain ? <p className="watch-alert" role="status">{uncertain}</p> : null}
         <div className="watch-actions">
           {w.officeRecord ? <a className="btn-ghost btn-sm" href={w.officeRecord.href} target="_blank" rel="noopener noreferrer">Office record</a> : null}
           {active && unreadChange ? <button type="button" className="btn-primary btn-sm" disabled={busy} onClick={() => void act('read', unreadChange.seq)}>Mark as read</button> : null}
@@ -308,8 +327,9 @@ function Record({ account, id, ctx, onBack, onChanged }: {
       </div>
 
       <dl className="watch-facts">
-        <div><dt>Source</dt><dd>{[w.source.label, every].filter(Boolean).join(' · ')}</dd></div>
-        <div><dt>Last successful check</dt><dd>{checkTime(w.lastSuccessfulCheck)}</dd></div>
+        <div><dt>Source</dt><dd>{[w.source.label, w.source.off ? null : every].filter(Boolean).join(' · ')}</dd></div>
+        {/* During an interruption the sentence above already names this instant in the installation's zone. */}
+        {!w.lastSuccessfulCheckMessage ? <div><dt>Last successful check</dt><dd>{checkTime(w.lastSuccessfulCheck)}</dd></div> : null}
       </dl>
 
       <div className="clr-tabs">

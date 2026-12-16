@@ -20,7 +20,8 @@ const checkTime = (iso: string | null) => (iso
 // "Example Studio · US 00000031 · Last checked 14 Dec · 10:00".
 const whatOf = (r: SummaryRow) => [r.mark ?? `${r.office} ${r.number}`, statusWords(r.status)].filter(Boolean).join(' · ')
 const lineOf = (r: SummaryRow, company: string) => `${company} · ${r.office} ${r.number} · Last checked ${checkTime(r.lastSuccessfulCheck) ?? ''}`
-const flagOf = (r: SummaryRow) => (r.unread > 0 ? 'Unread' : r.interrupted ? 'Check interrupted' : 'Send failed')
+const flagOf = (r: SummaryRow) => (r.unread > 0 ? 'Unread' : r.interrupted ? 'Check interrupted'
+  : r.sendUnconfirmed ? 'Send not confirmed' : 'Send failed')
 
 export function HomeWatched({ ctx }: { readonly ctx: ShellContext }) {
   const { result } = useLoad(() => api.watchSummary(), [])

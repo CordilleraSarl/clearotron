@@ -2488,7 +2488,7 @@ export const api = {
   watchSettings: (): Promise<Result<WatchSettings>> =>
     call(`/portal/api/watch/settings`, (b) => { return decodeWatchSettings(b) }),
   /**
-   * Send this administrator a test through the delivery service, again. It carries the company in view, so a delivery
+   * Send this administrator a test through the delivery service. It carries the company in view, so a delivery
    * service set up for that company settles it; with none in view, only one set up for the whole installation does.
    */
   watchDeliveryTest: (owner: string | null): Promise<Result<unknown>> =>
