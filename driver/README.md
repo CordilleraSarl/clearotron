@@ -39,9 +39,9 @@ identity ran it. Headless deployments with no per-agent workspaces use one expli
   supported paths; both validate against `enqueue-schema.mjs` before a job lands in a queue.
 - **Delivery** (`../docs/DELIVERY.md`): the driver **sends nothing**. Every requester-facing event —
   delivered report, run failure, intake rejection, duplicate skip, late-bind ack — is a
-  self-contained packet in the outbox (`outbox.mjs`). Integrators consume events over the ops MCP
-  (`list_outbox_events` → `get_delivery_packet` → send → `mark_sent`/`ack_event`) and never touch the
-  driver's filesystem. `deliver-trigger.sh` is the reference wake-up for an
+  self-contained packet in the outbox (`outbox.mjs`). Couriers discover events through `list_outbox_events`.
+  Before sending any personal Watch message or test, a courier must win `claim_delivery` and then
+  confirm the outcome with `mark_sent`. Follow the [delivery procedure](../docs/DELIVERY.md) for each kind. `deliver-trigger.sh` is the reference wake-up for an
   agent-based integrator. The outbox units beside it are retired — see the units row below.
 
 ## What a file name tells you

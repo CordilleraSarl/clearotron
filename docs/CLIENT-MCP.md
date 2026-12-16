@@ -37,8 +37,8 @@ shows in a diff of that file.
 
 - A tool whose answer differs by session has two entries: `client` for sessions on the Client face and the
   API-key door, whose answers are the scrubbed cut, and `staff` for every other session.
-- The six tools that change something (`start_run`, `stop_run`, `feed_context`, `what_if_run`,
-  `mark_sent`, `ack_event`) add an `outcome` field that says whether it happened. A refusal answers
+- Tools that make changes add an `outcome` field that says whether the action happened.
+  For example, the operations-only `claim_delivery` answers `claimed` or `not-claimed` for a Watch message. A refusal answers
   `outcome: "refused"`, with the refusal's sentence in `reason`. `start_run` sent the reference of an order the
   same company already placed answers `outcome: "already-filed"` with that order's state, and queues nothing.
 - The six report readers (`brief`, `list_findings`, `get_finding`, `list_evidence`, `list_searches`,
