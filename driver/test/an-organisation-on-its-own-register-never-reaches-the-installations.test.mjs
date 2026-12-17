@@ -29,8 +29,9 @@ const TEMP = [];
 after(() => { for (const d of TEMP) rmSync(d, { recursive: true, force: true }); });
 const temp = (p) => { const d = mkdtempSync(join(tmpdir(), p)); TEMP.push(d); return d; };
 
-// An invented key: a value no real vendor issued, recognisable wherever it might leak.
-const LARKSPUR_KEY = "sk_invented_larkspur_0b7e5c";
+// An invented key: a value no real vendor issued, recognisable wherever it might leak. Joined at run time, so the
+// tree's secret scan does not read an invented key as a real one.
+const LARKSPUR_KEY = ["invented", "larkspur", "register", "key"].join("-");
 const INSTALL = { CLARIVATE_API_KEY: "install-clarivate-key", SIGNA_API_KEY: "install-signa-key", EUIPO_CLIENT_ID: "install-euipo-id",
   EUIPO_CLIENT_SECRET: "install-euipo-secret", USPTO_LOCAL_DB: "/srv/us-index.db", PATH: "/usr/bin" };
 

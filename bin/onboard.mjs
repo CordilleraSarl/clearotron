@@ -3270,7 +3270,7 @@ async function sayRegister({ hosted, unitEnv, serviceKnown, serviceValue }) {
         if (r.how === "refused") problem(`${r.name} (${r.organisation}) — assigned ${r.label} and holds no key of its own for it, so its searches are refused; add its key with \`${invoke("register")} ${r.organisation} --key ${r.register}\``);
         else ok(`${r.name} (${r.organisation}) — ${r.label}, ${r.how === "own key" ? "on its own key" : r.how === "assigned" ? "assigned" : "the installation's"}`);
       }
-      if (report.rows.length) info(`${report.ownKeys} of ${report.rows.length} organisations hold their own register key, read from ${registerKeysDir()}, this login's store: the services read the store of the account that runs them`);
+      if (report.rows.length) info(`${report.ownKeys} of ${report.rows.length} organisations hold their own register key, read from ${registerKeysDir()}, this login's store: the services read the store of the login that runs them`);
     }
   }
 }

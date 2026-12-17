@@ -1141,8 +1141,8 @@ clearotron register <organisation> --remove-key
 
 A person with Manage on the whole organisation does the same on its **Register key** page in the portal. A
 key is checked with its register by a call that charges nothing, and kept only if the register accepts it.
-It is stored encrypted in `~/.config/clearotron/register-keys/` of the account that runs the services, beside the
-secret that opens it, so run `clearotron register` as that account; the command names the store it used. It is never
+It is stored encrypted in `~/.config/clearotron/register-keys/` of the login that runs the services, beside the
+secret that opens it, so run `clearotron register` as that login; the command names the store it used. It is never
 shown again: not in a log, a run's folder or the AI program's environment. Each change is recorded there by
 who, when and which register. The register an order is searched on is decided when its run starts and kept
 with the run:

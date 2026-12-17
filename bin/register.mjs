@@ -19,6 +19,7 @@
 // assigned a register never goes back to the installation's (shared/organisation-register.mjs).
 import "../shared/env-local.mjs";
 import { readFileSync } from "node:fs";
+import { userInfo } from "node:os";
 import { atomicWrite } from "../driver/run-record.mjs";
 import { envFrom } from "../shared/env-aliases.mjs";
 import { loadGrants } from "../shared/scope.mjs";
@@ -33,7 +34,7 @@ import { isEntrypoint } from "../shared/is-entrypoint.mjs";
 const say = (s) => process.stdout.write(`${s}\n`);
 const die = (s, code = 1) => { process.stderr.write(`clearotron register: ${s}\n`); process.exit(code); };
 const labelOf = (id) => { try { return capabilitiesFor(id)?.label ?? id; } catch { return id; } };
-const who = () => `${process.env.USER || process.env.LOGNAME || "operator"} (terminal)`;
+const who = () => { try { return `${userInfo().username} (terminal)`; } catch { return "operator (terminal)"; } };
 
 const HELP = `clearotron register — which register each organisation searches, and its own key
 
@@ -72,7 +73,7 @@ async function main() {
     const orgs = Object.keys(grants.tenants ?? {}).sort();
     say(`The installation's register: ${install ? labelOf(install) : "none set"}.`);
     // WHICH STORE, said every time: a key added by another login lands in that login's store, which the services never read.
-    say(`Organisations' own keys are kept in ${keysDir}, this login's store. Run this command as the account that runs the services.`);
+    say(`Organisations' own keys are kept in ${keysDir}, this login's store. Run this command as the login that runs the services.`);
     if (!orgs.length) { say("No organisations."); process.exit(0); }
     for (const o of orgs) say(line(o));
     say(`${organisationsWithOwnKey({ dir: keysDir }).length} of ${orgs.length} organisations hold their own key.`);

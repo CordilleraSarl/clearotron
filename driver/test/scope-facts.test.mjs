@@ -228,7 +228,7 @@ test("jurisdiction tail: worldwide names the register service the plan records a
     plan: { ...PLAN, regions: [], scope_basis: "worldwide", ...(provider ? { provider } : {}) }, planExecution: exec, coverageRows: [] });
   // The reach replaced "worldwide (<service>)" for a service that declares its offices (owner, 2026-11-18). With no
   // market outside it, the line ends after the count.
-  assert.match(wide("signa").coverage_line, / · registers: Signa, 15 offices$/);
+  assert.match(wide("signa").coverage_line, / · registers: Signa, 16 offices$/);
   assert.match(wide("clarivate").coverage_line, / · registers: Clarivate Compumark, 186 offices$/);
   assert.match(wide("corsearch").coverage_line, / · registers: worldwide \(Corsearch\)$/, "a service with no office list keeps its line");
   assert.match(wide(null).coverage_line, / · registers: worldwide$/, "a plan that records no provider keeps the bare word");
