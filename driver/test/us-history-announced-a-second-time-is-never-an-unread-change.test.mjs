@@ -22,6 +22,7 @@ import { listWatches, personSummary, watchDetail } from "../watch/service.mjs";
 import { markRead, statusShown } from "../watch/watches.mjs";
 import { provenRepeats } from "../watch/activity.mjs";
 import { filingFile, load } from "../watch/store.mjs";
+import { nonEmpty } from "../../shared/vacuous-pass.mjs";
 
 const FIXTURE = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fixtures", "watch-us-history-kept-twice.json"), "utf8"));
 const [A, B, C, D, E] = ["99999801", "99999802", "99999803", "99999804", "99999805"];
@@ -41,14 +42,10 @@ function store(t) {
 /** Every file under the store, by its bytes' digest: what a view must leave as it found it. */
 function digests(root) {
   const out = {};
-  const walk = (dir) => {
-    for (const name of readdirSync(dir)) {
-      const p = join(dir, name);
-      if (statSync(p).isDirectory()) walk(p);
-      else out[p.slice(root.length)] = createHash("sha256").update(readFileSync(p)).digest("hex");
-    }
-  };
-  walk(root);
+  for (const rel of nonEmpty(readdirSync(root, { recursive: true }), "the invented store's files")) {
+    const p = join(root, rel);
+    if (!statSync(p).isDirectory()) out[p.slice(root.length)] = createHash("sha256").update(readFileSync(p)).digest("hex");
+  }
   return out;
 }
 const opts = { activity: true };
@@ -106,7 +103,7 @@ test("the person's view flags each copy and each replay, and Mark as read is sti
   const { viewOf } = await import("../watch/watches.mjs");
   const watchOf = (person, number) => {
     const dir = join(root, "watching", "watches");
-    for (const d of readdirSync(dir)) for (const n of readdirSync(join(dir, d))) {
+    for (const d of nonEmpty(readdirSync(dir), "the invented store's watch homes")) for (const n of nonEmpty(readdirSync(join(dir, d)), "a watch home's records")) {
       const w = JSON.parse(readFileSync(join(dir, d, n), "utf8"));
       if (w.email === person.email && w.number === number) return w;
     }
