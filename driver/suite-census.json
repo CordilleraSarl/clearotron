@@ -3429,6 +3429,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-us-status-in-capitals-shows-its-first-sentence-from-office-to-screen.test.mjs": {
+          "tests": 3,
+          "asserts": 12,
+          "skips": 0,
+          "todos": 0
+        },
         "a-us-watch-pass-can-group-due-filings.test.mjs": {
           "tests": 24,
           "asserts": 170,
@@ -11127,7 +11133,7 @@
         },
         "aWatchAnswerIsReadClosedAndShownAsTheOfficeWordsIt.test.ts": {
           "tests": 10,
-          "asserts": 65,
+          "asserts": 71,
           "skips": 0,
           "todos": 0
         },

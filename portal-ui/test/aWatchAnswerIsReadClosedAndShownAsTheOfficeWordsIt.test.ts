@@ -65,6 +65,13 @@ test('a status is shown short: the office’s first sentence, never markup, and 
   assert.equal(us('REGISTERED UNDER NO. 5 IN THE U.S. REGISTER. MAINTENANCE IS DUE LATER.', '800'), 'Registered under no. 5 in the U.S. register')
   assert.equal(us('TEAS STATEMENT OF USE RECEIVED. SEE TSDR.', '688'), 'TEAS statement of use received')
   assert.equal(us('Sec. 8 & 15 accepted and acknowledged. Inc. names are unchanged.', '702'), 'Sec. 8 & 15 accepted and acknowledged')
+  // As the server sends a capitals wording: already in sentence case, its later sentences starting in lower case.
+  assert.equal(us('A response is due. see the office letter for details.', '641'), 'A response is due')
+  assert.equal(us('Registered. see the office record for details.', '800'), 'Registered')
+  assert.equal(us('Sec. 8 (6-yr) accepted. the registration remains in force.', '700'), 'Sec. 8 (6-yr) accepted')
+  assert.equal(us('Registered under no. 5 in the u.s. register. maintenance is due later.', '800'), 'Registered under no. 5 in the u.s. register')
+  assert.equal(us('Response filed, e.g. an amendment. see the record.', '641'), 'Response filed, e.g. an amendment')
+  assert.equal(us('Suspended pending outcome of related proceedings, i.e. an opposition.', '654'), 'Suspended pending outcome of related proceedings, i.e. an opposition')
   assert.equal(us('REGISTERED', '800'), 'Registered')
   assert.equal(us('   ', '800'), '800', 'blank wording is no wording')
   assert.equal(shortStatus({ text: null, code: null, date: null }), null)
