@@ -3021,6 +3021,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-second-follower-never-postpones-a-filings-due-check.test.mjs": {
+          "tests": 3,
+          "asserts": 15,
+          "skips": 0,
+          "todos": 0
+        },
         "a-secret-file-is-compared-not-printed.test.mjs": {
           "tests": 5,
           "asserts": 16,
@@ -3408,6 +3414,12 @@
         "a-units-drop-in-is-part-of-the-unit.test.mjs": {
           "tests": 6,
           "asserts": 29,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-us-history-read-by-both-tsdr-readers-is-the-same-history.test.mjs": {
+          "tests": 7,
+          "asserts": 74,
           "skips": 0,
           "todos": 0
         },
@@ -9898,8 +9910,8 @@
           "todos": 0
         },
         "the-us-watch-source-reads-tsdrs-st96-reply.test.mjs": {
-          "tests": 9,
-          "asserts": 41,
+          "tests": 10,
+          "asserts": 45,
           "skips": 0,
           "todos": 0
         },
@@ -10255,6 +10267,12 @@
           "tests": 8,
           "asserts": 30,
           "skips": 1,
+          "todos": 0
+        },
+        "us-history-announced-a-second-time-is-never-an-unread-change.test.mjs": {
+          "tests": 3,
+          "asserts": 38,
+          "skips": 0,
           "todos": 0
         },
         "usage-ledger-standalone-queue.test.mjs": {
