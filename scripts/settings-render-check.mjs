@@ -486,6 +486,7 @@ for (const theme of ['light', 'dark']) {
     ok(Array.isArray(menu) && menu.includes('Installation settings') && !menu.includes('Global config'),
       `the avatar menu names the page "Installation settings" (saw ${JSON.stringify(menu)})`)
     await capture(`installation-settings-${theme}`)
+    await capture(`installation-settings-${theme}-390`, 390)
     // Counted after the Setup guide links were read, which needs the second load to have answered.
     await sleep(500)
     const asked = (route) => loads.filter((l) => l === route).length

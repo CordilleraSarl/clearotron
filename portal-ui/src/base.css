@@ -2154,6 +2154,11 @@ details[open] > .fold-summary .fold-chev {
 .chip-deferred {
   border-style: dashed;
   color: var(--text-body);
+  /* Its line is two sentences, longer than a phone is wide: it wraps inside the chip rather than widening the
+     form, and its corners stay round on two lines. */
+  white-space: normal;
+  max-width: 100%;
+  border-radius: 14px;
 }
 
 .typeahead-note {

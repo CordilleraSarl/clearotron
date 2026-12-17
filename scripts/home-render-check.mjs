@@ -120,6 +120,8 @@ const STATES = {
     expectSteps: { count: 9, current: displayStepsFor('full-country-search')[1], done: 1, pausedCurrent: displayStepsFor('full-country-search')[4] },
     // The design's stop dialog is drawn over this card: CORAL FREEZE, on the register step.
     stopDialog: 'CORAL FREEZE',
+    // The waiting line wraps at phone width: pictured there as well.
+    phone: true,
   },
   one: {
     runs: [run({ runId: 'a', mark: 'CORAL FREEZE', state: 'running', product: 'global-preliminary-search', ...at(displayStepsFor('global-preliminary-search'), 6), startedAt: ago(38) }), ...FINISHED],
