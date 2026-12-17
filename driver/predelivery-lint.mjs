@@ -426,10 +426,14 @@ export function actionBoundLineChecks(actionsRegister, findings) {
 // applicant identity, use intentions, commercial decisions, privileged facts. Detection is a tight
 // verb→machine-object pattern (an explicit list, not semantic inference): a "Confirm whether X's scope
 // is confusingly similar" legal-judgment ask must never flag.
+// A PERMISSION TO REGISTER IS NOT A REGISTER TO CHECK. "Confirm you hold written permission to use and register the
+// mark" asks for a private document no search can show; "register" there is the verb the permission grants. Only that
+// verb is set aside: "register" after "permission … to", alone or after one other verb joined by "and" or "or". Every
+// other "register" is still read as the register itself.
 const MACHINE_WORK_RE = new RegExp(
   String.raw`\b(?:run|re-?run|perform|conduct|execute|commission)\b[^.\n]{0,60}\b(?:search|sweep|lookup|check|monitor(?:ing)?)\b` +
   String.raw`|\brecord[- ]?fetch\b` +
-  String.raw`|\b(?:check|verify|confirm|look\s*up|monitor)\b[^.\n]{0,50}\b(?:register\b|registry\b|TSDR|EUIPO|WIPO|USPTO|database|docket|marketplace|storefront|app ?store)`,
+  String.raw`|\b(?:check|verify|confirm|look\s*up|monitor)\b[^.\n]{0,50}\b(?:(?<!\bpermission\b[^.\n]{0,40}\bto[ \t]+(?:[a-z]+[ \t]+(?:and|or)[ \t]+)?)register\b|registry\b|TSDR|EUIPO|WIPO|USPTO|database|docket|marketplace|storefront|app ?store)`,
   "i");
 
 export function actionsReachabilityChecks({ onlyYouText, actionsRegister, findings }) {
