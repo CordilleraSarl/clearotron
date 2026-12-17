@@ -263,7 +263,7 @@ test("turning off activity protects earlier starts and read markers through ever
   const entry = { code: "X1", text: "First document", date: "2031-12-30" };
   const next = { code: "X2", text: "Later document", date: "2032-01-02" };
   const fresh = { code: "X3", text: "New document", date: "2032-01-04" };
-  for (const portal of [true, false]) for (const phase of ["off", "pending-key", "pending-file"]) {
+  for (const portal of [true, false]) for (const phase of ["off", "pending-key", "pending-file", "disabled-client"]) {
     const d = deps();
     let on = true, day = 1, scope = ANNA_SIGNED_IN;
     const now = () => new Date(Date.UTC(2032, 0, day));
@@ -294,11 +294,12 @@ test("turning off activity protects earlier starts and read markers through ever
     // the switch on before the worker has given this filing its new silent baseline.
     const period = join(d.root, WATCHING_DIR, "activity-period.json");
     const initial = load(file);
-    const pending = phase !== "off";
-    const transition = pending ? { state: "on", version: 3, since: now().toISOString(),
-      pending: [phase === "pending-key" ? { file, key: started.filingKey } : { file }] }
-      : { state: "off", version: 2, since: now().toISOString() };
+    const pending = phase.startsWith("pending");
+    const transition = phase === "off" ? { state: "off", version: 2, since: now().toISOString() }
+      : { state: "on", version: 3, since: now().toISOString(),
+        pending: pending ? [phase === "pending-key" ? { file, key: started.filingKey } : { file }] : [] };
     save(period, transition);
+    if (phase === "disabled-client") on = false;
     entries = [entry, next];
     if (pending) assert.ok((await act("find", null, { ...filing, number: "00000456" })).read.activity);
     const found = (await act("find", null, filing)).read;
@@ -316,6 +317,20 @@ test("turning off activity protects earlier starts and read markers through ever
     assert.deepEqual(load(file).activity, initial.activity);
     assert.deepEqual(load(file).events.filter((e) => e.kind === "activity"), []);
     day++;
+    if (phase === "disabled-client") {
+      // Only this client withheld the lists. The worker must still tell the first
+      // follower about the change that arrived between its own active reads.
+      assert.equal(load(file).activityOff, undefined);
+      save(file, recordActivity(load(file), { part, source: "uspto-tsdr", complete: true, entries }, { now: now() }).filing);
+      assert.deepEqual((await act("get", added.id)).watch.unread, []);
+      scope = ANNA_SIGNED_IN;
+      on = true;
+      const current = (await act("get", started.id)).watch;
+      assert.equal(current.unread.length, 1);
+      assert.deepEqual(current.history.filter((e) => e.kind === "activity").map((e) => e.entries[0].text), [next.text]);
+      continue;
+    }
+    assert.equal(load(file).activityOff, true);
     save(period, { state: "on", version: 3, since: now().toISOString(), pending: [] });
     assert.ok((await act("find", null, filing)).read.activity);
     assert.equal((await act("get", added.id)).watch.firstReadActivity, null, "an older baseline is still not this period's first read");

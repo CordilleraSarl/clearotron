@@ -65,8 +65,9 @@ export function boardSpanFor(filing, { startDay, now }) {
  */
 export function boardForPass({ feed = null, filings = () => [], filingOf, startDay, now }) {
   let lists = null;
+  const starts = new Map();
   const preload = async (serial, span, at) => {
-    const starts = new Map([[serial, span.from]]);
+    starts.set(serial, span.from);
     let from = span.from;
     for (const f of filings()) {
       const due = boardSpanFor(f, { startDay, now: at });
@@ -82,8 +83,10 @@ export function boardForPass({ feed = null, filings = () => [], filingOf, startD
     const span = boardSpanFor(filingOf(serial), { startDay, now: at });
     if (!span) return { part: "us-board", skipped: true };
     lists ??= preload(serial, span, at);
+    // A filing outside the request has no attempt to record. Only a missing answer
+    // for a filing the reader actually asked about is a failed check.
+    if (!starts.has(serial)) return { part: "us-board", skipped: true };
     const found = (await lists).get(serial);
-    // A filing that became due during the downloads waits for the next pass. Leave it unverified.
     return found ?? { part: "us-board", failed: true, reason: "no-answer" };
   };
 }

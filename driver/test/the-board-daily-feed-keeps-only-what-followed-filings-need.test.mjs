@@ -227,6 +227,17 @@ test("overlapping catch-up periods share one download per day and preserve separ
   assert.deepEqual(boardSpanFor({}, { startDay: "2026-10-02", now: now() }), { from: "2026-10-02", to: "2026-12-16" });
 }));
 
+test("only a missing answer for a requested filing counts as a failed Board read", async () => {
+  const now = () => new Date("2026-12-17T10:00:00Z");
+  const calls = [];
+  const filingOf = (number) => ({ number });
+  const feed = { pass: async (_span, serials) => { calls.push(serials); return new Map(); } };
+  const read = boardForPass({ now, feed, filings: () => [filingOf(WATCHED)], filingOf, startDay: "2026-12-16" });
+  assert.deepEqual(await read(WATCHED), { part: "us-board", failed: true, reason: "no-answer" });
+  assert.deepEqual(await read(OTHER), { part: "us-board", skipped: true });
+  assert.deepEqual(calls, [[WATCHED]]);
+});
+
 // ── A day that is not proved is never saved, so a retry reads corrected evidence ───────────────────────────────────
 
 const archiveOf = (day, body) => storedZip(`${nameOf(day)}.xml`, xml(day, body));
@@ -234,7 +245,7 @@ const extWith = (entries) => proceeding({ number: WATCHED, type: "EXT", parties:
 const GOOD = { id: 1, code: "1008", date: "20261201", text: "FIRST 30-DAY REQUEST TO EXT TIME TO OPPOSE" };
 const GRANT = { id: 7, code: "1011", date: "20261201", text: "EXT GRANTED" };
 
-test("a day with an entry that could not be kept is not saved; the retry reads the corrected file", async () => withDir(async (dir) => {
+test("a day with an entry that could not be kept stays a gap; the retry reads the corrected file", async () => withDir(async (dir) => {
   const day = "2026-12-01";
   const broken = xml(day, extWith([GOOD])).replace("</prosecution-history>", "<prosecution-entry><identifier>2</identifier></prosecution-entry></prosecution-history>");
   const o = office({ days: [day], archives: { [day]: storedZip(`${nameOf(day)}.xml`, broken) } });
@@ -242,7 +253,7 @@ test("a day with an entry that could not be kept is not saved; the retry reads t
   const first = (await feed.pass({ from: day, to: day }, [WATCHED])).get(WATCHED);
   assert.deepEqual(first.days.unread, [{ day, reason: "invalid-entry" }]);
   assert.deepEqual(first.entries.map((e) => e.code), ["1008"]);
-  assert.deepEqual(readdirSync(dir), []);   // nothing saved for an unproved day
+  assert.equal(JSON.parse(readFileSync(join(dir, `${day}.json`), "utf8")).file.proceedings.length, 1);   // kept as a gap, not as proved
   // The office corrects the file; the next pass downloads it again and reads the entry it lacked.
   o.zips[day] = archiveOf(day, extWith([GOOD, GRANT]));
   const before = o.log.length;
@@ -250,7 +261,7 @@ test("a day with an entry that could not be kept is not saved; the retry reads t
   assert.ok(o.log.slice(before).some((r) => r.path.endsWith(`${nameOf(day)}.zip`)));
   assert.deepEqual(second.days, { read: [day], unread: [], unbrokenThrough: day });
   assert.deepEqual(second.entries.map((e) => e.code), ["1008", "1011"]);
-  assert.deepEqual(readdirSync(dir), [`${day}.json`]);   // proved now, and saved
+  assert.deepEqual(readdirSync(dir), [`${day}.json`]);   // proved now
   const saved = join(dir, `${day}.json`);
   const older = JSON.parse(readFileSync(saved, "utf8"));
   older.file.proceedings[0].entries[1] = { identifier: "2" };
@@ -272,7 +283,7 @@ test("an invalid character reference leaves only its own filing and day unverifi
   assert.deepEqual(parts.get(OTHER).days.read, days);
   assert.deepEqual(parts.get(OTHER).days.unread, []);
   assert.deepEqual(parts.get(WATCHED).days.read, [days[1]]);
-  assert.deepEqual(readdirSync(dir), [`${days[1]}.json`]);
+  assert.deepEqual(readdirSync(dir).sort(), [`${days[0]}.json`, `${days[1]}.json`]);
   o.zips[days[0]] = archiveOf(days[0], extWith([GOOD, GRANT]));
   const again = (await feed.pass({ from: days[0], to: days[1] }, [WATCHED, OTHER])).get(WATCHED);
   assert.deepEqual(again.days.unread, []);
@@ -288,13 +299,80 @@ test("a broken character reference outside the entries leaves that file alone un
   assert.deepEqual(parts.get(WATCHED).days.read, [days[1]]);
 }));
 
-test("a day whose evidence contradicts itself is not saved, and a retry reads the corrected file", async () => withDir(async (dir) => {
+test("a day whose evidence contradicts itself stays a gap, and a retry reads the corrected file", async () => withDir(async (dir) => {
   const day = "2026-12-01";
   const clash = extWith([GOOD, { ...GOOD, date: "20261130" }]);
   const o = office({ days: [day], archives: { [day]: archiveOf(day, clash) } });
   const feed = ttabDailyFeed({ apiKey: KEY, send: o.send, dir });
   assert.deepEqual((await feed.pass({ from: day, to: day }, [WATCHED])).get(WATCHED).days.unread, [{ day, reason: "contradictory" }]);
-  assert.deepEqual(readdirSync(dir), []);
+  assert.deepEqual(readdirSync(dir), [`${day}.json`]);
   o.zips[day] = archiveOf(day, extWith([GOOD]));
   assert.deepEqual((await feed.pass({ from: day, to: day }, [WATCHED])).get(WATCHED).days.read, [day]);
+}));
+
+// ── Scoped to what is affected: another filing's fields, one proceeding, and a bounded retry ───────────────────────
+
+const withAddress = (role, serial, address) => `<party><role-code>${role}</role-code><name>INVENTED PARTY</name><property-information><property>`
+  + `<serial-number>${serial}</serial-number></property></property-information><address-information><proceeding-address>`
+  + `<address-1>${address}</address-1></proceeding-address></address-information></party>`;
+
+test("a bad reference in another filing's address blocks nothing", async () => withDir(async (dir) => {
+  const day = "2026-12-01";
+  const body = extWith([GOOD]) + proceeding({ number: "91999940", type: "OPP",
+    parties: [withAddress("P", UNFOLLOWED, "1 INVENTED ROAD &#x110000;"), party("D", "00000074")], entries: [{ id: 1, code: "128", date: "20261201", text: "PENDING, INSTITUTED" }] });
+  const o = office({ days: [day], archives: { [day]: archiveOf(day, body) } });
+  const part = (await ttabDailyFeed({ apiKey: KEY, send: o.send, dir }).pass({ from: day, to: day }, [WATCHED])).get(WATCHED);
+  assert.deepEqual(part.days, { read: [day], unread: [], unbrokenThrough: day });
+  assert.deepEqual(part.entries.map((e) => e.code), ["1008"]);
+  assert.equal(JSON.parse(readFileSync(join(dir, `${day}.json`), "utf8")).proved, true);
+}));
+
+test("a bad reference in a proceeding's serial leaves the day a gap for everyone, and keeps every good row", async () => withDir(async (dir) => {
+  const day = "2026-12-01";
+  const body = extWith([GOOD]) + proceeding({ number: "91999941", type: "OPP",
+    parties: [party("P", UNFOLLOWED), party("D", "0000007&#x110000;")], entries: [{ id: 1, code: "128", date: "20261201", text: "PENDING, INSTITUTED" }] });
+  const o = office({ days: [day], archives: { [day]: archiveOf(day, body) } });
+  const parts = await ttabDailyFeed({ apiKey: KEY, send: o.send, dir }).pass({ from: day, to: day }, [WATCHED, OTHER]);
+  for (const n of [WATCHED, OTHER]) assert.deepEqual(parts.get(n).days.unread, [{ day, reason: "malformed" }]);
+  assert.deepEqual(parts.get(WATCHED).entries.map((e) => e.code), ["1008"]);
+}));
+
+test("a contradiction in one proceeding withholds that proceeding only", async () => withDir(async (dir) => {
+  const day = "2026-12-01";
+  const opp = (status) => proceeding({ number: "91999942", type: "OPP", parties: [party("D", WATCHED)], entries: [] }).replace("<status-code>1</status-code>", `<status-code>${status}</status-code>`);
+  const o = office({ days: [day], archives: { [day]: archiveOf(day, extWith([GOOD, GRANT]) + opp("1") + opp("9")) } });
+  const part = (await ttabDailyFeed({ apiKey: KEY, send: o.send, dir }).pass({ from: day, to: day }, [WATCHED])).get(WATCHED);
+  assert.deepEqual(part.days.unread, [{ day, reason: "contradictory" }]);
+  assert.deepEqual(part.entries.map((e) => e.code), ["1008", "1011"]);
+}));
+
+test("a day still a gap with the same file listed is fetched again only after the retry time", async () => withDir(async (dir) => {
+  const day = "2026-12-01";
+  let clock = Date.parse("2026-12-02T08:00:00Z");
+  const broken = xml(day, extWith([GOOD])).replace("</prosecution-history>", "<prosecution-entry><identifier>2</identifier></prosecution-entry></prosecution-history>");
+  const o = office({ days: [day], archives: { [day]: storedZip(`${nameOf(day)}.xml`, broken) } });
+  const feed = ttabDailyFeed({ apiKey: KEY, send: o.send, dir, now: () => clock });
+  const downloads = () => o.log.filter((r) => r.path.endsWith(`${nameOf(day)}.zip`) && r.host === "api.uspto.gov").length;
+  for (let i = 0; i < 5; i++) {
+    const part = (await feed.pass({ from: day, to: day }, [WATCHED])).get(WATCHED);
+    assert.deepEqual(part.days.unread, [{ day, reason: "invalid-entry" }]);   // a gap every time, never proved
+    assert.deepEqual(part.entries.map((e) => e.code), ["1008"]);
+    clock += 60 * 60 * 1000;                                                   // an hourly pass
+  }
+  assert.equal(downloads(), 1);
+  clock = Date.parse("2026-12-02T08:00:00Z") + TTAB_DAILY.unprovedRetryMs;
+  await feed.pass({ from: day, to: day }, [WATCHED]);
+  assert.equal(downloads(), 2);
+}));
+
+test("a file that fails whole is never saved and never counts as read", async () => withDir(async (dir) => {
+  const day = "2026-12-01";
+  const o = office({ days: [day], archives: { [day]: storedZip(`${nameOf(day)}.xml`, xml("2026-11-30", extWith([GOOD]))) } });
+  const feed = ttabDailyFeed({ apiKey: KEY, send: o.send, dir });
+  for (let i = 0; i < 2; i++) {
+    const part = (await feed.pass({ from: day, to: day }, [WATCHED])).get(WATCHED);
+    assert.deepEqual([part.days.read, part.days.unread, part.entries], [[], [{ day, reason: "wrong-day" }], []]);
+  }
+  assert.deepEqual(readdirSync(dir), []);
+  assert.equal(o.log.filter((r) => r.path.endsWith(`${nameOf(day)}.zip`) && r.host === "api.uspto.gov").length, 2);
 }));

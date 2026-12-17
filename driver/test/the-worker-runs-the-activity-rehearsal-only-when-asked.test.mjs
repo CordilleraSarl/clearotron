@@ -21,7 +21,7 @@ import { watchSourceFor } from "../watch/sources.mjs";
 import { settingsFromEnv } from "../watch/source-catalogue.mjs";
 import { viewOf, firstReadActivityOf } from "../watch/watches.mjs";
 import { watchFile } from "../watch/store.mjs";
-import { filingFile, load } from "../watch/store.mjs";
+import { filingFile, filingFiles, load, save } from "../watch/store.mjs";
 import { receipts } from "../watch/notices.mjs";
 import { watchReadiness, REHEARSAL_ACTIVITY_SETTING } from "../watch/readiness.mjs";
 import { HOUR_MS } from "../watch/health.mjs";
@@ -127,13 +127,13 @@ const ANNA = { account: "example-studio", organisation: null, email: "anna@examp
 const grants = { tenants: { example: { accounts: [ANNA.account], users: { [ANNA.email]: [ANNA.account] } } }, people: { [ANNA.email]: { run: true } } };
 
 /** Two watches started through the sources a person's preview and confirmation use, under `env`'s switches. */
-async function setUp(o, env = ENV) {
+async function setUp(o, env = ENV, numbers = [A, B]) {
   const root = mkdtempSync(join(tmpdir(), "watch-worker-"));
   mkdirSync(join(root, "watching"), { recursive: true });
   writeFileSync(join(root, "watching", "delivery.json"), JSON.stringify({ since: at(-1).toISOString() }));
   const source = watchSourceFor("US", { settings: settingsFromEnv(env), transport: { send: o.send } });
   o.watches = [];
-  for (const n of [A, B]) {
+  for (const n of numbers) {
     const read = await readFiling({ office: "US", number: n }, { source, now: () => at(0) });
     o.watches.push((await startWatch(root, ANNA, { read, now: at(0), intervalMs: HOUR_MS })).started);
   }
@@ -476,6 +476,71 @@ test("an unreadable period marker forces a silent first read before any new aler
     o.history.push({ code: "X1", text: "Next entry", date: "2026-12-14" });
     const later = await worker(root, o, on, at(6)).tick();
     assert.equal(later.events.filter((e) => e.kind === "activity").length, 2);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a filing due during Board downloads waits for the next pass without a failed attempt", async () => {
+  const o = office();
+  const on = { ...ENV, [REHEARSAL_ACTIVITY_SETTING]: "on" };
+  const numbers = Array.from({ length: 11 }, (_, i) => String(81 + i).padStart(8, "0"));
+  o.docs = numbers.map(APP);
+  const root = await setUp(o, on, numbers);
+  try {
+    await worker(root, o, on, at(2)).tick();
+    const last = filingFiles(root).at(-1);
+    const before = { ...load(last), nextAttemptAt: at(25.01).toISOString() };
+    save(last, before);
+    o.seen.length = 0;
+    o.board.set("2026-12-14", boardDay("2026-12-14", []));
+    let time = at(25);
+    const send = o.send;
+    o.send = async (url) => {
+      if (new URL(url).pathname === TTAB_DAILY.listingPath) time = at(25.02);
+      return send(url);
+    };
+    const w = worker(root, o, on, time, { now: () => time });
+    const first = await w.tick();
+    assert.ok(time > new Date(before.nextAttemptAt));
+    assert.equal(first.read, 10);
+    assert.deepEqual(first.activityUnverified, {});
+    assert.deepEqual(load(last), before);
+    assert.deepEqual(first.requests, { "uspto-tsdr": 7, "uspto-ttab-daily": 3 });
+    o.seen.length = 0;
+    const next = await w.tick();
+    assert.equal(next.read, 1);
+    assert.deepEqual(next.activityUnverified, {});
+    assert.deepEqual(o.seen, ["/ts/cd/casestatus/sn*/info.xml", "/ts/cd/casedocs/bundle.xml", "board:listing", "board:2026-12-14"]);
+    assert.equal(load(last).activity["us-board"].through, "2026-12-14");
+    o.seen.length = 0;
+    await w.tick();
+    assert.deepEqual(o.seen, []);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a start from a process with the switch off, while the worker's period is on, takes nothing from existing followers", async () => {
+  const o = office();
+  const on = { ...ENV, [REHEARSAL_ACTIVITY_SETTING]: "on" };
+  const root = await setUp(o, on);
+  try {
+    await worker(root, o, on, at(22)).tick();
+    // The amendment is already in the office reply when the second person starts with activity off.
+    o.history = [NEW, PUB, AMEND];
+    const offSource = watchSourceFor("US", { settings: settingsFromEnv(ENV), transport: { send: o.send } });
+    const read = await readFiling({ office: "US", number: A }, { source: offSource, now: () => at(23) });
+    const ben = { account: "sample-works", organisation: null, email: "ben@example.invalid", emailVerified: true };
+    const started = (await startWatch(root, ben, { read, now: at(23), intervalMs: HOUR_MS, activity: false })).started;
+    assert.equal(started.startedActivity, null, "the disabled start still carries no list");
+    const f = load(filingFile(root, `US:${A}`));
+    assert.equal(f.activityOff, undefined, "the worker's baseline is not undone");
+    assert.ok(f.activity["us-prosecution"].baselineAt);
+    assert.equal(f.activity["us-prosecution"].entries.some((e) => e.code === AMEND.code), false);
+    // The worker still owes the amendment to the original follower.
+    const next = await worker(root, o, on, at(46)).tick();
+    const told = next.events.filter((e) => e.kind === "activity" && e.filing === `US:${A}`);
+    assert.equal(told.length, 1);
+    assert.ok(told[0].owed >= 1, "owed to the existing follower");
+    const saved = load(filingFile(root, `US:${A}`)).events.find((e) => e.seq === told[0].seq);
+    assert.ok(saved.owedTo.includes(o.watches[0].id));
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 

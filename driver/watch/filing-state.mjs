@@ -96,9 +96,10 @@ export function afterCheck(filing, outcome, { now, intervalMs, graceMs = HOUR_MS
     if (v.kind !== "stale") f.lastGood = read;
     // A stale reply is older than what is kept: its lists say nothing new, and it marks none of them unverified.
     if (v.kind !== "stale") recordParts(f, { source: outcome.source, parts: outcome.activity, expects: outcome.activityExpected }, at, add);
-    // A read made with activity off, of a filing that kept lists: they are left as they were, and marked to start
-    // afresh at the next read made with it on (recordParts), whoever makes it.
-    if (v.kind !== "stale" && f.activity && !Array.isArray(outcome.activity) && !outcome.activityExpected?.length) f.activityOff = true;
+    // A read whose lists were withheld because the worker's own period says this filing still awaits its fresh start
+    // marks it to start afresh at its next read with activity on (recordParts). A read made by a process that merely
+    // has the switch off marks nothing: the worker's recorded period decides, and its off passes mark every filing.
+    if (v.kind !== "stale" && f.activity && outcome.activityWithheld === true) f.activityOff = true;
     if (f.interruption) {
       const owedTo = f.interruption.owedTo.filter((id) => f.followers[id]);
       add({ kind: "recovered", interruption: f.interruption.seq, gap: { from: f.interruption.since, to: at }, owedTo });

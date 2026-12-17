@@ -29,15 +29,17 @@ import { retryAfterUntil } from "./limits.mjs";
  * the epoch ms before which a throttled source is not read. Returns what the pass did, for the log: `held` counts the
  * filings left due because their office was throttled, and `requests` the requests each source sent. `recorded`
  * includes failed attempts. Count those separately, and for each activity list checked count filings that still
- * have gaps, so a valid status never implies that every list was read.
+ * have gaps, so a valid status never implies that every list was read. A shared `dueAt` keeps the US queue aligned
+ * with its Board lookup. Observation times, pacing and retry limits still use the current clock.
  */
-export async function checkPass(root, { sourceFor, intervalFor, mayFollow, now = () => new Date(), pace = null, holds = null }) {
+export async function checkPass(root, { sourceFor, intervalFor, mayFollow, now = () => new Date(), pace = null, holds = null, dueAt = null }) {
   const done = { read: 0, recorded: 0, statusFailed: 0, activityUnverified: {}, skipped: 0, off: 0, held: 0,
     couldNotLook: [], stopped: 0, events: [], requests: {} };
   const sources = new Map();
   const sourceOf = (office) => { if (!sources.has(office)) sources.set(office, sourceFor(office)); return sources.get(office); };
   const throttled = new Set();
   const pending = new Map();
+  const dueForPass = (filing) => isDue(filing, filing.office === "US" && dueAt ? dueAt : now());
   for (const file of filingFiles(root)) {
     let filing;
     try { filing = load(file); } catch (e) { if (e instanceof CouldNotLook) { done.couldNotLook.push(file); continue; } throw e; }
@@ -50,7 +52,7 @@ export async function checkPass(root, { sourceFor, intervalFor, mayFollow, now =
       if (watch && (await mayFollow(watch)) === false) { await stopWatch(root, watch, { now: now(), reason: "access-lost" }); done.stopped += 1; }
     }
     try { filing = load(file); } catch { done.couldNotLook.push(file); continue; }
-    if (!isDue(filing, now())) continue;
+    if (!dueForPass(filing)) continue;
 
     const source = sourceOf(filing.office);
     // An office switched off in setup is read by nothing: no attempt is counted, so its watchers are not told their
@@ -80,7 +82,7 @@ export async function checkPass(root, { sourceFor, intervalFor, mayFollow, now =
     for (const { file, attempts } of group) {
       let current;
       try { current = load(file); } catch { done.couldNotLook.push(file); continue; }
-      if (current && current.attempts === attempts && isDue(current, now())) due.push(current);
+      if (current && current.attempts === attempts && dueForPass(current)) due.push(current);
       else done.skipped += 1;
     }
     if (due.length) await check(due, source, source.id, source.batch);

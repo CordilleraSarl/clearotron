@@ -144,6 +144,7 @@ export function readOf(n, r, source, at) {
     activity: activityOf(r),
     // A record read as if activity were off (its lists withheld until the filing is marked to start afresh) names none.
     activityExpected: !r.activityOff && Array.isArray(source.activityParts) ? [...source.activityParts] : [],
+    ...(r.activityOff ? { activityWithheld: true } : {}),
     ...(r.detailsReadAt ? { detailsReadAt: r.detailsReadAt } : {}),
   };
 }

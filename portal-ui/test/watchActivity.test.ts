@@ -8,6 +8,7 @@ import { decodeSummary, decodeWatchDetail, decodeWatchList, partialCoverage } fr
 const filing = { id: 'one', office: 'US', number: '00000056', status: { text: 'Recorded' } }
 
 test('a successful status check cannot count an unread source, a missing day or a forward span as complete', () => {
+  const lastSuccessfulCheck = '2032-01-05T05:30:00Z'
   const failedSince = '2032-01-03T08:30:00Z'
   const lastCompleteAt = '2032-01-02T08:30:00Z'
   const missing = [{ from: '2032-01-02', to: '2032-01-02' }]
@@ -18,13 +19,15 @@ test('a successful status check cannot count an unread source, a missing day or 
     ['us-board', { from: '2032-01-01', through: '2032-01-03' }],
     ['us-board', { warning: 'failed', failedSince, missing }],
   ] as const) {
-    const row = { ...filing, account: 'example', coverage: { [part]: { complete: true, ...fields } } }
+    const row = { ...filing, account: 'example', lastSuccessfulCheck, interrupted: true, coverage: { [part]: { complete: true, ...fields } } }
     const detail = decodeWatchDetail({ watch: row })
     const list = decodeWatchList({ watching: true, items: [row] })
     const home = decodeSummary({ watching: true, active: 1, unread: [row] })
     assert.ok(detail && list.watching && home.watching)
     for (const watch of [detail, list.items[0], home.rows[0]]) {
       assert.ok(watch && partialCoverage(watch))
+      assert.equal(watch.lastSuccessfulCheck, lastSuccessfulCheck)
+      assert.equal(watch.interrupted, true)
       const source = watch.coverage[0]
       assert.equal(source?.part, part)
       assert.equal(source?.complete, false)
