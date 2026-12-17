@@ -243,10 +243,13 @@ function Row({ row, open, account, ctx, onToggle, onChanged, onMarked }: {
   const wasOpen = useRef(open)
   const panelId = `watch-panel-${row.id}`
   useEffect(() => {
-    // Opened from the address (Home, Back or Forward): bring the line into view. Closed by Back: give focus back to
-    // the line whose panel held it, rather than to the top of the page.
-    if (open) item.current?.scrollIntoView?.({ block: 'nearest' })
-    else if (wasOpen.current && (document.activeElement === document.body || document.activeElement === null)) button.current?.focus()
+    // Opened from the address (Home, a link, Back or Forward): bring the line into view. Closed by Back: give focus
+    // back to the line whose panel held it, rather than to the top of the page.
+    if (open) {
+      item.current?.scrollIntoView?.({ block: 'nearest' })
+      // Arrived from another screen or a link, focus is nowhere: put it on the line that opened.
+      if (document.activeElement === document.body || document.activeElement === null) button.current?.focus()
+    } else if (wasOpen.current && (document.activeElement === document.body || document.activeElement === null)) button.current?.focus()
     wasOpen.current = open
   }, [open])
   return (
