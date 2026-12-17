@@ -71,6 +71,17 @@ test("PARTIAL: 3 of the 10 searches that returned results were not reviewed — 
   } finally { rmSync(r.root, { recursive: true, force: true }); }
 });
 
+test("SERVED NOTHING: a review that received no page at all is reported as every search unreviewed, from the not-reviewed record alone", () => {
+  const r = run();
+  try {
+    assert.equal(reviewed(r, 0).length, 10);
+    injectWebReviewCoverage(r.P, r.dir, () => {});
+    assert.deepEqual(coverage(r.P), [r.gapRow, { area: HEAD, state: "coverage-limited", note: approved(10, 10) }],
+      "the worst case, nothing received, drew no row");
+    assert.deepEqual(events(r.dir).map((e) => [e.proved, e.notReviewed, e.withResults]), [[true, 10, 10]]);
+  } finally { rmSync(r.root, { recursive: true, force: true }); }
+});
+
 test("COUNTS: only searches that returned results count; empty searches and the search that did not run are never in M", () => {
   const r = run({ hits: 6 });
   try {
