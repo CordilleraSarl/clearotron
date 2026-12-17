@@ -4,6 +4,31 @@ What changed in each release of Clearotron, in plain English.
 
 Install or upgrade with `npm install -g clearotron`.
 
+## 0.9.0-beta.0
+
+### New
+
+- A clearance's rating and review, and a Knockout's, now also weigh whether each earlier registration is still inside its owner's period to start using the mark, and how often each word of your name appears on the registers searched.
+- The rating and the review now read what the order says about the product and how the name will be used, in the order's own words.
+- In a crowded field, the report's chart now draws a large marker only for a conflict in your field rated in a medium or more serious band of the report's own scale, so the serious ones stand out from the rest.
+- The Rights-holders list beside the chart now shows each conflict once, under the first of its countries, with every country it stands in named on its row; under each other country it appears as its number, linked to its card.
+- Watch follows a US or EU trademark application by its office and application number. It reads the application's current status from the office on each source's schedule, hourly for both the USPTO and the EUIPO source, and records a change of status when a check finds one, with the office's status date when the office gives one; a change made and reversed between two checks is not seen.
+- A watch starts from the Watch list, from a filing cited in a report, or by asking a connected assistant, after confirming the filing found; each change stays unread in the Watch list until it is marked read.
+- Setup now asks whether this installation runs clearances, watching, or both; watching needs one office connection, a USPTO TSDR key for US filings or EUIPO access for EU filings, and an upgrade leaves it off until it is chosen.
+- Status changes are sent through the service that already delivers finished clearances, once an administrator's test message is confirmed sent; until then they appear in the Watch list only.
+- Before a clearance rates its conflicts, it now asks what each earlier mark's owner actually sells, for the owners the assessment names as mattering, one research question per owner, as a Knockout already does. The answers are in front of the assessment when it rates, with their sources.
+
+### Fixed
+
+- One step of a clearance can no longer leave notes that a later step then reads as instructions: the engine program's automatic memory is now off for every session a clearance starts.
+- A clearance's review now reads the research the writer gathered, and each earlier owner's line as the run holds it, so it judges the findings on the same evidence the writer had.
+
+### For operators
+
+- When a watched filing's checks stop, for example because the office refuses the installation's key, the people following it and the operator are each told once, and told again when checks resume; `clearotron status` shows the same.
+- Each named owner is one more research question, on the run's own search service and depth, asked three at a time. The run log's `clearance-owner-checks` entry counts them.
+- Each step's record in a run now shows the reasoning effort its engine session was actually started at, beside the effort the step asked for, and says when the two differ.
+
 ## 0.8.2
 
 ### New
