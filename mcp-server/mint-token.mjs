@@ -3,6 +3,8 @@
 // mint-token.mjs — the ONE issuance path for scoped inner tokens (INSTALL.md §8).
 //
 //   node mcp-server/mint-token.mjs --scope ops  --sub connector-intake --ttl-days 30 --verbs start_run,feed_context
+//   node mcp-server/mint-token.mjs --scope ops  --sub example-receiver --verbs claim_delivery,mark_sent --accounts acme \
+//                                  --watch-for lawyer@acme.example --organisation acme-org
 //   node mcp-server/mint-token.mjs --scope user --run <runId> [--sub client-acme] [--ttl-days 30]
 //   node mcp-server/mint-token.mjs --scope account --sub lawyer@acme.example [--accounts acme] [--ttl-days 90]
 //
@@ -27,6 +29,10 @@ const USAGE = `usage: node mint-token.mjs --scope ops|user|account [options]
     --sub <name>       REQUIRED for ops: the principal name (rides into the audit log)
     --verbs a,b        REQUIRED for ops: the write tools this token may call
     --accounts a,b     GRANTS cap: the account keys (profileKeys) this token may see/start (omit = all)
+    --watch-for <email> --organisation <key>
+                       a Watch delivery key for one person: it carries only that person's Watch notices and tests,
+                       in that organisation, while the guest list gives them the company. Needs --accounts, which
+                       still governs everything that is not a Watch notice. Both or neither.
     --ttl-days <n>     default 30
   --scope user       a run-bound report-link token (read-only client layer)
     --run <runId>      REQUIRED: the one run the token may read
@@ -63,7 +69,7 @@ function denylistFile() {
   return set || defaultDenylistPath(homedir());
 }
 
-export function mintFromOptions({ scope, sub = null, runId = null, ttlDays, verbs = null, accounts = null } = {}) {
+export function mintFromOptions({ scope, sub = null, runId = null, ttlDays, verbs = null, accounts = null, watchFor = null } = {}) {
   if (!process.env.TRADEMARK_MCP_TOKEN_SECRET)
     throw new Error("TRADEMARK_MCP_TOKEN_SECRET is unset — refusing (fail-closed)");
   if (scope !== "ops" && scope !== "user" && scope !== "account")
@@ -85,8 +91,17 @@ export function mintFromOptions({ scope, sub = null, runId = null, ttlDays, verb
   if (scope === "user" && !runId) throw new Error("--run is required for a user token (it is bound to exactly one run)");
   if (scope === "account" && !sub) throw new Error("--sub is required for an account key — it names the grants-file identity the key reads its accounts from");
   if (!Number.isFinite(ttlDays) || ttlDays <= 0) throw new Error("--ttl-days must be a positive number");
+  // A WATCH DELIVERY KEY FOR ONE PERSON IS ISSUED ONLY ON PURPOSE, AND WIDENS NOTHING. Without these two options a key is
+  // exactly what it was. With them, an ops key keeps its own verbs and company list for everything else, and carries
+  // Watch notices for that person alone (shared/scope.mjs `watchFor`); the signer refuses a malformed address or key.
+  if (watchFor != null) {
+    if (scope !== "ops") throw new Error("--watch-for is only for an ops key — a personal key already follows its person's access");
+    if (!(Array.isArray(accounts) && accounts.length))
+      throw new Error("--watch-for needs --accounts: the key's own company list for everything that is not a Watch notice");
+    if (!watchFor.person || !watchFor.organisation) throw new Error("--watch-for and --organisation go together: one person in one organisation");
+  }
 
-  const token = mintToken({ scope, runId, sub, verbs, accounts, ttlSec: ttlDays * 24 * 3600 });
+  const token = mintToken({ scope, runId, sub, verbs, accounts, watchFor, ttlSec: ttlDays * 24 * 3600 });
   const t = verifyToken(token);   // self-check + canonical echo of what was actually minted
   // The echo is scope-aware because the same empty field means opposite things per scope: no verbs on an
   // OPS token is FULL write authority, while the other scopes do not take verbs at all — and no accounts
@@ -111,6 +126,9 @@ export function mintFromOptions({ scope, sub = null, runId = null, ttlDays, verb
   const notes = [
     `minted: scope=${t.scope} sub=${t.sub ?? "-"} run=${t.runId ?? "-"} verbs=${verbsEcho} accounts=${acctEcho} expires=${new Date(t.exp * 1000).toISOString()} jti=${t.jti}`,
   ];
+  if (t.watchFor)
+    notes.push(`watch-for: ${t.watchFor.person} in organisation ${t.watchFor.organisation} — Watch notices and tests for this person alone, `
+      + `while the guest list gives them the company; everything else stays on accounts=${acctEcho}`);
   if (scope === "account" && t.sub)
     notes.push(`revoke (first lever, takes effect on the next request, no restart): clearotron grant remove ${t.sub}`);
   notes.push(`revoke this TOKEN specifically: add "${t.jti}" as a line in ${denylistFile()}`);
@@ -129,11 +147,13 @@ if (isEntrypoint(import.meta.url)) {
   const ttlDays = Number(flag("--ttl-days") ?? (scope === "account" ? 90 : 30));
   const verbs = flag("--verbs") ? flag("--verbs").split(",").map((s) => s.trim()).filter(Boolean) : null;
   const accounts = flag("--accounts") ? flag("--accounts").split(",").map((s) => s.trim()).filter(Boolean) : null;
+  const person = flag("--watch-for"), organisation = flag("--organisation");
+  const watchFor = person == null && organisation == null ? null : { person: person ?? "", organisation: organisation ?? "" };
 
   // ONE ISSUANCE PATH: this script and `clearotron key issue` both call the function above. Its refusals
   // are thrown so each caller says them in its own voice; here that voice is `fail`.
   let minted;
-  try { minted = mintFromOptions({ scope, sub, runId, ttlDays, verbs, accounts }); }
+  try { minted = mintFromOptions({ scope, sub, runId, ttlDays, verbs, accounts, watchFor }); }
   catch (e) { if (/--scope must be/.test(e.message)) process.stderr.write(USAGE); fail(e.message); }
   for (const line of minted.notes) process.stderr.write(line + "\n");
   const token = minted.token;

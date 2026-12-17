@@ -10616,6 +10616,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-watch-delivery-key-for-one-person-is-issued-only-on-purpose.test.mjs": {
+          "tests": 4,
+          "asserts": 27,
+          "skips": 0,
+          "todos": 0
+        },
         "a-watch-key-for-one-person-follows-their-access-as-it-changes.test.mjs": {
           "tests": 12,
           "asserts": 58,
