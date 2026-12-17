@@ -66,7 +66,7 @@ const links = [
   { label: 'Example office', href: 'https://example.invalid/office/fictional' },
   { label: 'Example board', href: 'https://example.invalid/proceeding/fictional' },
 ]
-const request = { part: 'us-board', board: 'extension-request', type: null, code: null, document: null, ref: null, late: false, correction: false, publishedOn: null, publishedLate: false, beforeStart: false, onStartDay: false, background: false, text: 'Extension requested', date: '2032-01-05', links, proceeding: '01234', dates: [] }
+const request = { part: 'us-board', board: 'extension-request', type: null, code: null, document: null, ref: null, late: false, correction: false, repeat: false, publishedOn: null, publishedLate: false, beforeStart: false, onStartDay: false, background: false, text: 'Extension requested', date: '2032-01-05', links, proceeding: '01234', dates: [] }
 const decision = { ...request, board: 'extension-decision', text: 'Extension granted', dates: [{ label: 'Board date', date: '2032-02-20' }] }
 const activity = { seq: 10, kind: 'activity', at: '2032-01-07T04:00:00Z', entries: [request, decision], send: { state: 'sent', via: 'email' } }
 
@@ -93,7 +93,7 @@ test('incomplete evidence cannot fabricate a date, an unsafe link, a second rece
   } })
   assert.ok(w)
   assert.equal(w.history.length, 1)
-  assert.deepEqual(w.history[0]?.entries, [{ part: null, type: null, board: null, code: null, document: null, ref: null, late: false, correction: false, publishedOn: null, publishedLate: false, beforeStart: false, onStartDay: false, background: false, text: 'Document filed', date: null, proceeding: null, dates: [{ label: null, date: '2032-02-21' }], links: [] }])
+  assert.deepEqual(w.history[0]?.entries, [{ part: null, type: null, board: null, code: null, document: null, ref: null, late: false, correction: false, repeat: false, publishedOn: null, publishedLate: false, beforeStart: false, onStartDay: false, background: false, text: 'Document filed', date: null, proceeding: null, dates: [{ label: null, date: '2032-02-21' }], links: [] }])
 })
 
 test('the list uses the personal summary and coverage supplied, never a shared record or another recipient', () => {
