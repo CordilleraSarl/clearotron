@@ -176,6 +176,14 @@ export function parseStageOutcomes(runLogText, stages = Object.values(SEAM_STAGE
   for (const ln of String(runLogText ?? "").split("\n")) {
     if (!ln.trim()) continue;
     let e; try { e = JSON.parse(ln); } catch { continue; }   // torn line
+    // A WEB SEAT THE SWEEP KEPT AS IT STOOD after its attempts, judged again on the same artifact with the cells it was
+    // never served recorded as not reviewed (steps/register-sweep.mjs acceptUnreviewedPages). Its work is complete for
+    // what it was served; the trace reads those cells apart (commonlaw-carry.mjs).
+    if (e?.event === "common-law-pages-unreviewed" && e.accepted === true && want.has(e.seat)) {
+      acc[e.seat].completed = true;
+      acc[e.seat].keptAsItStood = true;
+      continue;
+    }
     const s = e?.stage;
     if (!want.has(s)) continue;
     const a = acc[s];
@@ -199,6 +207,7 @@ export function parseStageOutcomes(runLogText, stages = Object.values(SEAM_STAGE
 }
 
 function stageEvidence(a) {
+  if (a.keptAsItStood) return `the sweep kept ${a.stage} as it stood after its attempts, its never-served cells recorded as not reviewed`;
   if (a.completed) return `run.jsonl carries a stage event with ok:true for ${a.stage}`;
   const bits = [];
   if (a.failed) bits.push(`${a.failed} failed pass(es) over ${a.attempts} attempt(s)${a.fails.length ? ` (${[...new Set(a.fails)].join(", ")})` : ""}`);

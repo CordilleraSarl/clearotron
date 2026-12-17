@@ -176,6 +176,8 @@ export const COUNTED_EVENTS = {
   "synthesis-call-normalised": { kind: REPAIR, when: (e) => e.accepted === true
     && ((Array.isArray(e.decoded) && e.decoded.length > 0) || Number(e.lifted) > 0) },
   "common-law-half-quarantined": QUARANTINE, "coverage-ledger-quarantined": QUARANTINE,
+  // a web seat kept as it stood after its attempts, with the cells it was never served recorded as not reviewed
+  "common-law-pages-unreviewed": { kind: QUARANTINE, when: (e) => e.accepted === true },
   "findings-actions-quarantined": QUARANTINE, "named-band-state-quarantined": QUARANTINE, "quarantine": QUARANTINE,
   "taint-quarantine": QUARANTINE,
   "ask-closure-unverified": REFUSED, "doubt-closure-unverified": REFUSED, "frame-reopen-fold-refused": REFUSED,

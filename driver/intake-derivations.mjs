@@ -173,6 +173,10 @@ export function deriveGridSpec(ctx) {
       // carrying this field (receipt presence, never absence) — pre-D1 archived specs lack it, so
       // replay verdicts on old runs never flip while every fresh grid is ledger-or-fail.
       ledger_required: true,
+      // The same receipt-presence pattern for what the review was SUPPLIED (grid-pages.mjs): with this stamp
+      // a seat passes only when every cell with candidates was on a page the research tool served it. Specs
+      // written before it lack the stamp, so an archived run's verdict never flips. The halves inherit it.
+      pages_required: true,
       // HOW MANY RESULTS EACH CELL AND EACH MEANING QUERY ASKS FOR AND KEEPS, by report type, from the
       // run's frozen policy. A run frozen before the rule names none, and its program asks as it did.
       ...resultsPerCellOf(ctx.searchPolicy),

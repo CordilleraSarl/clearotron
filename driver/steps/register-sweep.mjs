@@ -30,6 +30,7 @@ import { readRegisterTaint } from "../register-taint.mjs";
 import { repairFollowup } from "../repair-composers.mjs";
 import { classifyFailureReason, createRepairLedger, fanInMissingEvidence, isFallbackEligible } from "../repairs.mjs";
 import { validators } from "../verify.mjs";
+import { recordUnreviewed, unreviewedPath } from "../grid-pages.mjs";   // — cells a review was never served, kept as they stand
 import { closureBlocksOf } from "../web-grid.mjs";
 import { readWithheldFamilies, releasedFamilyQids } from "../withheld-families.mjs";
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -59,6 +60,60 @@ export function crossChecksForThisPass(plan, candidates, candDirectives, prior, 
   for (const d of [...(Array.isArray(prior?.directives) ? prior.directives : []), ...(candDirectives ?? [])])
     if (held.has(d?.qid) && !carried.has(d.qid)) carried.set(d.qid, d);
   return { ...screenThenCap(plan, candidates, Math.max(0, cap - carried.size)), carried: [...carried.values()] };
+}
+
+// ── A WEB REVIEW STILL SHORT OF PAGES AFTER ITS OWN ATTEMPTS: KEPT AS IT STANDS, AND DELIVERED ─────────
+//
+// The seat's validator refuses a review that was not served every part of its grid's candidates
+// (`grid_pages_unread`, grid-pages.mjs), and each attempt's hint names the parts by number. When the attempts
+// run out still short, the work it did is valid and is kept: the cells it was never served are recorded as
+// accepted unreviewed, and the seat is judged again on the same artifact. It is never sent again and nothing is
+// bought: those cells were searched, so they are not ledger gaps, which the coverage closure would search again.
+// Any other defect the second judgment finds keeps the seat failed, exactly as before. Exported for the test.
+// A CLOSURE FOLLOW-UP STILL SHORT OF PAGES after its attempts: its seat's work stands as it was, and the closure
+// cells it was never served are recorded as not reviewed, so they are merged as searched and nothing buys them again.
+// Exported for the test.
+export function keepClosureUnreviewed(runDir, suppLedger, fail) {
+  if (!/\bgrid_pages_unread\b/.test(String(fail ?? ""))) return [];
+  try {
+    const cells = recordUnreviewed(runDir, suppLedger, readFileSync(suppLedger, "utf8"));
+    runLog(runDir, { event: "common-law-pages-unreviewed", seat: "coverage-closure", ledger: basename(suppLedger), cells: cells.length, accepted: true });
+    note(`coverage closure: ${cells.length} closure cell(s) were never served to the review — recorded as not reviewed, nothing searched again`);
+    return cells;
+  } catch (e) {
+    note(`coverage closure: the cells never served could not be recorded (${String(e?.message ?? e).slice(0, 120)})`);
+    return [];
+  }
+}
+
+export function acceptUnreviewedPages({ P, runDir, gather, gatherResults }) {
+  for (let i = 0; i < gather.length; i++) {
+    const g = gather[i], r = gatherResults[i];
+    if (r?.ok || !/\bgrid_pages_unread\b/.test(String(r?.fail ?? ""))) continue;
+    const half = g.name === "common-law-half" && GRID_HALVES.includes(g.axis) ? g.axis : null;
+    if (!half && g.name !== "common-law") continue;
+    const seat = half ? `common-law-half:${half}` : "common-law";
+    const findings = half ? P.commonLawHalf(half) : P.commonLaw;
+    const ledger = half ? P.commonLawGridHalf(half) : P.commonLawGrid;
+    // The record stands only for a seat it lets through: a seat still failing keeps no credit for a later pass.
+    const recordPath = unreviewedPath(ledger);
+    let prior = null;
+    try { prior = readFileSync(recordPath, "utf8"); } catch { /* none yet */ }
+    try {
+      const cells = recordUnreviewed(runDir, ledger, readFileSync(ledger, "utf8"));
+      const v = (half ? validators.commonLawHalf : validators.commonLaw)(findings, readFileSync(findings, "utf8"));
+      runLog(runDir, { event: "common-law-pages-unreviewed", seat, cells: cells.length, accepted: v.ok, ...(v.ok ? {} : { fail: String(v.reason ?? "").slice(0, 140) }) });
+      if (!v.ok) {
+        if (prior == null) rmSync(recordPath, { force: true }); else writeFileSync(recordPath, prior);
+        note(`${seat}: ${cells.length} cell(s) never served to the review; the seat still fails on another check (${String(v.reason ?? "").slice(0, 120)})`);
+        continue;
+      }
+      note(`${seat}: ${cells.length} cell(s) with candidates were never served to the review after its attempts — recorded as not reviewed, nothing searched again; the run delivers the rest`);
+      gatherResults[i] = { ...r, ok: true, fail: null, clPagesUnreviewed: cells.length };
+    } catch (e) {
+      note(`${seat}: the cells never served could not be recorded (${String(e?.message ?? e).slice(0, 120)}) — failing as before`);
+    }
+  }
 }
 
 export async function runRegisterSweep({ P, agent, axes, ctx, job, opts, run, runCommonLaw }) {
@@ -206,6 +261,7 @@ export async function runRegisterSweep({ P, agent, axes, ctx, job, opts, run, ru
       note(`register-unit ${g.axis}: band quarantine not applicable (${String(e.message).slice(0, 100)}) — failing as before`);
     }
   }
+  acceptUnreviewedPages({ P, runDir: run.runDir, gather, gatherResults });
   // ── A1 split fan-in step 1: half-failure quarantine (mirrors the band-quarantine above) ──────────
   // ONE half failing on TRANSIENT INFRASTRUCTURE (isFallbackEligible — its retry ladder already ran
   // out) must not kill the gather the other half completed: the merge below records every cell the
@@ -1509,6 +1565,8 @@ export async function runRegisterSweep({ P, agent, axes, ctx, job, opts, run, ru
           output_path: P.commonLawGridSupp(half, "closure"),
           batch: batchSize,
           ledger_required: true,
+          // The follow-up's review is owed the closure cells' pages like any other (grid-pages.mjs).
+          pages_required: true,
           ...(half ? { half } : {}),
           ...resultsPerCellOf(ctx.searchPolicy),
         };
@@ -1521,6 +1579,7 @@ export async function runRegisterSweep({ P, agent, axes, ctx, job, opts, run, ru
         if (suppSpec) await prepareGrids(P.gridSpecSupp(null, "closure"));
         const r = await stage("common-law", ctx, { force: true, followup, sessionKey: clMember()?.sessionKey, trigger: "coverage-closure" });
         if (!r.ok) note(`coverage closure pass failed mechanically (${r.fail}) — surviving cells ship as the genuine limitation`);
+        if (!r.ok) keepClosureUnreviewed(run.runDir, P.commonLawGridSupp(null, "closure"), r.fail);
         // Fold AFTER the stage returns ok (caveat 3): the stage re-validated the UNCHANGED canonical ledger
         // (the plugin never touched it — it wrote only the supp), so grid_ledger_unparseable is structurally
         // impossible on this lane. Now union the plugin-written supp into the canonical in code. The full spec
@@ -1581,6 +1640,7 @@ export async function runRegisterSweep({ P, agent, axes, ctx, job, opts, run, ru
           if (suppSpec) await prepareGrids(P.gridSpecSupp(h, "closure"));
           const r = await stage("common-law-half", { ...ctx, axis: h }, { force: true, followup, sessionKey: clHalves[h].sessionKey, trigger: "coverage-closure" });
           if (!r.ok) note(`coverage closure pass (half ${h}) failed mechanically (${r.fail}) — surviving cells ship as the genuine limitation`);
+          if (!r.ok) keepClosureUnreviewed(run.runDir, P.commonLawGridSupp(h, "closure"), r.fail);
         });
         // The plugin wrote each half's supplementary ledger; the extended readHalfLedger folds it with the
         // UNCHANGED main half ledger (both plugin-written) into the canonical pair — fold-after-stage, so the

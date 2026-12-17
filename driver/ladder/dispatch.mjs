@@ -13,6 +13,8 @@ import { frozenSnapshot, describeDrift } from "../run-integrity.mjs";   // — t
 // re-derived from CLEAROTRON_CUSTOMERS_DIR here. Acyclic: profiles.mjs imports node builtins + config.
 import { profilesStoreDir } from "../profiles.mjs";
 import { recordDispatch, streamFilePath } from "../dispatch-record.mjs";
+import { beginConversation, markReceivedPages } from "../grid-pages.mjs";   // which conversation a web review's pages are credited to, and what it received
+import { streamLines } from "../engine/session-record.mjs";
 import { witnessStageMethodology, describeMethodologyDrift } from "../methodology-witness.mjs";
 import { inlineManuals } from "../manuals-inline.mjs";
 import { builtinToolsFor } from "../engine/mcp/gather-config.mjs";
@@ -135,12 +137,18 @@ export async function dispatchTurn(stage, { attempt, warm, timeoutWarm, vetoedRe
   // already holds them, and its message names none. The dispatch record and the witness above keep the composed text.
   const wire = warm || timeoutWarm ? { text: effMessage, inlined: [], missing: [] }
     : inlineManuals(effMessage, { resolve: engineResolveSkill, skillsDir: engineSkillsDir });
+  // WHICH CONVERSATION THIS TURN IS, for a common-law seat (grid-pages.mjs): the pages the research tool serves it are
+  // credited to it, and a fresh attempt never inherits the pages an earlier conversation was shown.
+  beginConversation(files, { resumed: Boolean(warm), followup: Boolean(followup), attempt, key });
   const turn = await engine.runTurn({ agent, sessionKey: key, message: wire.text, grantDispatch: base, model, thinking, speed, timeoutSec: effTimeout, resumeRef: warm ? lastSessionRef : undefined, stageHome, mcpConfig, allowedTools: gatherAllowedTools, builtinTools: builtinToolsFor(name), output: turnOutput, seatWrites: gatherSeatWrites, skillsDir: engineSkillsDir, skillsGrantRoots: engineSkillsGrantRoots, profilesDir: profilesStoreDir, resolveSkill: engineResolveSkill, runDir, stallSec,
     progressFiles: files,   // the no-progress watchdog's artifact-advance signal (anthropic-agent; other adapters ignore it)
     // The raw stream of this session, beside its dispatch record (engine/session-record.mjs). The engines
     // keep it while the disk has room and say on the tuple's `stream` what landed.
     streamFile: streamFilePath(runDir, name, attempt) });
   const settledAt = Date.now();   //: zero point of the wall-rescue quiescence clock, read before anything else
+  // WHAT THIS TURN'S SESSION RECORD SHOWS IT RECEIVED of the web pages served to it, marked before the turn is judged
+  // (grid-pages.mjs): a page a readable record shows never arrived earns no credit. Carried to the attempt row.
+  if (turn) turn.gridPages = markReceivedPages(files, turn?.stream, { since: new Date(dispatchedAt).toISOString(), lines: streamLines });
   if (turnAnswered(turn)) recordEngineAnswered(engine.name);
   // LOG-ONLY. Nothing here can fail a turn: the claim that the frozen set does not change across a seat
   // turn is READ from the writers' call sites and not yet MEASURED on a running system, and arming an

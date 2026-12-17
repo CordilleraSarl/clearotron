@@ -43,6 +43,7 @@ import { parseFrameDiff } from "./frame-diff-model.mjs";
 import { parseVariantManifestModel, variantRomanizationGaps, variantCompletenessGaps, variantTermShapeGaps } from "./variant-manifest-model.mjs";
 import { digestAccountingGap } from "./register-digest-record.mjs";
 import { driverDir, paths, readJson } from "./run-record.mjs";
+import { seatPagesUnreadReason } from "./grid-pages.mjs";   // — was every candidate the ledger holds handed to the review?
 
 // ── WS-B: the run-scoped profile sidecar ────────────────────────────────────────────────────────────
 // _driver/profile.json carries the run's frozen customer values (floor, platform list) for these
@@ -580,6 +581,14 @@ function commonLawEvidence(p, c) {
       // advisory census on run.jsonl (pipeline.mjs `common-law-candidates`). What stays hard-gated is
       // matrix COMPLETENESS — findGridLedgerViolations above already fails `grid_join_missing` for a
       // dictated cell with no row at all, which is the part that IS deterministic.
+      // WHAT WAS SUPPLIED, NOT ONLY WHAT WAS COLLECTED (grid-pages.mjs). On an unsplit run this seat read the
+      // grid itself. On a split run each half was held to it at its own seat, and the merged document is the
+      // driver's assembly of theirs, so it is not asked again here.
+      if (spec?.pages_required === true && !existsSync(driverDir(dirname(String(p ?? "")), "grid-spec.half-a.json"))) {
+        const unread = seatPagesUnreadReason(dirname(String(p ?? "")), join(dirname(String(p ?? "")), "common-law-grid.json"), ledgerRaw,
+          driverDir(dirname(String(p ?? "")), "grid-spec.json"));
+        if (unread) return fail(unread);
+      }
       return ok("machine-receipts");
     }
     // D1 fail-closed: with a dictated grid spec on disk (fresh runs — the driver wrote it BEFORE the
@@ -651,6 +660,13 @@ function commonLawHalfEvidence(p, c) {
     }
     // (No candidate-cardinality arm here either — see the canonical commonLaw validator above. Both
     // lanes failed the archived evidence run on it; it is an advisory census now, not a gate.)
+    // Every cell with candidates was on a page this half's review was served (grid-pages.mjs), its coverage-closure
+    // cells included. Armed by the spec's own stamp, so an archived run's verdict never flips.
+    if (spec?.pages_required === true) {
+      const unread = seatPagesUnreadReason(dirname(p), join(dirname(p), `common-law-grid.half-${half}.json`), ledgerRaw,
+        driverDir(dirname(p), `grid-spec.half-${half}.json`));
+      if (unread) return fail(unread);
+    }
     return ok("machine-receipts");
 }
 
