@@ -11,10 +11,12 @@ function settle(root, id, options, test) {
   const key = JSON.stringify([root, id, test]);
   const caller = { courier: "example-courier" };
   if (!grants.has(key)) {
-    const result = claimDelivery(root, id, { test, caller, now: options.now, outboxHas: () => true, maySend: () => true, removePacket: () => {} });
+    const result = claimDelivery(root, id, { test, caller, activityDeliveryId: options.activityDeliveryId,
+      now: options.now, outboxHas: () => true, maySend: () => true, removePacket: () => {} });
     if (result.busy) return { busy: id };
     if (result.unknown) return result;
     if (!result.claimed) throw new Error("the example courier could not claim the packet");
+    if (result.activityDeliveryId !== options.activityDeliveryId) throw new Error("the grant covers different events");
     grants.set(key, result.claimToken);
   }
   caller.claimToken = grants.get(key);

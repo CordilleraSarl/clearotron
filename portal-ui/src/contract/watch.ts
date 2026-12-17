@@ -52,6 +52,8 @@ export type WatchActivity = {
 type Coverage = {
   readonly part: string
   readonly complete: boolean
+  readonly warning: string | null
+  readonly failedSince: string | null
   readonly lastCompleteAt: string | null
   readonly unverifiedSince: string | null
   readonly through: string | null
@@ -198,10 +200,16 @@ const coverage = (v: unknown): Coverage[] => Object.entries(rec(v)).map(([part, 
     const to = officeDate(rec(gap)['to'] ?? from)
     return from && to && from <= to ? [{ from, to }] : []
   })
-  return { part, complete: item['complete'] === true && !gaps.length, lastCompleteAt: str(item['lastCompleteAt']),
-    from: officeDate(item['from']), through: officeDate(item['through']), missing,
-    unverifiedSince: str(item['unverifiedSince']), message: str(item['message']) }
+  const warning = str(item['warning'])
+  const failedSince = str(item['failedSince'])
+  const unverifiedSince = str(item['unverifiedSince'])
+  const complete = item['complete'] === true && !warning && !failedSince && !unverifiedSince && !gaps.length && !item['from']
+  return { part, complete, warning, failedSince, unverifiedSince, lastCompleteAt: str(item['lastCompleteAt']),
+    from: officeDate(item['from']), through: officeDate(item['through']), missing, message: str(item['message']) }
 })
+
+// The status timestamp cannot describe the entire check if a part was unread or only read from a given day.
+export const partialCoverage = (watch: { readonly coverage: readonly Coverage[] }) => watch.coverage.some(c => !c.complete)
 
 export function decodeStatus(v: unknown): OfficeStatus | null {
   if (!v || typeof v !== 'object') return null

@@ -19,14 +19,15 @@
 //   - NOTHING ELSE IS KEPT. The archive and its XML are deleted once read. What stays, per day, is a summary of the
 //     proceedings that name a followed serial, with only those serials, and the set of serials it was made for: no other
 //     proceeding, party, name or address. A summary answers only for serials it was made for; for any other the day is
-//     read again.
+//     read again. A day not proved for every filing it was read for (an entry that could not be kept, a contradiction) is
+//     never saved, so the next pass reads it afresh.
 //   - THE KEY AND THE TRANSPORT ARE GIVEN BY THE CALLER. This file reads no setting. Without a key, or without a
 //     transport, the pass reports that the Board check could not run.
 
 import { mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import {
-  ttabFileOf, daysOf, boardReaderFor, boardFailedPart, dailyFilesOf, dailyXmlFromZip, TTAB_DAILY_PRODUCT,
+  ttabFileOf, daysOf, boardReaderFor, boardFailedPart, dailyFilesOf, dailyXmlFromZip, provedDay, TTAB_DAILY_PRODUCT,
 } from "./uspto-ttab.mjs";
 
 export const TTAB_DAILY = Object.freeze({
@@ -39,6 +40,8 @@ export const TTAB_DAILY = Object.freeze({
   // The largest archive fetched. The published daily archives are under 1 MB (2026-12-17).
   maxArchiveBytes: 16 * 1024 * 1024,
   maxListingBytes: 4 * 1024 * 1024,
+  // The most days one pass downloads. After a long pause older days remain explicit gaps.
+  maxCatchUpDays: 14,
 });
 
 const DEFAULT_TIMEOUT_MS = 60_000;
@@ -137,7 +140,7 @@ export function ttabDailyFeed({ apiKey, send = globalThis.fetch, dir, timeoutMs 
     if (!existsSync(path)) return null;
     try {
       const s = JSON.parse(readFileSync(path, "utf8"));
-      return serials.every((n) => s.serials.includes(n)) ? s.file : null;
+      return s.file?.day === day && serials.every((n) => s.serials.includes(n) && provedDay(n, s.file)) ? s.file : null;
     } catch { return null; }
   }
 
@@ -170,6 +173,9 @@ export function ttabDailyFeed({ apiKey, send = globalThis.fetch, dir, timeoutMs 
     if (read.ok && read.day !== day) return { ok: false, day, reason: "wrong-day" };
     if (!read.ok) return { ...read, day };
     const summary = filtered(read, serials);
+    // Saved only when the day is proved for every filing it was read for: a day with an entry that could not be kept,
+    // or a contradiction, is read again next time, so corrected evidence is seen.
+    if (serials.some((n) => !provedDay(n, summary))) return summary;
     const tmp = `${summaryPath(day)}.tmp`;
     writeFileSync(tmp, JSON.stringify({ serials: [...serials].sort(), file: summary }), { mode: 0o600 });
     renameSync(tmp, summaryPath(day));
@@ -184,7 +190,7 @@ export function ttabDailyFeed({ apiKey, send = globalThis.fetch, dir, timeoutMs 
      * One Board pass for the serials followed, over the span `{ from, to }`: a Map of serial to its `us-board` part.
      * Every serial gets the same failed part when the check cannot run at all.
      */
-    async pass({ from, to }, serials) {
+    async pass({ from, to }, serials, starts = new Map()) {
       const wanted = [...new Set(serials)].filter((n) => /^\d{8}$/.test(String(n)));
       if (!wanted.length) return new Map();
       const fail = (reason) => new Map(wanted.map((n) => [n, boardFailedPart(reason)]));
@@ -196,16 +202,25 @@ export function ttabDailyFeed({ apiKey, send = globalThis.fetch, dir, timeoutMs 
       const scratch = join(dir, ".incoming");
       mkdirSync(scratch, { recursive: true, mode: 0o700 });
       try {
-        const listing = await listDays({ from, to });
+        const all = daysOf({ from, to });
+        const first = all[Math.max(0, all.length - TTAB_DAILY.maxCatchUpDays)];
+        const listing = await listDays({ from: first, to });
         const files = [];
-        for (const day of daysOf({ from, to })) {
+        for (const day of all) {
+          if (day < first) { files.push({ ok: false, day, reason: "catch-up-limit" }); continue; }
           // Without a listing nothing is known about any day: each one is a day not read, for the listing's reason.
           if (!listing.ok) { files.push({ ok: false, day, reason: listing.reason }); continue; }
           if (listing.productTo && day > listing.productTo) { files.push({ ok: false, day, reason: "not-yet-published" }); continue; }
-          files.push(await dayFor(day, listing.listed, wanted, scratch));
+          // Each day is read once, keeping only the serials that need that day.
+          const due = wanted.filter((n) => (starts.get(n) ?? from) <= day);
+          files.push(await dayFor(day, listing.listed, due, scratch));
         }
-        const reader = boardReaderFor(files);
-        return new Map(wanted.map((n) => [n, reader.partFor(n)]));
+        const readers = new Map();
+        return new Map(wanted.map((n) => {
+          const start = starts.get(n) ?? from;
+          if (!readers.has(start)) readers.set(start, boardReaderFor(files.filter((file) => file.day >= start)));
+          return [n, readers.get(start).partFor(n)];
+        }));
       } finally {
         rmSync(scratch, { recursive: true, force: true });
       }

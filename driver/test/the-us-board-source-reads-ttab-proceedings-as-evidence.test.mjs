@@ -543,3 +543,36 @@ test("a daily result must have a valid date and duplicate reports must agree", (
     assert.deepEqual(boardPartFromDays(WATCHED, [{ ...first, day }]), { part: "us-board", failed: true, reason: "malformed" });
   }
 });
+
+test("a code, type or role named like an object's own property is no code of ours", () => {
+  const f = ttabFileOf(file({ body: proceeding({ number: "91999930", type: "constructor", parties: [{ role: "constructor", serials: [WATCHED] }],
+    entries: [{ id: 1, code: "constructor", type: "toString", date: "20261201", text: "AN ENTRY" }] })
+    + extension([{ id: 2, code: "hasOwnProperty", date: "20261201", text: "ANOTHER ENTRY" }]) }));
+  const [odd, ext] = boardEvidenceFor(WATCHED, f).proceedings;
+  assert.equal(odd.kind, "unknown");
+  assert.deepEqual(f.proceedings[0].parties.map((p) => p.role), [null]);
+  assert.equal(odd.side, "unknown");
+  assert.equal(ext.entries[0].kind, null);
+  const entries = boardEntriesOf(WATCHED, [ext]);
+  assert.deepEqual(entries.map((e) => e.board), ["other"]);
+  // Every value is plain data: nothing reaches the saved record as a function.
+  assert.doesNotThrow(() => JSON.stringify(boardPartFromDays(WATCHED, [f])));
+  assert.equal(JSON.stringify(JSON.parse(JSON.stringify(entries))), JSON.stringify(entries));
+});
+
+test("a good day with one entry that cannot be kept keeps its valid entries and stays unproved", async () => {
+  const bad = "<prosecution-entry><identifier>9</identifier></prosecution-entry></prosecution-history>";
+  const days = {
+    "2026-12-01": ok("2026-12-01", extension([EXT_REQUEST])),
+    "2026-12-02": ok("2026-12-02", extension([EXT_REQUEST, EXT_GRANTED]).replace("</prosecution-history>", bad)),
+    "2026-12-03": ok("2026-12-03", extension([EXT_REQUEST, EXT_GRANTED])),
+  };
+  const part = boardPartFromDays(WATCHED, await readBoardDays({ from: "2026-12-01", to: "2026-12-03" }, { fetchDay: transport(days) }));
+  assert.deepEqual(part.days, { read: ["2026-12-01", "2026-12-03"], unread: [{ day: "2026-12-02", reason: "invalid-entry" }], unbrokenThrough: "2026-12-01" });
+  // The valid entries of that day are kept, first seen that day; the dropped one is not invented.
+  assert.deepEqual(part.entries.map((e) => [e.code, e.publishedOn]), [["1000", "2026-12-01"], ["1011", "2026-12-02"]]);
+  assert.ok(!part.entries.some((e) => e.ref === `EXT:${WATCHED}:9`));
+  // The grant is dated on that unproved day: nothing says it was published late.
+  assert.equal(part.entries[1].publishedLate, false);
+  assert.equal(part.through, "2026-12-03");
+});

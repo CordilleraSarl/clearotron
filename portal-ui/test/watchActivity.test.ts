@@ -3,9 +3,40 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { decodeWatchDetail, decodeWatchList } from '../src/contract/watch.ts'
+import { decodeSummary, decodeWatchDetail, decodeWatchList, partialCoverage } from '../src/contract/watch.ts'
 
 const filing = { id: 'one', office: 'US', number: '00000056', status: { text: 'Recorded' } }
+
+test('a successful status check cannot count an unread source, a missing day or a forward span as complete', () => {
+  const failedSince = '2032-01-03T08:30:00Z'
+  const lastCompleteAt = '2032-01-02T08:30:00Z'
+  const missing = [{ from: '2032-01-02', to: '2032-01-02' }]
+  for (const [part, fields] of [
+    ['us-prosecution', { warning: 'unchecked' }],
+    ['us-documents', { unverifiedSince: failedSince, lastCompleteAt }],
+    ['us-board', { missing }],
+    ['us-board', { from: '2032-01-01', through: '2032-01-03' }],
+    ['us-board', { warning: 'failed', failedSince, missing }],
+  ] as const) {
+    const row = { ...filing, account: 'example', coverage: { [part]: { complete: true, ...fields } } }
+    const detail = decodeWatchDetail({ watch: row })
+    const list = decodeWatchList({ watching: true, items: [row] })
+    const home = decodeSummary({ watching: true, active: 1, unread: [row] })
+    assert.ok(detail && list.watching && home.watching)
+    for (const watch of [detail, list.items[0], home.rows[0]]) {
+      assert.ok(watch && partialCoverage(watch))
+      const source = watch.coverage[0]
+      assert.equal(source?.part, part)
+      assert.equal(source?.complete, false)
+      assert.equal(source?.message, null)
+      for (const [key, value] of Object.entries(fields)) assert.deepEqual(Reflect.get(source, key), value)
+    }
+  }
+  for (const coverage of [null, {}, { 'us-prosecution': { complete: true, lastCompleteAt } }]) {
+    const watch = decodeWatchDetail({ watch: { ...filing, coverage } })
+    assert.ok(watch && !partialCoverage(watch))
+  }
+})
 
 test('a calendar day and a source link are evidence only if the answer supports them', () => {
   const view = (date: unknown, href: unknown) => decodeWatchDetail({ watch: {

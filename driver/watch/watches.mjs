@@ -15,14 +15,15 @@
 
 import { isDeepStrictEqual } from "node:util";
 import { normaliseApplicationNumber, filingKey } from "./application-number.mjs";
-import { newFiling, afterCheck, follow, unfollow } from "./filing-state.mjs";
-import { load, save, watchFile, watchIdOf, withFilingLock, withLockSync, filingFile } from "./store.mjs";
+import { newFiling, afterCheck, follow, unfollow, freshBaseline } from "./filing-state.mjs";
+import { activityPeriod, load, save, watchFile, watchIdOf, withFilingLock, withLockSync, filingFile } from "./store.mjs";
 import { activityLine, ACTIVITY_PARTS } from "./activity.mjs";
 
 export const WATCH_VERSION = 1;
 const MAX_READ_MARKS = 500;
 
 const iso = (t) => (t instanceof Date ? t.toISOString() : t);
+const readyForActivity = (root, key, enabled) => activityPeriod(root, enabled)?.(key) === true;
 // The filing or its owners can change without a new status. Compare the details the person saw.
 const sameEvidence = (a, b) => a.office === b.office && a.applicationNumber === b.applicationNumber
   && a.mark === b.mark && isDeepStrictEqual(a.owners, b.owners)
@@ -49,12 +50,16 @@ export async function startWatch(root, who, { preview, read, now, intervalMs,
   if (!k.ok) return { refused: k };
   if (preview && !sameEvidence(preview, read)) return { changed: read };
   return withFilingLock(root, k.filingKey, (file) => {
+    // The period may have changed while confirmation waited for this filing.
+    // A pending reset permits a status read only, including for a new follower.
+    const ready = readyForActivity(root, k.filingKey, activity);
     const shell = { id: k.id, account: who.account, organisation: who.organisation ?? null };
     const existing = load(watchFile(root, shell));
-    if (existing?.state === "active") return { existing: shown(existing, activity) };
-    if (existing?.state === "stopped") return { stopped: shown(existing, activity) };
+    if (existing?.state === "active") return { existing: shown(existing, ready) };
+    if (existing?.state === "stopped") return { stopped: shown(existing, ready) };
     let filing = load(file) ?? newFiling({ office: k.office, number: k.number, source: read.source, at: iso(now) });
-    ({ filing } = afterCheck(filing, read, { now, intervalMs }));
+    const observed = ready ? read : { ...read, activity: null, activityExpected: [] };
+    ({ filing } = afterCheck(filing, observed, { now, intervalMs }));
     ({ filing } = follow(filing, k.id, { now, home: { account: who.account, organisation: who.organisation ?? null } }));
     const watch = {
       version: WATCH_VERSION, id: k.id, account: who.account, organisation: who.organisation ?? null,
@@ -67,7 +72,7 @@ export async function startWatch(root, who, { preview, read, now, intervalMs,
       periods: [{ fromSeq: filing.seq, from: iso(now), toSeq: null, to: null }], read: [], knownKeyAtStop: null, stopReason: null,
       // Only a watch started with activity on has a starting point: the lists a filing kept from an earlier time on are
       // never copied into a start made without it.
-      startedActivity: activity ? startedActivityOf(filing, iso(now)) : null,
+      startedActivity: ready && !filing.activityOff ? startedActivityOf(filing, iso(now)) : null,
     };
     save(file, filing);
     save(watchFile(root, watch), watch);
@@ -104,7 +109,7 @@ const shown = (w, activity) => (w && !activity ? { ...w, startedActivity: null }
 /** Stop a person's watch: their checks end, their history stays. `reason` is "requested" or "access-lost". */
 export async function stopWatch(root, watch, { now, reason = "requested", activity = true }) {
   const r = await withFilingLock(root, watch.filingKey, (file) => stopLocked(root, file, watch, now, reason));
-  return r?.stopped ? { ...r, stopped: shown(r.stopped, activity) } : r;
+  return r?.stopped ? { ...r, stopped: shown(r.stopped, readyForActivity(root, watch.filingKey, activity)) } : r;
 }
 
 // A delivery claim is synchronous. A recognised denial here must survive a restoration before the next worker pass.
@@ -140,7 +145,8 @@ export async function resumeWatch(root, watch, { now, activity = true }) {
     save(watchFile(root, w), w);
     return { resumed: w, newEvents: r.newEvents };
   });
-  return r?.resumed ? { ...r, resumed: shown(r.resumed, activity), ...(activity ? {} : { newEvents: (r.newEvents ?? []).filter((e) => e.kind !== "activity") }) } : r;
+  const ready = readyForActivity(root, watch.filingKey, activity);
+  return r?.resumed ? { ...r, resumed: shown(r.resumed, ready), ...(ready ? {} : { newEvents: (r.newEvents ?? []).filter((e) => e.kind !== "activity") }) } : r;
 }
 
 /** Mark one change as read, for this person only. A later change stays unread. */
@@ -148,7 +154,8 @@ export async function markRead(root, watch, seq, { activity = true } = {}) {
   return withFilingLock(root, watch.filingKey, (file) => {
     const w = load(watchFile(root, watch));
     // With activity off, an activity event is hidden, so it cannot be marked; a status change still can.
-    const owed = (load(file)?.events ?? []).some((e) => e.seq === seq && e.owedTo?.includes(w.id) && (activity || e.kind !== "activity"));
+    const ready = readyForActivity(root, watch.filingKey, activity);
+    const owed = (load(file)?.events ?? []).some((e) => e.seq === seq && e.owedTo?.includes(w.id) && (ready || e.kind !== "activity"));
     if (!owed) return { marked: false };
     if (!w.read.includes(seq)) w.read = [...w.read, seq].slice(-MAX_READ_MARKS);
     save(watchFile(root, w), w);
@@ -178,7 +185,7 @@ function entriesOf(filing, e, startDay) {
  * `viewOf` on purpose: no screen or message shows it until its words are approved.
  */
 export function firstReadActivityOf(filing, w, { activity = true } = {}) {
-  if (!activity || w.state !== "active") return null;
+  if (!activity || filing.activityOff || w.state !== "active") return null;
   // A list whose first complete read came after this person's start: one their start did not hold whole, or one that
   // started afresh when activity was switched on again. A list their start already held, unchanged since, is theirs.
   return firstReadOf(filing, w.startedActivity ? { after: w.startedActivity.at } : {});
@@ -250,6 +257,8 @@ const within = (w, seq) => w.periods.some((p) => seq > p.fromSeq && (p.toSeq ===
  * reaches the view, as in the first beta: no activity, unread activity, coverage, starting list or earlier record.
  */
 export function viewOf(filing, w, { activity = true } = {}) {
+  // A filing marked to start its lists afresh shows them as not yet read, until its next read with activity on.
+  if (activity && filing.activityOff) filing = { ...filing, activity: freshBaseline(filing).activity };
   if (!activity) {
     const { activity: _a, ...plain } = filing;
     const v = viewOf({ ...plain, events: filing.events.filter((e) => e.kind !== "activity") }, { ...w, startedActivity: null });

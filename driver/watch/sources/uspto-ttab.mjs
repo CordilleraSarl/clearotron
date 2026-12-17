@@ -33,8 +33,11 @@
 //     files under the application serial, it is the documented serial address (`v?propno=`).
 
 import { isDeepStrictEqual } from "node:util";
-import { decodeXml } from "../../../providers/uspto-local/src/ingest.js";
+import { decodeXml, hasInvalidXmlReference } from "../../../providers/uspto-local/src/ingest.js";
 import { soleXmlEntry, openEntry } from "../../../providers/uspto-local/src/zip.js";
+
+// A code read from a file is looked up among a table's own keys only: `constructor` or `toString` is no code of ours.
+const ownKey = (table, key) => (key != null && Object.hasOwn(table, key) ? table[key] : null);
 
 /** The published shape this reader is written to. A file of another major version is not read. */
 export const TTAB_DTD = Object.freeze({ publicId: "-//USPTO//DTD TTAB PROCEEDINGS V1.0 2004-02-13//EN", major: "1" });
@@ -107,6 +110,8 @@ export const BOARD_REFUSALS = Object.freeze([
   "too-large",             // over the size the listing gives or the fixed ceiling
   "size",                  // an archive that did not arrive at exactly its listed size
   "not-yet-published",     // after the last data day the product says it holds; its file is not due yet
+  "invalid-entry",         // the day's file was read, but an entry for the filing could not be kept: the day is not proved
+  "catch-up-limit",        // older than the most recent days a catch-up reads at once; not read, and not quiet
 ]);
 
 // A scan of the DTD's elements: hyphenated names, attributes allowed, never a longer name that starts the same.
@@ -135,23 +140,30 @@ const proceedingLink = (number) => `https://ttabvue.uspto.gov/ttabvue/v?pno=${en
 const serialLink = (serial) => `https://ttabvue.uspto.gov/ttabvue/v?propno=${encodeURIComponent(serial)}`;
 
 function entriesOf(history, typeCode) {
-  return all(history ?? "", "prosecution-entry").map((e) => {
+  const rows = (history ?? "").replace(/<prosecution-entry(?:\s[^>]*)?\/>/g, "<prosecution-entry></prosecution-entry>");
+  return all(rows, "prosecution-entry").map((e) => {
+    // Keep an unreadable row as a gap on its own proceeding. A later file can supply the actual entry.
+    if (hasInvalidXmlReference(e)) return {};
     const code = text(e, "code");
+    const rawDate = text(e, "date"), rawDue = text(e, "due-date");
+    const date = boardDate(rawDate), dueDate = boardDate(rawDue);
     return {
       identifier: text(e, "identifier"),
       code,
       typeLetter: text(e, "type-code"),
-      date: boardDate(text(e, "date")),
-      dueDate: boardDate(text(e, "due-date")),
+      date, dueDate,
+      ...(rawDate && !date || rawDue && !dueDate ? { problem: "invalid-date" } : {}),
       text: text(e, "history-text"),
-      kind: typeCode === "EXT" ? (EXTENSION_ENTRY_KINDS[code] ?? null) : null,
+      kind: typeCode === "EXT" ? ownKey(EXTENSION_ENTRY_KINDS, code) : null,
     };
   });
 }
 
+const ROLE_CODES = Object.freeze({ P: "plaintiff", D: "defendant" });
+
 function partiesOf(info) {
   return all(info ?? "", "party").map((p) => ({
-    role: ({ P: "plaintiff", D: "defendant" })[text(without(p, "property-information", "address-information"), "role-code")] ?? null,
+    role: ownKey(ROLE_CODES, text(without(p, "property-information", "address-information"), "role-code")),
     serials: all(first(p, "property-information") ?? "", "property").map((pr) => text(pr, "serial-number")).filter((s) => /^\d{8}$/.test(s ?? "")),
   }));
 }
@@ -163,7 +175,7 @@ function proceedingOf(entry) {
   return {
     number: text(own, "number"),
     typeCode,
-    kind: PROCEEDING_KINDS[typeCode] ?? "unknown",
+    kind: ownKey(PROCEEDING_KINDS, typeCode) ?? "unknown",
     filedOn: boardDate(text(own, "filing-date")),
     statusCode,
     statusKnown: statusCode != null && STATUS_CODES.has(statusCode),
@@ -178,7 +190,14 @@ function proceedingOf(entry) {
  * reason from BOARD_REFUSALS. A file that is not one document of the published shape is refused, never half read.
  */
 export function ttabFileOf(xml) {
+  // An unexpected parsing failure refuses this day alone.
+  try { return readFile(xml); } catch { return { ok: false, reason: "malformed" }; }
+}
+
+function readFile(xml) {
   if (typeof xml !== "string") return { ok: false, reason: "malformed" };
+  // Outside the entries a bad reference can obscure the filing a proceeding names.
+  if (xml.includes("&#") && hasInvalidXmlReference(without(xml, "prosecution-entry"))) return { ok: false, reason: "malformed" };
   const docs = all(xml, "ttab-proceedings");
   if (docs.length !== 1) return { ok: false, reason: "malformed" };
   const doc = docs[0];
@@ -286,10 +305,13 @@ export function compareBoardActivity(serial, files, seen = {}) {
   for (const file of [...files].sort((a, b) => String(a.day).localeCompare(String(b.day)))) {
     const ev = boardEvidenceFor(serial, file);
     if (!ev.read) { unreadDays.push({ day: ev.day, reason: ev.reason }); continue; }
+    const invalid = malformedIn(ev.proceedings);
+    if (invalid) unreadDays.push({ day: ev.day, reason: "invalid-entry" });
     for (const p of ev.proceedings) {
       proceedings.set(p.number, p);
       const present = new Set();
       for (const e of p.entries) {
+        if (unreadable(e)) continue;
         const k = entryKey(p.number, e);
         present.add(k);
         const prior = latest.get(k);
@@ -300,6 +322,7 @@ export function compareBoardActivity(serial, files, seen = {}) {
         if (!(k in seen)) fresh.set(k, entry);       // new in this span: reported once, in its latest content
         else changed.set(k, { key: k, before: seen[k], now: entry });
       }
+      if (invalid) continue;
       for (const [k, e] of Object.entries(seen)) {
         if (e.proceeding === p.number && !present.has(k) && !absent.has(k)) absent.set(k, { key: k, entry: e, day: ev.day });
       }
@@ -346,7 +369,7 @@ export function tsdrProceedingsOf(trademark) {
     const typeCode = str(p.typeCode);
     const statusCode = str(p.statusCode);
     proceedings.push({
-      number, typeCode, kind: PROCEEDING_KINDS[typeCode] ?? "unknown", typeText: str(p.type),
+      number, typeCode, kind: ownKey(PROCEEDING_KINDS, typeCode) ?? "unknown", typeText: str(p.type),
       filedOn: tsdrDate(p.filingDate),
       statusCode, statusKnown: statusCode != null && STATUS_CODES.has(statusCode), statusText: str(p.status),
       statusUpdatedOn: tsdrDate(p.statusDate),
@@ -358,7 +381,7 @@ export function tsdrProceedingsOf(trademark) {
         return {
           identifier: str(e?.sequenceNum), code, typeLetter: null, date: tsdrDate(e?.date), dueDate: tsdrDate(e?.dueDate),
           text: str(e?.description), document: str(e?.documentUrl),
-          kind: typeCode === "EXT" ? (EXTENSION_ENTRY_KINDS[code] ?? null) : null,
+          kind: typeCode === "EXT" ? ownKey(EXTENSION_ENTRY_KINDS, code) : null,
         };
       }),
     });
@@ -390,7 +413,7 @@ export function boardEntriesOf(serial, proceedings) {
     const at = proceedingRef(serial, p);
     const proceeding = p.typeCode === "EXT" ? null : p.number;
     for (const e of p.entries) {
-      if (!e.code && !e.text && !e.date) continue;   // malformed: dropped, and the part is not complete
+      if (unreadable(e)) continue;
       out.push({
         ref: e.identifier ? `${at}:${e.identifier}` : null, code: e.code, type: e.typeLetter ?? null, text: e.text, date: e.date,
         // The date the Board gives, with no label: the screen shows it on its own until a word for it is approved.
@@ -404,7 +427,17 @@ export function boardEntriesOf(serial, proceedings) {
   return out;
 }
 
-const malformedIn = (proceedings) => proceedings.some((p) => p.subject && p.entries.some((e) => !e.code && !e.text && !e.date));
+const unreadable = (e) => e.problem != null || (!e.code && !e.text && !e.date);
+const malformedIn = (proceedings) => proceedings.some((p) => p.subject && p.entries.some(unreadable));
+
+/**
+ * Whether one read file proves its day for one serial: read, without contradiction, and with every entry about the
+ * filing kept. A day that is not proved is read again next time, never answered from what was saved of it.
+ */
+export function provedDay(serial, file) {
+  const ev = boardEvidenceFor(serial, file);
+  return ev.read === true && !malformedIn(ev.proceedings);
+}
 
 /**
  * The `us-board` part from the daily files of one span, `from` its first day `to` its last, whatever was read: every day
@@ -426,7 +459,12 @@ export function boardPartFromDays(serial, files) {
   const days = [...byDay.keys()].sort();
   const reads = daysOf({ from: days[0], to: days.at(-1) })
     .map((day) => boardEvidenceFor(serial, byDay.get(day) ?? { ok: false, day, reason: "missing-day" }));
+  // A day whose file was read but carried an entry for this filing that could not be kept is not proved: its valid
+  // entries stay, and the day is listed unread, so nothing is concluded from what the dropped entry might have said.
+  const invalid = new Set();
+  for (const r of reads) if (r.read && malformedIn(r.proceedings)) invalid.add(r.day);
   const read = reads.filter((r) => r.read);
+  const proved = read.filter((r) => !invalid.has(r.day));
   const entries = new Map();
   for (const r of read) {
     for (const e of boardEntriesOf(serial, r.proceedings)) {
@@ -436,18 +474,22 @@ export function boardPartFromDays(serial, files) {
     }
   }
   // Published late, demonstrably: the file for the entry's own date was read and did not carry it.
-  const readDays = new Set(read.map((r) => r.day));
+  const readDays = new Set(proved.map((r) => r.day));
   for (const [k, e] of entries) entries.set(k, { ...e, publishedLate: Boolean(e.date && e.publishedOn > e.date && readDays.has(e.date)) });
   let unbrokenThrough = null;
-  for (const r of reads) { if (!r.read) break; unbrokenThrough = r.day; }
+  for (const r of reads) { if (!readDays.has(r.day)) break; unbrokenThrough = r.day; }
   return {
     part: BOARD_PART,
     complete: false,
     from: reads[0].day,
     to: reads.at(-1).day,
-    through: read.at(-1)?.day ?? null,
+    through: proved.at(-1)?.day ?? null,
     // Which days were read, as evidence of its own: an unread day stays unread whatever a later day's file shows.
-    days: { read: read.map((r) => r.day), unread: reads.filter((r) => !r.read).map((r) => ({ day: r.day, reason: r.reason })), unbrokenThrough },
+    days: {
+      read: proved.map((r) => r.day),
+      unread: reads.filter((r) => !readDays.has(r.day)).map((r) => ({ day: r.day, reason: r.read ? "invalid-entry" : r.reason })),
+      unbrokenThrough,
+    },
     entries: [...entries.values()],
   };
 }

@@ -96,6 +96,9 @@ export function afterCheck(filing, outcome, { now, intervalMs, graceMs = HOUR_MS
     if (v.kind !== "stale") f.lastGood = read;
     // A stale reply is older than what is kept: its lists say nothing new, and it marks none of them unverified.
     if (v.kind !== "stale") recordParts(f, { source: outcome.source, parts: outcome.activity, expects: outcome.activityExpected }, at, add);
+    // A read made with activity off, of a filing that kept lists: they are left as they were, and marked to start
+    // afresh at the next read made with it on (recordParts), whoever makes it.
+    if (v.kind !== "stale" && f.activity && !Array.isArray(outcome.activity) && !outcome.activityExpected?.length) f.activityOff = true;
     if (f.interruption) {
       const owedTo = f.interruption.owedTo.filter((id) => f.followers[id]);
       add({ kind: "recovered", interruption: f.interruption.seq, gap: { from: f.interruption.since, to: at }, owedTo });
@@ -121,6 +124,12 @@ export function afterCheck(filing, outcome, { now, intervalMs, graceMs = HOUR_MS
  */
 function recordParts(f, { source, parts, expects = [] }, at, add) {
   const read = Array.isArray(parts) ? activityOf({ activity: parts }) ?? [] : [];
+  // The first read with activity on after a time off: every list starts a fresh baseline before anything is compared,
+  // so nothing that arrived while off is news.
+  if (f.activityOff && (read.length || expects?.length)) {
+    for (const a of Object.values(f.activity ?? {})) for (const k of FRESH_KEYS) delete a[k];
+    delete f.activityOff;
+  }
   const names = new Set(read.map((p) => p.part));
   f.activity ??= {};
   for (const p of read) {
@@ -225,10 +234,19 @@ export function recordActivity(filing, read, { now }) {
  */
 export function freshBaseline(filing) {
   const f = structuredClone(filing);
-  for (const a of Object.values(f.activity ?? {})) {
-    for (const k of ["baselineAt", "span", "missing", "failedSince", "unverifiedSince", "firstReadAt", "lastCompleteAt", "through"]) delete a[k];
-  }
+  for (const a of Object.values(f.activity ?? {})) for (const k of FRESH_KEYS) delete a[k];
+  delete f.activityOff;
   return f;
+}
+const FRESH_KEYS = Object.freeze(["baselineAt", "span", "missing", "failedSince", "unverifiedSince", "firstReadAt", "lastCompleteAt", "through"]);
+
+/**
+ * The record marked to start its lists afresh at the next read made with activity on: what a pass with activity off
+ * does to every filing that kept lists, so the mark is there whichever process reads it next. The input is not changed.
+ */
+export function markActivityOff(filing) {
+  if (!filing?.activity || filing.activityOff) return filing;
+  return { ...structuredClone(filing), activityOff: true };
 }
 
 /** Is the filing due for its next attempt? Only a filing somebody follows is read. */

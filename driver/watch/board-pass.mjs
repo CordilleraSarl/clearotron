@@ -14,14 +14,15 @@
 //   - a filing with no day left to ask for is skipped: its coverage stays as it is, neither renewed nor unverified.
 //
 // The feed is asked nothing until the pass first needs a Board list, so a pass with no US filing due lists nothing.
-// It is then asked once per distinct span, for every US filing due in the pass that needs that span. A pass with no
-// feed records each filing's Board list as not read, so nobody is told it was checked.
+// The listing and any downloads are shared across overlapping spans. Each filing still receives evidence only
+// for its own days. A pass with no feed records each filing's Board list as not read.
 
 import { join } from "node:path";
 import { readdirSync, rmSync } from "node:fs";
 import { WATCHING_DIR, load, save } from "./store.mjs";
+import { TTAB_DAILY } from "./sources/uspto-ttab-daily.mjs";
 
-export const RETRY_DAYS = 14;
+export const RETRY_DAYS = TTAB_DAILY.maxCatchUpDays;
 const DAY = 86_400_000;
 const dayOf = (t) => new Date(t instanceof Date ? t.getTime() : Date.parse(t)).toISOString().slice(0, 10);
 const shift = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
@@ -41,15 +42,16 @@ export function boardStartDay(root, now) {
 /** The days this pass asks for one filing, or null when it has none left to ask for. */
 export function boardSpanFor(filing, { startDay, now }) {
   const to = shift(dayOf(now), -1);
-  const a = filing?.activity?.["us-board"];
+  // A filing marked to start afresh (activity switched on again) has no span yet: its old days are not asked for.
+  const a = filing?.activityOff ? null : filing?.activity?.["us-board"];
   let from;
   if (!a?.span) {
     const starts = Object.values(filing?.followers ?? {}).map((f) => (typeof f.since === "string" ? f.since.slice(0, 10) : null)).filter(Boolean).sort();
     from = starts[0] && (!startDay || starts[0] > startDay) ? starts[0] : startDay;
-    // Never further back than the retry window: coverage starts there, and nothing earlier is claimed.
-    if (!from || from < shift(to, -RETRY_DAYS)) from = shift(to, -RETRY_DAYS);
+    // Keep an older known start. The feed limits downloads and names the earlier unread days.
+    from ??= shift(to, 1 - RETRY_DAYS);
   } else {
-    const oldest = shift(to, -RETRY_DAYS);
+    const oldest = shift(to, 1 - RETRY_DAYS);
     const gap = (a.missing ?? []).find((g) => g.to >= oldest);
     from = gap ? (gap.from > oldest ? gap.from : oldest) : shift(a.span.to ?? a.through ?? shift(a.span.from, -1), 1);
   }
@@ -63,28 +65,26 @@ export function boardSpanFor(filing, { startDay, now }) {
  */
 export function boardForPass({ feed = null, filings = () => [], filingOf, startDay, now }) {
   let lists = null;
-  const preload = async () => {
-    const bySpan = new Map();
+  const preload = async (serial, span, at) => {
+    const starts = new Map([[serial, span.from]]);
+    let from = span.from;
     for (const f of filings()) {
-      const span = boardSpanFor(f, { startDay, now: now() });
-      if (!span) continue;
-      const k = `${span.from}/${span.to}`;
-      if (!bySpan.has(k)) bySpan.set(k, { span, serials: [] });
-      bySpan.get(k).serials.push(f.number);
+      const due = boardSpanFor(f, { startDay, now: at });
+      if (!due) continue;
+      starts.set(f.number, due.from);
+      if (due.from < from) from = due.from;
     }
-    const out = new Map();
-    for (const { span, serials } of bySpan.values()) for (const [n, part] of await feed.pass(span, serials)) out.set(n, part);
-    return out;
+    return feed.pass({ from, to: span.to }, [...starts.keys()], starts);
   };
   return async (serial) => {
     if (!feed || typeof feed.pass !== "function") return { part: "us-board", failed: true, reason: "not-set-up" };
-    const span = boardSpanFor(filingOf(serial), { startDay, now: now() });
+    const at = now();
+    const span = boardSpanFor(filingOf(serial), { startDay, now: at });
     if (!span) return { part: "us-board", skipped: true };
-    lists ??= preload();
+    lists ??= preload(serial, span, at);
     const found = (await lists).get(serial);
-    if (found) return found;
-    // A filing the pass did not expect to be due is asked for alone.
-    return (await feed.pass(span, [serial])).get(serial) ?? { part: "us-board", failed: true, reason: "no-answer" };
+    // A filing that became due during the downloads waits for the next pass. Leave it unverified.
+    return found ?? { part: "us-board", failed: true, reason: "no-answer" };
   };
 }
 

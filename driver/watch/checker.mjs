@@ -144,7 +144,9 @@ export async function checkPass(root, { sourceFor, intervalFor, mayFollow, now =
       }
       const result = outcome ? afterCheck(current, outcome, { now: at, intervalMs: intervalFor(source) }) : { filing: current, newEvents: [] };
       // One failed read leaves its own coverage unverified. Keep the others, with their own observation times.
-      if (outcome && !outcome.ok) for (const part of source?.activityParts ?? []) parts.unshift({ source: source.id, part, failed: true, at });
+      if (outcome && !outcome.ok && !source?.activityHeld?.(filing.number)) {
+        for (const part of source?.activityParts ?? []) parts.unshift({ source: source.id, part, failed: true, at });
+      }
       for (const part of parts) {
         const activity = recordActivity(result.filing, part, { now: part.at });
         result.filing = activity.filing;

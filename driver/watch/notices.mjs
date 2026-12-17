@@ -23,7 +23,7 @@
 // Only events after delivery was set up for a person are sent: a new connection does not mail the whole history.
 // Marking a change read never cancels its send.
 
-import { checkClaim } from "./delivery-claims.mjs";
+import { activityDigest, checkClaim } from "./delivery-claims.mjs";
 import { join } from "node:path";
 import { readdirSync } from "node:fs";
 import { deliveryId } from "../notice-delivery.mjs";
@@ -133,19 +133,21 @@ export function owedWatchNotices(pairs, { deliverySince = null, now = null, hold
     }
     // A status subject describes one filing. Set its group before visiting the
     // events, since a document can arrive before the status change.
-    const mixed = sendable.size > 0 && mine.some((e) => e.kind === "change" && deliverable(w, e.at));
+    const mixed = sendable.size && mine.findLast((e) => e.kind === "change" && deliverable(w, e.at));
+    let companion, changed;
     for (const e of mine) {
       if (held.has(e.seq)) continue;
       // Office reads in a pass are deliberately spaced. Group the uncovered events this
       // pass can deliver for this watch, even when the status and documents arrived apart.
-      if (e.kind === "activity" || (e.kind === "change" && sendable.size && deliverable(w, e.at))) {
+      if (e.kind === "activity") {
         // Disabled delivery leaves a permanent saved receipt. Enabling a courier later cannot mail the backlog.
         // A normal status change still uses its existing route when the courier cannot render activity.
         const entries = sendable.get(e.seq);
-        const send = e.kind === "change" || Boolean(entries);
+        const send = Boolean(entries);
         const group = JSON.stringify([recipientKey(w), w.agent ?? null, send, send && mixed ? key : null]);
         if (!activity.has(group)) activity.set(group, { w, at: e.at, send, watches: new Set(), events: [] });
         const g = activity.get(group);
+        if (send && mixed) companion = g;
         if (ms(e.at) < ms(g.at)) g.at = e.at;
         g.watches.add(w.id);
         // Freeze the exact subset at first handoff. A retry must not pick up a correction
@@ -155,8 +157,10 @@ export function owedWatchNotices(pairs, { deliverySince = null, now = null, hold
       }
       if (e.kind === "change") {
         const eventKey = `watch-change\u0000${key}\u0000${e.seq}`;
-        notices.push({ id: deliveryId(eventKey, "watcher", recipientKey(w)), kind: NOTICE_KINDS.change, eventKey, recipient: recipientOf(w),
-          agent: w.agent ?? null, watches: [w.id], events: [{ filing: key, seq: e.seq }], at: e.at, deliverable: deliverable(w, e.at) });
+        const status = { id: deliveryId(eventKey, "watcher", recipientKey(w)), kind: NOTICE_KINDS.change, eventKey, recipient: recipientOf(w),
+          agent: w.agent ?? null, watches: [w.id], events: [{ filing: key, seq: e.seq }], at: e.at, deliverable: deliverable(w, e.at) };
+        notices.push(status);
+        if (mixed === e) changed = status;
       } else if (e.kind === "interrupted" || e.kind === "recovered") {
         // One per person, company, kind and source, and for an interruption its reason: one episode, whatever pass
         // each filing's part of it fell in.
@@ -168,11 +172,17 @@ export function owedWatchNotices(pairs, { deliverySince = null, now = null, hold
         g.events.push({ filing: key, seq: e.seq });
       }
     }
+    if (companion) companion.status = changed;
   }
   for (const g of activity.values()) {
     const events = g.events.sort((a, b) => a.filing.localeCompare(b.filing) || a.seq - b.seq);
     const eventKey = `watch-activity\u0000${episodeKey(events)}`;
-    notices.push({ id: deliveryId(eventKey, "watcher", recipientKey(g.w)), kind: NOTICE_KINDS.activity, eventKey,
+    const id = deliveryId(eventKey, "watcher", recipientKey(g.w));
+    if (g.status) {
+      g.status.activity = { id, events };
+      continue;
+    }
+    notices.push({ id, kind: NOTICE_KINDS.activity, eventKey,
       recipient: recipientOf(g.w), agent: g.w.agent ?? null, watches: [...g.watches].sort(), events, at: g.at, deliverable: g.send });
   }
   for (const g of groups.values()) {
@@ -206,6 +216,7 @@ export function recordNotices(root, notices, { now, handOff, packetOf, maySend =
       try { r = load(file); } catch (e) { if (e instanceof CouldNotLook) return; throw e; }
       if (!r) {
         r = { version: 1, id: n.id, kind: n.kind, recipient: n.recipient, agent: n.agent ?? null, watches: n.watches, events: n.events, eventAt: n.at,
+          ...(n.activity ? { activity: n.activity } : {}),
           state: n.deliverable ? "pending" : "saved", createdAt: at, updatedAt: at, handedOffAt: null, sent: null,
           attempts: n.accessLost ? [{ at, outcome: "withdrawn", via: null, why: "access-lost" }] : [] };
         save(file, r);
@@ -227,6 +238,10 @@ export function recordNotices(root, notices, { now, handOff, packetOf, maySend =
         }
         if (access !== true) { notHanded.push(n.id); return; }
         try { handOff(n.id, packet); } catch { notHanded.push(n.id); return; }
+        if (r.activity) {
+          if (packet.activity) r.activity.digest = activityDigest(packet.activity);
+          else r.activity.disabled = true;
+        }
         r.handedOffAt = at;
         r.updatedAt = at;
         save(file, r);
@@ -267,9 +282,22 @@ function settleLocked(file, id, { outcome, messageId = null, attestation = null,
   return { settled: r };
 }
 
-/** Every receipt, for the watch list's per-change delivery line and the operator's list of unresolved sends. */
-export function receipts(root) {
+/** Only actual outbox packets have independent claims. */
+export function packetReceipts(root) {
   let names = [];
   try { names = readdirSync(noticesDir(root)).filter((n) => n.endsWith(".json")); } catch { return []; }
   return names.map((n) => { try { return load(join(noticesDir(root), n)); } catch { return null; } }).filter(Boolean);
+}
+
+// Keep both sets of events under one lock. A status-only sender cannot confirm
+// activity, including on an uncertain submission or a replay of earlier proof.
+export function receipts(root) {
+  return packetReceipts(root).flatMap((r) => {
+    if (!r.activity) return [r];
+    const included = r.claim?.activityDeliveryId === r.activity.id;
+    const waiting = r.state === "pending" && !r.claim && !r.activity.disabled;
+    return [r, { id: r.activity.id, partOf: r.id, kind: NOTICE_KINDS.activity, events: r.activity.events,
+      recipient: r.recipient, watches: r.watches, agent: r.agent, updatedAt: r.updatedAt,
+      state: included || waiting ? r.state : "saved", sent: included ? r.sent : null, attempts: included ? r.attempts : [] }];
+  });
 }

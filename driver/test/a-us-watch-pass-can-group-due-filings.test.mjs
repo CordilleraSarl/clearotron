@@ -11,6 +11,7 @@ import { usptoTsdrWatchSource } from "../watch/sources/uspto-tsdr.mjs";
 import { documentPartsOf } from "../watch/sources/uspto-tsdr-documents.mjs";
 import { checkPass } from "../watch/checker.mjs";
 import { watchSourceFor } from "../watch/sources.mjs";
+import { withholding } from "../watch/schedule.mjs";
 import { readFiling } from "../watch/office-read.mjs";
 import { HOUR_MS } from "../watch/health.mjs";
 import { boardTransportFor, pacer } from "../watch/limits.mjs";
@@ -594,4 +595,15 @@ test("unreadable document text leaves only its own filing incomplete", async () 
   assert.equal(result.get(a).entries.length, 1);
   assert.equal(result.get(b).complete, true);
   assert.equal(result.get(b).entries.length, 1);
+});
+
+test("a failed status attempt during a pending reset cannot update the previous activity period", async (t) => {
+  const root = store(t);
+  await begin(root, true, readers(true), [broken]);
+  const before = saved(root, broken).activity;
+  const source = withholding(readers(true, { throws: true })("US"), () => true);
+  const done = await pass(root, source);
+  assert.equal(done.statusFailed, 1);
+  assert.deepEqual(done.activityUnverified, {});
+  assert.deepEqual(saved(root, broken).activity, before);
 });

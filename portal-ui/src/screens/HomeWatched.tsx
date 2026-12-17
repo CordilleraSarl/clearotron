@@ -6,7 +6,7 @@
 // not drawn at all for a person with no watches or on an installation where watching is off. A row opens that filing
 // in its own company's watch list.
 import { api } from '../contract/api.ts'
-import { statusWords, type SummaryRow } from '../contract/watch.ts'
+import { partialCoverage, statusWords, type SummaryRow } from '../contract/watch.ts'
 import { runKey } from '../contract/genericKey.ts'
 import { useLoad } from '../state/useApi.ts'
 import type { ShellContext } from '../shell/AppShell.tsx'
@@ -19,7 +19,8 @@ const checkTime = (iso: string | null) => (iso
 // Each line is one value composed as the board writes it: "Vellunox · Published for opposition", then
 // "Example Studio · US 00000031 · Last checked 14 Dec · 10:00".
 const whatOf = (r: SummaryRow) => [r.mark ?? `${r.office} ${r.number}`, statusWords(r.status)].filter(Boolean).join(' · ')
-const lineOf = (r: SummaryRow, company: string) => `${company} · ${r.office} ${r.number} · Last checked ${checkTime(r.lastSuccessfulCheck) ?? ''}`
+const lineOf = (r: SummaryRow, company: string) => partialCoverage(r) ? `${company} · ${r.office} ${r.number}`
+  : `${company} · ${r.office} ${r.number} · Last checked ${checkTime(r.lastSuccessfulCheck) ?? ''}`
 const flagOf = (r: SummaryRow) => (r.unread > 0 ? 'Unread' : r.interrupted ? 'Check interrupted'
   : r.sendUnconfirmed ? 'Send not confirmed' : 'Send failed')
 
