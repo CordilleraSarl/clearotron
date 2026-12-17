@@ -433,6 +433,9 @@ for (const theme of ['light', 'dark']) {
       const text = String(await evalIn('document.body.innerText') ?? '')
       ok(/The register above is the default for organisations never assigned one\. 3 of 5 organisations search a register of their own, 1 of them on their own key\./.test(text.replace(/\s+/g, ' ')),
         'the register row says how many organisations search a register of their own')
+      const flat = text.replace(/\s+/g, ' ')
+      ok(flat.indexOf('Trademark register') < flat.indexOf('The register above') && flat.indexOf('The register above') < flat.indexOf('Common-law and marketplace research'),
+        'the line sits directly under the register row, before the research group, so "the register above" names the register')
     }
     ok(same(s.sections, ['Sign-in', 'Needed', 'Optional']), `three sections: Sign-in, Needed, Optional (saw ${JSON.stringify(s.sections)})`)
     ok(same(s.headings, ['DIV', 'H2', 'H2']), `Needed and Optional are headings (saw ${JSON.stringify(s.headings)})`)

@@ -140,17 +140,22 @@ export function GlobalConfig({ ctx }: { readonly ctx: ShellContext }) {
               page as suspect and check the engine&rsquo;s last drain.
             </div>
           ) : (
-            <Categories categories={providerCategories(v.providers, { channel: ctx.me.channel ?? null }).filter((c) => c.needed)} repo={repo} />
+            <>
+              {/* THE REGISTER FIRST, AND ITS LINE DIRECTLY UNDER IT. The register shown is the installation's default: an
+                  organisation can be assigned its own and hold its own key, set by enrolment, `clearotron register` or the
+                  organisation's key page. Read-only here, counts only. Placed after every needed group, it sat under the
+                  research row and "the register above" named the wrong row. */}
+              <Categories categories={providerCategories(v.providers, { channel: ctx.me.channel ?? null }).filter((c) => c.needed).filter((c) => c.key === 'register')} repo={repo} />
+              {v.organisationRegisters ? (
+                <div style={{ fontSize: 13, color: 'var(--text-muted)', padding: '10px 13px' }}>
+                  The register above is the default for organisations never assigned one.{' '}
+                  {v.organisationRegisters.assigned} of {v.organisationRegisters.organisations} organisations search a register of
+                  their own, {v.organisationRegisters.ownKeys} of them on their own key.
+                </div>
+              ) : null}
+              <Categories categories={providerCategories(v.providers, { channel: ctx.me.channel ?? null }).filter((c) => c.needed).filter((c) => c.key !== 'register')} repo={repo} />
+            </>
           )}
-          {/* THE REGISTER ABOVE IS THE INSTALLATION'S DEFAULT: an organisation can be assigned its own and hold its own
-              key, set by enrolment, `clearotron register` or the organisation's key page. Read-only here, counts only. */}
-          {v.organisationRegisters ? (
-            <div style={{ fontSize: 13, color: 'var(--text-muted)', padding: '10px 13px' }}>
-              The register above is the default for organisations never assigned one.{' '}
-              {v.organisationRegisters.assigned} of {v.organisationRegisters.organisations} organisations search a register of
-              their own, {v.organisationRegisters.ownKeys} of them on their own key.
-            </div>
-          ) : null}
         </Group>
 
         {v.providers && v.providers.length ? (
