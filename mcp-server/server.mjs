@@ -94,6 +94,8 @@ import { isEntrypoint } from "../shared/is-entrypoint.mjs";   // — one entry-p
 import { BRAND } from "../shared/brand.mjs";   // — the operator name a client is told to expect, from the tenant seam
 import { productIdentity } from "../shared/product-identity.mjs";   // AGPL §13 — one answer, three surfaces
 import { driverDir, readJson } from "../driver/run-record.mjs";
+import { keyCarries, grantsForPass } from "../driver/watch/access.mjs";   // a key issued for one person: their Watch notices, by their access now
+import { watchPacket } from "../driver/watch/packet-names.mjs";
 
 const NS = "trademark-artifacts";
 const log = (...a) => process.stderr.write(`[${NS}] ${a.join(" ")}\n`);
@@ -1316,7 +1318,13 @@ export function filterByAccounts(scope, name, result) {
   }
   if (name === "list_outbox_events" && result && Array.isArray(result.events)) {
     const map = accountOf();
-    const events = result.events.filter((ev) => (ev.runId != null
+    // A key issued for one person judges Watch notices and tests by that person's access now, and everything else by
+    // its own company list (driver/watch/access.mjs keyCarries).
+    const grants = scope.watchFor ? grantsForPass() : null;
+    const isWatch = (ev) => watchPacket(String(ev.file ?? "")) != null || /^watch-/.test(String(ev.kind ?? ""));
+    const carried = (ev) => keyCarries(scope.watchFor, { email: ev.kind === "watch-delivery-test" ? ev.to : ev.recipient?.email,
+      account: ev.account ?? null, organisation: ev.organisation ?? null }, { grants, step: "list", test: ev.kind === "watch-delivery-test" });
+    const events = result.events.filter((ev) => (scope.watchFor && isWatch(ev) ? carried(ev) : ev.runId != null
       ? seen(map, ev.runId) : accountVisible(scope, ev.account ?? null, ev.organisation ?? null)));
     return { ...result, events, count: events.length };
   }

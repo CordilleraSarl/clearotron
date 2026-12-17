@@ -700,7 +700,26 @@ export const GENERIC_NOT_GRANTED = "The neutral generic profile is not part of t
 // from the GRANTS FILE at request time (resolveScope below), never baked into the token, so deleting the
 // grants row revokes the key's reach the moment the file is saved. `accounts` on an account token is a CAP
 // (an intersection applied on top of the grant), never a source of authority.
-export function mintToken({ scope, runId = null, ttlSec = 30 * 24 * 3600, sub = null, verbs = null, accounts = null, now = Date.now() }) {
+// A DELIVERY KEY FOR ONE PERSON IN ONE ORGANISATION (`watchFor`). A receiving connection's company list is written
+// when its key is issued, so a company created afterwards stayed out of its reach: the person followed filings there
+// and no notice ever reached them. A key issued with `watchFor` answers that for Watch notices and tests alone, from the
+// guest list at each listing and claim: it carries a notice addressed to that person, in a company of that
+// organisation they may follow at that moment (driver/watch/access.mjs keyCarries). It never carries another person's
+// notice, nor one from another organisation. Runs, clearance events and every other verb keep the key's own company
+// list, which such a key must therefore state. Only an operations key takes it, and only when it is issued that way:
+// no key gains it, so no existing key reaches further than it did.
+const KEY_TEXT = /^[^\s\x00-\x1f\x7f]+$/;
+function watchBinding(v, where) {
+  const bad = () => new Error(`${where}: watchFor names one person's address and one organisation key, { person, organisation }`);
+  if (v === null || typeof v !== "object" || Array.isArray(v)) throw bad();
+  const person = typeof v.person === "string" ? v.person.trim().toLowerCase() : "";
+  const organisation = typeof v.organisation === "string" ? v.organisation.trim() : "";
+  const at = person.lastIndexOf("@");
+  if (at <= 0 || person.indexOf("@") !== at || at === person.length - 1 || !KEY_TEXT.test(person) || !KEY_TEXT.test(organisation)) throw bad();
+  return { person, organisation };
+}
+
+export function mintToken({ scope, runId = null, ttlSec = 30 * 24 * 3600, sub = null, verbs = null, accounts = null, watchFor = null, now = Date.now() }) {
   const secret = SECRET();
   if (!secret) throw new Error("TRADEMARK_MCP_TOKEN_SECRET unset — cannot mint a scoped token");
   if (scope !== "ops" && scope !== "user" && scope !== "account") throw new Error(`mintToken: scope must be ops|user|account (got "${scope}")`);
@@ -723,10 +742,16 @@ export function mintToken({ scope, runId = null, ttlSec = 30 * 24 * 3600, sub = 
     if (!Array.isArray(accounts) || !accounts.length || accounts.some((a) => typeof a !== "string" || !a))
       throw new Error("mintToken: accounts must be a non-empty array of account keys");
   }
+  if (watchFor != null) {
+    if (scope !== "ops") throw new Error("mintToken: watchFor is only meaningful on an ops token");
+    if (accounts == null) throw new Error("mintToken: a watchFor key states its own accounts[] for everything that is not a Watch notice");
+  }
+  const binding = watchFor == null ? null : watchBinding(watchFor, "mintToken");
   const payload = { scope, runId: scope === "user" ? String(runId) : null, exp: Math.floor(now / 1000) + Math.floor(ttlSec) };
   if (sub != null) payload.sub = String(sub);
   if (verbs != null) payload.verbs = verbs;
   if (accounts != null) payload.accounts = accounts;
+  if (binding != null) payload.watchFor = binding;
   payload.jti = randomBytes(6).toString("hex"); // per-token id — the denylist revocation handle (item 4)
   const body = b64u(JSON.stringify(payload));
   const sig = b64u(createHmac("sha256", secret).update(body).digest());
@@ -761,7 +786,11 @@ export function verifyToken(token, { now = Date.now() } = {}) {
     ? payload.verbs : null;
   const accounts = Array.isArray(payload.accounts) && payload.accounts.every((a) => typeof a === "string") && payload.accounts.length
     ? payload.accounts : null;
-  return { scope: payload.scope, runId: payload.runId ?? null, exp: payload.exp, sub, verbs, accounts, jti };
+  // Signed by this installation, so a malformed one is a defect in what issued it: refused, never read as no person.
+  const watchFor = payload.watchFor == null ? null : payload.scope === "ops" && accounts ? watchBinding(payload.watchFor, "token") : (() => {
+    throw new Error("token watchFor is only valid on an ops token with its own accounts");
+  })();
+  return { scope: payload.scope, runId: payload.runId ?? null, exp: payload.exp, sub, verbs, accounts, watchFor, jti };
 }
 
 // The client principal's accounts, resolved from the GRANTS FILE — the one authority, shared by both ways
@@ -881,7 +910,7 @@ export function resolveScope({ local = false, innerToken = null, email = null, f
     // downstream would then wave through. Refuse it here instead.
     if (t.scope === "account") throw new Error(`forbidden: an account key is only accepted on the client surface${otherDoor("client")}`);
     return t.scope === "ops"
-      ? { kind: "ops", runId: null, sub: t.sub, jti: t.jti, verbs: t.verbs, accounts: t.accounts ?? "*" }
+      ? { kind: "ops", runId: null, sub: t.sub, jti: t.jti, verbs: t.verbs, accounts: t.accounts ?? "*", ...(t.watchFor ? { watchFor: t.watchFor } : {}) }
       : { kind: "user", runId: t.runId, sub: t.sub, verbs: null, accounts: null }; // run-bound — accounts moot
   }
   // `sub` carries the VERIFIED identity for every other principal (attribution, the audit log, the

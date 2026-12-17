@@ -41,6 +41,8 @@ export function callerOf(tool, scope, args = {}, { grants = loadGrants(), env = 
   if (!scope || scope.kind === "user") throw notHere();
   const email = scope.kind === "ops" ? args.person : scope.sub;
   if (typeof email !== "string" || !email.includes("@") || !grants) throw notHere();
+  // A key issued for one person (shared/scope.mjs `watchFor`) acts for that person alone, whoever the call names.
+  if (scope.watchFor && email.trim().toLowerCase() !== scope.watchFor.person) throw notHere();
   const principal = makePrincipal({ email, grants });
   if (!principal) throw notHere();
   let account;
