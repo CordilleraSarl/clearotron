@@ -848,7 +848,7 @@ export const REPORT_PAGE = Object.freeze({
   // drawn only where the run's record of the pages the review was served proves results went unreviewed
   // (coverage-rows-run.mjs injectWebReviewCoverage), and stays apart from the line for searches that did not run.
   // Where every search went unreviewed there is no rest, so the sentence ends before the clause about it: words removed,
-  // none added (design, 2026-12-17).
+  // none added (decided 2026-12-17).
   webReviewHead: 'Web results review',
   webReviewNotReviewed: (n, m) => `Results from ${n} of the ${m} web searches that returned results were not reviewed${n === m ? '.' : '; the web findings draw only on the rest.'}`,
   marketplaceWebChip: 'Marketplace / web',

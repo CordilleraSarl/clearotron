@@ -25,7 +25,7 @@ import { leftOpenMarkdown } from "../left-open-md.mjs";
 
 // The owner's approved sentence, written out here rather than read from the strings file, so a change to either is seen.
 const approved = (n, m) => `Results from ${n} of the ${m} web searches that returned results were not reviewed; the web findings draw only on the rest.`;
-// Every search unreviewed: no rest, so the sentence ends at the semicolon, and no word is added (design, 2026-12-17).
+// Every search unreviewed: no rest, so the sentence ends at the semicolon, and no word is added (decided 2026-12-17).
 const noneReviewed = (m) => `Results from ${m} of the ${m} web searches that returned results were not reviewed.`;
 const HEAD = "Web results review";
 const SERVER = join(dirname(fileURLToPath(import.meta.url)), "..", "engine", "mcp", "perplexity-server.mjs");
