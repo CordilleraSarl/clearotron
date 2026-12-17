@@ -7,6 +7,7 @@
 // One of the portal service's route groups, moved out of its dispatcher unchanged; makePortalService says how it asks them.
 import { join } from "node:path";
 import { BRAND } from "../../shared/brand.mjs";
+import { planRefusal, planWallLine } from "../plan-allowance.mjs";   // the organisation's plan, counted as the wall counts it
 import { gateResolvedRequest, resolveForDoor } from "../door-gates.mjs";
 import { validateJob } from "../enqueue-schema.mjs";
 import { assertPrincipal, mayReadRun, seesEverything } from "../portal-access.mjs";
@@ -21,7 +22,7 @@ import { accountUsage, DEFAULT_CLIENT_DAILY_RUNS } from "../usage-ledger.mjs";
 import { admittedSearches, oneLeftRefusal } from "../urgent-count.mjs";   // what an order counts against its allowance, as the runner's wall counts it
 import { recordStart } from "../portal-orders.mjs";   // the orders a Start accepted, for Clearances
 
-export async function runRoutes({ poolRoot, workspaceRoot, secret, queueDirs, trigger, stopRun, demo, orderRefusal, urgentAvailable = () => false, audit, upstream, readBuilt, readCanCount, readTerritories, readWebResearch = () => null, unavailableNoteFor, loadProfilesImpl, usedJtis, sweepJtis, jobFor, selectorOf, refusalFor, allowanceExhaustedLine }, { method, parts, principal, body, query }) {
+export async function runRoutes({ poolRoot, workspaceRoot, secret, grants = null, queueDirs, trigger, stopRun, demo, orderRefusal, urgentAvailable = () => false, audit, upstream, readBuilt, readCanCount, readTerritories, readWebResearch = () => null, unavailableNoteFor, loadProfilesImpl, usedJtis, sweepJtis, jobFor, selectorOf, refusalFor, allowanceExhaustedLine }, { method, parts, principal, body, query }) {
   // shared plan-time gates — run at BOTH doors so a body that would 422 at plan can never be
   // submitted at run behind a token minted for a clean body (review 2026-07-18)
   const planGates = (job) => {
@@ -140,8 +141,24 @@ export async function runRoutes({ poolRoot, workspaceRoot, secret, queueDirs, tr
     try { return quoteForJob({ job: asAdmitted, profile, searchPolicy: resolved }); } catch { return null; }
   };
 
+  // THE ORGANISATION'S PLAN, asked before the company's allowance and in the wall's terms (plan-allowance.mjs), so a
+  // person is answered here rather than at the claim. The allowance is answered in the screen's own words, as the
+  // company's is; the plan's own lines wait for the owner's approved words.
+  const planPrecheck = (job, searches) => {
+    let refused = null;
+    try {
+      const g = typeof grants === "function" ? grants() : grants;
+      refused = planRefusal({ queueDirs: queueDirs(), grants: g, account: job.profileKey ?? null, tenant: job.tenant ?? null,
+        person: principal.email, product: resolveFor(job).resolved?.product ?? null, searches, clientRun: !seesEverything(principal) });
+      if (refused?.why === "level") return { status: 422, json: { ok: false, errors: [planWallLine(refused, g)] } };
+    } catch { return null; }   // a plan we cannot read is not invented here; the wall still holds
+    if (refused?.why !== "allowance") return null;
+    return { status: 429, json: { ok: false, errors: [oneLeftRefusal(refused) ?? allowanceExhaustedLine(refused.limit, BRAND.name)] } };
+  };
+
   // `searches` is what the order counts (urgent-count.mjs admittedSearches), the number the runner's wall charges.
-  const quotaRefusal = async (account, organisation = null, searches = 1) => {
+  const quotaRefusal = async (account, organisation = null, searches = 1, job = null) => {
+    if (job) { const planned = planPrecheck(job, searches); if (planned) return planned; }
     if (seesEverything(principal) || !upstream) return null;
     let caps = null, capsRead = false;
     try {
@@ -215,7 +232,7 @@ export async function runRoutes({ poolRoot, workspaceRoot, secret, queueDirs, tr
     if (notConfigured) return notConfigured;
     const gates = planGates(job);
     if (gates.fail) return gates.fail;
-    const overQuota = await quotaRefusal(account, job.tenant ?? null, admittedSearches(job, { runsHere: urgentAvailable }));
+    const overQuota = await quotaRefusal(account, job.tenant ?? null, admittedSearches(job, { runsHere: urgentAvailable }), job);
     if (overQuota) return overQuota;
     // ONE resolution, and the name, the stage, the turnaround and the effort all come off it.
     const { profile: planProfile, resolved: planResolved, scope: planScope } = resolveFor(job);
@@ -270,7 +287,7 @@ export async function runRoutes({ poolRoot, workspaceRoot, secret, queueDirs, tr
     if (gates.fail) return gates.fail;
     // re-checked for the same reason the gates are: a token minted while the account still had
     // allowance must not spend it after another tab has used the last one.
-    const overQuota = await quotaRefusal(account, job.tenant ?? null, admittedSearches(job, { runsHere: urgentAvailable }));
+    const overQuota = await quotaRefusal(account, job.tenant ?? null, admittedSearches(job, { runsHere: urgentAvailable }), job);
     if (overQuota) return overQuota;
     sweepJtis();
     const bad = verifyConfirmation({ secret, token: body.confirmationToken, account, email: principal.email,

@@ -18,6 +18,7 @@
 // throw without it). enforcement is centralized in authorize(), called at the ONE CallTool dispatch chokepoint.
 
 import { assertOrganisationRegister } from "./organisation-register.mjs";
+import { assertOrganisationPlan } from "./organisation-plan.mjs";
 import { createHmac, timingSafeEqual, randomBytes } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -502,6 +503,8 @@ export function assertGrantsShape(g, where) {
     }
     // The register the organisation was assigned (shared/organisation-register.mjs): absent, or one it may be given.
     assertOrganisationRegister(t, at(tenant, "register"));
+    // The plan it holds (shared/organisation-plan.mjs): absent, or searches and allowances a reader can count.
+    assertOrganisationPlan(t, at(tenant, "plan"));
     if (t.accounts === "*") throw new Error(wildcardTenant(`${where}: tenants.${tenant}.accounts`));
     if (t.accounts !== undefined && !keys(t.accounts)) {
       throw new Error(`${at(tenant, "accounts")} is ${describe(t.accounts)} — it must be an array of account keys, `

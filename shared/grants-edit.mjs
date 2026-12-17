@@ -188,4 +188,20 @@ export function withOrganisationRegister(grants, { tenant, register }) {
   return g;
 }
 
+/**
+ * Give an organisation its plan (shared/organisation-plan.mjs): the searches its companies may run and each person's
+ * daily allowance. Written by enrolment (with `TRIAL_PLAN`), by staff in configuration and by the terminal, never by a
+ * page a member of the organisation uses. A null plan takes it away, and the organisation's companies then work on
+ * their own settings alone.
+ */
+export function withOrganisationPlan(grants, { tenant, plan }) {
+  const g = structuredClone(grants ?? { tenants: {} });
+  const t = g.tenants?.[tenant];
+  if (!t) throw new Error(`there is no organisation "${tenant}"`);
+  if (plan == null) delete t.plan;
+  else t.plan = structuredClone(plan);
+  assertGrantsShape(g, "the grants file after this change");
+  return g;
+}
+
 export { SWITCHES };

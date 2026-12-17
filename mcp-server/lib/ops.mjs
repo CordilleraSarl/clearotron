@@ -17,11 +17,12 @@ import { doorGates } from "../../driver/door-gates.mjs";   // the resolved-produ
 import { probeQueueWatch, unwatchedQueueWarning } from "../../driver/queue-watch-probe.mjs";
 import { accountUsage, DEFAULT_CLIENT_DAILY_RUNS } from "../../driver/usage-ledger.mjs";   // the ledger the wall counts
 import { resolveEffectiveProfile } from "../../driver/profiles.mjs";
-import { admittedSearches, oneLeftRefusal } from "../../driver/urgent-count.mjs";   // one search left and an Urgent order
+import { admittedSearches, oneLeftRefusal } from "../../driver/urgent-count.mjs";
+import { planRefusal, planWallLine } from "../../driver/plan-allowance.mjs";   // the organisation's plan, as the wall counts it   // one search left and an Urgent order
 import { ORDER_REF_RE, orderRefRefusal, filedReference, orderAlreadyFiled, orderReceipt, orderAnswer, RECEIPT_STATES } from "../../driver/order-receipt.mjs";   // one rule for filing and finding an order
 import { orderUrgency } from "./urgent.mjs";   // whether this installation can run an Urgent order, as the run asks it   //
 import { resolveRun, runAccountKey } from "./runs.mjs";
-import { authorize, accountVisible, assertAccountAccess, attributionOf, grantsGeneric, GENERIC_NOT_GRANTED } from "../../shared/scope.mjs";
+import { authorize, accountVisible, assertAccountAccess, attributionOf, grantsGeneric, GENERIC_NOT_GRANTED, loadGrants } from "../../shared/scope.mjs";
 import { requestCancel, isCancelled } from "../../driver/cancel.mjs";   // one marker shape, shared with the engine
 import { readEngineChild, engineChildIsLive, endEngineChild } from "../../driver/engine/child-record.mjs";   //
 import { killEscalateMs } from "../../driver/engine/common.mjs";   // the watchdogs' grace, reused by an immediate stop
@@ -374,6 +375,25 @@ export function startRun(args = {}, { scope } = {}) {
     e.errors = [oneLeft];
     e.classify = "clarify";
     throw e;
+  }
+  // THE ORGANISATION'S PLAN, refused here in the wall's terms rather than queued for the wall to refuse at the claim,
+  // where this caller never sees it (driver/plan-allowance.mjs). A grants file this door cannot read refuses nothing
+  // here: the wall still holds.
+  {
+    let refused = null, grants = null;
+    try {
+      grants = loadGrants();
+      refused = planRefusal({ queueDirs: config.queueDirs, grants, account: job.profileKey ?? null, tenant: job.tenant ?? null,
+        person: job.forwarderEmail ?? null, product: gates.resolved?.product ?? null, searches: admittedSearches(job), clientRun: job.clientPrincipal === true });
+    } catch { refused = null; }
+    // The wall's own words, which this caller would otherwise meet only as a clarify after the claim.
+    const line = planWallLine(refused, grants);
+    if (line) {
+      const e = new Error(`start_run: job rejected — ${line}`);
+      e.errors = [line];
+      e.classify = "clarify";
+      throw e;
+    }
   }
 
   mkdirSync(qdir, { recursive: true });

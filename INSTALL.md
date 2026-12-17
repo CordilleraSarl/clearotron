@@ -1156,6 +1156,22 @@ paid register assigned with no key of the organisation's own is refused, never s
 installation's key. The free registers (`free-tier`) need no key of the organisation's own. With no
 installation register at all, a search is refused only when its organisation has none either.
 
+**A plan per organisation.** An organisation can hold a plan, `plan` under its entry in the grants file:
+the searches its companies may run, and each person's daily allowance, counted across every company and
+Generic search in the organisation.
+
+```
+"plan": { "levels": ["knockout-search", "full-country-search"],
+          "daily": { "knockout": 1, "bigger": 1 },
+          "people": { "dana@example.com": { "knockout": 3 } } }
+```
+
+A Knockout search counts once whatever its number of names; the other three searches share the `bigger`
+count; an Urgent order counts two. `people` sets one person differently. A failed search frees its place,
+and a person with access to everything is never counted. An organisation with no plan applies no limit of
+its own, and its companies' own settings work as before. The plan is edited here, by whoever runs the
+machine, never from the portal.
+
 **Keys for people.** `clearotron grant` enrols someone; it decides what they may see and issues
 nothing. The key their assistant actually presents comes from a different verb:
 

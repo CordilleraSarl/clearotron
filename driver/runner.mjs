@@ -30,6 +30,8 @@ import { crossBuildResumeRefusal } from "./one-build-per-run.mjs";   // a run is
 // other nine. Behaviour here is unchanged: the same object and the same three suffixes, sourced.
 import { isLiveQueueMarker, PROSE_PARTS, CLAIM_SIDECAR_SUFFIXES, TERMINAL_QUEUE_SUFFIXES, withFoldedGoods } from "./queue-markers.mjs";
 import { matterLedgerPath, DEFAULT_CLIENT_DAILY_RUNS, ledgerSearches } from "./usage-ledger.mjs";
+import { ledgerOrganisation, planRefusal, planWallLine } from "./plan-allowance.mjs";   // the organisation's plan, counted per person
+import { grantsForDecision } from "./order-register.mjs";
 import { admittedSearches, oneLeftRefusal } from "./urgent-count.mjs";   // what an order counts against its allowance, decided at claim   // ONE ledger-path calculation, shared with the portal pre-check
 import { orderTimeRefusal, START_ENV_FILE_FLAG } from "./run-requirements.mjs";
 import { applyWebResearchUpgrade, upgradeLogLine } from "./web-research-upgrade.mjs";   // the web-research setting an upgraded installation is given once, before the first order   // one authority for what a run needs, and when it is asked for
@@ -1044,6 +1046,23 @@ async function claimAndPrep(jsonFile, qdir, agentId) {
     await failAtIntake(procPath, qdir, base, agentId, job, { classify: "clarify", errors: [capMsg] }, [capMsg], "run-cap");
     return null;
   }
+  // THE ORGANISATION'S PLAN (plan-allowance.mjs): the searches it may order, and each person's day. Read from the grants
+  // file the doors read; a file named and unreadable refuses the order rather than run it uncounted.
+  const person = typeof job.forwarderEmail === "string" && job.forwarderEmail.includes("@") ? job.forwarderEmail.trim().toLowerCase() : null;
+  let grants = null, planMsg = null;
+  try { grants = grantsForDecision(); }
+  catch (e) { planMsg = `organisation plan: ${String(e?.message ?? e).slice(0, 200)}`; }
+  if (!planMsg) {
+    const refused = planRefusal({ queueDirs: config.queueDirs, grants, account: effProfile?.key ?? null,
+      tenant: typeof job.tenant === "string" && job.tenant ? job.tenant : null, person, product: policy.product,
+      searches, clientRun: job.clientPrincipal === true });
+    planMsg = planWallLine(refused, grants);
+  }
+  if (planMsg) {
+    note(`[runner] ${base} ${planMsg}`);
+    await failAtIntake(procPath, qdir, base, agentId, job, { classify: "clarify", errors: [planMsg] }, [planMsg], "run-cap");
+    return null;
+  }
   // Matter-dedup gate (the observed double-enqueue): a prior run of THIS matter from another message — e.g.
   // a "please proceed" reply that re-ran intake on the same thread — must not trigger a second search. This
   // check+record runs serially (drainQueue awaits each claimAndPrep), so a concurrent same-matter pair is
@@ -1075,6 +1094,11 @@ async function claimAndPrep(jsonFile, qdir, agentId) {
     // positive-only, and it is what tomorrow's daily count reads. A run that omits it is a staff,
     // email or CLI run and never consumes a client's allowance.
     ...(job.clientPrincipal === true ? { clientPrincipal: true } : {}),
+    // WHO ORDERED, WHICH ORGANISATION, WHICH SEARCH: the verified sign-in address the door stamped, the organisation
+    // holding the company (a Generic row's own, above), and the resolved search. An organisation's plan counts these.
+    ...(person ? { person } : {}),
+    ...(effProfile?.key && effProfile.key !== "generic" && ledgerOrganisation(grants, { account: effProfile.key }) ? { organisation: ledgerOrganisation(grants, { account: effProfile.key }) } : {}),
+    ...(policy?.product ? { product: String(policy.product) } : {}),
     ...(job.enqueuedBy ? { enqueuedBy: String(job.enqueuedBy).slice(0, 120) } : {}) });
   note(`[runner] claimed ${base} (agent=${agentId} msgId=${job.msgId})`);
   return { procPath, base, job };
