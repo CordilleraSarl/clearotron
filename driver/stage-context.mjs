@@ -327,8 +327,9 @@ const UNDECLARED = {
     { path: paths(P.runDir).fold, kind: "driver-side", why: "modelRecordPath: whether findings.json is the folded record" },
     { path: paths(P.runDir).findingsUnfolded, kind: "driver-side", why: "modelRecordPath: the writer's own record while a fold is in force" },
     // The research a later review is told the run obtained after the full review, and the writer's research every review is
-    // handed. Carried only by an arm that reproduces a later review: a full review's copy would hold answers the run got
-    // after it, so a full review's arm is handed none rather than research from its future.
+    // handed. Copied whole only for an arm that reproduces a later review: a full review's copy would hold answers the run
+    // got after it. A full review's arm is handed instead the answers the full review held, and none the run got after
+    // it, written by the experiment itself (research-answers.mjs keepAnswersTheFullReviewHeld).
     ...(dispatchTrigger !== "fresh" ? [{ path: paths(P.runDir).researchAnswers, kind: "driver-side",
       why: "writerExclusionBlock writes research-after-review.md and research-answers.md from it for a later review; without it that arm is told of neither" }] : []),
     // Placement's floor decisions and the writer's declinations, which the review is told when its message is built

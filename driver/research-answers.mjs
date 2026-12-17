@@ -159,6 +159,72 @@ export function runResearchAnswers(runDir, { except = () => false } = {}) {
   return [...byTask.values()].sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0));
 }
 
+/**
+ * WHAT THE RUN'S FULL REVIEW WAS ACTUALLY SENT, read from the run's own record of its dispatch. The review's attempt rows
+ * (`_driver/narrative-refutation.jsonl`) name each message file and its sha; a message is kept under that name, or as
+ * `<name>.prev-<sha>` once a later dispatch replaced it. The attempt read is the one whose output the run kept: the last
+ * full-review attempt that did not fail (never a later review's follow-up), or, when that was a resumed turn, which
+ * composes no list, the full-review dispatch it resumed.
+ *
+ * Returns `{ state, count, why }`: `handed` with the count its research line named; `handed none` when its message named
+ * no research file (a review composed before the hand-off); `not reconstructable` when there is no kept attempt, or its
+ * message is not kept, so what it was sent cannot be shown. Read only from the record: never inferred by time. PURE but
+ * for reads.
+ */
+export function fullReviewHandOffOnRecord(runDir) {
+  const composing = new Set(["fresh", "corrective", "fresh-escalation", "fresh-total-defect"]);
+  const own = rows(driverDir(runDir, "narrative-refutation.jsonl")).filter((r) => r?.dispatch?.kind && r.dispatch.kind !== "followup");
+  const keptAt = own.findLastIndex((r) => !r.fail);
+  if (keptAt < 0) return { state: "not reconstructable", count: null, why: "the run keeps no full-review attempt whose output it kept" };
+  const row = own.slice(0, keptAt + 1).findLast((r) => composing.has(r.dispatch.kind) && r.dispatch.sha && r.dispatch.file);
+  if (!row) return { state: "not reconstructable", count: null, why: "the run keeps no record of the dispatch that composed the kept full review" };
+  const kept = join(runDir, row.dispatch.file);
+  const sha = (buf) => createHash("sha256").update(buf).digest("hex").slice(0, 12);
+  let text = null;
+  for (const f of [kept, `${kept}.prev-${row.dispatch.sha}`]) {
+    try { const buf = readFileSync(f); if (sha(buf) === row.dispatch.sha) { text = buf.toString("utf8"); break; } } catch { /* not kept under this name */ }
+  }
+  if (text == null) return { state: "not reconstructable", count: null, why: `the full review's message (${row.dispatch.file}, sha ${row.dispatch.sha}) is not kept` };
+  const m = text.match(/THE WRITER'S RESEARCH: this run holds the answers? to (\d+) research questions? asked before this review/);
+  return m ? { state: "handed", count: Number(m[1]), why: `the full review's message named ${m[1]} answer(s)` }
+    : { state: "handed none", count: 0, why: "the full review's message named no research file" };
+}
+
+/**
+ * AN ARM THAT REPRODUCES THE FULL REVIEW IS HANDED WHAT THE FULL REVIEW WAS HANDED, AND ONLY WHAT CAN BE SHOWN. Every review
+ * since the writer's research was handed to reviews gets the answers the run held when its message was built
+ * (stage-dispatch.mjs writerExclusionBlock); a review composed before that got none, although its record of the full
+ * review still lists the answers the run held, for the reviews after it. So the record is never the evidence:
+ *   - what the full review was sent is read from its own kept message (fullReviewHandOffOnRecord);
+ *   - when it was sent answers, the arm is handed the answers the run's record of that review lists
+ *     (`review-exclusions-full.json`, `research`), and only when they are exactly as many as the message named;
+ *   - when it was sent none, the arm is handed none;
+ *   - when that cannot be shown (no kept message, a record without the list, a count that does not match), the arm is
+ *     handed none and the result says the input is not reconstructable, so a comparison never gains research its control
+ *     did not have. Nothing is inferred by time.
+ * Returns `{ answers, state, why }`; `state` is `handed`, `handed none` or `not reconstructable`. IMPURE: writes the arm's
+ * `_driver/research-answers.jsonl` only when it hands answers.
+ */
+export function keepAnswersTheFullReviewHeld(runDir, armDir, full, { except = () => false } = {}) {
+  const sent = fullReviewHandOffOnRecord(runDir);
+  if (sent.state !== "handed") return { answers: 0, state: sent.state, why: sent.why };
+  if (!Array.isArray(full?.research)) return { answers: 0, state: "not reconstructable", why: `${sent.why}, and the run's record of the full review lists no answers to say which` };
+  const had = new Set(full.research);
+  const kept = rows(driverDir(runDir, RESEARCH_ANSWERS_FILE)).filter((row) => had.has(researchAnswerKey(row)));
+  const p = driverDir(armDir, RESEARCH_ANSWERS_FILE);
+  if (kept.length) {
+    mkdirSync(dirname(p), { recursive: true });
+    writeFileSync(`${p}.tmp`, kept.map((row) => JSON.stringify(row)).join("\n") + "\n");
+    renameSync(`${p}.tmp`, p);
+  }
+  const n = kept.length ? runResearchAnswers(armDir, { except }).length : 0;
+  if (n !== sent.count) {
+    rmSync(p, { force: true });
+    return { answers: 0, state: "not reconstructable", why: `${sent.why}; the run's record yields ${n}` };
+  }
+  return { answers: n, state: "handed", why: sent.why };
+}
+
 /** One answer as two readings of the run compare it: its question and its text, so the same answer asked again is
  *  not a change. PURE. */
 export const researchAnswerKey = ({ task, text }) => createHash("sha256").update(`${String(task ?? "").trim()}\u0000${String(text ?? "")}`).digest("hex").slice(0, 16);
