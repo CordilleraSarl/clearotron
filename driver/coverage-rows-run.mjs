@@ -905,8 +905,11 @@ export function injectWebReviewCoverage(P, runDir, note) {
     const head = REPORT_PAGE_STRINGS.webReviewHead;
     const before = JSON.stringify(doc.coverage);
     doc.coverage = doc.coverage.filter((c) => c?.area !== head);
+    // Some searches' results reviewed: partly covered. None reviewed: nothing of the review is covered, so the row is an
+    // open item, the label the report already gives work not completed this run (decided 2026-12-17).
     if (counts.notReviewed > 0)
-      doc.coverage.push({ area: head, state: "coverage-limited", note: REPORT_PAGE_STRINGS.webReviewNotReviewed(counts.notReviewed, counts.withResults) });
+      doc.coverage.push({ area: head, state: counts.notReviewed === counts.withResults ? "open" : "coverage-limited",
+        note: REPORT_PAGE_STRINGS.webReviewNotReviewed(counts.notReviewed, counts.withResults) });
     runLog(runDir, { event: "web-review-coverage", proved: true, notReviewed: counts.notReviewed, withResults: counts.withResults });
     if (JSON.stringify(doc.coverage) === before) return;
     parseFindingsJson(JSON.stringify(doc));                    // re-validate the shape (throws → catch keeps original)

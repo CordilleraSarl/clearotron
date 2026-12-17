@@ -78,7 +78,7 @@ test("SERVED NOTHING: a review that received no page at all is reported as every
   try {
     assert.equal(reviewed(r, 0).length, 10);
     injectWebReviewCoverage(r.P, r.dir, () => {});
-    assert.deepEqual(coverage(r.P), [r.gapRow, { area: HEAD, state: "coverage-limited", note: noneReviewed(10) }],
+    assert.deepEqual(coverage(r.P), [r.gapRow, { area: HEAD, state: "open", note: noneReviewed(10) }],
       "the worst case, nothing received, drew no row, or claimed a rest it does not have");
     assert.doesNotMatch(coverage(r.P).at(-1).note, /draw only on the rest/);
     assert.deepEqual(events(r.dir).map((e) => [e.proved, e.notReviewed, e.withResults]), [[true, 10, 10]]);
@@ -226,8 +226,14 @@ test("WHAT THE READER SEES: the page draws the row under its head with the sente
   assert.match(html, /<div class="ct">Web results review <span class="cst">· Partially covered<\/span><\/div><div class="cd">Results from 3 of the 10 web searches that returned results were not reviewed; the web findings draw only on the rest\.<\/div>/);
   assert.match(leftOpenMarkdown([row]), /- \*\*Web results review\*\*: Results from 3 of the 10 web searches that returned results were not reviewed; the web findings draw only on the rest\./);
   // Every search unreviewed: both displays end the sentence at the semicolon, as a full stop.
-  const all = { area: HEAD, state: "coverage-limited", note: noneReviewed(10) };
-  assert.match(coverageGrid([all]), /<div class="cd">Results from 10 of the 10 web searches that returned results were not reviewed\.<\/div>/);
-  assert.match(leftOpenMarkdown([all]), /- \*\*Web results review\*\*: Results from 10 of the 10 web searches that returned results were not reviewed\.(\n|$)/);
+  // ...and the row is an open item, not partly covered: nothing of the review was covered.
+  const all = { area: HEAD, state: "open", note: noneReviewed(10) };
+  assert.match(coverageGrid([all]), /<div class="covgh">Open item <span class="covgn">\(1\)<\/span><\/div><div class="cov"><div class="covcell [^"]+"><div class="ck">[^<]*<\/div><div><div class="ct">Web results review <span class="cst">· Open item<\/span><\/div><div class="cd">Results from 10 of the 10 web searches that returned results were not reviewed\.<\/div>/);
+  assert.doesNotMatch(coverageGrid([all]), /Partially covered/);
+  assert.match(leftOpenMarkdown([all]), /\*\*Open item \(1\)\*\*\n\n- \*\*Web results review\*\*: Results from 10 of the 10 web searches that returned results were not reviewed\.(\n|$)/);
+  assert.doesNotMatch(leftOpenMarkdown([all]), /Partially covered/);
+  // Some reviewed: the row stays partly covered, on both displays.
+  assert.match(coverageGrid([row]), /<div class="covgh">Partially covered <span class="covgn">\(1\)<\/span>/);
+  assert.match(leftOpenMarkdown([row]), /\*\*Partially covered \(1\)\*\*/);
   assert.doesNotMatch(coverageGrid([all]) + leftOpenMarkdown([all]), /draw only on the rest/);
 });
