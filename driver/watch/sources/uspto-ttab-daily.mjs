@@ -184,7 +184,7 @@ export function ttabDailyFeed({ apiKey, send = globalThis.fetch, dir, timeoutMs 
      * One Board pass for the serials followed, over the span `{ from, to }`: a Map of serial to its `us-board` part.
      * Every serial gets the same failed part when the check cannot run at all.
      */
-    async pass({ from, to }, serials, { inventoryComplete = false } = {}) {
+    async pass({ from, to }, serials) {
       const wanted = [...new Set(serials)].filter((n) => /^\d{8}$/.test(String(n)));
       if (!wanted.length) return new Map();
       const fail = (reason) => new Map(wanted.map((n) => [n, boardFailedPart(reason)]));
@@ -204,7 +204,7 @@ export function ttabDailyFeed({ apiKey, send = globalThis.fetch, dir, timeoutMs 
           if (listing.productTo && day > listing.productTo) { files.push({ ok: false, day, reason: "not-yet-published" }); continue; }
           files.push(await dayFor(day, listing.listed, wanted, scratch));
         }
-        const reader = boardReaderFor(files, { inventoryComplete });
+        const reader = boardReaderFor(files);
         return new Map(wanted.map((n) => [n, reader.partFor(n)]));
       } finally {
         rmSync(scratch, { recursive: true, force: true });

@@ -312,18 +312,20 @@ test("a proceeding where the watched filing only pleads against another gives it
   assert.deepEqual(boardEntriesOf(WATCHED, ev.proceedings), []);
 });
 
-test("the daily part is complete only on a whole inventory with every day read, and keeps a span with no day read", async () => {
+test("a daily part is never complete, even with every day read, and keeps a span with no day read", async () => {
   const days = { "2026-12-01": ok("2026-12-01", extension([EXT_REQUEST])), "2026-12-02": ok("2026-12-02", extension([EXT_GRANTED])) };
   const span = await readBoardDays({ from: "2026-12-01", to: "2026-12-02" }, { fetchDay: transport(days) });
-  // A day's file lists only the proceedings that changed: files alone never make the part complete.
-  assert.equal(boardPartFromDays(WATCHED, span).complete, false);
-  const whole = boardPartFromDays(WATCHED, span, { inventoryComplete: true });
+  // A day's file lists only the proceedings that changed: files alone never show a filing's whole Board record.
+  const whole = boardPartFromDays(WATCHED, span);
   assert.equal(whole.part, "us-board");
-  assert.equal(whole.complete, true);
+  assert.equal(whole.complete, false);
+  // An old caller's unverified inventory claim cannot establish the date coverage began.
+  assert.equal(boardPartFromDays(WATCHED, span, { inventoryComplete: true }).complete, false);
+  assert.deepEqual(whole.days.unread, []);
   assert.deepEqual([whole.from, whole.through], ["2026-12-01", "2026-12-02"]);
   assert.deepEqual(whole.entries.filter((e) => e.board.startsWith("extension")).map((e) => e.code), ["1000", "1011"]);
-  const gap = boardPartFromDays(WATCHED, await readBoardDays({ from: "2026-12-01", to: "2026-12-03" }, { fetchDay: transport(days) }), { inventoryComplete: true });
-  assert.equal(gap.complete, false);
+  const gap = boardPartFromDays(WATCHED, await readBoardDays({ from: "2026-12-01", to: "2026-12-03" }, { fetchDay: transport(days) }));
+  assert.deepEqual(gap.days.unread, [{ day: "2026-12-03", reason: "missing-day" }]);
   // No day of the span read: still a part, every day unread, nothing read through.
   assert.deepEqual(boardPartFromDays(WATCHED, await readBoardDays({ from: "2026-12-05", to: "2026-12-06" }, { fetchDay: transport({}) })), {
     part: "us-board", complete: false, from: "2026-12-05", to: "2026-12-06", through: null,
@@ -331,17 +333,16 @@ test("the daily part is complete only on a whole inventory with every day read, 
     entries: [],
   });
   assert.equal(boardPartFromDays(WATCHED, []), null);
-  // A quiet span is "nothing found in the files", never "no Board record", unless the inventory was whole before it.
+  // A quiet span is "nothing found in the files", never "no Board record".
   const quietSpan = await readBoardDays({ from: "2026-12-01", to: "2026-12-01" }, { fetchDay: transport({ "2026-12-01": ok("2026-12-01", "") }) });
   assert.deepEqual([boardPartFromDays(WATCHED, quietSpan).complete, boardPartFromDays(WATCHED, quietSpan).entries], [false, []]);
-  assert.equal(boardPartFromDays(WATCHED, quietSpan, { inventoryComplete: true }).complete, true);
 });
 
-test("an entry with no code, wording or date is dropped and leaves the part incomplete", async () => {
+test("an entry with no code, wording or date is dropped", async () => {
   const days = { "2026-12-01": ok("2026-12-01", extension([EXT_REQUEST]).replace("</prosecution-history>", "<prosecution-entry><identifier>9</identifier></prosecution-entry></prosecution-history>")) };
-  const part = boardPartFromDays(WATCHED, await readBoardDays({ from: "2026-12-01", to: "2026-12-01" }, { fetchDay: transport(days) }), { inventoryComplete: true });
-  assert.equal(part.complete, false);
+  const part = boardPartFromDays(WATCHED, await readBoardDays({ from: "2026-12-01", to: "2026-12-01" }, { fetchDay: transport(days) }));
   assert.ok(!part.entries.some((e) => e.ref === `EXT:${WATCHED}:9`));
+  assert.deepEqual(part.entries.map((e) => e.code), ["1000"]);
 });
 
 // An invented multi-status record in the field names of TSDR's API specification, with numbers where it types them so.
@@ -456,12 +457,10 @@ test("a correction (000, 791, 792) is kept, marked, in its proceeding's scope", 
   const days = { "2026-12-01": ok("2026-12-01", extension([EXT_REQUEST, { id: 5, code: "000", date: "20261201", text: "DELETE ENTRY" }])
     + opposition([{ id: 5, code: "791", date: "20261201", text: "DELETE ENTRY NUMBER" }])) };
   const files = await readBoardDays({ from: "2026-12-01", to: "2026-12-01" }, { fetchDay: transport(days) });
-  const part = boardPartFromDays(WATCHED, files, { inventoryComplete: true });
+  const part = boardPartFromDays(WATCHED, files);
   const corrections = part.entries.filter((e) => e.correction);
   assert.deepEqual(corrections.map((e) => [e.code, e.scope, e.ref]), [["000", `EXT:${WATCHED}`, `EXT:${WATCHED}:5`], ["791", "OPP:91999901", "OPP:91999901:5"]]);
   assert.ok(!part.entries.find((e) => e.code === "1000").correction);
-  // A correction is evidence, not a malformed entry: it does not by itself make the part incomplete.
-  assert.equal(part.complete, true);
   assert.deepEqual(compareBoardActivity(WATCHED, files).fresh.filter((e) => e.correction).map((e) => e.code), ["000", "791"]);
 });
 
@@ -521,4 +520,26 @@ test("a running watch hears a new request and its later grant; older rows stay b
 test("timing: an undated entry is new evidence that cannot be placed, never background", () => {
   assert.equal(boardTiming({ date: null }, { coverageFrom: "2026-12-02" }), "undated");
   assert.equal(boardTiming({ date: "2026-12-01" }, { coverageFrom: "2026-12-02" }), "before");
+});
+
+test("a calendar given with a day left out still shows that day as missing", () => {
+  const d1 = ttabFileOf(file({ day: "20261201", body: extension([EXT_REQUEST]) }));
+  const d3 = ttabFileOf(file({ day: "20261203", body: extension([EXT_GRANTED]) }));
+  const part = boardPartFromDays(WATCHED, [d3, d1]);
+  assert.deepEqual([part.from, part.to, part.through], ["2026-12-01", "2026-12-03", "2026-12-03"]);
+  assert.deepEqual(part.days, { read: ["2026-12-01", "2026-12-03"], unread: [{ day: "2026-12-02", reason: "missing-day" }], unbrokenThrough: "2026-12-01" });
+});
+
+test("a daily result must have a valid date and duplicate reports must agree", () => {
+  const first = ttabFileOf(file({ day: "20261201", body: extension([EXT_REQUEST]) }));
+  const failed = { ok: false, day: first.day, reason: "transport" };
+  for (const files of [[first, failed], [failed, first]]) {
+    const part = boardPartFromDays(WATCHED, files);
+    assert.deepEqual(part.days.unread, [{ day: first.day, reason: "contradictory" }]);
+    assert.deepEqual(part.entries, []);
+  }
+  assert.deepEqual(boardPartFromDays(WATCHED, [first, structuredClone(first)]), boardPartFromDays(WATCHED, [first]));
+  for (const day of [undefined, "2026-02-31"]) {
+    assert.deepEqual(boardPartFromDays(WATCHED, [{ ...first, day }]), { part: "us-board", failed: true, reason: "malformed" });
+  }
 });
