@@ -200,7 +200,10 @@ test("a later review's follow-up dispatch is never read as the full review's", (
 
 // ── THE ARM ITSELF, on a real mock run parked at synthesis ─────────────────────────────────────────────
 test("the full review's arm names the research file with the count the full review held; with none, no line and no file", async (t) => {
-  const ROOT = mkdtempSync(join(tmpdir(), "clearotron-full-review-arm-"));
+  // A SHORT ROOT, because each arm runs with its experiment folder as the working directory, and Windows refuses a
+  // working directory longer than 258 characters. Under a CI runner's temporary folder, this run's folders and the
+  // "research held" arm reached 259 with a 12-letter codename, and codenames run to 16 (measured 2026-12-17).
+  const ROOT = mkdtempSync(join(tmpdir(), "fra-"));
   t.after(() => rmSync(ROOT, { recursive: true, force: true }));
   const vars = { CORSEARCH_SESSION_KEY: "test-offline", CLEAROTRON_BAND_TRUTH_GATE: "0", CLEAROTRON_AI: "anthropic-agent",
     CLEAROTRON_CLAUDE_PATH: CLAUDE, CLEAROTRON_WORK_DIR: ROOT, CLEAROTRON_REPORTS_DIR: join(ROOT, "pool"), CLEAROTRON_MAX_RETRIES: "0",
