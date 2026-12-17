@@ -48,7 +48,7 @@ import { fullProseOrdinals } from "../coverage-rows-run.mjs";
 import { cardsNeverBuilt, owedCardOrdinals, ownerScreenForDelivery, readFindingsForReport, readGoodsHanded, REBUILDS_THE_DELIVERED_RECORD, recordGoodsHanded } from "../delivered-record-run.mjs";
 import { caseLawJoin, settleDerivedBases } from "../dispatch-extras.mjs";
 import { computeOpenFloors, lateRecordIds, readFloorAxes } from "../floor-and-gap-checks.mjs";
-import { defaultRecordFetcher } from "../provider-calls.mjs";
+import { recordFetcherForRun } from "../provider-calls.mjs";
 import { keepRankingReadByWriter, rankingReadByWriterPath } from "../record-carry-trace.mjs";
 import { loadCoverageLedger, relabelCoverageRows } from "../register-digest-run.mjs";
 import { NO_CHANGE, partitionDeliveryStale, postRepairScope, queuedForTheRecordOnly, recordChangeOwesReview, retainStateBeforeReview, runPostRepairReview, runWholeReviewForRecord, stagesStaleOnPlacement, unreadRecordFindingOnly, unreadRecordReview, UPSTREAM_STALE_REPAIR, whatTheRepairLeftStale } from "../repair-review-run.mjs";
@@ -122,7 +122,7 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
       const missing = [...cited].filter((u) => !assembled.records.has(u)).sort();
       if (missing.length) {
         note(`registry-record closure: ${missing.length} cited record(s) absent from the run's set — targeted fetch`);
-        const fetcher = stopsWithTheRun(run.runDir, "record-closure-fetch", opts.recordFetcher ?? defaultRecordFetcher);
+        const fetcher = stopsWithTheRun(run.runDir, "record-closure-fetch", opts.recordFetcher ?? recordFetcherForRun(ctx));
         for (const uri of missing) {
           const r = await fetcher(uri, { agentId: "clearotron-driver", sessionKey: `${lintPrefix}record-closure`, recordLog: runRecordLogPath(run.runDir) });
           if (!r.ok) recordFetchFailures.set(uri, r.cause);

@@ -9,25 +9,26 @@
 // `status` is load-bearing: providers/signa/src/capabilities.js covers only the `live` ones. An office
 // that stops being live leaves the covered set on the next sync, and this diff is where that is seen.
 //
-// Fetched: 2026-11-09T17:08:09.676Z
+// Fetched: 2026-12-17T13:39:29.836Z
 export const SIGNA_OFFICE_SNAPSHOT = Object.freeze({
-  fetched_at: "2026-11-09T17:08:09.676Z",
+  fetched_at: "2026-12-17T13:39:29.836Z",
   source: "https://api.signa.so/v1/offices",
   offices: Object.freeze([
-    Object.freeze({"key":"br","code":"BR","jurisdiction":"BR","name":"National Institute of Industrial Property","status":"live","update_cadence":"weekly","total_marks":6686649,"last_synced_at":"2026-11-04T04:21:57.157Z","coverage":null}),
-    Object.freeze({"key":"cipo","code":"CA","jurisdiction":"CA","name":"Canadian Intellectual Property Office","status":"live","update_cadence":"weekly","total_marks":2196014,"last_synced_at":"2026-11-04T18:43:07.941Z","coverage":null}),
-    Object.freeze({"key":"es","code":"ES","jurisdiction":"ES","name":"Spanish Patent and Trademark Office","status":"live","update_cadence":"daily","total_marks":3805848,"last_synced_at":"2026-11-09T10:48:06.509Z","coverage":null}),
-    Object.freeze({"key":"euipo","code":"EM","jurisdiction":"EU","name":"European Union Intellectual Property Office","status":"live","update_cadence":"daily","total_marks":3268001,"last_synced_at":"2026-11-09T07:04:23.387Z","coverage":null}),
-    Object.freeze({"key":"inpi-fr","code":"FR","jurisdiction":"FR","name":"National Institute of Industrial Property (France)","status":"live","update_cadence":"weekly","total_marks":3540704,"last_synced_at":"2026-11-06T05:10:55.024Z","coverage":null}),
-    Object.freeze({"key":"ipau","code":"AU","jurisdiction":"AU","name":"IP Australia","status":"live","update_cadence":"daily","total_marks":2340293,"last_synced_at":"2026-11-06T21:14:47.784Z","coverage":null}),
-    Object.freeze({"key":"ipi","code":"CH","jurisdiction":"CH","name":"Swiss Federal Institute of Intellectual Property","status":"live","update_cadence":"daily","total_marks":1151487,"last_synced_at":"2026-11-09T15:01:41.616Z","coverage":null}),
-    Object.freeze({"key":"ipos","code":"SG","jurisdiction":"SG","name":"Intellectual Property Office of Singapore","status":"live","update_cadence":"daily","total_marks":882719,"last_synced_at":"2026-11-09T04:15:37.737Z","coverage":null}),
-    Object.freeze({"key":"it","code":"IT","jurisdiction":"IT","name":"Italian Patent and Trademark Office","status":"live","update_cadence":"daily","total_marks":1412133,"last_synced_at":"2026-11-07T15:17:14.632Z","coverage":null}),
-    Object.freeze({"key":"mx","code":"MX","jurisdiction":"MX","name":"Mexican Institute of Industrial Property","status":"live","update_cadence":"daily","total_marks":3827605,"last_synced_at":"2026-11-09T14:27:04.821Z","coverage":null}),
-    Object.freeze({"key":"nipo","code":"NO","jurisdiction":"NO","name":"Norwegian Industrial Property Office","status":"live","update_cadence":"daily","total_marks":580219,"last_synced_at":"2026-11-09T04:17:01.000Z","coverage":null}),
-    Object.freeze({"key":"prv","code":"SE","jurisdiction":"SE","name":"Swedish Intellectual Property Office","status":"live","update_cadence":"daily","total_marks":612368,"last_synced_at":"2026-11-09T06:15:14.253Z","coverage":null}),
-    Object.freeze({"key":"ukipo","code":"GB","jurisdiction":"GB","name":"UK Intellectual Property Office","status":"live","update_cadence":"daily","total_marks":3689256,"last_synced_at":"2026-11-09T03:33:30.676Z","coverage":null}),
-    Object.freeze({"key":"uspto","code":"US","jurisdiction":"US","name":"United States Patent and Trademark Office","status":"live","update_cadence":"daily","total_marks":14417219,"last_synced_at":"2026-11-09T13:07:06.310Z","coverage":null}),
-    Object.freeze({"key":"wipo","code":"WO","jurisdiction":"WO","name":"World Intellectual Property Organization","status":"live","update_cadence":"weekly","total_marks":16158125,"last_synced_at":"2026-11-06T15:50:37.634Z","coverage":null}),
+    Object.freeze({"key":"br","code":"BR","jurisdiction":"BR","name":"National Institute of Industrial Property","status":"live","update_cadence":"weekly","total_marks":6730164,"last_synced_at":"2026-12-15T18:20:08.515Z","coverage":null}),
+    Object.freeze({"key":"cipo","code":"CA","jurisdiction":"CA","name":"Canadian Intellectual Property Office","status":"live","update_cadence":"weekly","total_marks":2205651,"last_synced_at":"2026-12-16T18:18:00.523Z","coverage":null}),
+    Object.freeze({"key":"cl","code":"CL","jurisdiction":"CL","name":"National Institute of Industrial Property","status":"live","update_cadence":"daily","total_marks":848836,"last_synced_at":"2026-12-14T15:54:55.762Z","coverage":null}),
+    Object.freeze({"key":"es","code":"ES","jurisdiction":"ES","name":"Spanish Patent and Trademark Office","status":"live","update_cadence":"daily","total_marks":3815775,"last_synced_at":"2026-12-17T10:51:22.387Z","coverage":null}),
+    Object.freeze({"key":"euipo","code":"EM","jurisdiction":"EU","name":"European Union Intellectual Property Office","status":"live","update_cadence":"daily","total_marks":3289850,"last_synced_at":"2026-12-17T07:06:28.296Z","coverage":null}),
+    Object.freeze({"key":"inpi-fr","code":"FR","jurisdiction":"FR","name":"National Institute of Industrial Property (France)","status":"live","update_cadence":"weekly","total_marks":3553828,"last_synced_at":"2026-12-11T05:10:50.708Z","coverage":null}),
+    Object.freeze({"key":"ipau","code":"AU","jurisdiction":"AU","name":"IP Australia","status":"live","update_cadence":"daily","total_marks":2351060,"last_synced_at":"2026-12-16T21:17:11.773Z","coverage":null}),
+    Object.freeze({"key":"ipi","code":"CH","jurisdiction":"CH","name":"Swiss Federal Institute of Intellectual Property","status":"live","update_cadence":"daily","total_marks":1156450,"last_synced_at":"2026-12-17T09:16:00.658Z","coverage":null}),
+    Object.freeze({"key":"ipos","code":"SG","jurisdiction":"SG","name":"Intellectual Property Office of Singapore","status":"live","update_cadence":"daily","total_marks":886391,"last_synced_at":"2026-12-15T04:10:23.769Z","coverage":null}),
+    Object.freeze({"key":"it","code":"IT","jurisdiction":"IT","name":"Italian Patent and Trademark Office","status":"live","update_cadence":"daily","total_marks":1418315,"last_synced_at":"2026-12-17T11:00:24.578Z","coverage":null}),
+    Object.freeze({"key":"mx","code":"MX","jurisdiction":"MX","name":"Mexican Institute of Industrial Property","status":"live","update_cadence":"daily","total_marks":3853917,"last_synced_at":"2026-12-16T14:24:15.888Z","coverage":null}),
+    Object.freeze({"key":"nipo","code":"NO","jurisdiction":"NO","name":"Norwegian Industrial Property Office","status":"live","update_cadence":"daily","total_marks":582136,"last_synced_at":"2026-12-17T04:17:07.024Z","coverage":null}),
+    Object.freeze({"key":"prv","code":"SE","jurisdiction":"SE","name":"Swedish Intellectual Property Office","status":"live","update_cadence":"daily","total_marks":613509,"last_synced_at":"2026-12-17T06:16:03.158Z","coverage":null}),
+    Object.freeze({"key":"ukipo","code":"GB","jurisdiction":"GB","name":"UK Intellectual Property Office","status":"live","update_cadence":"daily","total_marks":3705126,"last_synced_at":"2026-12-11T03:34:26.278Z","coverage":null}),
+    Object.freeze({"key":"uspto","code":"US","jurisdiction":"US","name":"United States Patent and Trademark Office","status":"live","update_cadence":"daily","total_marks":14484144,"last_synced_at":"2026-12-17T13:20:33.027Z","coverage":null}),
+    Object.freeze({"key":"wipo","code":"WO","jurisdiction":"WO","name":"World Intellectual Property Organization","status":"live","update_cadence":"weekly","total_marks":16309483,"last_synced_at":"2026-12-15T15:31:55.923Z","coverage":null}),
   ]),
 });

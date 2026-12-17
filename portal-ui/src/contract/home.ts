@@ -652,6 +652,8 @@ export function cardReason(r: Run, now = Date.now(), compact = false): string | 
   // the failure to a reader-safe headline and keeps the engine's words for the disclosure.
   if (r.state === 'failed') return readableFailure(r.failedStage, r.reason).headline
   if (r.state === 'cancelled') return 'Stopped before it finished. Nothing was delivered.'
+  // A waiting search: the server's line, which says how many searches are ahead of it in the installation's line.
+  if (r.state === 'queued') return r.step
   if (r.state === 'paused') {
     if (r.pausedKind === 'rate-limit' && r.resetsAt) {
       const t = Date.parse(r.resetsAt)

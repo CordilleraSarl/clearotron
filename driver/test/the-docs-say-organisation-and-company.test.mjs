@@ -227,9 +227,10 @@ const EXCEPTIONS = [
     // the reader's existing arrangement with Google, Microsoft or Amazon, named because the Claude
     // program's own switches are what select it. Phrases, not the bare word: "cloud account" lets this
     // through and still refuses the next "the account's territories".
-    phrases: [/\bcloud\s+account\b/gi, /\bAzure\s+account\b/gi, /\bservice-account\s+key\b/gi],
-    files: /^(?:README\.md|docs\/architecture\/\d\d-[a-z-]+\.md)$/,
-    reason: "a cloud vendor's own account, which pays for model access — never the organisation that owns the installation",
+    // The sign-in door's vendor is the same case: the Cloudflare account the door's API token belongs to.
+    phrases: [/\bcloud\s+account\b/gi, /\bAzure\s+account\b/gi, /\bservice-account\s+key\b/gi, /\bCloudflare\s+account\b/gi],
+    files: /^(?:README\.md|docs\/ACCESS-REQUESTS\.md|docs\/architecture\/\d\d-[a-z-]+\.md)$/,
+    reason: "a cloud vendor's own account, which pays for model access or holds the sign-in door — never the organisation that owns the installation",
   },
 
   // ── THE THREE ROOT DOCUMENTS BESIDE THE README ────────────────────────────────────────────────────

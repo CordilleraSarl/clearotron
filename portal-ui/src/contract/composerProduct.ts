@@ -314,10 +314,9 @@ export function removeTerritory(d: Draft, name: string): Draft {
  * with one gone. Whatever is left is theirs, named, and the company's profile no longer speaks for it.
  */
 /**
- * THE ONE LINE a screen shows for a territory the wired register cannot search — chip, hover, dropdown
- * note and review step alike (owner's ruling, 2026-09-17). It is the whole message: the reader takes the
- * territory off, or is never offered it. Nothing explains further, because there is nothing they can do
- * with more.
+ * THE ONE LINE a screen shows for a territory the order's register cannot search — chip, hover, dropdown
+ * note and review step alike. Its first sentence is the owner's ruling of 2026-09-17; its second, approved
+ * on 2026-12-17, says the one thing a reader can now do: add their organisation's own register key.
  *
  * COMPOSED HERE AND NOWHERE ELSE. The same fact is refused at the door in a sentence of its own, written
  * for a caller with no screen; one fact in two wordings is the defect this codebase has already paid for
@@ -329,8 +328,15 @@ export function removeTerritory(d: Draft, name: string): Draft {
 export function notAvailableLine(names: readonly string[], registerLabel?: string | null): string {
   const named = names.join(', ')
   const who = typeof registerLabel === 'string' && registerLabel.trim() ? registerLabel.trim() : null
-  return `${named ? `${named} \u00b7 ` : ''}not available${who ? ` with register ${who}` : ''}`
+  return `${named ? `${named} \u00b7 ` : ''}not available${who ? ` with register ${who}` : ''}. ${ADD_YOUR_OWN_KEY}`
 }
+
+/**
+ * THE SECOND SENTENCE OF THAT LINE, approved by the owner on 2026-12-17 ("OK then"), replacing the ruling of 2026-09-17
+ * that the line say nothing more: a reader can now do something about it, by adding their organisation's own register
+ * key. The same for everyone. "Settings" opens the key page only for a person who can use it (registerKey.ts).
+ */
+export const ADD_YOUR_OWN_KEY = 'Add your own register key in Settings to search it.'
 
 export function takeOverOwnTerritories(d: Draft, own: readonly string[], without: string): Draft {
   return { ...d, territories: own.filter((t) => t !== without), replacesOwnTerritories: true }

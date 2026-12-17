@@ -34,7 +34,7 @@ import { ownSearchOn, ownSearchKnockoutGrid, ownSearchQuestioner, QUESTION_TIERS
 import { webResearchCapability } from "./web-research.mjs";
 import { meaningLanguagePlan } from "./meaning-language-plan.mjs";   // the languages the meaning screen owes, frozen at intake
 import { readRunChoices } from "./engine/run-choices.mjs";
-import { registerAdapter as adapterForRegister } from "./engine/run-choices.mjs";   // the run's register adapter, from ctx.register
+import { registerAdapter as adapterForRegister, registerEnvFor, runRegisterAdapter } from "./engine/run-choices.mjs";   // the run's register adapter, from ctx.register
 import { StageFailure } from "./run-outcome.mjs";
 import { endTheDeliveredRun, runShell } from "./run-shell.mjs";   // — the runner and the delivered ending both products share
 import { logTurnaroundReconciliation } from "./run-quote.mjs";
@@ -627,7 +627,7 @@ async function readTheRegister({ ctx, job, K, run, agent, markRows, plan, counts
   const register = ctx.register ?? REGISTER_PROVIDER;   // the run's register (ctx.register), the machine's where none is named
   const names = markRows.map((m) => ({ name: String(m.name), classes: Array.isArray(m.classes) ? m.classes : null }));
   const exec = resolveQuestionExecutor({
-    lister: opts?.recordLister ?? null, adapter: adapterForRegister(ctx.register),
+    lister: opts?.recordLister ?? null, adapter: runRegisterAdapter(ctx),
     agentId: agent, sessionKey: `clearance-${run.slug}-${run.codename}`, recordLog: runRecordLogPath(run.runDir),
     // A fixture run never reaches a live register: if the counts ran on fixtures this lane may not either.
     offline: countExec.source.startsWith("fixtures:"),
@@ -991,7 +991,7 @@ export async function knockoutInner(ctx, job, opts = {}) {
           // from its prose and parked the run to retry a setting no wait can supply, with the reason only
           // in status.json. The remedy is the deployment, so it ends here, refused, before any spend.
           let registerAdapter;
-          try { registerAdapter = adapterForRegister(ctx.register); }
+          try { registerAdapter = runRegisterAdapter(ctx); }
           catch (e) {
             throw new StageFailure("knockout-register-count", e.message, null, { refusal: true, failClass: "deterministic" });
           }
@@ -1013,7 +1013,8 @@ export async function knockoutInner(ctx, job, opts = {}) {
           // Computed ONCE and passed BOTH ways: the boolean decides, the names go into the sentence.
           // Recomputing inside the refusal string would be a second read of the environment between the
           // decision and the message, which is how a refusal comes to name a variable that is set.
-          const missing = countExec.source === "provider" ? missingCredentials(registerAdapter) : [];
+          // On the run's own register settings: an organisation's key, never the installation's (run-choices.mjs).
+          const missing = countExec.source === "provider" ? missingCredentials(registerAdapter, registerEnvFor(readRunChoices(run.runDir), process.env)) : [];
           // — the offices this box cannot reach, COMPUTED ONCE for both Depth 2 lanes and for the
           // refusal below, for the same reason `missing` is computed once above: a second read of the
           // environment between the decision and the message is how a refusal comes to name a variable
@@ -1695,7 +1696,7 @@ export async function knockoutInner(ctx, job, opts = {}) {
             if (moved !== held) atomicWrite(K.registerRecords, JSON.stringify(moved, null, 2) + "\n");
           } catch { /* no record on this run, or none readable: publish says which */ }
           // THE LOGOS of the listed filings, as the clearance's are fetched (mark-logos.mjs), before the page is built.
-          logosStep(run.runDir, await markLogos(run.runDir, { registerRecordsPath: K.registerRecords, knockoutFindingsPath: K.findings, provider: (() => { try { return adapterForRegister(ctx.register ?? null); } catch { return null; } })(),
+          logosStep(run.runDir, await markLogos(run.runDir, { registerRecordsPath: K.registerRecords, knockoutFindingsPath: K.findings, provider: (() => { try { return runRegisterAdapter(ctx); } catch { return null; } })(),
             injectedFetcher: Boolean(opts.recordFetcher), agentId: ctx.agent ?? null }));
           // THE WEB PICTURES the step beside the reviewing pass has finished, for the cards as published (web-pictures.mjs).
           // It waits for nothing: what is not ready now is not in the report, and nothing republishes it later.

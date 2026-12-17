@@ -51,7 +51,8 @@ import { recordReportOverview } from "../../report-overview-record.mjs";
 import { recordReportCard } from "../../report-card-record.mjs";      // conversion 5 — the fan-out transport
 import { recordRefutation, REVIEW_VERDICTS } from "../../narrative-refutation-record.mjs";   // conversion 9
 import { CORRECTION_KINDS } from "../../verify.mjs";
-import { PROVIDERS, REGISTER_PROVIDER } from "../../driver.config.mjs";
+import { registerForRun } from "../run-choices.mjs";
+import { PROVIDERS } from "../../driver.config.mjs";
 // Conversion 6 — the closure transport. Built inert in and consumed here: the tool half holds the
 // disk work, the call half is pure and holds the acceptance boundary. Both landed 2026-08-16 with 21 arms
 // already written against them; this conversion is the consumption their headers said was still owed.
@@ -178,8 +179,10 @@ async function record_report_card(params) {
   // (`register-euipo`) reads off the record and needs nothing from here; a vendor aggregator's own name
   // is configuration, so it is handed in. Read WITHOUT the throwing accessor on purpose: an unset
   // provider must degrade this one label to a neutral word, never fail a card the seat has already
-  // written. `REGISTER_PROVIDER` is a plain null-defaulting const for exactly this reason.
-  const registerLabel = PROVIDERS[REGISTER_PROVIDER ?? ""]?.label ?? "";
+  // written: `registerForRun` answers null for a run on no register, and never throws.
+  // THE RUN'S OWN REGISTER, read from its record, which on an organisation's run is the organisation's; the machine's
+  // only for a run with no record.
+  const registerLabel = PROVIDERS[registerForRun(runDir) ?? ""]?.label ?? "";
   return recordReportCard(runDir, params, { boundOrdinal: boundOrdinal || null, registerLabel });
 }
 

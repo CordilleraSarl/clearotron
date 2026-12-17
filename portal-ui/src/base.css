@@ -2154,6 +2154,11 @@ details[open] > .fold-summary .fold-chev {
 .chip-deferred {
   border-style: dashed;
   color: var(--text-body);
+  /* Its line is two sentences, longer than a phone is wide: it wraps inside the chip rather than widening the
+     form, and its corners stay round on two lines. */
+  white-space: normal;
+  max-width: 100%;
+  border-radius: 14px;
 }
 
 .typeahead-note {
@@ -3237,6 +3242,9 @@ details[open] > .fold-summary .fold-chev {
   font-size: 9.5px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase;
   color: var(--accent-quiet); white-space: nowrap;
 }
+/* The waiting line: a grid row of its own under the name, starting in the name's column. */
+.home2-qwait { grid-column: 2 / -1; margin-top: -8px; font-size: 12.5px; color: var(--text-muted); }
+.home2-qwait.with-grip { grid-column: 3 / -1; }
 
 /* ── recently finished ────────────────────────────────────────────────────────────────────────────── */
 .home2-done-band { margin-top: 26px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }

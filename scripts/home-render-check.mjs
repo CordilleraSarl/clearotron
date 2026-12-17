@@ -108,15 +108,20 @@ const STATES = {
     runs: [
       run({ runId: 'a', mark: 'CORAL FREEZE', state: 'running', ...at(displayStepsFor('full-country-search'), 2), startedAt: ago(96) }),
       run({ runId: 'b', mark: 'KINETIC BLOOM', state: 'paused', pausedKind: 'rate-limit', ...at(displayStepsFor('full-country-search'), 5), resetsAt: new Date(now + 42 * 60_000).toISOString() }),
-      run({ runId: 'c', mark: 'NORTHWIND', state: 'queued', queuePos: 1 }),
-      run({ runId: 'd', mark: 'EMBER FORGE', state: 'queued', queuePos: 2 }),
-      run({ runId: 'e', mark: 'CASTELLAN', state: 'queued', queuePos: 3 }),
+      // Each waiting row carries the server's line: how many searches are ahead of it in the installation's line,
+      // every organisation's, so the count can exceed the reader's own rows above it.
+      run({ runId: 'c', mark: 'NORTHWIND', state: 'queued', queuePos: 1, step: 'Waiting for a free slot.' }),
+      run({ runId: 'd', mark: 'EMBER FORGE', state: 'queued', queuePos: 2, step: 'Waiting for a free slot. 1 search is ahead of yours.' }),
+      run({ runId: 'e', mark: 'CASTELLAN', state: 'queued', queuePos: 3, step: 'Waiting for a free slot. 4 searches are ahead of yours.' }),
       ...FINISHED,
     ],
     expectCards: 2, expectQueue: 3, expectFirstCardPips: 0, expectStops: 2,
+    expectQueueLines: ['Waiting for a free slot.', 'Waiting for a free slot. 1 search is ahead of yours.', 'Waiting for a free slot. 4 searches are ahead of yours.'],
     expectSteps: { count: 9, current: displayStepsFor('full-country-search')[1], done: 1, pausedCurrent: displayStepsFor('full-country-search')[4] },
     // The design's stop dialog is drawn over this card: CORAL FREEZE, on the register step.
     stopDialog: 'CORAL FREEZE',
+    // The waiting line wraps at phone width: pictured there as well.
+    phone: true,
   },
   one: {
     runs: [run({ runId: 'a', mark: 'CORAL FREEZE', state: 'running', product: 'global-preliminary-search', ...at(displayStepsFor('global-preliminary-search'), 6), startedAt: ago(38) }), ...FINISHED],
@@ -208,11 +213,12 @@ const STATES = {
     runs: [
       run({ runId: 'a', account: 'coastline', mark: 'CORAL FREEZE', state: 'running', step: 'Register sweeps', stepN: 2, stepTotal: 9, startedAt: ago(96) }),
       run({ runId: 'b', account: 'foxglade', mark: 'NORTHWIND', state: 'running', step: 'Framing the matter', stepN: 1, stepTotal: 9, startedAt: ago(6) }),
-      run({ runId: 'c', account: 'ridgeform', mark: 'EMBER FORGE', state: 'queued', queuePos: 1 }),
+      run({ runId: 'c', account: 'ridgeform', mark: 'EMBER FORGE', state: 'queued', queuePos: 1, step: 'Waiting for a free slot. 2 searches are ahead of yours.' }),
       ...FINISHED,
     ],
     accounts: ['coastline', 'foxglade', 'ridgeform'],
     expectCards: 2, expectQueue: 1, expectFirstCardPips: 9, expectStops: 2,
+    expectQueueLines: ['Waiting for a free slot. 2 searches are ahead of yours.'],
     // A FIRM HOLDING THREE COMPANIES still has an organisation, and that is what the corner names. The
     // account-scoped title says what is actually on screen ("All companies"); the corner says who is
     // signed in. This used to expect the corner ABSENT here, because it rendered a COMPANY and a firm
@@ -376,6 +382,7 @@ const PROBE = `(() => {
     // failures LEFT the band would pass or fail on whether the fold happened to be open.
     cards: all('.home2-card').filter((n) => !n.closest('.home2-stopped')).length,
     queueRows: all('.home2-qrow').length,
+    queueLines: all('.home2-qwait').map((e) => (e.textContent ?? '').trim()),
     queueCount: (q('.home2-queue-count')?.textContent ?? '').trim(),
     // The ordinals, as drawn. They must read 1..N with no gaps — a gap would mean the screen is
     // showing another tenant's place in the lane.
@@ -613,6 +620,11 @@ for (const [name, spec] of Object.entries(STATES)) {
     say(out.theme === theme, `${name}/${theme}: theme applied (${out.theme})`)
     say(out.cards === spec.expectCards, `${name}/${theme}: ${out.cards} cards (expected ${spec.expectCards})`)
     say(out.queueRows === spec.expectQueue, `${name}/${theme}: ${out.queueRows} queue rows (expected ${spec.expectQueue})`)
+    if (spec.expectQueueLines) {
+      const want = spec.expectQueueLines
+      say(JSON.stringify(out.queueLines) === JSON.stringify(want),
+        `${name}/${theme}: each waiting row says how many searches are ahead of it (${JSON.stringify(out.queueLines)})`)
+    }
     say(out.pips === spec.expectFirstCardPips, `${name}/${theme}: first card has ${out.pips} pips (expected ${spec.expectFirstCardPips})`)
 
     // A RUNNING CARD LISTS EVERY STEP BY NAME, the run's own list, with exactly one current step. A card

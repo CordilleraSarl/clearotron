@@ -72,6 +72,7 @@ export function OrderReceiptPanel({ reference, account, name, duration, go, onAn
   readonly onAnother?: () => void
 }) {
   const view = useReceipt(reference, account)
+  const waitingLine = view.kind === 'waiting' ? (view.line ?? null) : null
 
   // ONLY PROMISE A RETRY WHILE THE SCREEN RETRIES. Every unchecked view keeps looking (keepsLooking), so the line and
   // the next look always arrive together. The view beside it is the last one a look confirmed. No time is shown: a
@@ -146,7 +147,12 @@ export function OrderReceiptPanel({ reference, account, name, duration, go, onAn
             <span data-anon="mark">{name}</span> is waiting for a slot. It runs {duration} once it starts.
           </p>
         ) : null}
-        <div style={{ marginTop: name && duration ? 14 : 0, display: 'flex', gap: 10 }}>
+        {/* How many searches are ahead of it in the installation's line, every organisation's, as a count only. It
+            updates with each look, as searches ahead start or are stopped. */}
+        {waitingLine ? (
+          <p style={{ margin: name && duration ? '8px 0 0' : 0, color: 'var(--text-muted)' }} role="status">{waitingLine}</p>
+        ) : null}
+        <div style={{ marginTop: (name && duration) || waitingLine ? 14 : 0, display: 'flex', gap: 10 }}>
           <button type="button" className="btn-primary" onClick={() => go('/portal/clearances')}>View in Clearances</button>
           {onAnother ? <button type="button" className="btn-ghost" onClick={onAnother}>Start another</button> : null}
         </div>

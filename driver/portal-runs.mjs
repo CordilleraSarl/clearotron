@@ -12,7 +12,7 @@ import { resolveNumericSetting } from "./numeric-setting.mjs";
 import { reportsOf } from "./portal-report.mjs";
 import { stageNow } from "./progress.mjs";
 import { readArchivedSet } from "./publish/archive-tags.mjs";
-import { orderedQueueFiles } from "./queue-order.mjs";
+import { lineOrder, orderedQueueFiles, queuedAtOf, waitingForSlotLine } from "./queue-order.mjs";
 import { paths, readJson } from "./run-record.mjs";
 import { policyFor, reportIdentityFor } from "./search-policy.mjs";
 import { drainingState } from "./worker-heartbeat.mjs";
@@ -50,12 +50,14 @@ const PAUSED_KINDS = Object.freeze({ postponed: "rate-limit", recovering: "recov
 export const pausedKindOf = (state) => PAUSED_KINDS[state] ?? null;
 
 /**
- * WHAT AN UNCLAIMED ORDER IS DOING, in the words the portal has always shown. "Waiting to start" is true of a job
- * behind other work and of a job nothing will pick up; the second says which. `draining` is read once per walk:
- * a queued job cannot answer it itself, and two rows of one answer must agree about whether a worker exists.
- * `null` means not known, which is every install except a local one whose launcher supervises the worker.
+ * WHAT AN UNCLAIMED ORDER IS DOING. A worker that is draining, or one not known not to be, is waiting for a free slot,
+ * and the line says how many searches are ahead of it in the installation's line (queue-order.mjs). A worker known not
+ * to be draining says that instead, because then no slot will free. `draining` is read once per walk: a queued job
+ * cannot answer it itself, and two rows of one answer must agree about whether a worker exists. `null` means not known,
+ * which is every install except a local one whose launcher supervises the worker. With no count, the words it had.
  */
-export const queuedStep = (draining) => (draining === false ? "Waiting for a worker" : "Waiting to start");
+export const queuedStep = (draining, ahead = null) =>
+  (draining === false ? "Waiting for a worker" : waitingForSlotLine(ahead) ?? "Waiting to start");
 
 // ── THE WALK: WHICH RUNS EXIST, READ ONCE FOR BOTH FACES ───────────────────────────────────────────────
 //
@@ -120,10 +122,15 @@ export function walkRuns({ poolRoot = null, workspaceRoot = null, queueDirs = []
     let files = []; try { files = readdirSync(dir); } catch { continue; }
     const ordered = orderedQueueFiles(dir, files.filter((f) => f.endsWith(".json") && !f.startsWith(".")));
     for (const [laneIdx, f] of ordered.entries()) {
-      try { walk.queued.push({ lane: dir, laneIdx, file: f, job: readJson(join(dir, f)), mtimeMs: statSync(join(dir, f)).mtimeMs }); }
-      catch { /* not a job file */ }
+      try {
+        const job = readJson(join(dir, f)), mtimeMs = statSync(join(dir, f)).mtimeMs;
+        walk.queued.push({ lane: dir, laneIdx, file: f, job, mtimeMs, at: queuedAtOf(job, mtimeMs) });
+      } catch { /* not a job file */ }
     }
   }
+  // HOW MANY ARE AHEAD OF EACH, over every order of every organisation, counted BEFORE any reader's filter: a reader is
+  // told how many searches are ahead of theirs, and nothing else about any of them.
+  for (const [ahead, q] of lineOrder(walk.queued).entries()) q.ahead = ahead;
   return walk;
 }
 
@@ -469,16 +476,15 @@ export function scanAccountRuns({ poolRoot, workspaceRoot, account = null, gener
   // function drainQueue sorts with, so the list and the engine can never disagree), and each carries
   // a dense 1-based `queuePos`.
   //
-  // Dense over the rows THIS CALLER CAN SEE, not the raw index in the lane. A client whose two jobs
-  // sit at lane positions 4 and 9 must not be told "4" and "9" — that publishes how much work other
-  // tenants have queued, which is the same thing the 404-never-403 rule exists to prevent. Staff
-  // reading across every account see the true lane depth anyway, because for them every row is visible.
+  // Dense over the rows THIS CALLER CAN SEE, not the raw index in the lane: it orders the reader's own list. How many
+  // searches are ahead of a row in the whole installation's line, every organisation's included, is the row's step
+  // (queuedStep), and it is a count only: no name, company, mark or organisation of any search counted.
   const queuedRows = [];   // { row, lane, laneIdx } — positions assigned once the whole scan is in
   // Whether a worker is draining is read once, by the walk (`walk.draining`), so every row of one answer agrees.
   // `null` means NOT KNOWN, the default everywhere except a local install: a deployed instance drains through the
   // systemd path/timer units, which write no heartbeat, and reading a missing heartbeat as "no worker" would put a
   // false alarm on every queued row in production (queuedStep).
-  const readQueued = ({ lane: dir, laneIdx, file: f, job: j, mtimeMs }) => {
+  const readQueued = ({ lane: dir, laneIdx, file: f, job: j, mtimeMs, ahead }) => {
     {
       try {
         const owner = j.profileKey ?? "generic";
@@ -511,7 +517,7 @@ export function scanAccountRuns({ poolRoot, workspaceRoot, account = null, gener
           // — "Waiting to start" is true of both a job behind other work and a job nothing will
           // ever pick up, and those are not the same thing to whoever just pressed Start. The position
           // still says where it sits in the line; this says whether the line is moving at all.
-          state: "queued", step: queuedStep(walk.draining), stepN: null, stepTotal: null,
+          state: "queued", step: queuedStep(walk.draining, ahead), stepN: null, stepTotal: null,
           reason: null, failedStage: null,
           // Part of the row contract now; a job that has not started has none of them.
           pausedKind: null, resetsAt: null, startedAt: null,

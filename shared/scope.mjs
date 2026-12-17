@@ -17,6 +17,8 @@
 // node_modules-less worktree. The signing secret is TRADEMARK_MCP_TOKEN_SECRET (fail-closed: mint/verify
 // throw without it). enforcement is centralized in authorize(), called at the ONE CallTool dispatch chokepoint.
 
+import { assertOrganisationRegister } from "./organisation-register.mjs";
+import { assertOrganisationPlan } from "./organisation-plan.mjs";
 import { createHmac, timingSafeEqual, randomBytes } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -285,6 +287,15 @@ export const TOOL_SCOPES = {
   // The integrator delivery reads: cross-run discovery + the send payload (recipient routing + full
   // email body) — ops/internal only, never a client (user) token.
   list_outbox_events: { crossRun: true }, get_delivery_packet: {},
+  // THE WAITING LIST. Every tool is ops-only, and a verb-scoped key needs each one it calls among its verbs, the two
+  // reads included: the list holds the names and addresses of people who asked for access, so only a key trusted
+  // to answer them reads it. The two reads are declared read-only so a client does not ask before each call.
+  list_access_requests: { write: true, readOnly: true },
+  answer_access_request: { write: true },
+  enrol_access_request: { write: true },
+  claim_access_notice: { write: true },
+  mark_access_notice: { write: true },
+  trial_daily_summary: { write: true, readOnly: true },
 };
 
 // The ONLY artifact a user (report-link) token may read via read_artifact — THE report (one report;
@@ -499,6 +510,10 @@ export function assertGrantsShape(g, where) {
     if (t.name !== undefined && (typeof t.name !== "string" || !t.name.trim())) {
       throw new Error(`${at(tenant, "name")} is ${describe(t.name)} — it must be the organisation's name, as text.`);
     }
+    // The register the organisation was assigned (shared/organisation-register.mjs): absent, or one it may be given.
+    assertOrganisationRegister(t, at(tenant, "register"));
+    // The plan it holds (shared/organisation-plan.mjs): absent, or searches and allowances a reader can count.
+    assertOrganisationPlan(t, at(tenant, "plan"));
     if (t.accounts === "*") throw new Error(wildcardTenant(`${where}: tenants.${tenant}.accounts`));
     if (t.accounts !== undefined && !keys(t.accounts)) {
       throw new Error(`${at(tenant, "accounts")} is ${describe(t.accounts)} — it must be an array of account keys, `

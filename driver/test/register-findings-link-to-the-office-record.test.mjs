@@ -53,8 +53,9 @@ const EXPECTED = [
 
 // Offices the vendor lists as live for which no address has yet been checked against a real record. Until one is,
 // their records take the register's own link where it gives one, and are otherwise cited by number under the
-// sentence for an office the table does not hold. None is awaiting one today.
-const AWAITING_AN_ADDRESS = [];
+// sentence for an office the table does not hold. Chile joined the vendor's live list on the 2026-12-17 sync, and no
+// Chilean record has yet been read to check an address against.
+const AWAITING_AN_ADDRESS = ["cl"];
 
 test("the table speaks for exactly the offices the vendor lists as live, less those awaiting an address", () => {
   const live = SIGNA_OFFICE_SNAPSHOT.offices.filter((o) => o.status === "live").map((o) => o.jurisdiction.toLowerCase()).sort();

@@ -17,14 +17,14 @@ export const adapter = {
   // branch; constructing a per-record URL for a provider that publishes none would be a fabricated
   // citation on a legal deliverable, and the ruling forbids it in those words.
   recordCitation: "workbook",
-  async recordFetch(uri, { agentId, sessionKey, recordLog = null }) {
-    if (!process.env.SIGNA_API_KEY) return { ok: false, cause: "SIGNA_API_KEY absent from driver env" };
+  async recordFetch(uri, { agentId, sessionKey, recordLog = null, env = process.env }) {
+    if (!env.SIGNA_API_KEY) return { ok: false, cause: "SIGNA_API_KEY absent from driver env" };
     let doRecordFetch, DEFAULT_BASE;
     try { ({ doRecordFetch, DEFAULT_BASE } = await import("./core.js")); }
     catch (e) { return { ok: false, cause: `plugin core unavailable: ${e.message}` }; }
-    const base = process.env.SIGNA_BASE_URL || DEFAULT_BASE;
+    const base = env.SIGNA_BASE_URL || DEFAULT_BASE;
     try {
-      const r = await doRecordFetch(process.env.SIGNA_API_KEY, base,
+      const r = await doRecordFetch(env.SIGNA_API_KEY, base,
         { record_id: uri }, { kind: "record_fetch", agentId, sessionKey, sessionId: null, recordLog });
       const err = typeof r?.text === "string" && r.text.startsWith("ERROR") ? r.text : null;
       return err ? { ok: false, cause: err.slice(0, 140) } : { ok: true };
@@ -32,12 +32,12 @@ export const adapter = {
   },
   // One registration's logo, for the report: the image link Signa gave on the record, followed once (core.js doMarkImage).
   // A Knockout's listed filing carries it from its search row, kept apart from what the rater reads (mark-logos.mjs).
-  async markImage(uri, { agentId, sessionKey, recordLog = null, record = null }) {
-    if (!process.env.SIGNA_API_KEY) return { ok: false, cause: "SIGNA_API_KEY absent from driver env" };
+  async markImage(uri, { agentId, sessionKey, recordLog = null, record = null, env = process.env }) {
+    if (!env.SIGNA_API_KEY) return { ok: false, cause: "SIGNA_API_KEY absent from driver env" };
     let doMarkImage, DEFAULT_BASE;
     try { ({ doMarkImage, DEFAULT_BASE } = await import("./core.js")); }
     catch (e) { return { ok: false, cause: `plugin core unavailable: ${e.message}` }; }
-    const base = process.env.SIGNA_BASE_URL || DEFAULT_BASE;
+    const base = env.SIGNA_BASE_URL || DEFAULT_BASE;
     const link = record?.imageUrl ?? record?._raw?.primary_image_url ?? null;
     try { return await doMarkImage(base, link, { kind: "image", agentId, sessionKey, sessionId: null, recordLog, target: uri }); }
     catch (e) { return { ok: false, cause: `fetch threw: ${e.message}` }; }
@@ -47,12 +47,12 @@ export const adapter = {
   // Until these existed signa declared `recordFetch` alone, `planExec` resolved to null, and a run
   // fell to the agent lane — a model asked to page a register by hand. Preflight refuses that
   // outright now, so signa was unrunnable end to end until this landed.
-  async countHits({ name, matchMode, classes, regions }, { agentId, sessionKey, recordLog = null }) {
-    if (!process.env.SIGNA_API_KEY) return { ok: false, cause: "SIGNA_API_KEY absent from driver env" };
+  async countHits({ name, matchMode, classes, regions }, { agentId, sessionKey, recordLog = null, env = process.env }) {
+    if (!env.SIGNA_API_KEY) return { ok: false, cause: "SIGNA_API_KEY absent from driver env" };
     let core;
     try { core = await import("./core.js"); }
     catch (e) { return { ok: false, cause: `plugin core unavailable: ${e.message}` }; }
-    const base = process.env.SIGNA_BASE_URL || core.DEFAULT_BASE;
+    const base = env.SIGNA_BASE_URL || core.DEFAULT_BASE;
     try {
       // THROUGH toSignaParams, not around it. `strategies: [matchMode]` is the same defect
       // fixed one layer down: `contains`, `starts_with` and `ends_with` are DETERMINISTIC
@@ -68,7 +68,7 @@ export const adapter = {
         return { ok: false, total: null, unsupported: true,
           cause: `this register provider cannot express the "${signaParams.unsupported_match_mode}" match mode, so this count is UNKNOWN — it is not answered with a different predicate's number` };
       }
-      const r = await core.doCountHits(process.env.SIGNA_API_KEY, base, signaParams,
+      const r = await core.doCountHits(env.SIGNA_API_KEY, base, signaParams,
         { kind: "count", agentId, sessionKey, sessionId: null, recordLog });
       const text = typeof r?.text === "string" ? r.text : "";
       if (text.startsWith("ERROR")) return { ok: false, cause: text.slice(0, 200) };
@@ -87,12 +87,12 @@ export const adapter = {
   },
   // `reason`, not `cause`, on every refusal: the listing reads `reason` (register-records.mjs), so a
   // Signa search that failed reached the workbook as "the search did not run", its cause dropped.
-  async listRecords({ name, matchMode, classes, regions, limit }, { agentId, sessionKey, recordLog = null }) {
-    if (!process.env.SIGNA_API_KEY) return { ok: false, records: null, reason: "SIGNA_API_KEY absent from driver env" };
+  async listRecords({ name, matchMode, classes, regions, limit }, { agentId, sessionKey, recordLog = null, env = process.env }) {
+    if (!env.SIGNA_API_KEY) return { ok: false, records: null, reason: "SIGNA_API_KEY absent from driver env" };
     let core;
     try { core = await import("./core.js"); }
     catch (e) { return { ok: false, records: null, reason: `plugin core unavailable: ${e.message}` }; }
-    const base = process.env.SIGNA_BASE_URL || core.DEFAULT_BASE;
+    const base = env.SIGNA_BASE_URL || core.DEFAULT_BASE;
     try {
       // The listing takes the same refusal as the count above, and for the same reason one level on:
       // a narrower search here returns FEWER records under the wider query's name, so the listing
@@ -102,7 +102,7 @@ export const adapter = {
         return { ok: false, records: null,
           reason: `this register provider cannot express the "${signaListParams.unsupported_match_mode}" match mode, so this listing was not taken — it is not answered with a narrower search` };
       }
-      const r = await core.doSearch(process.env.SIGNA_API_KEY, base,
+      const r = await core.doSearch(env.SIGNA_API_KEY, base,
         { ...signaListParams, limit },
         { kind: "search", agentId, sessionKey, sessionId: null, recordLog });
       const text = typeof r?.text === "string" ? r.text : "";
@@ -153,14 +153,14 @@ export const adapter = {
       }) };
     } catch (e) { return { ok: false, records: null, reason: `listRecords threw: ${e.message}` }; }
   },
-  async executePlan({ planPath, axis, outputPath, qids }, { agentId, sessionKey, recordLog = null, reaskTimedOut = false }) {
-    if (!process.env.SIGNA_API_KEY) return { ok: false, cause: "SIGNA_API_KEY absent from driver env" };
+  async executePlan({ planPath, axis, outputPath, qids }, { agentId, sessionKey, recordLog = null, reaskTimedOut = false, env = process.env }) {
+    if (!env.SIGNA_API_KEY) return { ok: false, cause: "SIGNA_API_KEY absent from driver env" };
     let core;
     try { core = await import("./core.js"); }
     catch (e) { return { ok: false, cause: `plugin core unavailable: ${e.message}` }; }
-    const base = process.env.SIGNA_BASE_URL || core.DEFAULT_BASE;
+    const base = env.SIGNA_BASE_URL || core.DEFAULT_BASE;
     try {
-      const r = await core.doExecutePlan({ apiKey: process.env.SIGNA_API_KEY, base },
+      const r = await core.doExecutePlan({ apiKey: env.SIGNA_API_KEY, base },
         { plan_path: planPath, axis, output_path: outputPath, qids },
         { kind: "execute_plan", agentId, sessionKey, sessionId: null, recordLog, ...(reaskTimedOut ? { reaskTimedOut: true } : {}) });
       const text = typeof r?.text === "string" ? r.text : "";

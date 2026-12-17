@@ -114,14 +114,17 @@ async function capture(name) {
   if (!shots) return
   mkdirSync(shots, { recursive: true })
   // The portal's theme is the attribute its own Theme control sets, not the browser's colour scheme.
-  for (const theme of ['light', 'dark']) {
-    await cdp('Runtime.evaluate', { expression: theme === 'dark' ? "document.documentElement.setAttribute('data-theme','dark')" : "document.documentElement.removeAttribute('data-theme')" })
-    await cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
-    await sleep(400)
-    const s = await cdp('Page.captureScreenshot', { format: 'png' })
-    writeFileSync(join(shots, `receipt-${name}-${theme}.png`), Buffer.from(s.result.data, 'base64'))
+  for (const [width, height, mobile, tag] of [[1280, 720, false, ''], [390, 844, true, '-phone']]) {
+    for (const theme of ['light', 'dark']) {
+      await cdp('Runtime.evaluate', { expression: theme === 'dark' ? "document.documentElement.setAttribute('data-theme','dark')" : "document.documentElement.removeAttribute('data-theme')" })
+      await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile })
+      await sleep(400)
+      const s = await cdp('Page.captureScreenshot', { format: 'png' })
+      writeFileSync(join(shots, `receipt-${name}-${theme}${tag}.png`), Buffer.from(s.result.data, 'base64'))
+    }
   }
   await cdp('Runtime.evaluate', { expression: "document.documentElement.removeAttribute('data-theme')" })
+  await cdp('Emulation.clearDeviceMetricsOverride', {})
 }
 
 const failures = []
@@ -129,8 +132,8 @@ const expect = (name, t, ...res) => { for (const re of res) if (!re.test(t)) fai
 const never = (name, t, ...res) => { for (const re of res) if (re.test(t)) failures.push(`${name}: the page says ${re}, which it must not`) }
 
 await cdp('Page.enable')
-let t = await open([receipt({ state: 'waiting' })], /Clearance queued/)
-expect('waiting', t, /Clearance queued/, /View in Clearances/)
+let t = await open([receipt({ state: 'waiting', searchesAhead: 2, step: 'Waiting for a free slot. 2 searches are ahead of yours.' })], /Clearance queued/)
+expect('waiting', t, /Clearance queued/, /Waiting for a free slot\. 2 searches are ahead of yours\./, /View in Clearances/)
 never('waiting', t, /did not start|Order started/)
 await capture('waiting')
 

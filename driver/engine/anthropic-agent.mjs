@@ -24,6 +24,7 @@ import { resolveEngineProgram, resolveModel } from "../driver.config.mjs";
 import { sessionSpeed } from "./speed.mjs";   // — whether this session's model can take the speed its run asks for   // — the one place that finds the program; it reads every spelling of the setting
 import { authorityTrees } from "../authority-trees.mjs";
 import { clearEngineChild } from "./child-record.mjs";   // the shared child (startGovernedChild) writes the record; this clears it at settle
+import { programEnvFor } from "./run-choices.mjs";   // an organisation's run starts without the installation's paid register keys
 import { engineEnv } from "./engine-env.mjs";   // — the program's environment, by list (see spawnEnv)
 import { engineSpawn, spawnsDetached } from "./engine-spawn.mjs";   // one answer to how a turn starts and ends, on every platform
 import { newSessionRecord, noteClaudeEvent, sessionSummary, countTool, streamSink, claudeEnding } from "./session-record.mjs";   // what the session went through, beside how it ended
@@ -592,7 +593,8 @@ function spawnTurn(st) {
   // Started, fed its prompt on stdin then EOF, and recorded as the run's child by the piece both engines share
   // (common.mjs, startGovernedChild), which also gives the one tree kill. Before it asks, the kill records what the
   // watchdog had seen when it decided (killDecision reads it); recording only.
-  st.env = spawnEnv();
+  // From the run's own starting environment: on an organisation's run, no paid register key of the installation's.
+  st.env = spawnEnv(programEnvFor(st.runDir));
   const started = startGovernedChild({ command: st.run.command, args: st.run.args, cwd: st.spawnCwd, env: st.env, detached: spawnsDetached(),
     input: st.input, runDir: st.runDir,
     onKill: () => { st.atKill ??= { ms: Date.now() - st.t0, spoken: st.firstOutputAt !== null, toolCalls: st.toolCalls }; } });

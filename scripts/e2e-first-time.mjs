@@ -218,6 +218,10 @@ export const NOT_COUNTED_EVENTS = {
     // A set-aside script form that a research answer quoted and no search asked, recorded as not searched: a RECORD derived
     // after the searches. It asks nothing, and the coverage row it owes is the coverage pass's own.
     "local-name-not-searched",
+    // An organisation's own register key added, replaced or removed on its key page: a portal audit line, written by no
+    // run. And a resumed run whose organisation's key is gone, which runs on and discloses what its register did not
+    // answer: a RECORD of the settings it resumed on, whose outcome the run's own coverage reports.
+    "register-key", "register-key-unavailable",
     // The intake's families as the schedule read them, and each rating group's own file of filings: RECORDS of how the run was
     // split. A grouping the schedule refuses rates every name alone, which is the order still rated, not a step repeated.
     "knockout-families", "knockout-families-refused", "knockout-group-records",

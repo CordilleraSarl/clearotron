@@ -29,7 +29,7 @@ import { stopsWithTheRun } from "../cancel.mjs";   // every paid call the code m
 import { planAuditExtra } from "../dispatch-extras.mjs";
 import { ownerUseExtra } from "../owner-use-block.mjs";
 import { conditionsFollowingTheRecord, enrichFindingDeadlines, lateRecordsUnaddressed, loadScreenGateUnresolved, owedUrisFor, refusedRecordsLeftOut, registerGapConditions } from "../floor-and-gap-checks.mjs";
-import { defaultRecordFetcher } from "../provider-calls.mjs";
+import { recordFetcherForRun } from "../provider-calls.mjs";
 import { loadCoverageLedger } from "../register-digest-run.mjs";
 import { actionsRegisterListed, saveWithRetries, withdrawByToken } from "../repair-review-run.mjs";
 import { StageFailure } from "../run-outcome.mjs";
@@ -118,7 +118,7 @@ export async function runVerdictGate({ P, agent, applyVerdictFrontMatter, correc
         } catch { /* no merged band (legacy run) — fetched-record facts alone rank */ }
         const srPrefix = `clearance-${run.slug}-${run.codename}-`;
         let srRecords = assembleRunRecords(run.runDir, srPrefix).records;
-        const srFetcher = stopsWithTheRun(run.runDir, "senior-rights-fetch", opts.recordFetcher ?? defaultRecordFetcher);
+        const srFetcher = stopsWithTheRun(run.runDir, "senior-rights-fetch", opts.recordFetcher ?? recordFetcherForRun(ctx));
         const srLedger = ctx.repairLedger ?? (ctx.repairLedger = createRepairLedger(run.runDir, { log: (o) => runLog(run.runDir, o) }));
         const rows = [];
         for (const f of driving) {

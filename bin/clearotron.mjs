@@ -58,6 +58,8 @@ export const VERBS = {
   "run-queue": ["driver/runner.mjs"],
   cancel:  ["bin/cancel.mjs"],
   grant:   ["bin/grant.mjs"],
+  register: ["bin/register.mjs"],
+  access:  ["bin/access.mjs"],
   key:     ["bin/key.mjs"],
   brandowner: ["bin/brandowner.mjs"],
   framework: ["bin/framework-preflight.mjs"],
@@ -82,6 +84,8 @@ export const SUMMARY = {
   "run-queue": "do the queued work. THIS SPENDS: hours of model time and real register calls",
   cancel:  "stop one run by name. The rest of the product keeps running, and nothing resumes it",
   grant:   "enrol a client, or list who may see what",
+  register: "which register each organisation searches: assign one, or add or remove its own key",
+  access:  "the waiting list of people asking for access: finish an enrolment, or remove an organisation's people",
   key:     "issue the key a person's own assistant presents — after you have enrolled them with `grant`",
   brandowner: "onboard a brand owner — create its bundle and set the risk framework its matters are rated under",
   framework: "check a risk framework deck and its manifest before a matter is rated under it. Writes nothing",
@@ -174,7 +178,7 @@ const [verb, ...rest] = process.argv.slice(2);
   // A LIST, NOT A PROBE, and deliberately: asking a child whether it handles --help means RUNNING it,
   // and two of these verbs spend real money. The list is short, it sits beside VERBS, and a verb added
   // without an entry gets the dispatcher's answer -- which is the safe direction to be wrong in.
-  const HELP_FROM_CHILD = new Set(["install", "doctor", "demo", "start", "grant", "key", "passphrase", "sync", "update", "connect", "disconnect", "stop", "status", "run"]);
+  const HELP_FROM_CHILD = new Set(["install", "doctor", "demo", "start", "grant", "register", "access", "key", "passphrase", "sync", "update", "connect", "disconnect", "stop", "status", "run"]);
   if ((rest.includes("--help") || rest.includes("-h")) && !HELP_FROM_CHILD.has(verb)) {
     console.log(`\n  ${invocationPrefix()}clearotron ${verb} — ${SUMMARY[verb]}\n`);
     console.log(`  Options after the verb are passed through to ${VERBS[verb][0]}, which has no --help of`);

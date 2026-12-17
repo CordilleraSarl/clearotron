@@ -23,7 +23,12 @@ const receipt = (b: Record<string, unknown>) => {
 const ok = (b: Record<string, unknown>) => ({ kind: 'ok' as const, value: receipt(b) })
 
 test('each state the server names gives one view', () => {
-  assert.deepEqual(viewOf(receipt({ state: 'waiting' })), { kind: 'waiting', unchecked: false })
+  assert.deepEqual(viewOf(receipt({ state: 'waiting' })), { kind: 'waiting', unchecked: false, line: null })
+  // A waiting order carries the server's line: how many searches are ahead of it in the installation's line.
+  assert.deepEqual(viewOf(receipt({ state: 'waiting', step: 'Waiting for a free slot. 2 searches are ahead of yours.' })),
+    { kind: 'waiting', unchecked: false, line: 'Waiting for a free slot. 2 searches are ahead of yours.' })
+  assert.equal(decodeReceipt({ reference: 'ORDER-1@0123456789ab', state: 'checking', step: 'Waiting for a free slot.' })?.waitingLine, null,
+    'only a waiting order has a waiting line')
   assert.deepEqual(viewOf(receipt({ state: 'checking' })), { kind: 'checking', unchecked: false })
   assert.deepEqual(viewOf(receipt({ state: 'running', runId: 'tmp1-quiet-heron' })), { kind: 'started', runId: 'tmp1-quiet-heron', unchecked: false })
   assert.deepEqual(viewOf(receipt({ state: 'resumable', runId: 'tmp1-quiet-heron' })), { kind: 'started', runId: 'tmp1-quiet-heron', unchecked: false })

@@ -121,7 +121,7 @@ run is [mcp-server/CONNECT.md](mcp-server/CONNECT.md), and why something is the 
   Which register you pick is the first real decision, and the tiers are not equally easy to reach.
   [providers/README.md](providers/README.md) is the canonical ladder and
   [ADR-0001](docs/decisions/0001-register-ladder.md) is the reasoning. The short version: **Signa** is
-  the recommended route (one self-serve key, fifteen offices), **`free-tier`** is EU + US with no vendor
+  the recommended route (one self-serve key, sixteen offices), **`free-tier`** is EU + US with no vendor
   contract but a 41.5 GB build for the US half (§3a), and **Corsearch / Clarivate** are the widest
   coverage on a vendor-issued credential. Whatever the chosen register cannot reach becomes a disclosed
   deferred-coverage row rather than a silent gap, at every tier.
@@ -1127,6 +1127,50 @@ clearotron grant add <email> --tenant <organisation> --accounts <key,key|*> [--r
 `--accounts '*'` is the whole organisation, including companies filed under it later. `--run` lets the
 person start and stop clearances; `--manage` lets them add people and companies and change settings.
 With neither, they can see what their access covers and start nothing.
+
+**A register per organisation.** The register setup asks for is the installation's, and it is the default:
+every organisation searches it unless it is given its own. An organisation can be assigned its own register,
+and separately hold its own key for Signa, Clarivate or Corsearch, which its searches then use.
+
+```
+clearotron register                                    # which register each organisation searches; never a key
+clearotron register <organisation> --assign free-tier  # or signa, clarivate, corsearch
+clearotron register <organisation> --key signa         # the key is read from standard input
+clearotron register <organisation> --remove-key
+```
+
+A person with Manage on the whole organisation does the same on its **Register key** page in the portal. A
+key is checked with its register by a call that charges nothing, and kept only if the register accepts it.
+It is stored encrypted in `~/.config/clearotron/register-keys/` of the login that runs the services, beside the
+secret that opens it, so run `clearotron register` as that login; the command names the store it used. It is never
+shown again: not in a log, a run's folder or the AI program's environment. Each change is recorded there by
+who, when and which register. The register an order is searched on is decided when its run starts and kept
+with the run:
+
+- an organisation's own key, when it holds one;
+- else the register it was assigned;
+- else the installation's, and only for an organisation never assigned one.
+
+Removing an organisation's key returns it to the register it was assigned, never to the installation's. A
+paid register assigned with no key of the organisation's own is refused, never searched on the
+installation's key. The free registers (`free-tier`) need no key of the organisation's own. With no
+installation register at all, a search is refused only when its organisation has none either.
+
+**A plan per organisation.** An organisation can hold a plan, `plan` under its entry in the grants file:
+the searches its companies may run, and each person's daily allowance, counted across every company and
+Generic search in the organisation.
+
+```
+"plan": { "levels": ["knockout-search", "full-country-search"],
+          "daily": { "knockout": 1, "bigger": 1 },
+          "people": { "dana@example.com": { "knockout": 3 } } }
+```
+
+A Knockout search counts once whatever its number of names; the other three searches share the `bigger`
+count; an Urgent order counts two. `people` sets one person differently. A failed search frees its place,
+and a person with access to everything is never counted. An organisation with no plan applies no limit of
+its own, and its companies' own settings work as before. The plan is edited here, by whoever runs the
+machine, never from the portal.
 
 **Keys for people.** `clearotron grant` enrols someone; it decides what they may see and issues
 nothing. The key their assistant actually presents comes from a different verb:

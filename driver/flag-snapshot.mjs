@@ -131,7 +131,7 @@ const truthy = (v) => ["1", "true", "yes", "on"].includes(String(v ?? "").trim()
  * `capturedAt` is supplied rather than read from the clock so this stays testable and so a caller can
  * stamp it from the same instant it stamps everything else.
  */
-export function buildFlagSnapshot(env, { capturedAt, registerProvider = null, registerLabel = null, registerCanCount = null, registerTerritories = undefined, engine = undefined, providers = undefined }) {
+export function buildFlagSnapshot(env, { capturedAt, registerProvider = null, registerLabel = null, registerCanCount = null, registerTerritories = undefined, engine = undefined, providers = undefined, organisationRegisters = undefined }) {
   const flags = {};
   // Written unconditionally, true or false to a count: a reader must be able to tell "this snapshot
   // tracks no flags" from "this snapshot lost its flags", and `flags: {}` alone cannot say which.
@@ -199,6 +199,10 @@ export function buildFlagSnapshot(env, { capturedAt, registerProvider = null, re
         ...(registerTerritories === undefined ? {} : { territories: registerTerritories }),
       }
       : undefined,
+    // EVERY REGISTER AN ORGANISATION CAN SEARCH ON, in the same three-way shape as `register` above, so a service with
+    // no engine environment can say what an organisation's own register reaches and what it is called
+    // (shared/organisation-register.mjs). Omitted when the writer did not say: every reader then fails open.
+    ...(organisationRegisters === undefined ? {} : { registers: organisationRegisters }),
     // — WHAT THIS INSTANCE SEARCHES WITH. Built by config-inventory.mjs, which reads the driver's
     // own engine and provider tables; passed IN for the same reason `register` above is, so this stays
     // pure and the portal never imports driver.config through this file.
@@ -430,9 +434,22 @@ export function webResearchFor(snapshot) {
 
 /** Whether the register wired to THIS deployment can take a filing count. Null = unknown, and unknown
  *  must not be read as "cannot": productAvailability only splits the cause on an explicit false. */
-export function registerCanCountFor(snapshot) {
+export function registerCanCountFor(snapshot, register = undefined) {
+  if (register !== undefined && register !== (snapshot?.register?.provider ?? null)) return registerViewFor(snapshot, register).canCount;
   const v = snapshot?.register?.canCount;
   return typeof v === "boolean" ? v : null;
+}
+
+/**
+ * One register's coverage, label and counting as the snapshot recorded them for organisations
+ * (`registers`), in the readers' three-way shapes: territories `undefined` and label `null` when the snapshot does not
+ * say, which fails open exactly as for the installation's register. PURE.
+ */
+export function registerViewFor(snapshot, register) {
+  const r = register && snapshot?.registers && typeof snapshot.registers === "object" ? snapshot.registers[register] : null;
+  if (!r || typeof r !== "object") return { territories: undefined, label: null, canCount: null };
+  const t = !("territories" in r) ? undefined : r.territories === null ? null : Array.isArray(r.territories) ? r.territories.filter((n) => typeof n === "string") : undefined;
+  return { territories: t, label: typeof r.label === "string" && r.label.trim() ? r.label.trim() : register, canCount: typeof r.canCount === "boolean" ? r.canCount : null };
 }
 
 /**
@@ -449,7 +466,8 @@ export function registerCanCountFor(snapshot) {
  * the `covered` entry of CAPABILITIES in providers/corsearch/src/capabilities.js as well: "Never read as
  * 'covers nothing'".
  */
-export function registerTerritoriesFor(snapshot) {
+export function registerTerritoriesFor(snapshot, register = undefined) {
+  if (register !== undefined && register !== (snapshot?.register?.provider ?? null)) return registerViewFor(snapshot, register).territories;
   if (!snapshot?.register || !("territories" in snapshot.register)) return undefined;
   const v = snapshot.register.territories;
   if (v === null) return null;
@@ -465,7 +483,8 @@ export function registerTerritoriesFor(snapshot) {
  * print. It is deliberately NOT title-cased on the way out — "uspto-local" title-cased is worse prose
  * than the key, and inventing a display name is the provider module's job, not this reader's.
  */
-export function registerLabelFor(snapshot) {
+export function registerLabelFor(snapshot, register = undefined) {
+  if (register !== undefined && register !== (snapshot?.register?.provider ?? null)) return registerViewFor(snapshot, register).label;
   const l = snapshot?.register?.label;
   if (typeof l === "string" && l.trim()) return l.trim();
   const p = snapshot?.register?.provider;
@@ -591,10 +610,19 @@ export async function livePosture({ env = process.env } = {}) {
   // only, is read here as the worker reads it, so a screen reading this snapshot agrees with the order check.
   const { withWebResearchFromFiles } = await import("./web-research-files.mjs");
   const researchEnv = withWebResearchFromFiles(env);
+  // Each register an organisation can be given, worked out the same way as the installation's.
+  const { ORGANISATION_REGISTERS } = await import("../shared/organisation-register.mjs");
+  const organisationRegisters = {};
+  for (const id of ORGANISATION_REGISTERS) {
+    let caps = null;
+    try { caps = capabilitiesFor(id); } catch { continue; }
+    const covered = await (async () => { try { return await coveredTerritoryNames(caps); } catch { return undefined; } })();
+    organisationRegisters[id] = { label: caps.label ?? id, canCount: caps.countProbe !== "none", ...(covered === undefined ? {} : { territories: covered }) };
+  }
   return buildFlagSnapshot(researchEnv, {
     capturedAt: new Date().toISOString(), registerProvider: REGISTER_PROVIDER, registerLabel: label, registerCanCount: canCount,
     registerTerritories: territories,
-    engine: engineInventory(env), providers: providerInventory(env),
+    engine: engineInventory(env), providers: providerInventory(env), organisationRegisters,
   });
 }
 

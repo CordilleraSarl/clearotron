@@ -62,7 +62,7 @@ import { defaultDenylistPath, disablePlan, revokeEveryonePlan, applyDisablePlan,
 import { loadGrants } from "../shared/scope.mjs";
 import { envFrom } from "../shared/env-aliases.mjs";
 import { isEntrypoint } from "../shared/is-entrypoint.mjs";
-import { atomicWrite } from "../driver/run-record.mjs";
+import { editGrantsFile } from "../driver/grants-file.mjs";   // one lock for every writer of the file
 
 const UNIT_DIR = join(homedir(), ".config", "systemd", "user");
 const ENV_PATH = join(homedir(), ".env");
@@ -213,7 +213,8 @@ function revocationIo(grants) {
     strikeRecords: (jtis) => {
       const grantsPath = envFrom(process.env, "CLEAROTRON_ACCESS_FILE");
       if (!grantsPath || !grants) return;   // said above; the denylist already holds the ids
-      atomicWrite(grantsPath, JSON.stringify(removeRecordedKeys(grants, jtis), null, 2) + "\n");
+      // Under the one lock every writer of the file takes (driver/grants-file.mjs), re-read inside it.
+      editGrantsFile((g) => removeRecordedKeys(g, jtis), { path: grantsPath });
     },
   };
 }

@@ -137,6 +137,15 @@ export function withLockSync(file, fn, { waitMs = 2000 } = {}) {
   try { return fn(); } finally { release(); }
 }
 
+/** `withLockSync` for work that awaits: the same lock file beside `file`, held across `fn`. */
+export async function withLock(file, fn, { waitMs = 10_000, sleep = (t) => new Promise((r) => setTimeout(r, t)) } = {}) {
+  const until = Date.now() + waitMs;
+  let release = takeLock(file);
+  while (!release && Date.now() < until) { await sleep(50); release = takeLock(file); }
+  if (!release) return { busy: true };
+  try { return await fn(); } finally { release(); }
+}
+
 export async function withFilingLock(root, key, fn, { waitMs = 5000, sleep = (t) => new Promise((r) => setTimeout(r, t)) } = {}) {
   const file = filingFile(root, key);
   const until = Date.now() + waitMs;

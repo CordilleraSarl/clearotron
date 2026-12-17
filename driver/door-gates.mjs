@@ -45,6 +45,7 @@ import { resolveTerritories } from "./effective-scope.mjs";
 import { uncoveredTerritories, registerReachRefusal } from "./register-coverage.mjs";
 import { readFlagSnapshot, registerTerritoriesFor, registerLabelFor } from "./flag-snapshot.mjs";
 import { config } from "./driver.config.mjs";
+import { registerShownFor } from "./order-register.mjs";
 import { resolveRequest } from "./resolve-request.mjs";
 import { checkResolvedProduct } from "./scope-rules.mjs";
 
@@ -61,10 +62,12 @@ import { checkResolvedProduct } from "./scope-rules.mjs";
 /** The wired register as a door needs it: what it covers, and what to CALL it in a sentence a client
  *  reads. One read, both answers. Never throws — a door that cannot read the snapshot must still open,
  *  and `territories: undefined` is the fail-open answer every layer below already speaks. */
-function snapshotRegister() {
+function snapshotRegister(job = null) {
   try {
     const snap = readFlagSnapshot(config.poolRootOrNull);
-    return { territories: registerTerritoriesFor(snap), label: registerLabelFor(snap) };
+    // THE ORDER'S REGISTER: its organisation's, where it has one of its own (order-register.mjs), else the installation's.
+    const register = registerShownFor(job, { snapshot: snap });
+    return { territories: registerTerritoriesFor(snap, register), label: registerLabelFor(snap, register) };
   } catch { return { territories: undefined, label: null }; }
 }
 
@@ -103,7 +106,7 @@ export function gateResolvedRequest({ job = null, profile = null, resolved = nul
   // Read at most once per gate call, and not at all when both arms were given their answer — a test
   // driving a Signa-shaped deployment must not need a snapshot on disk to do it.
   let snapshot;
-  const register = () => (snapshot ??= snapshotRegister());
+  const register = () => (snapshot ??= snapshotRegister(job));
   // A resolution that could not be taken is not a refusal — see the fail-open note in the header.
   if (!resolved) return out;
   // A CLARIFY IS RELAYED VERBATIM. It is already an actionable sentence naming the selector that could

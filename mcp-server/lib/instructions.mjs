@@ -61,7 +61,8 @@ const SKILL_DIR = Object.freeze({ client: "clearotron-client", account: "clearot
 //
 // EXTRA FILES ARE OPTIONAL BY DESIGN: an audience with none is unchanged, and a listed file that
 // cannot be read leaves the rest of the pack intact rather than blanking the briefing.
-const PACK_EXTRAS = Object.freeze({ ops: ["COURIER.md"] });
+// ACCESS.md joined it for the same reason: SKILL.md points the ops assistant to it for the waiting list.
+const PACK_EXTRAS = Object.freeze({ ops: ["COURIER.md", "ACCESS.md"] });
 
 /** Drop a leading `---\n…\n---` block. Exported so its behaviour is testable rather than inferred. */
 export function stripFrontmatter(text) {

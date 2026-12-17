@@ -554,6 +554,9 @@ jobs:
       # An order's receipt, in each state it can be in, from its own address: waiting, started, each kind of refusal,
       # a look that failed after one that answered, and a reference this reader may not see.
       - run: node scripts/order-receipt-render-check.mjs
+      # An organisation's register key page: no key, a key its register refuses, a key saved and never shown again,
+      # and a key removed.
+      - run: node scripts/register-key-render-check.mjs
       # An order refused before any run: its row's Retire, the dialog in the order's own words, the Retired tab and Restore.
       - run: node scripts/retire-order-render-check.mjs
       - run: node scripts/ai-page-render-check.mjs

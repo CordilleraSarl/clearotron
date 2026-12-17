@@ -123,7 +123,12 @@ test("both faces list the same runs, in the same state, at the same step, except
     // THE STEP, where both faces carry one. A delivered row on the portal comes from the pool record and carries
     // none; that is the third recorded difference.
     if (p.state === "delivered") assert.equal(p.step ?? null, null, `${id}: a delivered portal row carries no step`);
-    else if (p.state === "queued") assert.equal(c.step, p.step, `${id}: an order's step`);
+    else if (p.state === "queued") {
+      assert.equal(c.step, p.step, `${id}: an order's step`);
+      // How many searches are ahead of it in the installation's line: the same count, as a number, on the connector.
+      assert.ok(Number.isInteger(c.searchesAhead) && c.step.includes(c.searchesAhead === 0 ? "Waiting for a free slot." : `${c.searchesAhead} search`),
+        `${id}: the connector's count is the line's (${c.searchesAhead}, "${c.step}")`);
+    }
     else assert.equal(c.step, `${(c.step ?? "").split(" ")[0]} ${p.step}`.trim(), `${id}: the portal's step is the connector's, without its count`);
     compared++;
   }

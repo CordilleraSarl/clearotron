@@ -16,6 +16,11 @@
 // ships or a register it knows, and the decision is two booleans and a fixed word (engine/speed.mjs), so no other
 // string (a credential included) can be written into it.
 //
+// WHOSE REGISTER. A run ordered for an organisation also records that organisation and whose credential serves its
+// register (`key`: the organisation's own, the free registers', or the installation's; shared/organisation-register.mjs).
+// Every place that calls the register reads those two from here, so a run decided on an organisation's register never
+// falls back to the installation's. A run recorded before them reads as the installation's, which is what it ran on.
+//
 // A LEAF: it reads the shipped-engine table, not the engine registry. The jurisdiction lanes' turn runner reads the
 // record, tool servers reach that runner, and the registry would bring both engine adapters and every setting they
 // read into each tool server's imports. The registry's `engineForRun` serves a run's turns from this record.
@@ -23,6 +28,8 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { driverDir, ensureDriverDir } from "../../shared/driver-dir.mjs";
 import { ENGINE_BINARIES, PROVIDERS, REGISTER_PROVIDER, activeProvider } from "../driver.config.mjs";
 import { WEB_RESEARCH_BEFORE_THE_SETTING, WEB_RESEARCH_SERVICES } from "../web-research-names.mjs";
+import { KEY_OWNERS } from "../../shared/organisation-register.mjs";
+import { allRegisterCredentials, paidRegisterCredentials, registerEnvForRecord } from "../register-keys.mjs";
 
 export const RUN_CHOICES_FILE = "run-choices.json";
 
@@ -35,11 +42,14 @@ const nameOf = (v) => (v == null ? null : String(v).trim().toLowerCase() || null
  * `research` is the web-research service the run's door admitted (web-research.mjs); null records that the installation
  * chose none, which a Knockout runs without; left out, nothing is recorded about it.
  */
-export function recordRunChoices(runDir, { engine, register, urgent = null, research }) {
+export function recordRunChoices(runDir, { engine, register, urgent = null, research, organisation = null, key = null }) {
   const held = readRunChoices(runDir);
   if (held.state !== "none") return { written: false, ...held };
   const e = nameOf(engine), r = nameOf(register), w = research == null ? null : nameOf(research);
   const researchKey = research === undefined ? {} : { research: w };
+  const owner = ownerOf({ organisation, key });
+  if (key != null && !owner) throw new Error(`run-choices: "${key}" is not whose key serves a register (${KEY_OWNERS.join(", ")})`);
+  if (owner?.key === "organisation" && !r) throw new Error("run-choices: an organisation's own key serves a register, and none was named");
   if (w !== null && !WEB_RESEARCH_SERVICES.includes(w))
     throw new Error(`run-choices: "${w}" is not a web-research service (${WEB_RESEARCH_SERVICES.join(", ")})`);
   if (!e || !Object.hasOwn(ENGINE_BINARIES, e))
@@ -49,9 +59,19 @@ export function recordRunChoices(runDir, { engine, register, urgent = null, rese
   const u = urgentOf(urgent);
   ensureDriverDir(runDir);
   const p = driverDir(runDir, RUN_CHOICES_FILE);
-  writeFileSync(`${p}.tmp`, JSON.stringify({ schema: 1, engine: e, register: r, ...(u ? { urgent: u } : {}), ...researchKey }, null, 2) + "\n");
+  writeFileSync(`${p}.tmp`, JSON.stringify({ schema: 1, engine: e, register: r, ...(owner ?? {}), ...(u ? { urgent: u } : {}), ...researchKey }, null, 2) + "\n");
   renameSync(`${p}.tmp`, p);
-  return { written: true, state: "recorded", engine: e, register: r, ...(u ? { urgent: u } : {}), ...researchKey };
+  return { written: true, state: "recorded", engine: e, register: r, ...(owner ?? {}), ...(u ? { urgent: u } : {}), ...researchKey };
+}
+
+/** The organisation and key owner in the one shape the record holds, or null for neither. PURE. */
+function ownerOf({ organisation = null, key = null } = {}) {
+  const k = key == null ? null : String(key);
+  if (k === null) return null;
+  if (!KEY_OWNERS.includes(k)) return null;
+  const o = organisation == null ? null : String(organisation).trim() || null;
+  if (o !== null && !/^[a-z0-9][a-z0-9._-]{0,127}$/i.test(o)) return null;
+  return { organisation: o, key: k };
 }
 
 /**
@@ -101,7 +121,12 @@ export function readRunChoices(runDir) {
   const urgent = urgentOf(o?.urgent);
   const research = o?.research == null ? null : nameOf(o.research);
   if (o?.research != null && !WEB_RESEARCH_SERVICES.includes(research)) return { state: "unreadable", detail: "its web-research service is not one this driver knows" };
-  return { state: "recorded", engine, register, ...(urgent ? { urgent } : {}),
+  // WHOSE KEY: a value that names no owner is unreadable, never read as the installation's; that reading would be the
+  // one road from an organisation's run to the installation's register.
+  const owner = o?.key == null ? null : ownerOf({ organisation: o.organisation, key: o.key });
+  if (o?.key != null && !owner) return { state: "unreadable", detail: "its register's key owner is not one this driver knows" };
+  if (owner?.key === "organisation" && !register) return { state: "unreadable", detail: "it names an organisation's own key and no register" };
+  return { state: "recorded", engine, register, ...(owner ?? {}), ...(urgent ? { urgent } : {}),
     ...(research ? { research } : Object.hasOwn(o ?? {}, "research") && o.research === null ? { research: null } : {}) };
 }
 
@@ -162,7 +187,16 @@ export function unservedChoice(recorded, { engineRegistered }) {
  * process environment every concurrent run shares. PURE.
  */
 export function registerEnvFor(recorded, env = process.env) {
-  return recorded?.state === "recorded" && recorded.register ? { ...env, CLEAROTRON_DATABASE: recorded.register } : env;
+  if (recorded?.state !== "recorded" || !recorded.register) return env;
+  // A RUN ON AN ORGANISATION'S REGISTER is checked with that organisation's settings alone (register-keys.mjs): its own
+  // key, or the free registers' access, and never the installation's credential for the same register.
+  const base = ownedByOrganisation(recorded) ? registerEnvForRecord(recorded, { env }).env : env;
+  return { ...base, CLEAROTRON_DATABASE: recorded.register };
+}
+
+/** Whether a run's register was decided for an organisation: its own key, or the free registers it was assigned. PURE. */
+export function ownedByOrganisation(recorded) {
+  return recorded?.state === "recorded" && (recorded.key === "organisation" || recorded.key === "free");
 }
 
 /**
@@ -175,8 +209,12 @@ export function registerEnvFor(recorded, env = process.env) {
 export function registerDoor(recorded, { machineRegister = null, knockout = false, fetchesInjected = false, env = process.env } = {}) {
   if (fetchesInjected) return null;
   const differs = recorded?.state === "recorded" && Boolean(recorded.register) && recorded.register !== (machineRegister ?? null);
-  if (knockout && !differs) return null;
-  return { env: registerEnvFor(recorded, env), parks: differs };
+  // AN ORGANISATION'S REGISTER is never compared by name with the machine's: the same register on the installation's
+  // key is somebody else's account. It meets the door on its own settings, a Knockout's included, and a refusal on a
+  // resume never parks it waiting for the machine (`organisation`: the caller lets it run on and disclose the outage).
+  const owned = ownedByOrganisation(recorded);
+  if (knockout && !differs && !owned) return null;
+  return { env: registerEnvFor(recorded, env), parks: differs && !owned, ...(owned ? { organisation: true } : {}) };
 }
 
 /**
@@ -205,4 +243,65 @@ export function registerAdapter(register = null) {
   const a = PROVIDERS[register];
   if (!a) throw new Error(`[register-provider] unknown register "${register}". Known: ${Object.keys(PROVIDERS).join(", ")}`);
   return a;
+}
+
+/**
+ * The register adapter a run's own calls go through: `registerAdapter` for the run's register, and for a run on an
+ * organisation's register, each call handed that organisation's settings (register-keys.mjs `registerEnvForRecord`),
+ * opened at the call. The one way the driver calls a register for a run. Reading the record at the call, rather than
+ * carrying settings on the run's context, means no copy of the context can lose them and fall back to the
+ * installation's credential.
+ */
+export function runRegisterAdapter(ctx) {
+  const runDir = ctx?.run?.runDir ?? ctx?.paths?.runDir ?? null;
+  const rec = readRunChoices(runDir);
+  const adapter = registerAdapter(ctx?.register ?? (rec.state === "recorded" ? rec.register : null));
+  if (!ownedByOrganisation(rec)) return adapter;
+  const bound = { ...adapter };
+  for (const [name, fn] of Object.entries(adapter)) {
+    if (typeof fn !== "function") continue;
+    bound[name] = (arg, callCtx = {}, ...rest) => fn.call(adapter, arg, { ...(callCtx ?? {}), env: registerEnvForRecord(rec).env }, ...rest);
+  }
+  return bound;
+}
+
+/**
+ * A register tool server's own settings, settled from its run's record before the provider reads any: `env` is the
+ * server's process environment, changed in place. The run comes from `CLEAROTRON_BAND_RUN_DIR`, which every server
+ * started for a run is given (gather-config.mjs).
+ *
+ *   a run on an organisation's register   every register credential the server inherited is taken out, then its
+ *                                         organisation's own key is put in, opened now, or the free registers'
+ *                                         access is kept alone (register-keys.mjs `registerEnvForRecord`);
+ *   a record that cannot be read          every register credential is taken out, so the server refuses rather
+ *                                         than guess whose account it searches;
+ *   any other run                         nothing changes: the installation's register, as before.
+ *
+ * Returns whose credential the server was left with, for a test; the key is never in the answer.
+ */
+export function settleServerCredentials(env = process.env) {
+  const runDir = String(env.CLEAROTRON_BAND_RUN_DIR ?? "").trim() || null;
+  const rec = runDir ? readRunChoices(runDir) : { state: "none" };
+  if (rec.state !== "unreadable" && !ownedByOrganisation(rec)) return { owner: "install" };
+  const own = rec.state === "unreadable" ? { env: {}, opened: false } : registerEnvForRecord(rec, { env });
+  for (const name of allRegisterCredentials()) {
+    if (own.env[name] !== undefined) env[name] = own.env[name];
+    else delete env[name];
+  }
+  return { owner: rec.state === "unreadable" ? "unreadable" : rec.key, opened: own.opened };
+}
+
+/**
+ * The environment a run's AI program starts from: `base` itself, except on a run whose register was decided for an
+ * organisation, where every paid register's credential is taken out first. The installation's paid keys then never
+ * reach the program, nor the tool servers that inherit from it, on a run that is not the installation's. The free
+ * registers' access stays, which a run on them is served with. An organisation's own key is never added here: only its
+ * register's tool server opens it (`settleServerCredentials`). A copy; `base` is not changed. PURE but for the read.
+ */
+export function programEnvFor(runDir, base = process.env) {
+  const rec = runDir ? readRunChoices(runDir) : { state: "none" };
+  if (!ownedByOrganisation(rec)) return base;
+  const out = { ...base };
+  for (const n of paidRegisterCredentials()) delete out[n];
+  return out;
 }

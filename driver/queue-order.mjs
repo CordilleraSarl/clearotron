@@ -63,6 +63,49 @@ export function orderedQueueFiles(qdir, files) {
   return keyed.map((k) => k.f);
 }
 
+/** When an order was queued, for the line across lanes: its own `enqueuedAt`, else its file's time. PURE. */
+export function queuedAtOf(job, mtimeMs) {
+  const at = Date.parse(job?.enqueuedAt ?? "");
+  return Number.isFinite(at) ? at : Number(mtimeMs) || 0;
+}
+
+/**
+ * THE INSTALLATION'S LINE: every waiting order, every organisation's, in the order they will start. Each lane keeps its
+ * own admission order (`orderedQueueFiles`). The lanes are drained side by side against one shared set of run slots, so
+ * across lanes the oldest head goes first, as a merge of the lanes. An order's index in it is how many are ahead of it.
+ * Only that count leaves the callers, never anything of the orders counted. PURE.
+ *
+ * @template {{ lane: string, laneIdx: number, at: number }} E
+ * @param {E[]} entries every waiting order, in any order
+ * @returns {E[]}
+ */
+export function lineOrder(entries) {
+  const lanes = new Map();
+  for (const e of entries) { if (!lanes.has(e.lane)) lanes.set(e.lane, []); lanes.get(e.lane).push(e); }
+  const heads = [...lanes].map(([lane, list]) => ({ lane, list: list.sort((x, y) => x.laneIdx - y.laneIdx), i: 0 }));
+  const out = [];
+  for (;;) {
+    let best = null;
+    for (const h of heads) {
+      if (h.i >= h.list.length) continue;
+      const at = h.list[h.i].at;
+      if (!best || at < best.list[best.i].at || (at === best.list[best.i].at && h.lane < best.lane)) best = h;
+    }
+    if (!best) return out;
+    out.push(best.list[best.i++]);
+  }
+}
+
+/**
+ * The line under a waiting search (approved 2026-12-17): how many searches are ahead of it in the installation's line,
+ * and nothing about whose they are. No time is given, because none is knowable. Null for a count that is not one.
+ */
+export function waitingForSlotLine(ahead) {
+  if (!Number.isInteger(ahead) || ahead < 0) return null;
+  if (ahead === 0) return "Waiting for a free slot.";
+  return `Waiting for a free slot. ${ahead} ${ahead === 1 ? "search is" : "searches are"} ahead of yours.`;
+}
+
 /** Every queue directory under a workspace root. Mirrors driver.config.queueDirs without importing it. */
 export function queueDirsUnder(workspaceRoot) {
   const out = [];

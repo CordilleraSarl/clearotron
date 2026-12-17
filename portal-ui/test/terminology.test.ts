@@ -229,6 +229,12 @@ const ORGANISATION_COMPANY_EXCEPTIONS: readonly { readonly file: string; readonl
     text: 'How matters are rated',
     why: 'the specified heading of the rating card; a matter is a clearance, not an organisation or a company',
   },
+  {
+    file: 'contract/registerKey.ts',
+    text: 'Corsearch account',
+    why: 'the account an organisation holds with a register vendor, whose key it adds; not this product\'s word for '
+      + 'an organisation or a company, which the same sentence calls "your organisation"',
+  },
 ]
 
 test('the matcher and the corpus are both live before anything is read from them', () => {

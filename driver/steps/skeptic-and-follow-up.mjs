@@ -23,7 +23,7 @@ import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "nod
 import { stopsWithTheRun } from "../cancel.mjs";   // every paid call the code makes itself reads the stop first
 import { askableOf, capabilityGapAxes, envelopeDecision, envelopeHeldNote, escalationHeldNote, findFloorBreaches, isInactiveAxisRow, lateRecordIds, officeGapOf, readFloorAxes, recordScreenGateEvidence, screenGateSnapshot, skepticDeferralExtra } from "../floor-and-gap-checks.mjs";
 import { recordPlacementPass } from "../placement-pass-record.mjs";
-import { defaultRecordFetcher } from "../provider-calls.mjs";
+import { recordFetcherForRun } from "../provider-calls.mjs";
 import { bandBytesOf, deriveBandShape, deriveNamedBand, readPlanExecution, reaskFollowUpErrors, refreshSupplementalExecution, remergeIfBandsMoved, stickyGapUnits } from "../register-band-run.mjs";
 import { loadCoverageLedger } from "../register-digest-run.mjs";
 import { forceFromActive, runBatched, stage } from "../stage-dispatch.mjs";
@@ -551,7 +551,7 @@ export async function runSkepticAndFollowUp({ P, agent, axes, ctx, dispatchPlanQ
     // the mechanism). Registered here so the flush (which runs later, at the frame-reopen seam)
     // reuses the exact same check + fetched-universe closure as the gate itself.
     ctx.screenGateRecheck = async (pass) => {
-      const fetcher = stopsWithTheRun(run.runDir, "screen-gate-refetch", opts.recordFetcher ?? defaultRecordFetcher);
+      const fetcher = stopsWithTheRun(run.runDir, "screen-gate-refetch", opts.recordFetcher ?? recordFetcherForRun(ctx));
       const { violations: leftover, failures: postFlushFailures } = await runPostFlushGateRepair({
         check: enforcedViolations,
         fetcher: (uri) => fetcher(uri, { agentId: agent, sessionKey: `${runPrefix}screen-gate-refetch`, recordLog: runRecordLogPath(run.runDir) }),
@@ -621,7 +621,7 @@ export async function runSkepticAndFollowUp({ P, agent, axes, ctx, dispatchPlanQ
       // every event consumer to null-guard. Stamp `unnamed:<mark>` — the digest-queue keyParts shape.
       runLog(run.runDir, { event: "screen-gate-violation", count: violations.length, uris: violations.map((v) => v.uri ?? `unnamed:${v.mark}`), action: "driver-refetch" });
       note(`screen-gate: ${violations.length} in-scope-live goods/field drop(s) not record_fetched — DRIVER code-fetch + re-decide (no hard-halt)`);
-      const fetcher = stopsWithTheRun(run.runDir, "screen-gate-fetch", opts.recordFetcher ?? defaultRecordFetcher);
+      const fetcher = stopsWithTheRun(run.runDir, "screen-gate-fetch", opts.recordFetcher ?? recordFetcherForRun(ctx));
       const fetchFailures = new Map();
       for (const v of violations) {
         if (!v.uri) continue;                                // an unnamed drop — the driver cannot fetch what nobody named; the re-digest below must name it

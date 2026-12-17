@@ -81,6 +81,7 @@ import { seesEverything } from '../shell/permissions.ts'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { OrderReceiptPanel } from './OrderReceipt.tsx'
 import { allowanceLine, searchesLeft, overOneLeft, ONE_SEARCH_LEFT } from '../contract/allowance.ts'
+import { registerKeyHrefFor, SETTINGS_WORD } from '../contract/registerKey.ts'
 
 /**
  * What a read did, in three separable parts, because they are three different kinds of claim.
@@ -334,6 +335,8 @@ export function NewClearance({ ctx }: { readonly ctx: ShellContext }) {
   // rail that said "Vantor Labs". A slug is never the answer to "who is this for"; when there is no
   // owner in view the honest answer is a phrase, not a key.
   const ownerLabel = account ? ctx.ownerName(account) : 'this company'
+  // The key page for this order's organisation, for a person with Manage on the whole of it; null for anyone else.
+  const keyHref = registerKeyHrefFor(ctx.me, account)
   const projectLabel = projects.find((p) => p.key === draft.project)?.name || draft.project || null
 
   const own = useMemo(
@@ -1074,7 +1077,7 @@ export function NewClearance({ ctx }: { readonly ctx: ShellContext }) {
                         <span key={t} data-anon="mark"
                           className={reachesTerritory(t, registerTerritories) ? 'chip' : 'chip chip-deferred'}
                           title={reachesTerritory(t, registerTerritories) ? undefined : notAvailableLine([t], registerLabel)}>
-                          {reachesTerritory(t, registerTerritories) ? t : notAvailableLine([t], registerLabel)}
+                          {reachesTerritory(t, registerTerritories) ? t : <WithSettings text={notAvailableLine([t], registerLabel)} href={keyHref} go={ctx.go} />}
                           <button
                             type="button"
                             aria-label={`Remove ${t}`}
@@ -1099,7 +1102,7 @@ export function NewClearance({ ctx }: { readonly ctx: ShellContext }) {
                      about, one step later. */
                   <span key={t} className={reachesTerritory(t, registerTerritories) ? 'chip chip-own' : 'chip chip-own chip-deferred'}
                     title={reachesTerritory(t, registerTerritories) ? undefined : notAvailableLine([t], registerLabel)}>
-                    {reachesTerritory(t, registerTerritories) ? t : notAvailableLine([t], registerLabel)}
+                    {reachesTerritory(t, registerTerritories) ? t : <WithSettings text={notAvailableLine([t], registerLabel)} href={keyHref} go={ctx.go} />}
                     <button
                       type="button"
                       aria-label={`Remove ${t}`}
@@ -1725,6 +1728,8 @@ export function NewClearance({ ctx }: { readonly ctx: ShellContext }) {
           urgentTurnaround={urgentOn ? rangeInWords(turnaroundBounds(effort)) : null}
           left={searchesLeft(usage)}
           registerLabel={registerLabel}
+          settingsHref={keyHref}
+          go={ctx.go}
           plan={plan}
           busy={busy}
           owner={ownerLabel}
@@ -2389,8 +2394,11 @@ function PickRow({
  */
 function ReviewDialog({
   plan, busy, owner, project, names, goods, nativeOn, onStart, onBack, failure, onReview, uses, left,
-  registerLabel, urgentTurnaround,
+  registerLabel, urgentTurnaround, settingsHref, go,
 }: {
+  /** The key page for the order's organisation, when this reader may use it (registerKey.ts); null otherwise. */
+  readonly settingsHref?: string | null
+  readonly go?: (path: string) => void
   readonly plan: Plan
   /** An Urgent order's turnaround in full words, as its option and the footer say it; null for Standard. */
   readonly urgentTurnaround: string | null
@@ -2472,7 +2480,7 @@ function ReviewDialog({
                   // promise that anything unreached would be ordered and disclosed in the report as not
                   // searched; the engine refuses such a search now, so that promise would be one the
                   // product no longer keeps — on the last screen before the reader spends a search.
-                  <Muted>. {notAvailableLine(plan.coverage.missing, registerLabel)}</Muted>
+                  <Muted>. <WithSettings text={notAvailableLine(plan.coverage.missing, registerLabel)} href={settingsHref ?? null} go={go} /></Muted>
                 ) : null}
               </>
             ) : places.length ? joinAnd(places) : worldwideLine(registerLabel)}
@@ -2790,5 +2798,21 @@ function CreatedStrip() {
       </div>
       {warning ? <p style={{ margin: '6px 0 0', color: 'var(--tone-high)', fontSize: 13 }}>{warning}</p> : null}
     </div>
+  )
+}
+
+/**
+ * The not-available line with its one word, "Settings", opening the key page for a person who can use it. For anyone
+ * else it is the same sentence with no link: it must not send anyone to a page they cannot use.
+ */
+function WithSettings({ text, href, go }: { readonly text: string; readonly href: string | null; readonly go?: ((path: string) => void) | undefined }) {
+  const at = href ? text.lastIndexOf(SETTINGS_WORD) : -1
+  if (!href || at < 0) return <>{text}</>
+  return (
+    <>
+      {text.slice(0, at)}
+      <a href={href} onClick={(e) => { if (go) { e.preventDefault(); go(href) } }}>{SETTINGS_WORD}</a>
+      {text.slice(at + SETTINGS_WORD.length)}
+    </>
   )
 }

@@ -96,7 +96,8 @@ test("the runner checks the cap against the order's count and records that count
   assert.match(src, /checkRunCaps\(\{[^}]*searches \}\)/s, "the cap is checked against it");
   assert.match(src, /recordMatter\(qdir, \{[^\n]*searches,/, "and the row records it");
   const portal = driverSource("portal-service.mjs");
-  assert.equal((portal.match(/quotaRefusal\(account, job\.tenant \?\? null, admittedSearches\(job, \{ runsHere: urgentAvailable \}\)\)/g) ?? []).length, 2,
+  // The order rides along too, so the organisation's plan is asked with the same count (plan-allowance.mjs).
+  assert.equal((portal.match(/quotaRefusal\(account, job\.tenant \?\? null, admittedSearches\(job, \{ runsHere: urgentAvailable \}\), job\)/g) ?? []).length, 2,
     "the portal's review and start pre-checks ask with the same count");
 });
 

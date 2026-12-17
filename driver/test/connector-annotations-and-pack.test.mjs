@@ -42,15 +42,22 @@ test("the hint is derived from the scope table, not a second list", () => {
   }
 });
 
-test("what_if_plan is settled explicitly, and it is the only exception", () => {
+test("what_if_plan and the waiting list's two reads are settled explicitly, and they are the only exceptions", () => {
   // The issue is explicit: settle it rather than letting the derivation decide silently. `write: true`
   // sits on it for the OPS ALLOWLIST's sake — the tool itself spends nothing — so deriving the hint
   // straight from `write` would prompt before a dry run.
   assert.equal(readOnlyFor("what_if_plan"), true, "a dry run that spends nothing is asking for permission");
   assert.equal(TOOL_SCOPES.what_if_plan.write, true, "the ops allowlist flag was cleared as a side effect");
 
+  // The waiting list's two reads carry `write: true` for the same allowlist's sake: the list holds the names and
+  // addresses of people asking for access, so a verb-scoped key reads it only when it names the tool.
+  for (const name of ["list_access_requests", "trial_daily_summary"]) {
+    assert.equal(readOnlyFor(name), true, `${name} reads and changes nothing`);
+    assert.equal(TOOL_SCOPES[name].write, true, `${name} left the ops allowlist`);
+  }
+
   const exceptions = Object.entries(TOOL_SCOPES).filter(([, r]) => typeof r.readOnly === "boolean").map(([n]) => n);
-  assert.deepEqual(exceptions, ["what_if_plan"],
+  assert.deepEqual(exceptions, ["what_if_plan", "list_access_requests", "trial_daily_summary"],
     "a second readOnly override appeared — each one is a place the derivation stops being the truth, "
     + "so it needs its reason at the entry and a line here");
 });

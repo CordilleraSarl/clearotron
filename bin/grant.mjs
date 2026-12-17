@@ -66,7 +66,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { assertGrantsShape } from "../shared/scope.mjs";   // — one shape check, not a second opinion
 import { withPerson, withoutPerson, personPoints, withOrganisation, withCompany } from "../shared/grants-edit.mjs";   // — the People page's own editors
 import { basename } from "node:path";
-import { atomicWrite } from "../driver/run-record.mjs";
+import { writeGrantsOver } from "../driver/grants-file.mjs";   // one lock for every writer of the file
 import { accessView } from "../driver/portal-config-view.mjs";
 import { makePrincipal } from "../driver/portal-access.mjs";
 import { envFrom } from "../shared/env-aliases.mjs";   // — resolves EITHER spelling; names the retired one because that is the live-writable half
@@ -176,6 +176,13 @@ const flag = (name) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? ar
 if (!cmd || cmd === "--help" || cmd === "-h") usage(0);
 
 let grants = readGrants();
+// The file as this command read it: each write below lands only if the file still holds this, so a change another
+// writer made meanwhile (the portal, enrolment) is never lost (driver/grants-file.mjs).
+const READ = structuredClone(grants);
+const writeOver = (next) => {
+  try { writeGrantsOver(next, READ, { path: FILE }); }
+  catch (e) { die(`${String(e?.message ?? e)}`); }
+};
 
 if (cmd === "list") {
   const companies = await knownCompanies();
@@ -274,7 +281,7 @@ To add another, put it in ${FILE} — the shape is:
     die(`Refusing: ${faults.unknownAccounts.join(", ")} ${faults.unknownAccounts.length > 1 ? "match" : "matches"} no customer bundle.\nThe grant would be written and reach nothing. Check the account key, or add the bundle first.`);
   if (companies === null) console.error("Note: customer bundles could not be read, so the account keys were NOT checked against them.");
 
-  atomicWrite(FILE, JSON.stringify(after, null, 2) + "\n");
+  writeOver(after);
   out(`${email} → ${key} (${list === "*" ? "the whole organisation" : list.join(", ")})`);
   if (setSwitches) out(mayLine(email, after.people?.[email]));
   else if (had) out(`${mayLine(email, had)} Their permissions are unchanged; pass --run and --manage to set them.`);
@@ -305,7 +312,7 @@ if (cmd === "remove") {
   try { after = withoutPerson(grants, { email, points, all: !only }); }
   catch (e) { die(`${String(e?.message ?? e)} Nothing written.`); }
   const orgs = only ? 1 : new Set(held.points.map((p) => p.tenant)).size;
-  atomicWrite(FILE, JSON.stringify(after, null, 2) + "\n");
+  writeOver(after);
   out(`Removed ${email} from ${orgs} tenant(s)${only ? "" : held.listed ? ", and their permissions under people" : ""}. Written to ${basename(FILE)}.`);
   process.exit(0);
 }
@@ -316,7 +323,7 @@ if (cmd === "remove-tenant") {
   if (!grants.tenants[name]) die(`No tenant "${name}". Nothing written.`);
   const people = Object.keys(grants.tenants[name].users ?? {}).length;
   delete grants.tenants[name];
-  atomicWrite(FILE, JSON.stringify(grants, null, 2) + "\n");
+  writeOver(grants);
   out(`Removed tenant "${name}"${people ? ` and the ${people} grant(s) it held` : ""}. Written to ${basename(FILE)}.`);
   process.exit(0);
 }

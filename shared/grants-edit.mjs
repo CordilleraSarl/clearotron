@@ -9,6 +9,7 @@
 // shapes of the same fact. Every result is put through `assertGrantsShape` before it is handed back, so a
 // change that would make the file one the product refuses to load is refused here, before the write.
 import { assertGrantsShape } from "./scope.mjs";
+import { ORGANISATION_REGISTERS } from "./organisation-register.mjs";
 
 const SWITCHES = ["run", "manage", "everything"];
 
@@ -154,20 +155,58 @@ export function withCompany(grants, { tenant, account }) {
   return g;
 }
 
+/** The key an organisation's name derives: lowercase, hyphenated. PURE. */
+export const organisationKeyFrom = (name) =>
+  String(name ?? "").trim().toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "organisation";
+
 /**
- * Add an organisation. Its key is derived from the name — lowercase, hyphenated — and must not collide
- * with one that exists. Returns `{ grants, key }`.
+ * Add an organisation. Its key is derived from the name, or is `key` when one is given (enrolment picks a free one), and
+ * must not collide with one that exists. Returns `{ grants, key }`.
  */
-export function withOrganisation(grants, { name }) {
+export function withOrganisation(grants, { name, key: asked = null }) {
   const n = String(name ?? "").trim();
   if (!n) throw new Error("an organisation needs a name");
-  const key = n.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "organisation";
+  const key = asked == null ? organisationKeyFrom(n) : String(asked);
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key)) throw new Error(`"${key}" is not an organisation key — lowercase letters, digits and hyphens`);
   const g = structuredClone(grants ?? { tenants: {} });
   g.tenants ??= {};
   if (g.tenants[key]) throw new Error(`there is already an organisation "${key}"`);
   g.tenants[key] = { name: n, accounts: [], users: {} };
   assertGrantsShape(g, "the grants file after this change");
   return { grants: g, key };
+}
+
+/**
+ * Assign an organisation its register: one of `ORGANISATION_REGISTERS`. Written by enrolment, by staff in
+ * configuration and by the terminal command, never by a page a member of the organisation uses. There is no way to
+ * clear it here: an organisation that was assigned a register never goes back to the installation's
+ * (shared/organisation-register.mjs).
+ */
+export function withOrganisationRegister(grants, { tenant, register }) {
+  const g = structuredClone(grants ?? { tenants: {} });
+  const t = g.tenants?.[tenant];
+  if (!t) throw new Error(`there is no organisation "${tenant}"`);
+  if (!ORGANISATION_REGISTERS.includes(register))
+    throw new Error(`"${register}" is not a register an organisation can be assigned — one of ${ORGANISATION_REGISTERS.join(", ")}`);
+  t.register = register;
+  assertGrantsShape(g, "the grants file after this change");
+  return g;
+}
+
+/**
+ * Give an organisation its plan (shared/organisation-plan.mjs): the searches its companies may run and each person's
+ * daily allowance. Written by enrolment (with `TRIAL_PLAN`), by staff in configuration and by the terminal, never by a
+ * page a member of the organisation uses. A null plan takes it away, and the organisation's companies then work on
+ * their own settings alone.
+ */
+export function withOrganisationPlan(grants, { tenant, plan }) {
+  const g = structuredClone(grants ?? { tenants: {} });
+  const t = g.tenants?.[tenant];
+  if (!t) throw new Error(`there is no organisation "${tenant}"`);
+  if (plan == null) delete t.plan;
+  else t.plan = structuredClone(plan);
+  assertGrantsShape(g, "the grants file after this change");
+  return g;
 }
 
 export { SWITCHES };

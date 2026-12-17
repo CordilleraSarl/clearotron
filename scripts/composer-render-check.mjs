@@ -1744,6 +1744,28 @@ let phoneDrawn = { ok: false, error: 'not measured' }
   })()`)).result?.result?.value ?? {}
   await cdp('Emulation.clearDeviceMetricsOverride', {})
   out.phone = phone
+
+  // THE NOT-AVAILABLE LINE AT A PHONE'S WIDTH. A territory the register cannot reach is a chip carrying two
+  // sentences, and a chip that does not wrap ran 120px past a 390px screen, which a phone answers by shrinking
+  // the whole form to fit. Measured on every run, not only when pictures are taken.
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: true })
+  registerReach = ['European Union', 'United States']
+  registerLabelNow = 'Signa'
+  profileTerritories = ['European Union', 'United States', 'China']
+  await evalIn(`location.href = ${JSON.stringify(`http://127.0.0.1:${port}/portal/new`)}; 'go'`)
+  await new Promise((r) => setTimeout(r, 1200))
+  const chipDrawn = (await evalIn(`(async () => { ${EVIDENCE_HELPERS} try { await ready(); set(names(), 'AQUAPLUS'); await sleep(300);
+    await must(() => /not available with register Signa/.test(txt()), 4000, 'the not-available line never appeared'); return { ok: true }; }
+    catch (e) { return { ok: false, error: String(e && e.message || e) }; } })()`)).result?.result?.value ?? { ok: false, error: 'evaluate returned nothing' }
+  await new Promise((r) => setTimeout(r, 400))
+  out.phoneChip = { drawn: chipDrawn, ...((await evalIn(`(() => {
+    const d = document.documentElement, c = document.querySelector('.chip-deferred'), r = c ? c.getBoundingClientRect() : null;
+    return { overflow: d.scrollWidth - d.clientWidth, viewport: d.clientWidth, chipRight: r ? Math.round(r.right) : null };
+  })()`)).result?.result?.value ?? {}) }
+  registerReach = undefined
+  registerLabelNow = null
+  profileTerritories = []
+  await cdp('Emulation.clearDeviceMetricsOverride', {})
 }
 
 // A picture of the state the driver left it in. Not a test — evidence a human can look at, which is the
@@ -2208,6 +2230,9 @@ ok(phoneDrawn.ok, `the filled form could not be drawn at 390px: ${phoneDrawn.err
 ok(out.phone.overflow <= 0, `at 390px the filled form scrolls sideways by ${out.phone.overflow}px`)
 ok(out.phone.footerLeft >= 0 && out.phone.footerRight <= out.phone.viewport,
   `at 390px the footer runs from ${out.phone.footerLeft}px to ${out.phone.footerRight}px, outside the ${out.phone.viewport}px it has`)
+ok(out.phoneChip?.drawn?.ok, `the not-available line could not be drawn at 390px: ${out.phoneChip?.drawn?.error}`)
+ok(out.phoneChip?.overflow <= 0 && out.phoneChip?.chipRight !== null && out.phoneChip.chipRight <= out.phoneChip.viewport,
+  `at 390px the not-available line ends at ${out.phoneChip?.chipRight}px of ${out.phoneChip?.viewport}px and the form scrolls sideways by ${out.phoneChip?.overflow}px`)
 ok(out.phone.hintRight !== null && out.phone.hintRight <= out.phone.footerRight,
   `at 390px the line beside the review button (${JSON.stringify(out.phone.hintText)}) ends at ${out.phone.hintRight}px, past its footer's ${out.phone.footerRight}px`)
 

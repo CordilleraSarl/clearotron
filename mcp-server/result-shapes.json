@@ -130,6 +130,13 @@
                 "string",
                 "null"
               ]
+            },
+            "searchesAhead": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "step": {
+              "type": "string"
             }
           }
         },
@@ -1645,6 +1652,12 @@
                   }
                 }
               },
+              "searchesAhead": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
               "reasonRedacted": {
                 "const": true
               }
@@ -1908,6 +1921,12 @@
                   }
                 }
               },
+              "searchesAhead": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
               "reasonRedacted": {
                 "const": true
               }
@@ -1990,6 +2009,13 @@
                 "string",
                 "null"
               ]
+            },
+            "searchesAhead": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "step": {
+              "type": "string"
             },
             "account": {
               "type": [
@@ -2098,6 +2124,13 @@
                 "string",
                 "null"
               ]
+            },
+            "searchesAhead": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "step": {
+              "type": "string"
             }
           }
         },

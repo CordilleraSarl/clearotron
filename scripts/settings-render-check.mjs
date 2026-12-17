@@ -68,6 +68,8 @@ const adminConfig = {
   engine: { ...engineInventory(deployment), binaryPresent: true, program: 'claude', install: 'npm install -g @anthropic-ai/claude-code' },
   providers: providerInventory(deployment),
   auth: authView({ mode: 'auth-proxy', oidcIssuer: ISSUER }),
+  // Organisations with a register of their own, as /portal/admin/config counts them: the line under the register row.
+  organisationRegisters: { organisations: 5, assigned: 3, ownKeys: 1 },
 }
 const about = productIdentity()
 
@@ -427,6 +429,14 @@ for (const theme of ['light', 'dark']) {
     out[`settings-${theme}`] = s
     ok(s.renderedChars > 400, `the page rendered real text (${s.renderedChars} chars) — every absence below is worthless without it`)
     ok(s.title === 'Installation settings', `the page is titled "Installation settings" (saw "${s.title}")`)
+    {
+      const text = String(await evalIn('document.body.innerText') ?? '')
+      ok(/The register above is the default for organisations never assigned one\. 3 of 5 organisations search a register of their own, 1 of them on their own key\./.test(text.replace(/\s+/g, ' ')),
+        'the register row says how many organisations search a register of their own')
+      const flat = text.replace(/\s+/g, ' ')
+      ok(flat.indexOf('Trademark register') < flat.indexOf('The register above') && flat.indexOf('The register above') < flat.indexOf('Common-law and marketplace research'),
+        'the line sits directly under the register row, before the research group, so "the register above" names the register')
+    }
     ok(same(s.sections, ['Sign-in', 'Needed', 'Optional']), `three sections: Sign-in, Needed, Optional (saw ${JSON.stringify(s.sections)})`)
     ok(same(s.headings, ['DIV', 'H2', 'H2']), `Needed and Optional are headings (saw ${JSON.stringify(s.headings)})`)
     ok(s.signIn.length === 1, `Sign-in is one row (saw ${s.signIn.length})`)
@@ -476,6 +486,7 @@ for (const theme of ['light', 'dark']) {
     ok(Array.isArray(menu) && menu.includes('Installation settings') && !menu.includes('Global config'),
       `the avatar menu names the page "Installation settings" (saw ${JSON.stringify(menu)})`)
     await capture(`installation-settings-${theme}`)
+    await capture(`installation-settings-${theme}-390`, 390)
     // Counted after the Setup guide links were read, which needs the second load to have answered.
     await sleep(500)
     const asked = (route) => loads.filter((l) => l === route).length

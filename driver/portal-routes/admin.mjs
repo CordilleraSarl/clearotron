@@ -5,6 +5,8 @@
 // access and people, and who has used this installation.
 //
 // One of the portal service's route groups, moved out of its dispatcher unchanged; makePortalService says how it asks them.
+import { organisationRegisters } from "../organisation-registers-report.mjs";
+import { REGISTER_PROVIDER } from "../driver.config.mjs";
 import { statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { envFrom } from "../../shared/env-aliases.mjs";
@@ -74,6 +76,13 @@ export async function adminRoutes({ poolRoot, workspaceRoot, grants, localSignIn
         status: 200,
         json: {
           ...flagView(poolRoot, { live }),
+          // HOW MANY ORGANISATIONS SEARCH ON THEIR OWN KEY, beside the installation's register, which is the default for
+          // every organisation never assigned one. Counts only: no organisation's name, register or key on this page.
+          organisationRegisters: (() => {
+            const r = organisationRegisters({ grants: grantsHere ?? null, installRegister: REGISTER_PROVIDER ?? null });
+            return r.couldNotLook ? { couldNotLook: true } : { organisations: r.rows.length, ownKeys: r.ownKeys,
+              assigned: r.rows.filter((x) => x.how !== "installation's").length };
+          })(),
           auth: authView({
             mode: process.env.PORTAL_AUTH_MODE,
             oidcIssuer: process.env.PORTAL_OIDC_ISSUER,
@@ -279,7 +288,7 @@ export async function adminRoutes({ poolRoot, workspaceRoot, grants, localSignIn
       let next;
       try { next = withPerson(grantsHere, { email, points, switches: want, setSwitches }); }
       catch (e) { return { status: 400, json: { error: String(e?.message ?? e).slice(0, 300) } }; }
-      try { await writeGrants(next); }
+      try { await writeGrants(next, grantsHere); }
       catch (e) {
         audit({ event: "person-add", by: principal.email, person: email, ok: false, error: String(e?.message ?? e).slice(0, 200) });
         return { status: 500, json: { error: "The guest list could not be written, so nobody was added." } };
@@ -351,7 +360,7 @@ export async function adminRoutes({ poolRoot, workspaceRoot, grants, localSignIn
         next = drop.length ? withoutPerson(grantsHere, { email, points: drop }) : grantsHere;
         next = withPerson(next, { email, points: add, switches, setSwitches });
       } catch (e) { return { status: 400, json: { error: String(e?.message ?? e).slice(0, 300) } }; }
-      try { await writeGrants(next); }
+      try { await writeGrants(next, grantsHere); }
       catch (e) {
         audit({ event: "person-change", by: principal.email, person: email, ok: false, error: String(e?.message ?? e).slice(0, 200) });
         return { status: 500, json: { error: "The guest list could not be written, so nothing was changed." } };
@@ -411,7 +420,7 @@ export async function adminRoutes({ poolRoot, workspaceRoot, grants, localSignIn
         }
       }
 
-      try { await writeGrants(next); }
+      try { await writeGrants(next, grantsHere); }
       catch (e) {
         audit({ event: "person-remove", by: principal.email, person: email, ok: false, error: String(e?.message ?? e).slice(0, 200) });
         return { status: 500, json: { error: "The guest list could not be written, so nothing was changed." } };

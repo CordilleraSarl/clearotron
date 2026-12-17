@@ -18,6 +18,7 @@ The axis is *what the script assumes exists*, not where it happens to be run.
 | `composer-render-check.mjs` | Lays out the New Clearance composer and checks the levers reach the wire. Run by CI. |
 | `clearances-render-check.mjs` | Checks the `/portal/clearances` columns hold together. Run by CI. |
 | `order-receipt-render-check.mjs` | Draws an order's receipt in a real browser in every state it can reach, and the Clearances list with an order among the names by time. `--shots <dir>` keeps the pictures. Run by CI. |
+| `register-key-render-check.mjs` | Draws an organisation's Register key page in a real browser: no key, a key its register refuses, a key saved and never shown again, and a key removed. `--shots <dir>` keeps the pictures, in both themes at desktop and phone width. Run by CI. |
 | `retire-order-render-check.mjs` | Retires an order refused before any run from its Clearances row in a real browser, then finds it under Retired and restores it. `--shots <dir>` keeps the pictures. Run by CI. |
 | `report-print-check.mjs` | Shows what the exported PDF actually renders under print media. Run by CI. |
 | `report-print-layout-check.mjs` | Prints each demo report to A4 as its Export button does and reads, from the PDF, which page each panel landed on: a panel that fits on a page is not split, the conflict chart sits beside its key. Run by CI. |
@@ -156,6 +157,7 @@ row that names a file this folder does not hold.
 | `citation-line-check.mjs` | CI |
 | `clearances-render-check.mjs` | CI |
 | `order-receipt-render-check.mjs` | CI |
+| `register-key-render-check.mjs` | CI |
 | `retire-order-render-check.mjs` | CI |
 | `clone-recipe-check.mjs` | CI |
 | `compare.mjs` | by hand |
