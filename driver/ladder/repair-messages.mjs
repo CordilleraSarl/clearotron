@@ -596,7 +596,7 @@ export const REPAIR_HINTS = [
     const parts = list === "all" || !total
       ? `the grid's candidates from part 1 through its last part`
       : `part${list.includes(",") ? "s" : ""} ${list.split(",").join(", ")} of ${total}`;
-    // Design's wording, word for word (2026-12-17); the closing full stop is the frame's ("Fix exactly this: ensure …").
+    // Wording approved 2026-12-17; the closing full stop is the frame's ("Fix exactly this: ensure …").
     return `You have not received ${parts}. The grid is already searched and saved, so nothing is searched again. ` +
       `Call perplexity_research with the same grid_spec_path and each missing "part" number, and judge every cell on those ` +
       `parts as your manual says. Printing or opening the saved ledger file does not count as receiving a part`;

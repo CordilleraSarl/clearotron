@@ -38,8 +38,12 @@ function callTool(args, env) {
     const child = spawn(process.execPath, [SERVER], { stdio: ["pipe", "pipe", "pipe"],
       env: { ...process.env, PERPLEXITY_API_KEY: "placeholder-not-a-key", ...env } });
     let buf = "", text = null;
-    const done = () => { try { child.kill("SIGKILL"); } catch { /* gone */ } resolve(text ?? ""); };
-    const timer = setTimeout(done, 15000);
+    // NO REPLY FAILS LOUDLY: an empty reply read as a page served nothing, and a loaded machine could produce one.
+    const done = () => {
+      try { child.kill("SIGKILL"); } catch { /* gone */ }
+      if (text === null) reject(new Error(`the research server sent no reply to ${JSON.stringify(args)} within 60 s`)); else resolve(text);
+    };
+    const timer = setTimeout(done, 60000);
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (d) => {
       buf += d; let nl;
@@ -415,10 +419,13 @@ for (const [engine, shape] of [["anthropic-agent", claudeResult], ["openai-agent
     try {
       const seat = [g.halfPath];
       beginConversation(seat, { attempt: 1, key: "half-b" });
-      const since = new Date(Date.now() - 1000).toISOString();
+      // Every served row and every turn's window carries an explicit time, each strictly after the one before: taken from
+      // the clock, a row written in the same millisecond as the next window's start fell inside both turns.
+      const at = (sec) => () => new Date(Date.UTC(2026, 0, 1, 0, 0, sec)).toISOString();
+      const since = at(0)();
       const cells = JSON.parse(readFileSync(g.ledgerPath, "utf8")).cells;
       const layout = [cells.slice(0, 5), cells.slice(5)];
-      for (const part of [1, 2]) recordServedPage({ ledgerPath: g.ledgerPath, part, total: 2, cells: layout[part - 1], layout });
+      for (const part of [1, 2]) recordServedPage({ ledgerPath: g.ledgerPath, part, total: 2, cells: layout[part - 1], layout, now: at(part) });
       const stream = join(g.root, "stream.jsonl");
       // Part 2 was served and its call was killed: the session record holds part 1's result only.
       writeFileSync(stream, shape("[perplexity_research part 1/2 — …]\n[…]\n[end of part 1/2 — call perplexity_research again …]") + "\n");
@@ -429,14 +436,14 @@ for (const [engine, shape] of [["anthropic-agent", claudeResult], ["openai-agent
       const v = validators.commonLawHalf(g.halfPath, notesFor(g.halfPath, cells));
       assert.match(String(v.reason), /^grid_pages_unread:2\/2 \(5 of 10 cells/, "a page the record shows never arrived was credited");
       // Served again in the same conversation, and this time the record shows it: accepted.
-      const since2 = new Date().toISOString();
-      recordServedPage({ ledgerPath: g.ledgerPath, part: 2, total: 2, cells: layout[1], layout });
+      const since2 = at(10)();
+      recordServedPage({ ledgerPath: g.ledgerPath, part: 2, total: 2, cells: layout[1], layout, now: at(11) });
       writeFileSync(stream, shape("[end of part 2/2 — the candidates are complete once parts 1..2 are all read]") + "\n");
       assert.equal(markReceivedPages(seat, { file: stream, present: true }, { since: since2, lines: streamLines }).received, 1);
       assert.equal(validators.commonLawHalf(g.halfPath, notesFor(g.halfPath, cells)).ok, true);
       // No readable record for a later turn's page: credited, and counted apart as unverified.
-      const since3 = new Date().toISOString();
-      recordServedPage({ ledgerPath: g.ledgerPath, part: 1, total: 2, cells: layout[0], layout });
+      const since3 = at(20)();
+      recordServedPage({ ledgerPath: g.ledgerPath, part: 1, total: 2, cells: layout[0], layout, now: at(21) });
       assert.deepEqual(markReceivedPages(seat, { file: null, present: false, reason: "not written: under the floor" }, { since: since3, lines: streamLines }),
         { received: 0, unreceived: 0, unverified: 1, unreceivedIds: [] });
       assert.equal(validators.commonLawHalf(g.halfPath, notesFor(g.halfPath, cells)).ok, true);
@@ -464,8 +471,8 @@ test("served only unverified pages, the counts say so rather than received", () 
   try {
     const cells = JSON.parse(readFileSync(g.ledgerPath, "utf8")).cells;
     beginConversation([g.halfPath], { attempt: 1, key: "half-b" });
-    const since = new Date(Date.now() - 1000).toISOString();
-    recordServedPage({ ledgerPath: g.ledgerPath, part: 1, total: 1, cells, layout: [cells] });
+    const since = "2026-01-01T00:00:00.000Z";
+    recordServedPage({ ledgerPath: g.ledgerPath, part: 1, total: 1, cells, layout: [cells], now: () => "2026-01-01T00:00:01.000Z" });
     markReceivedPages([g.halfPath], { file: null, present: false, reason: "not written" }, { since, lines: streamLines });
     assert.deepEqual(seatPageCounts(g.runDir, readFileSync(g.ledgerPath, "utf8")),
       { cells: 10, received: 0, unverified: 10, knownUnseen: 0, neverServed: 0, notReviewedHere: 0, unaccounted: 0 });
