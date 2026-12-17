@@ -198,7 +198,7 @@ export const NOT_COUNTED_EVENTS = {
   "what the run does whatever the first answer was: telemetry, receipts, derivations, plans and designed skips": [
     "answer-memory", "asks", "audit", "axes", "axis-from-plan", "band-borderline", "band-shape-derived", "basis-derivation",
     "blind-frame-skipped", "case-law-decision", "case-law-trigger", "channel-coverage", "closure-partition",
-    "common-law-candidates", "common-law-merged", "common-law-path", "common-law-supp-folded", 
+    "common-law-candidates", "common-law-merged", "common-law-path", "common-law-supp-folded", "web-review-coverage", 
     "commonlaw-channels-added", "connotation-receipts", 
     "corrective-worklist-source", "coverage-form-written", "coverage-judgment", "coverage-judgment-rows",
     "coverage-ledger-derived", "coverage-ledger-dropped", "coverage-ledger-rendered", "coverage-rows-pass", "crowd-context", "crowd-context-skips",

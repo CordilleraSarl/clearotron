@@ -844,6 +844,11 @@ export const REPORT_PAGE = Object.freeze({
     note: 'Note',
   }),
   nextStepsHead: 'Next steps & monitoring',
+  // The web review's own coverage row, approved by the owner word for word (2026-12-17): its head and its sentence. It is
+  // drawn only where the run's record of the pages the review was served proves results went unreviewed
+  // (coverage-rows-run.mjs injectWebReviewCoverage), and stays apart from the line for searches that did not run.
+  webReviewHead: 'Web results review',
+  webReviewNotReviewed: (n, m) => `Results from ${n} of the ${m} web searches that returned results were not reviewed; the web findings draw only on the rest.`,
   marketplaceWebChip: 'Marketplace / web',
   chartTitle: (n) => `Chart of ${n} conflict${n === 1 ? '' : 's'}, placed by how similar each mark is and how close its goods are; each number links to its card below.`,
   // A record entry fetched from the register; `register` is the fallback when the run names no provider.
