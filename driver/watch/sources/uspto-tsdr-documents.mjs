@@ -25,7 +25,7 @@
 // scan time is kept in the entry's `stamp` and never shown as a date.
 
 import { xmlBlocks, xmlValue } from "./uspto-tsdr.mjs";
-import { decodeXml } from "../../../providers/uspto-local/src/ingest.js";
+import { decodeXml, hasInvalidXmlReference } from "../../../providers/uspto-local/src/ingest.js";
 
 // Eight digits, as asked. A shorter one could be a cut-off serial landing on another filing: it is no serial.
 const serialOf = (v) => (/^\d{8}$/.test(String(v ?? "").trim()) ? String(v).trim() : null);
@@ -55,6 +55,9 @@ export function documentPartsOf(xml, numbers) {
     const named = xmlBlocks(d, "SerialNumber");
     const serial = named.length === 1 ? serialOf(xmlValue(d, "SerialNumber")) : null;
     if (!serial || !asked.has(serial)) { whole = false; continue; }
+    if (!byNumber.has(serial)) byNumber.set(serial, { entries: [], complete: true });
+    const part = byNumber.get(serial);
+    if (hasInvalidXmlReference(d)) { part.complete = false; continue; }
     const list = xmlBlocks(d, "UrlPathList")[0]?.inner ?? "";
     const links = xmlBlocks(list, "UrlPath").map(({ inner }) => decodeXml(inner).trim());
     const first = links.length ? officeLink(links[0]) : null;
@@ -70,8 +73,6 @@ export function documentPartsOf(xml, numbers) {
       // No label of our own: the link is the office's, and its words are the document's type.
       link: first ? { href: first } : null,
     };
-    if (!byNumber.has(serial)) byNumber.set(serial, { entries: [], complete: true });
-    const part = byNumber.get(serial);
     if (links.length && !first) part.complete = false;
     if (pages !== null && Number(pages) !== links.length) part.complete = false;
     // The same row twice is one document, and a list that repeats itself is not a whole list.

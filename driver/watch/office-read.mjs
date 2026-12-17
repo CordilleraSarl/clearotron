@@ -100,14 +100,18 @@ export async function readFiling({ office, number }, { source, now = () => new D
   let reply;
   try { reply = await source.fetchOne(n); } catch { reply = { transport: "network" }; }
   if (reply?.refused) return refusal(reply.refused.kind, { source: source.id, reason: reply.refused.reason });
-  const failed = classifyReply(reply, { provesAbsence: source.provesAbsence ?? null });
-  if (failed) return { ...failed, source: source.id };
-
-  const records = source.recordsOf(reply.body);
-  if (!records) return refusal("incomplete", { source: source.id, cause: "not-a-record" });
-  const m = matchReply([n], records).get(filingKey(n));
-  if (!m.ok) return { ...m, source: source.id };
-  return readOf(n, m.record, source, now());
+  try {
+    const failed = classifyReply(reply, { provesAbsence: source.provesAbsence ?? null });
+    if (failed) return { ...failed, source: source.id };
+    const records = source.recordsOf(reply.body);
+    if (!records) return refusal("incomplete", { source: source.id, cause: "not-a-record" });
+    const m = matchReply([n], records).get(filingKey(n));
+    if (!m.ok) return { ...m, source: source.id };
+    return readOf(n, m.record, source, now());
+  } catch {
+    // Refuse this filing alone. A parser error can quote the office's reply.
+    return refusal("incomplete", { source: source.id, cause: "unreadable-body" });
+  }
 }
 
 /** A matched record as the read a watch keeps. A record without a status is no read at all. */

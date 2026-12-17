@@ -129,6 +129,11 @@ test("numeric and named XML entities both decode", () => {
   assert.equal(decodeXml("&#39;quoted&#39;"), "'quoted'");
   assert.equal(decodeXml("&#x27;hex&#x27;"), "'hex'");
   assert.equal(decodeXml("plain"), "plain");
+  assert.equal(decodeXml("&#x1f680;"), "🚀");
+  for (const code of [0x110000, "x110000", "xD800", 0, "12A"]) {
+    const bad = `&#${code};`;
+    assert.equal(decodeXml(bad), bad);
+  }
 });
 
 test("a record split across two read chunks is not lost", () => {
