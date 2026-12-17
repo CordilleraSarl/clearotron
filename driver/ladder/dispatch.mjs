@@ -13,6 +13,7 @@ import { frozenSnapshot, describeDrift } from "../run-integrity.mjs";   // — t
 // re-derived from CLEAROTRON_CUSTOMERS_DIR here. Acyclic: profiles.mjs imports node builtins + config.
 import { profilesStoreDir } from "../profiles.mjs";
 import { recordDispatch, streamFilePath } from "../dispatch-record.mjs";
+import { handedResearchOnRecord } from "../research-answers.mjs";   // which answers a turn is handed, recorded at the hand-off
 import { beginConversation, markReceivedPages } from "../grid-pages.mjs";   // which conversation a web review's pages are credited to, and what it received
 import { streamLines } from "../engine/session-record.mjs";
 import { witnessStageMethodology, describeMethodologyDrift } from "../methodology-witness.mjs";
@@ -122,6 +123,10 @@ export async function dispatchTurn(stage, { attempt, warm, timeoutWarm, vetoedRe
       grant: gatherAllowedTools,
     })
     : null;
+  // WHICH ANSWERS THIS TURN IS HANDED, by key, beside its kept message (research-answers.mjs handedResearchOnRecord), so an
+  // arm reproducing this pass can hand exactly them. Recording only: the message and the files are unchanged.
+  // NEVER-FAIL, as the dispatch record it rides on: a record that cannot be taken is left out, and the turn goes on.
+  if (dispatch?.present) { try { const handed = handedResearchOnRecord(runDir, effMessage); if (handed) dispatch.handed = handed; } catch { /* no record */ } }
   // The start of this attempt's window in the per-run refusal journals. Taken before the witness and
   // the snapshot, which only widens the window by their own time: an earlier attempt's refusals all
   // precede its own settle, so they stay outside it.

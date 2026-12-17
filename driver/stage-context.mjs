@@ -287,14 +287,13 @@ const UNDECLARED = {
   // The provider enforcement telemetry: the prompt names the path only when ctx.enforcerSignals is a
   // non-zero count (stages.mjs synthesis message). Undeclared on purpose — it is aim-attention only and
   // must never move a freshness stamp — but a sandbox without it hands a different prompt.
-  synthesis: (P, { researchHandOff = false, dispatchTrigger = "fresh" } = {}) => [
+  synthesis: (P, { dispatchTrigger = "fresh" } = {}) => [
     ...placementSetAsideReads(P),
     ...(dispatchTrigger === "corrective" ? correctiveStateReads(P) : []),
     // The research the run already got, handed to a later attempt of the writer as a file (messageCtxFor,
-    // research-answers.mjs). Carried only by an arm that reproduces one: a first attempt is handed none, and the copy
-    // is readable by the arm's own commands, so an arm that carried the run's later answers would hand them on.
-    ...(researchHandOff ? [{ path: paths(P.runDir).researchAnswers, kind: "driver-side",
-      why: "handResearchAnswers writes research-answers.md from it for an arm that reproduces a later attempt; without it that arm is handed nothing" }] : []),
+    // research-answers.mjs). NEVER COPIED WHOLE into an arm: the run's file holds answers it got after the pass the arm
+    // reproduces, and the copy is readable by the arm's own commands. The experiment writes instead exactly the answers
+    // that pass's dispatch recorded at the hand-off (keepAnswersThePassHeld), or none.
     { path: P.enforcerSignals, kind: "conditional",
       why: "named in the prompt only when ctx.enforcerSignals > 0; aim-attention telemetry, deliberately outside the freshness map" },
     // The job's own scope. The prompt never names it, so nothing declared it, and the sandbox rebuilt the
@@ -311,7 +310,7 @@ const UNDECLARED = {
   // and named in the review's prompt only when it is there. Undeclared on purpose: it moves only when the record does, and
   // the narrative this stage declares moves with it, so the freshness map needs no entry for it. A sandbox without it
   // hands the review a different prompt and no evidence.
-  "narrative-refutation": (P, { dispatchTrigger = "fresh" } = {}) => [
+  "narrative-refutation": (P) => [
     { path: P.researchChecks, kind: "conditional",
       why: "named in the prompt only when the writer's record wrote it; it moves with narrative.md, so it stays outside the freshness map" },
     // What the full review was shown, which a later review's list is compared with. Without it an arm reproducing a later
@@ -326,12 +325,10 @@ const UNDECLARED = {
     { path: paths(P.runDir).declinationSpec, kind: "driver-side", why: "writerExclusions: the goods state each record's evidence is read with" },
     { path: paths(P.runDir).fold, kind: "driver-side", why: "modelRecordPath: whether findings.json is the folded record" },
     { path: paths(P.runDir).findingsUnfolded, kind: "driver-side", why: "modelRecordPath: the writer's own record while a fold is in force" },
-    // The research a later review is told the run obtained after the full review, and the writer's research every review is
-    // handed. Copied whole only for an arm that reproduces a later review: a full review's copy would hold answers the run
-    // got after it. A full review's arm is handed instead the answers the full review held, and none the run got after
-    // it, written by the experiment itself (research-answers.mjs keepAnswersTheFullReviewHeld).
-    ...(dispatchTrigger !== "fresh" ? [{ path: paths(P.runDir).researchAnswers, kind: "driver-side",
-      why: "writerExclusionBlock writes research-after-review.md and research-answers.md from it for a later review; without it that arm is told of neither" }] : []),
+    // The writer's research a review is handed is NEVER copied whole into a review arm, on any trigger: every review arm's
+    // message is composed as the full review's, and the run's whole answers file holds answers it got after that review.
+    // The experiment writes instead the answers the full review was shown to hold, from its own kept message
+    // (research-answers.mjs keepAnswersTheFullReviewHeld), or none.
     // Placement's floor decisions and the writer's declinations, which the review is told when its message is built
     // (messageCtxFor): placement's are read through the same files as the set-asides the reading step and the writer are
     // told. Measured on a saved run, 2026-10-29: an arm without them was told none of placement's 33 floor decisions and

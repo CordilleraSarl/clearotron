@@ -49,14 +49,14 @@ const runWith = (rows) => {
 // The run's record of the full review's dispatch: the attempt row naming the kept message and its sha, and the message,
 // with the research line production's builder writes (or none, as a review composed before the hand-off).
 const sha12 = (text) => createHash("sha256").update(Buffer.from(text, "utf8")).digest("hex").slice(0, 12);
-function dispatched(run, { answers = null, kind = "fresh", keepText = true, attempt = 1, fail = null } = {}) {
-  const text = `You are the reviewer.\n${answers == null ? "" : reviewResearchHeldLine(answers)}\nThe findings follow.\n`;
+function dispatched(run, { answers = null, kind = "fresh", keepText = true, attempt = 1, fail = null, handed = null, text: given = null } = {}) {
+  const text = given ?? `You are the reviewer.\n${answers == null ? "" : reviewResearchHeldLine(answers)}\nThe findings follow.\n`;
   const file = `_driver/narrative-refutation.attempt${attempt}.dispatch.txt`;
   // As recordDispatch keeps them: a different message under the same name moves the earlier one to `.prev-<sha>`.
   const at = join(run, file);
   if (keepText && existsSync(at)) { const prev = readFileSync(at, "utf8"); if (sha12(prev) !== sha12(text)) renameSync(at, `${at}.prev-${sha12(prev)}`); }
   if (keepText) writeFileSync(at, text);
-  appendFileSync(driverDir(run, "narrative-refutation.jsonl"), JSON.stringify({ attempt, ...(fail ? { fail } : {}), dispatch: { file, sha: sha12(text), kind, present: true } }) + "\n");
+  appendFileSync(driverDir(run, "narrative-refutation.jsonl"), JSON.stringify({ attempt, ...(fail ? { fail } : {}), dispatch: { file, sha: sha12(text), kind, present: true, ...(handed ? { handed } : {}) } }) + "\n");
   return text;
 }
 const FULL = { ts: FULL_AT, research: held.map(researchAnswerKey) };
@@ -108,6 +108,39 @@ test("a full review with no attempt whose output was kept is not reconstructable
     dispatched(run, { answers: 2, fail: "timeout" });
     assert.equal(keepAnswersTheFullReviewHeld(run, arm, FULL, { except: reviewSession }).state, "not reconstructable");
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a message that names the research file in a line whose count cannot be read is not reconstructable, never none", () => {
+  const { root, run, arm } = runWith(ROWS);
+  try {
+    dispatched(run, { text: "You are the reviewer.\nThe writer's research is in research-answers.md, worded as a later build words it.\n" });
+    const r = keepAnswersTheFullReviewHeld(run, arm, FULL, { except: reviewSession });
+    assert.deepEqual([r.answers, r.state], [0, "not reconstructable"]);
+    assert.match(r.why, /count cannot be read/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("on a run whose dispatch recorded the keys at the hand-off, those decide, and the record of the full review is not needed", () => {
+  const { root, run, arm } = runWith(ROWS);
+  try {
+    const keys = held.map(researchAnswerKey);
+    dispatched(run, { answers: 2, handed: { "research-answers.md": { count: 2, keys, unmatched: 0 } } });
+    assert.deepEqual(keepAnswersTheFullReviewHeld(run, arm, { ts: FULL_AT }, { except: reviewSession }),
+      { answers: 2, state: "handed", why: "the full review's message named 2 answer(s)" });
+    assert.doesNotMatch(readFileSync(driverDir(arm, "research-answers.jsonl"), "utf8"), /Later Goods/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("recorded keys that are not as many as the message named, or a line they could not match, are not reconstructable", () => {
+  for (const handed of [{ count: 2, keys: [researchAnswerKey(ROWS[0])], unmatched: 1 }, { count: 2, keys: [researchAnswerKey(ROWS[0])], unmatched: 0 }]) {
+    const { root, run, arm } = runWith(ROWS);
+    try {
+      dispatched(run, { answers: 2, handed: { "research-answers.md": handed } });
+      const r = keepAnswersTheFullReviewHeld(run, arm, FULL, { except: reviewSession });
+      assert.deepEqual([r.answers, r.state], [0, "not reconstructable"]);
+      assert.equal(existsSync(driverDir(arm, "research-answers.jsonl")), false);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  }
 });
 
 test("A HISTORICAL RUN: a full review composed before the hand-off was sent none, so its arm is handed none, whatever the record lists", () => {
@@ -194,7 +227,7 @@ test("the full review's arm names the research file with the count the full revi
     } finally { delete process.env.MOCK_CLAUDE_CALL_LOG; }
   };
 
-  const receipt = (ex) => JSON.parse(readFileSync(driverDir(ex.shadowDir, "experiment-context.json"), "utf8")).reviewResearch;
+  const receipt = (ex) => JSON.parse(readFileSync(driverDir(ex.shadowDir, "experiment-context.json"), "utf8")).armResearch;
 
   // THE CONTROL first: the run never reached its full review, so nothing shows what one was sent: the arm is handed none,
   // and its receipt says the input cannot be shown rather than reading as a review that was sent none.
@@ -218,5 +251,32 @@ test("the full review's arm names the research file with the count the full revi
   assert.match(handed, /Example Holdings/);
   assert.match(handed, /Sample Trading/);
   assert.doesNotMatch(handed, /Later Goods|Review Check/, "the arm was handed research from the full review's future, or the review's own");
-  assert.deepEqual(receipt(ex), { answers: 2, state: "handed", why: "the full review's message named 2 answer(s)" });
+  assert.deepEqual([receipt(ex).answers, receipt(ex).state, receipt(ex).why], [2, "handed", "the full review's message named 2 answer(s)"]);
+
+  // AN ARM ON ANY OTHER TRIGGER composes the same full review, so it is handed the same, never every answer the run kept.
+  for (const trigger of ["stale-repair", "escalation"]) {
+    const log = join(ROOT, `${trigger}.calls.jsonl`);
+    pinEnv(process.env, "MOCK_CLAUDE_CALL_LOG", log);
+    let later;
+    try { later = await PL.runExperiment(job, { codename, experiment: "narrative-refutation", label: `trigger ${trigger}`, dispatchTrigger: trigger }); }
+    finally { delete process.env.MOCK_CLAUDE_CALL_LOG; }
+    const laterPrompt = readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l).prompt).at(-1);
+    assert.match(laterPrompt, /THE WRITER'S RESEARCH: this run holds the answers to 2 research questions asked before this review\./,
+      `a ${trigger} review arm was handed research the full review never held`);
+    assert.doesNotMatch(readFileSync(join(later.shadowDir, "research-answers.md"), "utf8"), /Later Goods/);
+    assert.equal(existsSync(driverDir(later.shadowDir, "research-answers.jsonl"))
+      && /Later Goods/.test(readFileSync(driverDir(later.shadowDir, "research-answers.jsonl"), "utf8")), false, "the arm's copy holds the run's later answers");
+    assert.equal(receipt(later)?.composes, "the full review");
+  }
+
+  // A WRITER ARM REPRODUCING A LATER PASS that this run never kept is handed none, and says the input is not
+  // reconstructable, rather than every answer the run kept.
+  const wlog = join(ROOT, "writer.calls.jsonl");
+  pinEnv(process.env, "MOCK_CLAUDE_CALL_LOG", wlog);
+  let writer;
+  try { writer = await PL.runExperiment(job, { codename, experiment: "synthesis", label: "writer later pass", dispatchTrigger: "escalation" }); }
+  finally { delete process.env.MOCK_CLAUDE_CALL_LOG; }
+  const writerPrompt = readFileSync(wlog, "utf8").trim().split("\n").map((l) => JSON.parse(l).prompt).at(-1);
+  assert.doesNotMatch(writerPrompt, /RESEARCH THIS RUN HAS ALREADY ANSWERED/, "a writer arm was handed research its pass was never shown to hold");
+  assert.equal(receipt(writer)?.state, "not reconstructable");
 });
