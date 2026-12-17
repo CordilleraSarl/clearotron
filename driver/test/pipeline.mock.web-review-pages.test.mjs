@@ -93,7 +93,8 @@ for (const [engine, pins] of [["anthropic-agent", {}], ["openai-agent", OPENAI]]
   // WHAT THE READER IS GIVEN: the report's coverage carries the approved row with the run's own counts, and the delivered
   // documents show it. M is every search in the merged ledger with results; N those recorded as not reviewed.
   const owed = new Set(merged.cells.filter((c) => Array.isArray(c.candidates) && c.candidates.length).map((c) => `${c.term}|${c.platform}`));
-  const sentence = `Results from ${notReviewed} of the ${owed.size} web searches that returned results were not reviewed; the web findings draw only on the rest.`;
+  // The approved sentence; where every search went unreviewed it ends at the semicolon (no rest to draw on).
+  const sentence = `Results from ${notReviewed} of the ${owed.size} web searches that returned results were not reviewed${notReviewed === owed.size ? "." : "; the web findings draw only on the rest."}`;
   const rows = JSON.parse(readFileSync(join(res.runDir, "findings.json"), "utf8")).coverage.filter((c) => c.area === "Web results review");
   assert.deepEqual(rows.map((c) => [c.state, c.note]), [["coverage-limited", sentence]]);
   // The mock run renders no page; the page draws the same row (the unit file pins coverageGrid's words).
