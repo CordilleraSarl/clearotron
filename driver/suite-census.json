@@ -10682,6 +10682,12 @@
           "skips": 0,
           "todos": 0
         },
+        "an-operations-key-reaches-generic-only-in-its-own-organisation.test.mjs": {
+          "tests": 6,
+          "asserts": 30,
+          "skips": 0,
+          "todos": 0
+        },
         "an-order-status-reads-the-workspace-it-is-given.test.mjs": {
           "tests": 4,
           "asserts": 9,

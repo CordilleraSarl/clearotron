@@ -20,7 +20,7 @@ import { resolveEffectiveProfile } from "../../driver/profiles.mjs";
 import { admittedSearches, oneLeftRefusal } from "../../driver/urgent-count.mjs";   // one search left and an Urgent order
 import { ORDER_REF_RE, orderRefRefusal, filedReference, orderAlreadyFiled, orderReceipt, orderAnswer, RECEIPT_STATES } from "../../driver/order-receipt.mjs";   // one rule for filing and finding an order
 import { orderUrgency } from "./urgent.mjs";   // whether this installation can run an Urgent order, as the run asks it   //
-import { resolveRun, runAccountKey } from "./runs.mjs";
+import { resolveRun, runAccountKey, runOrganisation } from "./runs.mjs";
 import { authorize, accountVisible, assertAccountAccess, attributionOf, grantsGeneric, GENERIC_NOT_GRANTED } from "../../shared/scope.mjs";
 import { requestCancel, isCancelled } from "../../driver/cancel.mjs";   // one marker shape, shared with the engine
 import { readEngineChild, engineChildIsLive, endEngineChild } from "../../driver/engine/child-record.mjs";   //
@@ -433,8 +433,13 @@ export async function stopRun(args = {}, { scope, endTurn = endEngineChild } = {
     const scopedOut = (file) => {
       if (!Array.isArray(scope?.accounts)) return false;
       let jobAccount = null;
-      try { jobAccount = readJson(file).profileKey ?? "generic"; } catch { jobAccount = null; }
-      try { assertAccountAccess(scope, jobAccount, `queued job "${args.id}"`); return false; } catch { return true; }
+      let jobOrganisation = null;
+      try {
+        const job = readJson(file);
+        jobAccount = job.profileKey ?? "generic";
+        jobOrganisation = typeof job.tenant === "string" && job.tenant ? job.tenant : null;   // a Generic job's organisation
+      } catch { jobAccount = null; }
+      try { assertAccountAccess(scope, jobAccount, `queued job "${args.id}"`, jobOrganisation); return false; } catch { return true; }
     };
     if (existsSync(f)) {
       if (scopedOut(f)) return NOT_FOUND;
@@ -744,7 +749,7 @@ function ackVisible(path, file, scope) {
   if (!runId) return packet ? accountVisible(scope, packet.account ?? null, packet.organisation ?? null) : false;
   const run = resolveRun(String(runId));
   if (!run) return false;
-  try { assertAccountAccess(scope, runAccountKey(run), `outbox event "${file}"`); return true; }
+  try { assertAccountAccess(scope, runAccountKey(run), `outbox event "${file}"`, runOrganisation(run)); return true; }
   catch { return false; }
 }
 

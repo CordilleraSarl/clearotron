@@ -663,6 +663,13 @@ export function assertAccountAccess(scope, accountKey, what = "this run", organi
   if (acc == null || acc === "*") return;
   if (!Array.isArray(acc)) throw new Error("malformed scope.accounts");
   if (accountKey == null) throw new Error(`${what} carries no account tag — visible only to full-grant sessions`);
+  // An operations key's Generic is one organisation's (keyGenericOrgs), never every organisation's because the key
+  // names `generic`. Judged here, ahead of the person's rule below, which would otherwise admit it by organisation alone.
+  if (accountKey === "generic" && scope?.kind === "ops" && Array.isArray(scope.genericOrgs)) {
+    if (acc.includes("generic") && organisation != null && scope.genericOrgs.includes(organisation)) return;
+    throw new Error(organisation == null ? `${what} is Generic filed under no organisation — visible only to full-grant sessions`
+      : `your grant does not include organisation "${organisation}"'s Generic`);
+  }
   if (accountKey === "generic" && organisation != null && Array.isArray(scope?.genericOrgs)
     && scope.genericOrgs.includes(organisation)) return;
   if (!acc.includes(accountKey)) throw new Error(`your grant does not include account "${accountKey}"`);
@@ -837,6 +844,21 @@ function tenantStamp(scope, asked) {
   throw new Error(`name the organisation whose Generic this is (tenant) — your access covers ${orgs.length}`);
 }
 
+// WHOSE GENERIC AN OPERATIONS KEY REACHES, read at each call. Generic belongs to an organisation, and a key that only
+// names `generic` does not say which, so it reached every organisation's. A key issued for one person in one
+// organisation reaches that organisation's; any other key holding `generic` reaches the installation's only
+// organisation's, which is what it meant when it was issued, and none when there are several: which one is not known.
+// A guest list that cannot be read admits none. Undefined, so nothing changes, for a key that holds no Generic, holds
+// every account, or serves an installation that has no organisations at all.
+function keyGenericOrgs(t) {
+  if (t.watchFor) return [t.watchFor.organisation];
+  if (!Array.isArray(t.accounts) || !t.accounts.includes("generic")) return undefined;
+  let orgs;
+  try { orgs = Object.keys(loadGrants()?.tenants ?? {}); } catch { return []; }
+  if (!orgs.length) return undefined;
+  return orgs.length === 1 ? orgs : [];
+}
+
 // The install's organisation when the grants file holds exactly one; null with several, none, or no file.
 function soleOrganisation() {
   const orgs = Object.keys(loadGrants()?.tenants ?? {});
@@ -910,7 +932,8 @@ export function resolveScope({ local = false, innerToken = null, email = null, f
     // downstream would then wave through. Refuse it here instead.
     if (t.scope === "account") throw new Error(`forbidden: an account key is only accepted on the client surface${otherDoor("client")}`);
     return t.scope === "ops"
-      ? { kind: "ops", runId: null, sub: t.sub, jti: t.jti, verbs: t.verbs, accounts: t.accounts ?? "*", ...(t.watchFor ? { watchFor: t.watchFor } : {}) }
+      ? { kind: "ops", runId: null, sub: t.sub, jti: t.jti, verbs: t.verbs, accounts: t.accounts ?? "*", ...(t.watchFor ? { watchFor: t.watchFor } : {}),
+        ...((g) => (g ? { genericOrgs: g } : {}))(keyGenericOrgs(t)) }
       : { kind: "user", runId: t.runId, sub: t.sub, verbs: null, accounts: null }; // run-bound — accounts moot
   }
   // `sub` carries the VERIFIED identity for every other principal (attribution, the audit log, the
@@ -1077,8 +1100,18 @@ export function authorize(scope, toolName, args = {}) {
     // exactly one organisation there is nothing to guess, so the job takes it: the same answer the
     // person-scoped branch gives a person who sees that one organisation. A named tenant passes as it
     // stands, and with several organisations (or none) the job is left as it was.
-    const placed = (toolName === "start_run" || toolName === "plan_run") && (args?.profileKey ?? "generic") === "generic"
-      && !(typeof args?.tenant === "string" && args.tenant.trim()) ? soleOrganisation() : null;
+    const ordersGeneric = (toolName === "start_run" || toolName === "plan_run") && (args?.profileKey ?? "generic") === "generic";
+    const named = typeof args?.tenant === "string" && args.tenant.trim() ? args.tenant.trim() : null;
+    // A key whose Generic is one organisation's (keyGenericOrgs) orders there and nowhere else: an organisation it does
+    // not reach is refused, and so is an order naming none when it reaches none.
+    const keyOrgs = Array.isArray(scope?.accounts) && Array.isArray(scope.genericOrgs) ? scope.genericOrgs : null;
+    if (ordersGeneric && keyOrgs) {
+      if (named != null && !keyOrgs.includes(named))
+        throw new Error(`your grant does not include organisation "${named}"'s Generic — ${toolName} refused`);
+      if (named == null && keyOrgs.length !== 1)
+        throw new Error(`this key's Generic belongs to no single organisation on this installation — ${toolName} refused. ${GENERIC_NOT_GRANTED}`);
+    }
+    const placed = ordersGeneric && named == null ? (keyOrgs ? keyOrgs[0] : soleOrganisation()) : null;
     const routed = placed ? { ...args, tenant: placed } : args;
     if (toolName === "plan_run") return stampForwarder(scope, routed);
     return routed;
