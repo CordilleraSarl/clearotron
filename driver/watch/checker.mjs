@@ -27,10 +27,13 @@ import { retryAfterUntil } from "./limits.mjs";
  * ms; `mayFollow(watch)` says whether the watch's person may still order a clearance in its company. `pace(sourceId)`,
  * where given, waits out that source's spacing before a read; `holds`, where given, is the worker's Map of source id to
  * the epoch ms before which a throttled source is not read. Returns what the pass did, for the log: `held` counts the
- * filings left due because their office was throttled, and `requests` the requests each source sent.
+ * filings left due because their office was throttled, and `requests` the requests each source sent. `recorded`
+ * includes failed attempts. Count those separately, and for each activity list checked count filings that still
+ * have gaps, so a valid status never implies that every list was read.
  */
 export async function checkPass(root, { sourceFor, intervalFor, mayFollow, now = () => new Date(), pace = null, holds = null }) {
-  const done = { read: 0, recorded: 0, skipped: 0, off: 0, held: 0, couldNotLook: [], stopped: 0, events: [], requests: {} };
+  const done = { read: 0, recorded: 0, statusFailed: 0, activityUnverified: {}, skipped: 0, off: 0, held: 0,
+    couldNotLook: [], stopped: 0, events: [], requests: {} };
   const sources = new Map();
   const sourceOf = (office) => { if (!sources.has(office)) sources.set(office, sourceFor(office)); return sources.get(office); };
   const throttled = new Set();
@@ -113,9 +116,13 @@ export async function checkPass(root, { sourceFor, intervalFor, mayFollow, now =
       }
       const filings = group.slice(i, i + size);
       const requests = filings.map(({ office, number }) => ({ office, number, kind: "application" }));
-      const outcomes = filings.length === 1 ? null : await batch.read(requests, now);
+      let outcomes;
+      if (filings.length > 1) {
+        try { outcomes = await batch.read(requests, now); } catch { /* unreadable group, still check other sources */ }
+      }
       for (const filing of filings) {
-        const outcome = outcomes ? outcomes.get(filing.number) : await readFiling(requests[0], { source, now });
+        const outcome = filings.length === 1 ? await readFiling(requests[0], { source, now })
+          : outcomes?.get(filing.number) ?? { ok: false, kind: "incomplete", source: sid, cause: "unreadable-body" };
         onReply(outcome);
         attempted.push({ filing, outcome, at: now() });
       }
@@ -148,6 +155,11 @@ export async function checkPass(root, { sourceFor, intervalFor, mayFollow, now =
     });
     if (r.busy || r.skipped) { done.skipped += 1; return; }
     if (outcome) done.recorded += 1;
+    if (outcome && !outcome.ok) done.statusFailed += 1;
+    const checked = new Set([...(outcome?.activityExpected ?? []), ...parts.map((p) => p.part)]);
+    for (const name of checked) {
+      if (r.filing.activity?.[name]?.unverifiedSince) done.activityUnverified[name] = (done.activityUnverified[name] ?? 0) + 1;
+    }
     done.events.push(...r.newEvents.map((e) => ({ filing: key, seq: e.seq, kind: e.kind, owed: e.owedTo.length })));
   }
 }

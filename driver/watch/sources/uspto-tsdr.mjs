@@ -29,7 +29,7 @@
 //     is not shown, and two numberings for one list would make one history look new. Entries are matched by content.
 
 import { tsdrBatch } from "./uspto-tsdr-batch.mjs";
-import { decodeXml } from "../../../providers/uspto-local/src/ingest.js";
+import { decodeXml, hasInvalidXmlReference } from "../../../providers/uspto-local/src/ingest.js";
 
 const DEFAULT_TIMEOUT_MS = 20_000;
 
@@ -94,7 +94,12 @@ function currentOwners(tm) {
 function prosecutionPart(tm) {
   const bag = blocks(tm, "MarkEventBag");
   if (!bag.length) return null;
-  const entries = blocks(bag[0].inner, "MarkEvent").map(({ inner: ev }) => {
+  // Include self-closing entries in the count of dropped rows, without swallowing
+  // the following entry. Unreadable text cannot establish an entry's identity.
+  const list = bag[0].inner.replace(/<(?:[\w.-]+:)?MarkEvent(?:\s[^>]*)?\/>/g, "<MarkEvent></MarkEvent>");
+  const rows = blocks(list, "MarkEvent");
+  const entries = rows.map(({ inner: ev }) => {
+    if (hasInvalidXmlReference(ev) || /<(?:[\w.-]+:)?MarkEvent(?=[\s/>])/.test(ev)) return null;
     const national = inner(ev, "NationalMarkEvent") ?? "";
     return {
       ref: null,
@@ -105,11 +110,12 @@ function prosecutionPart(tm) {
       document: value(national, "MarkEventDocumentIdentifier"),
     };
   });
-  return { part: "us-prosecution", complete: bag.length === 1, entries };
+  const count = list.match(/<(?:[\w.-]+:)?MarkEvent(?=[\s/>])/g)?.length ?? 0;
+  return { part: "us-prosecution", complete: bag.length === 1 && count === rows.length, entries };
 }
 
 /** The records a case-status reply holds, one per ST.96 `Trademark`. Null when it holds none. */
-export function tsdrRecordsOf(text) {
+export function tsdrRecordsOf(text, { activity = true } = {}) {
   if (typeof text !== "string") return null;
   const marks = blocks(text, "Trademark");
   if (!marks.length) return null;
@@ -132,7 +138,7 @@ export function tsdrRecordsOf(text) {
       statusText: value(tm, "MarkCurrentStatusExternalDescriptionText"),
       statusDate: /^\d{4}-\d{2}-\d{2}/.test(date ?? "") ? date.slice(0, 10) : null,
       history: null,
-      activity: [prosecutionPart(tm)].filter(Boolean),
+      ...(activity ? { activity: [prosecutionPart(tm)].filter(Boolean) } : {}),
     };
   });
 }

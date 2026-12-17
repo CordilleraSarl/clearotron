@@ -3400,8 +3400,8 @@
           "todos": 0
         },
         "a-us-watch-pass-can-group-due-filings.test.mjs": {
-          "tests": 18,
-          "asserts": 121,
+          "tests": 23,
+          "asserts": 167,
           "skips": 0,
           "todos": 0
         },
@@ -11971,7 +11971,7 @@
         },
         "providers/uspto-local/test/ingest.test.mjs": {
           "tests": 11,
-          "asserts": 48,
+          "asserts": 50,
           "skips": 0,
           "todos": 0
         },

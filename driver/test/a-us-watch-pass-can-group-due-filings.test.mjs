@@ -10,6 +10,8 @@ import { tmpdir } from "node:os";
 import { usptoTsdrWatchSource } from "../watch/sources/uspto-tsdr.mjs";
 import { documentPartsOf } from "../watch/sources/uspto-tsdr-documents.mjs";
 import { checkPass } from "../watch/checker.mjs";
+import { watchSourceFor } from "../watch/sources.mjs";
+import { readFiling } from "../watch/office-read.mjs";
 import { HOUR_MS } from "../watch/health.mjs";
 import { boardTransportFor, pacer } from "../watch/limits.mjs";
 import { filingFile, load } from "../watch/store.mjs";
@@ -461,4 +463,135 @@ test("a document throttle stops further office requests, keeps status results, a
     assert.equal(f.activity["us-documents"].unverifiedSince, at(1).toISOString());
     assert.equal(f.activity["us-board"].lastCompleteAt, at(1).toISOString());
   }
+});
+// Exercise the same source selection that find, confirmation and the worker use.
+// Keep single reads here so the pass encounters the bad XML in both modes.
+const broken = { office: "US", number: c }, other = request(a), european = { office: "EU", number: "999999910" };
+const eventXml = (text) => `<MarkEvent><NationalMarkEvent><MarkEventCode>ABC</MarkEventCode>
+  <MarkEventDescriptionText>${text}</MarkEventDescriptionText></NationalMarkEvent></MarkEvent>`;
+const outOfRange = `&#${0x110000};`;
+const history = (text) => `<MarkEventBag>${eventXml(text)}</MarkEventBag>`;
+function readers(activity, { code = 951, events = "<MarkEventBag></MarkEventBag>", throws = false } = {}) {
+  const settings = { activity, "uspto-tsdr": { key: "fake" },
+    euipo: { environment: "production", clientId: "example", clientSecret: "example" } };
+  const send = async (url, init) => {
+    if (init.method === "POST") return response({ access_token: "invented" });
+    const number = new URL(url).pathname.match(/sn(\d+)/)?.[1];
+    if (!number) return response({ applicationNumber: european.number, status: code === 951 ? "FIRST" : "SECOND" });
+    const xml = await single(number, code).text();
+    if (number === broken.number) return response(xml.replace("</Trademark>", events + "</Trademark>"));
+    return response(xml.replace(" STATUS", ` STATUS ${outOfRange}`).replace("</Trademark>", "<MarkEventBag></MarkEventBag></Trademark>"));
+  };
+  return (name) => {
+    const source = watchSourceFor(name, { settings, transport: { send } });
+    if (!throws || name !== "US") return source;
+    return { ...source, recordsOf(body) {
+      if (body.includes(broken.number)) throw new RangeError("untrusted response text");
+      return source.recordsOf(body);
+    } };
+  };
+}
+async function begin(root, activity, sourceFor, filings) {
+  const deps = { activity, sourceFor, now: () => at(0) };
+  for (const filing of filings) {
+    const { read } = await previewFor(root, first, filing, deps);
+    assert.equal(read.ok, true);
+    assert.ok((await startFor(root, first, { ...filing, preview: read }, deps)).started);
+  }
+}
+const saved = (root, q) => load(filingFile(root, `${q.office}:${q.number}`));
+for (const activity of [false, true]) {
+  const mode = activity ? "on" : "off";
+  test(`bad XML history leaves its status and other filings readable with activity ${mode}`, async (t) => {
+    const root = store(t);
+    const events = history("Bad &#x110000;");
+    const sourceFor = readers(activity, { code: 952, events });
+    await begin(store(t), activity, sourceFor, [broken]);
+    await begin(root, activity, readers(activity), [broken, other, european]);
+    const result = await pass(root, null, 1, { sourceFor });
+    assert.equal(result.recorded, 3);
+    assert.equal(result.statusFailed, 0);
+    assert.deepEqual(result.activityUnverified, activity ? { "us-prosecution": 1 } : {});
+    assert.deepEqual(result.events.map((e) => e.kind), ["change", "change", "change"]);
+    assert.equal(saved(root, broken).lastGood.statusKey, "952");
+    assert.equal(saved(root, other).lastGood.status.text, `Second status ${outOfRange}`);
+    assert.equal(saved(root, european).lastGood.statusKey, "SECOND");
+    const state = saved(root, broken).activity?.["us-prosecution"];
+    if (activity) {
+      assert.equal(state.unverifiedSince, at(1).toISOString());
+      assert.equal(state.lastCompleteAt, at(0).toISOString());
+      assert.equal(state.entries.length, 0);
+    } else assert.equal(state, undefined);
+    const recovered = readers(activity, { code: 952, events: history("Readable") });
+    const retry = await pass(root, null, 2, { sourceFor: recovered });
+    assert.deepEqual(retry.activityUnverified, {});
+    assert.deepEqual(retry.events.map((e) => e.kind), activity ? ["activity"] : []);
+    assert.deepEqual((await pass(root, null, 3, { sourceFor: recovered })).events, []);
+    if (activity) assert.equal(saved(root, broken).activity["us-prosecution"].unverifiedSince, null);
+    else assert.equal(saved(root, broken).activity, undefined);
+  });
+
+  test(`a parser exception interrupts only its filing and recovers with activity ${mode}`, async (t) => {
+    const root = store(t);
+    const sourceFor = readers(activity, { code: 952, throws: true });
+    const deps = { sourceFor, activity, now: () => at(0) };
+    const { read } = await previewFor(root, first, broken, deps);
+    assert.equal(read.kind, "incomplete");
+    assert.deepEqual((await startFor(root, first, broken, deps)).refused, read);
+    assert.doesNotMatch(JSON.stringify(read), /untrusted response/);
+    await begin(root, activity, readers(activity), [broken, other, european]);
+    const failed = await pass(root, null, 25, { sourceFor });
+    assert.equal(failed.recorded, 3);
+    assert.equal(failed.statusFailed, 1);
+    assert.deepEqual(failed.activityUnverified, activity ? { "us-prosecution": 1 } : {});
+    const f = saved(root, broken);
+    assert.deepEqual(f.lastAttempt, { at: at(25).toISOString(), kind: "incomplete", cause: "unreadable-body" });
+    assert.equal(f.lastGood.statusKey, "951");
+    assert.equal(f.interruption.reason, "no-valid-read");
+    assert.doesNotMatch(JSON.stringify(f), /untrusted response/);
+    assert.equal(saved(root, other).lastGood.statusKey, "952");
+    assert.equal(saved(root, european).lastGood.statusKey, "SECOND");
+    assert.equal(failed.events.filter((e) => e.kind === "interrupted").length, 1);
+    const retry = await pass(root, null, 26, { sourceFor: readers(activity, { code: 952 }) });
+    assert.deepEqual(retry.events.map((e) => e.kind), ["change", "recovered"]);
+    assert.equal(saved(root, broken).interruption, null);
+  });
+}
+
+test("a broken history item cannot consume an entry or hide the valid parts of the reply", async () => {
+  const sourceFor = readers(true, { events: `<MarkEventBag><MarkEvent/>${eventXml("Good")}</MarkEventBag>` });
+  const result = await readFiling(broken, { source: sourceFor("US") });
+  assert.equal(result.ok, true);
+  assert.equal(result.activity[0].complete, false);
+  assert.deepEqual(result.activity[0].entries.map((e) => e.text), ["Good"]);
+});
+
+test("an unreadable status group leaves later groups and independent activity checks running", async (t) => {
+  const root = store(t), due = ids.slice(0, 7);
+  for (const number of due) await start(root, number);
+  const { source } = office((numbers) => multi(numbers.map((n) => row(n))));
+  const { read } = source.batch;
+  let calls = 0;
+  source.batch.read = async (...args) => {
+    if (!calls++) throw new RangeError("unreadable status reply");
+    return read(...args);
+  };
+  source.batch.readActivity = async (numbers, { now }) => new Map(numbers.map((n) =>
+    [n, [{ source: source.id, at: now(), part: "us-documents", complete: true, entries: [] }]]));
+  const result = await pass(root, source, 25);
+  assert.equal(result.recorded, 7);
+  assert.equal(result.statusFailed, 5);
+  assert.deepEqual(result.activityUnverified, { "us-prosecution": 7 });
+  assert.equal(result.events.filter((e) => e.kind === "interrupted").length, 5);
+  assert.equal(result.events.filter((e) => e.kind === "change").length, 2);
+  for (const n of due) assert.equal(filing(root, n).activity["us-documents"].lastCompleteAt, at(25).toISOString());
+});
+
+test("unreadable document text leaves only its own filing incomplete", async () => {
+  const reply = documents([doc(a), doc(a, 2).replace("FILING", "&#x110000;"), doc(b)]);
+  const result = documentPartsOf(await reply.text(), [a, b]);
+  assert.equal(result.get(a).complete, false);
+  assert.equal(result.get(a).entries.length, 1);
+  assert.equal(result.get(b).complete, true);
+  assert.equal(result.get(b).entries.length, 1);
 });
