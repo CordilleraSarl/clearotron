@@ -48,10 +48,10 @@
 export const PLACEMENT_TIERS = ["headline-candidate", "sheet-2", "watchlist-annex", "out-of-scope-filtered"];
 
 const TOP_KEYS = ["schema_version", "placements"];
-// `borderline` is appended LAST and is the only OPTIONAL key: the six before it are the documented join
-// shape, echoed verbatim in stages.mjs's dispatch, the skill and digest.md, and `onlyKeys` prints this
-// list in its error — so the order is part of what a reader is told the entry looks like.
-const ENTRY_KEYS = ["mark", "owner", "jurisdiction", "records", "tier", "reason", "borderline"];
+// `borderline` and `owner_check` are appended LAST and are the OPTIONAL keys: the six before them are the
+// documented join shape, echoed verbatim in stages.mjs's dispatch, the skill and digest.md, and `onlyKeys`
+// prints this list in its error — so the order is part of what a reader is told the entry looks like.
+const ENTRY_KEYS = ["mark", "owner", "jurisdiction", "records", "tier", "reason", "borderline", "owner_check"];
 /**
  * The owner a register record that names none is placed under (ruled 2026-10-12). Such a record is still a
  * floor when its mark is, and the step's placement of it stands: the render carries this in place of the
@@ -187,6 +187,9 @@ export function validatePlacement(e, idx) {
   // instead of into `reason`, which is the field a downstream stage can actually argue with.
   if (e.borderline != null && typeof e.borderline !== "boolean")
     throw new Error(`placement_borderline_invalid:${mk} (borderline must be a BOOLEAN — absent means not borderline; the two readings and the one you chose belong in reason, never in this flag)`);
+  // OPTIONAL in the same way: absent means the step did not ask for this owner to be looked up.
+  if (e.owner_check != null && typeof e.owner_check !== "boolean")
+    throw new Error(`placement_owner_check_invalid:${mk} (owner_check must be a BOOLEAN — true asks the driver to look this owner up before the writer runs; absent means it is not asked)`);
   if (isTierRestatementOnly(e.reason))
     throw new Error(`placement_reason_bare:${mk} (reason "${short(e.reason)}" restates the TIER and nothing else — the tier field already says where this went. State the ground: what the owner does, the customer/channel read, the decisive fact, any Stage-2 mitigant. Length is not the test and there is no minimum — "Identical mark, cl 32, US, registered" passes; "Off-field noise; not relevant to this matter" does not)`);
   return e;

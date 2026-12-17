@@ -2,7 +2,7 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // attributed-span.mjs — driver work that takes real time, written where the decomposition can see it.
 //
-//, from the D8 addendum. Measured on R5 `7a30934b`: 13m41s of a 217-minute run sat
+//, from the D8 addendum. Measured in testing: 13m41s of a 217-minute run sat
 // "outside any stage", and the owner's question was the right one — how can code take 32 minutes? It
 // cannot, and it did not. Driver compute across all three seams was **~5.5 seconds**. The rest was
 // register dispatches and a completed engine turn, both of which happen between stages and neither of

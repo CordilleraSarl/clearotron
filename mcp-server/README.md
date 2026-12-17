@@ -25,7 +25,7 @@ It answers three kinds of question against any run the `clearotron-driver` produ
   and it flags the drift.
 - **The read tools write nothing and shell nothing.** Writing is a separate, scope-gated set, and a session
   only ever sees the set its scope allows (`shared/scope.mjs`): the ops verbs (`start_run`, `stop_run`,
-  `feed_context`, `mark_sent`, `ack_event`) enqueue a job or settle a delivery, and `what_if_run` is the one
+  `feed_context`, `claim_delivery`, `mark_sent`, `ack_event`) enqueue a job or settle a delivery, and `what_if_run` is the one
   tool that invokes the compute engine — it's **lazy-loaded** (so the read server never pulls
   `exceljs`/native addons), sandboxed, and gated behind a `confirmationToken` handshake.
 
@@ -55,7 +55,8 @@ resolves a job's `profileKey` against).
 Ordering a search: `describe_options` (what this deployment offers, free) → `plan_run` (free preview; resolves
 and describes the job, queues nothing) → `start_run` (enqueues, and spends once it runs), plus `stop_run` and
 `feed_context` (late-bind an applicant).
-Delivery courier: `list_outbox_events`, `get_delivery_packet`, `mark_sent`, `ack_event`.
+A delivery courier uses `list_outbox_events`, `get_delivery_packet`, `claim_delivery`, `mark_sent` and `ack_event`.
+For a person's watches, use `watch_find`, `watch_start`, `watch_list`, `watch_get`, `watch_mark_read`, `watch_stop` and `watch_resume`.
 Gated compute: `what_if_plan` (dry-run + cost + completeness + `confirmationToken`) → `what_if_run` (executes).
 Resources: `trademark://run/<runId>/<artifact>` (report, audit, narrative, registerFindings, commonLaw,
 matterContext, a register axis, status.json, run.jsonl). A client principal reaches only the report here,
@@ -132,9 +133,10 @@ node smoke.mjs      # spawns the real server and drives it over MCP against the 
 ```
 Allow the read tools (and `what_if_plan`) on the agent — **hold `what_if_run`** off any autonomous
 allowlist (the pattern that works: the agent runs `what_if_plan`, relays the cost, and only calls
-`what_if_run` after an explicit human "yes"). An agent acting as the delivery courier additionally
-needs the ops verbs `list_outbox_events`, `get_delivery_packet`, `mark_sent`, `ack_event` (issue it a
-verb-scoped ops token — `../INSTALL.md` §8).
+`what_if_run` after an explicit human "yes"). Allow a clearance courier to read the outbox and delivery packets
+and to call `mark_sent` and `ack_event`. Before sending any personal Watch notice or administrator's test,
+the courier must win a `claim_delivery` call and have permission to confirm with `mark_sent` on that
+same connection. Follow the [delivery procedure](../docs/DELIVERY.md).
 
 **2 — Deps**: `npm ci` at the repo root installs every workspace. The read path needs only
 `@modelcontextprotocol/sdk`; `what_if_run` reuses the driver workspace's deps.

@@ -676,6 +676,17 @@ jobs:
       - name: No uncheckable citation is added
         run: node scripts/citation-line-check.mjs --ratchet --base "${{ github.event.pull_request.base.sha || 'origin/main' }}"
 
+      # FOR THE REVIEWER, AND NEVER A GATE. A change to the model's instructions (a manual under driver/skills/
+      # or the message text in driver/stages*.mjs) can add a sentence that dictates a rating instead of
+      # teaching how to reach one, and in a diff it reads like any other sentence. This lists every sentence
+      # the range adds that names a band, a likelihood or a rating input beside a forcing word, and every one
+      # that is also in a second served file, here and in the run's summary. Most of what it lists is not a
+      # rule, so it fails nothing: the step cannot turn the job red, and the script exits 0 on any range,
+      # saying so in words when it could not read one. The same base as the guards above, for the same reason.
+      - name: Sentences that read like rules are listed for the reviewer
+        continue-on-error: true
+        run: node scripts/rule-candidates.mjs --base "${{ github.event.pull_request.base.sha || 'origin/main' }}" --summary "$GITHUB_STEP_SUMMARY"
+
       # HERE RATHER THAN IN THE SUITE, AND THAT IS THE WHOLE REASON THIS STEP EXISTS SEPARATELY. The check
       # reads which commit added each note under `.changeset/pre/`, to tell a note a release consumed from
       # one written straight into the consumed pile. The suites job checks out at the default depth, where

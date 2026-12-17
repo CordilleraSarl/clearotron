@@ -27,6 +27,7 @@ import { clearEngineChild } from "./child-record.mjs";   // the shared child (st
 import { engineEnv } from "./engine-env.mjs";   // — the program's environment, by list (see spawnEnv)
 import { engineSpawn, spawnsDetached } from "./engine-spawn.mjs";   // one answer to how a turn starts and ends, on every platform
 import { newSessionRecord, noteClaudeEvent, sessionSummary, countTool, streamSink, claudeEnding } from "./session-record.mjs";   // what the session went through, beside how it ended
+import { CLAUDE_AUTO_MEMORY_KEY, claudeAutoMemory } from "./auto-memory.mjs";
 
 // Read per-call (not module-level) so tests can drive a short stall timeout / a mock binary.
 // ONE place knows how to find the program (driver.config.mjs resolveEngineProgram): the explicit setting,
@@ -216,6 +217,12 @@ export function claudeModel(model) {
 // that one exception rather than letting the tables drift generally. No stage uses `max` today.
 const EFFORT = { off: "low", low: "low", medium: "medium", adaptive: "medium", high: "high", max: "max" };
 export function effortFor(thinking) { return EFFORT[thinking] ?? "medium"; }
+
+/** The effort a Claude launch was made at, read from the command it was started with; null when the command names none. */
+export function launchedClaudeEffort(args) {
+  const at = Array.isArray(args) ? args.indexOf("--effort") : -1;
+  return at >= 0 && typeof args[at + 1] === "string" ? args[at + 1] : null;
+}
 /** The tiers whose mapping MUST be identical on every engine (see the note above; `max` is the exception). */
 export const CROSS_ENGINE_EFFORT_TIERS = ["off", "low", "medium", "adaptive", "high"];
 export const EFFORT_TABLE = { ...EFFORT };
@@ -432,7 +439,13 @@ export const READ_FENCE = Object.freeze({ blockReadsOutsideWorkingDirectories: t
  * first, and the boundary with it.
  */
 export function stageSettings(boundary, { fast = false } = {}) {
-  return JSON.stringify({ permissions: { ...READ_FENCE }, ...(boundary ? JSON.parse(boundary) : {}), ...(fast ? { fastMode: true } : {}) });
+  return JSON.stringify({ permissions: { ...READ_FENCE }, [CLAUDE_AUTO_MEMORY_KEY]: false, ...(boundary ? JSON.parse(boundary) : {}), ...(fast ? { fastMode: true } : {}) });
+}
+
+/** The one `--settings` value a turn's arguments carry, parsed; {} where there is none or it does not parse. PURE. */
+export function settingsOfArgs(args) {
+  const i = Array.isArray(args) ? args.indexOf("--settings") : -1;
+  try { return i >= 0 ? JSON.parse(args[i + 1]) : {}; } catch { return {}; }
 }
 
 /**
@@ -514,6 +527,8 @@ export const anthropicAgentEngine = {
   writeBoundary: "enforced",
   // The id a turn's rows record as asked for: the tier through Claude's catalog, `opus` → `anthropic/claude-opus`.
   resolveModelId(model) { return resolveModel(model); },
+  // What a thinking tier launches as on this engine, so a turn's record can say whether its launch is what the stage declared.
+  effortFor,
   async runTurn({ message, model, thinking, speed = "standard", footing = null, timeoutSec, resumeRef, mcpConfig, allowedTools, builtinTools = null, output = FILE_OUTPUT, cwd, skillsDir, skillsGrantRoots, profilesDir, resolveSkill, runDir, seatWrites = null, grantDispatch = null, stallSec, progressFiles, streamFile = null, webSearch = false } = {}) {
     if (!message) throw new Error("anthropic-agent.runTurn: message is required");
     const { args, input, grantNote, speed: sent } = buildClaudeArgs({ message, model, thinking, speed, footing, resumeRef, mcpConfig, allowedTools, builtinTools, output, cwd, skillsDir, skillsGrantRoots, profilesDir, resolveSkill, runDir, seatWrites, grantDispatch, webSearch });
@@ -577,7 +592,8 @@ function spawnTurn(st) {
   // Started, fed its prompt on stdin then EOF, and recorded as the run's child by the piece both engines share
   // (common.mjs, startGovernedChild), which also gives the one tree kill. Before it asks, the kill records what the
   // watchdog had seen when it decided (killDecision reads it); recording only.
-  const started = startGovernedChild({ command: st.run.command, args: st.run.args, cwd: st.spawnCwd, env: spawnEnv(), detached: spawnsDetached(),
+  st.env = spawnEnv();
+  const started = startGovernedChild({ command: st.run.command, args: st.run.args, cwd: st.spawnCwd, env: st.env, detached: spawnsDetached(),
     input: st.input, runDir: st.runDir,
     onKill: () => { st.atKill ??= { ms: Date.now() - st.t0, spoken: st.firstOutputAt !== null, toolCalls: st.toolCalls }; } });
   if (started.spawnError) return void st.resolve(errResult(st.t0, started.spawnError, st.resumeRef));
@@ -1308,11 +1324,15 @@ function wireStreams(st) {
       // Never the requested alias, and never init's answer for a turn only the CLI answered — see the
       // declaration above.
       modelWire: st.wireModelAssistant ?? (st.answeredItself ? null : st.wireModelInit),
+      // EFFORT GAUGE: the effort the program was started at, read from its own command.
+      effort: { sent: launchedClaudeEffort(st.args) },
       // SPEED GAUGE: what the turn asked for beside what the program reported serving (speedOfClaudeTurn).
       speed: speedOfClaudeTurn({ requested: st.speed, standardBecause: st.standardBecause, result: st.resultEvent, init: st.fastInit, calls: st.speedByMessage, notice: st.fastNotice }),
       // FOOTING: what the program reported about its own session, and the hooks it reported running. Null when it said
       // nothing at start, which the footing check reads as a session it could not see (engine/probe.mjs).
       footing: st.sessionReport ? { ...st.sessionReport, hooks: [...st.hookResponses] } : null,
+      // MEMORY GAUGE: whether the program's automatic memory was on, from what it was handed (auto-memory.mjs).
+      memory: claudeAutoMemory({ env: st.env ?? {}, settings: settingsOfArgs(st.args) }),
       // PROVIDER GAUGE: the program's own word for who served the turn, read from the result's per-model
       // usage ("firstParty" on Anthropic's own API and "foundry" on Azure Foundry, measured 2026-09-14),
       // or null when the stream never said or its models disagree. Recorded, never inferred from config.

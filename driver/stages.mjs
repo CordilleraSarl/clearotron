@@ -14,7 +14,7 @@
 // per-stage `stallSec` (the standalone engine's zero-streamed-tokens watchdog) so deep thinking is not
 // false-killed by the tight global default. Models are friendly aliases; gateway.resolveModel() maps to full ids.
 
-import { researchAnsweredBlock, NO_SEARCH_RESULT, RESEARCH_AFTER_REVIEW_MD } from "./research-answers.mjs"; import { reviewResearchLine } from "./research-checks.mjs"; import { savedFindingsBlock } from "./saved-findings-block.mjs";   // the research an earlier attempt got, and the findings it saved, handed to a later one
+import { researchAnsweredBlock, NO_SEARCH_RESULT, RESEARCH_AFTER_REVIEW_MD, reviewResearchHeldLine } from "./research-answers.mjs"; import { reviewResearchLine } from "./research-checks.mjs"; import { savedFindingsBlock } from "./saved-findings-block.mjs";   // the research an earlier attempt got, and the findings it saved, handed to a later one
 import { awaitsReadingTurn } from "../providers/_shared/plan-guards.mjs";   // — a guard the dictation misreads is a question the model never knows it may ask
 import { isNonLatinTerm } from "../providers/_shared/script-form.mjs";
 import { latinQuestionsOfRomanisedForm } from "./register-plan.mjs";   // sentence 3 — the Latin question a script question repeats
@@ -2163,7 +2163,9 @@ export const STAGES = {
     // — `placementForm: 1` joins it rather than replacing it. Under the form era placements.json is
     // DRIVER-RENDERED from the accumulator, so validators.placement must stop demanding it from the seat;
     // archived runs carry the old key alone and keep validating under the rules they were minted under.
-    contract: { structuredPlacements: 1, placementForm: 1, placementAccount: 1, placementSaidBack: 1 },   // placementAccount, placementSaidBack: see their Armed functions in verify.mjs
+    // `placementOwnerCheck: 1` marks a run whose placement step was asked to name the owners the driver looks up before
+    // the writer runs (clearance-owner-checks.mjs), so a run that named none is told apart from one never asked.
+    contract: { structuredPlacements: 1, placementForm: 1, placementAccount: 1, placementSaidBack: 1, placementOwnerCheck: 1 },   // placementAccount, placementSaidBack: see their Armed functions in verify.mjs
     skillReads: ["skills/placement-inquiry/SKILL.md"],
     out: (P) => P.placement,
     // — `outSibs: [P.placementModel]` is DELETED, and the premise is retired rather than overruled.
@@ -2189,6 +2191,10 @@ export const STAGES = {
       "borderline: true — the declaration that the promotion question could be argued either way on this record": {
         class: "judgment", tokens: ["placement_borderline_invalid"],
         why: "A statement about the seat's own confidence in its own call. Nothing computes it. (placement_borderline_invalid polices only the TYPE — boolean — which is the envelope, not the call.)",
+      },
+      "owner_check: true — naming a row whose owner the driver asks one question about before the writer runs": {
+        class: "judgment", tokens: ["placement_owner_check_invalid"],
+        why: "Whether a rating could turn on what the owner sells today is the step's call; code never chooses which owners to ask, by a threshold or otherwise (the ruled design). placement_owner_check_invalid polices only the TYPE.",
       },
       "select — one record URI of the register candidate being placed": {
         class: "mechanical:code-extracted", tokens: [],
@@ -2263,6 +2269,7 @@ export const STAGES = {
       `PLACEMENT FORM (MANDATORY): record every placement in ${P.placementForm} — {"rows":[…]}, and DO NOT WRITE placements.json (the driver renders it from this form).`,
       `· A REGISTER candidate: {"select":"<one record URI it holds>","tier":"…","reason":"…"} (+ optional "borderline":true). Naming ONE record selects the whole position — a mark registered in several territories is one candidate and you tier it once. The driver fills mark, owner, records, territories and classes from the register record itself; anything you write in those fields on a selected row is ignored, so do not re-type them.`,
       `· A COMMON-LAW candidate the register does not hold: write the row in full — {"kind":"seat","mark","owner","jurisdiction","records":[],"tier","reason"}. An empty records list is correct there, never a gap.`,
+      `· Add "owner_check": true to a row whose rating could turn on what its owner actually sells or does under that mark today; the driver then asks one research question about that owner before the writer runs, and hands the writer the answer. Leave it out otherwise.`,
       `· EACH LINE THE SHAPE LISTS (one mark of one owner) gets one fate: place it, set it aside by name, or leave it to its group's row. A set-aside by name is a row naming one of the line's records, with the fields in the form's set_aside_row_contract. It covers that line's unplaced records and no other mark of the owner. A record that names no owner stands for its own position. A floor's set-aside gives its ground in "on": status, territory, goods or mark.\n· ONE ROW PER GROUP: for each of (a) to (d), and for the rest, one row with the fields the form's set_aside_group_contract gives sets aside every line in it you read and neither place nor name, with the group's count and your reason. Below a thousand records, and in (a) at any size, a row waits until you have read every line, paging (a) with band_lookup's group filter where the shape shows its first page; a crowd of a thousand or more outside (a) stands on its first page read and the count, and the lines the goods test could not place take such a row only in a crowd. Place a floor at headline-candidate or sheet-2, or set it aside by name. Only a crowd's row in (b) may cover a floor. Carry forward only what a lawyer would raise with the client. Write down what you set aside and why.`,
       `· tier EXACTLY one of headline-candidate / sheet-2 / watchlist-annex / out-of-scope-filtered. reason = a SHORT PARAGRAPH carrying your STATED reasoning for the tier — the candidate characterisation (what the owner actually does, the customer/channel overlap read), the decisive placement ground, and any Stage-2 mitigant flag — substantial enough that a downstream stage can quote it and argue with it; NEVER a bare label, NEVER the full 7-point inquiry trace.`,
       `· The form ACCUMULATES across attempts: a row you complete stays complete even if a later pass never mentions it, so a pass that only fixes two rows writes only those two. To remove a row, hand back {"retract":"<its row_id>"} — silence never removes anything.`,
@@ -4662,6 +4669,9 @@ export const refutationStandingLines = ({ registerOnly = false, job = {}, floorD
   // placementFloorDecisionLines); none stands where the list is empty.
   ...(Array.isArray(floorDecisions) && floorDecisions.length ? floorDecisions : ["(none)"]),
   ...writerExclusionLines(writerExclusions), ...(addressLines ?? []),
+  // The writer's research itself, as a file, to every review (stage-dispatch.mjs writerExclusionBlock): the owner block
+  // says only what the owner checks and use checks found, and the reviewer weighs the rest from the answers.
+  ...(writerExclusions?.answered > 0 ? [reviewResearchHeldLine(writerExclusions.answered)] : []),
   `Re-read any of this run's own artifacts with the \`search_run_artifacts\` tool — ONE file per call, named relative to the run directory (e.g. "register-findings.md"), with \`terms\` as literal substrings OR-matched per line.`,
   registerOnly ? REGISTER_ONLY_NOTE : "",
   pharmaMatter(job) ? `This is a PHARMA matter (Nice 5 / pharma goods): verify the narrative honoured the pharma field module (skills/clearance-search/field-doctrine-pharma.md) — therapeutic-area goods discipline (same therapeutic area ≈ proximate goods regardless of formulation), NO-USE never softens a pharma risk (pipelines run 5-10 years pre-launch), and practitioner/pharmacist confusion including handwriting/verbal look-alikes was weighed. A violation is a FLAGGED CORRECTION.` : "",
@@ -4696,8 +4706,9 @@ export const WRITER_STARTS_FROM_THE_WORK = lines(
 export const BAND_READING_CONTRACT_FOR_THE_WRITER = "THE REGISTER BAND: Use the band tools (`band_shape`, `band_lookup`, `band_record`) when a specific assessment needs evidence beyond the material handed to you. The available groups and pages are ways to find that evidence, not a list you must read to completion. "
   + BAND_READING_STANDARDS;
 // An answer the run already holds can be a finding's check (ruled 2026-10-27): a use-check source needs evidence, not
-// a fresh call. The triggers are unchanged. Step 3.5 of phase2-execution.md carries the same words.
-export const USE_CHECK_ANSWERS_HELD = "Apply the existing triggers for actual-use, enforcement, and owner checks after the relevant legal assessment. First use a suitable answer already held by this run, including an earlier stage or attempt, where it answers the same owner, mark, goods, territory, and material time question. A source requirement is not a requirement for a new call. One answer may support several findings only where it answers each finding's question. Ask only what remains unanswered and record the result against every finding it supports. Where the connection between a registered owner and a same-name product could change the advice, check who makes or operates the product, how the name is used and which market the evidence covers. Cite what connects the trader to the registered owner. If that connection remains unverified, say so, assess the live registration on the evidence available, and explain how confirmation would change the advice. An unanswered ownership question does not establish that the parties trade in different markets. Rate each input on what the record indicates. Where the record gives a reason to connect a business trading under the mark with the registered owner — a source that credits the owner with the product, the owner’s name or domain on the product, a shared address — treat that trade as the owner’s for the rating. Use of the same mark by a business with nothing else to connect it to the owner is not a reason. Missing proof alone does not lower an input.";
+// a fresh call. The triggers are unchanged. Step 3.5 of phase2-execution.md carries the same words, and after them what counts
+// as a connection to the owner, which this line leaves to firm-wide-reasoning.md, read in the same message (design, 2026-12-15).
+export const USE_CHECK_ANSWERS_HELD = "Apply the existing triggers for actual-use, enforcement, and owner checks after the relevant legal assessment. First use a suitable answer already held by this run, including an earlier stage or attempt, where it answers the same owner, mark, goods, territory, and material time question. A source requirement is not a requirement for a new call. One answer may support several findings only where it answers each finding's question. Ask only what remains unanswered and record the result against every finding it supports. Where the connection between a registered owner and a same-name product could change the advice, check who makes or operates the product, how the name is used and which market the evidence covers. Cite what connects the trader to the registered owner. If that connection remains unverified, say so, assess the live registration on the evidence available, and explain how confirmation would change the advice. An unanswered ownership question does not establish that the parties trade in different markets.";
 // Saving as it goes (ruled 2026-10-27): a try that is stopped keeps the findings and exclusions it accepted, and the
 // next try continues from them. Exclusions already go through record_declination in batches; record_synthesis takes
 // a part of the findings before the whole document exists.

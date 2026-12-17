@@ -34,9 +34,9 @@
 // must have it too or the dispatch is refused by name. If the canonical run does not have it,
 // `pipeline()` would not have handed it either, and its absence in the sandbox is faithful.
 
-import { existsSync, readdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { RUN_RECORD_LOG_FILE } from "../providers/_shared/ledger-path.mjs";   // the record log, which an archived run keeps as .gz
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { REVIEW_EXCLUSIONS_FILE } from "./narrative-refutation-record.mjs";   // the exclusions the last review was shown   //
 
 import { STAGES, stageInputs, REGISTER_AXES } from "./stages.mjs";
@@ -44,6 +44,8 @@ import { withheldFamiliesPath } from "./withheld-families.mjs";
 import { toolGroupsForStage } from "./engine/mcp/gather-config.mjs";
 import { FACTS_FILE as DIGEST_FACTS_FILE, ACCOUNTING_STAMP as DIGEST_ACCOUNTING_STAMP } from "./register-digest-record.mjs";
 import { driverDir, paths } from "./run-record.mjs";
+import { ACCEPTED_ORDER_FILE } from "./accepted-order.mjs";
+import { FROZEN_METHOD_FILE } from "./framework-method.mjs";   // the run's frozen framework method, which the writer's record tool reads
 
 /*
  * The five ways an artifact reaches a stage. A declaration can express the first one; production uses
@@ -324,10 +326,11 @@ const UNDECLARED = {
     { path: paths(P.runDir).declinationSpec, kind: "driver-side", why: "writerExclusions: the goods state each record's evidence is read with" },
     { path: paths(P.runDir).fold, kind: "driver-side", why: "modelRecordPath: whether findings.json is the folded record" },
     { path: paths(P.runDir).findingsUnfolded, kind: "driver-side", why: "modelRecordPath: the writer's own record while a fold is in force" },
-    // The research a later review is told the run obtained after the full review. Carried only by an arm that reproduces a
-    // later review: a full review's copy would hold answers the run got after it.
+    // The research a later review is told the run obtained after the full review, and the writer's research every review is
+    // handed. Carried only by an arm that reproduces a later review: a full review's copy would hold answers the run got
+    // after it, so a full review's arm is handed none rather than research from its future.
     ...(dispatchTrigger !== "fresh" ? [{ path: paths(P.runDir).researchAnswers, kind: "driver-side",
-      why: "writerExclusionBlock writes research-after-review.md from it for a later review; without it that arm is told of none" }] : []),
+      why: "writerExclusionBlock writes research-after-review.md and research-answers.md from it for a later review; without it that arm is told of neither" }] : []),
     // Placement's floor decisions and the writer's declinations, which the review is told when its message is built
     // (messageCtxFor): placement's are read through the same files as the set-asides the reading step and the writer are
     // told. Measured on a saved run, 2026-10-29: an arm without them was told none of placement's 33 floor decisions and
@@ -364,7 +367,10 @@ export const VALIDATOR_SIDECARS = {
   // validators.registerFindings judges. Without it in the sandbox an experiment arm would judge the
   // register digest under different rules than production did — the exact defect this table generalises.
   "register-digest": ["coverage-enum.json", "plan-execution.json", "register-plan.json", "register-coverage-form.form.json"],
-  synthesis: ["intake-asks.json", "coverage-closure.json", "framework.json"],
+  // The frozen framework method beside the framework: the writer's record tool (synthesis-record.mjs) and the findings
+  // gate read it from the run dir to require, or refuse, each rated finding's inputs. Without it in the copy, an arm on a
+  // run whose framework has a method was told to record the inputs and then refused them (finding_inputs_forbidden).
+  synthesis: ["intake-asks.json", "coverage-closure.json", "framework.json", FROZEN_METHOD_FILE],
   "narrative-refutation": ["plan-execution.json"],
 };
 // The half-spec is axis-parameterised, so it is declared as an edge (UNDECLARED below) rather than a
@@ -576,7 +582,81 @@ export const DISPATCH_EXTRAS = [
     id: "refute-title-position", stage: "narrative-refutation",
     reads: (P) => titlePositionReads(P),
   },
+  // What each owner does with its mark (owner-use-block.mjs), for the writer and the reviewer: placement's rows and the
+  // owner checks asked before the writer, each with its answer; the reviewer's also reads the writer's own use checks from
+  // its findings. Neither reads the run's later research answers.
+  {
+    id: "synthesis-owner-use", stage: "synthesis",
+    reads: (P) => ownerUseReads(P, { writersChecks: false }),
+  },
+  {
+    id: "refute-owner-use", stage: "narrative-refutation",
+    reads: (P) => ownerUseReads(P, { writersChecks: true }),
+  },
+  // How often each word of the title appears on the registers searched, for the writer and for the reviewer: the fact the
+  // run wrote just before the writer's dispatch.
+  {
+    id: "synthesis-word-crowding", stage: "synthesis",
+    reads: (P) => wordCrowdingReads(P),
+  },
+  {
+    id: "refute-word-crowding", stage: "narrative-refutation",
+    reads: (P) => wordCrowdingReads(P),
+  },
+  // Whether each placed registration is inside its owner's period to start using it (use-period-block.mjs): placement's
+  // rows, the named band's office and registration date for each, and the reference date's two sources: the order as
+  // accepted, for the date it was placed, else the run's own log, for its start.
+  {
+    id: "synthesis-use-period", stage: "synthesis",
+    reads: (P) => usePeriodReads(P),
+  },
+  {
+    id: "refute-use-period", stage: "narrative-refutation",
+    reads: (P) => usePeriodReads(P),
+  },
+  // What the order says about the product and how the name will be used, in its own words (order-words.mjs): files
+  // written at intake, before any model ran.
+  {
+    id: "synthesis-order-words", stage: "synthesis",
+    reads: (P) => orderWordsReads(P),
+  },
+  {
+    id: "refute-order-words", stage: "narrative-refutation",
+    reads: (P) => orderWordsReads(P),
+  },
 ];
+function usePeriodReads(P) {
+  return [
+    { path: P.placementModel, why: "the placement rows whose registrations the block lists" },
+    { path: P.registerNamedBand, why: "each placed registration's office and registration date" },
+    { path: driverDir(P.runDir, ACCEPTED_ORDER_FILE), why: "the date the order was placed, the reference date where the run kept its order" },
+    { path: P.run, why: "the start of the run that served the order, the reference date otherwise" },
+  ];
+}
+function ownerUseReads(P, { writersChecks }) {
+  // Each answer the checks name, file by file, never the research folder: the checks are asked before the writer, so
+  // their answers exist before either stage; the folder also holds research the run got later.
+  const checks = (() => { try { return JSON.parse(readFileSync(P.ownerChecks, "utf8"))?.checks ?? []; } catch { return []; } })();
+  const answers = [...new Set(checks.map((c) => c?.payloadFile).filter((f) => typeof f === "string" && f))];
+  return [
+    { path: P.placementModel, why: "the placement rows whose owners the block lists" },
+    { path: P.ownerChecks, why: "the owner checks asked before the writer, which the block reads" },
+    ...answers.map((f) => ({ path: join(P.runDir, "research", f), why: "an owner check's answer, asked before the writer, which the block quotes" })),
+    ...(writersChecks ? [{ path: P.findings, why: "the writer's own use checks, written into the same shape for the reviewer" }] : []),
+  ];
+}
+function orderWordsReads(P) {
+  return [
+    { path: P.statedFacts, why: "what the order states, each fact with its source, as intake kept it" },
+    { path: P.orderWords, why: "the order's campaign shape, as intake kept it with the block's record" },
+    { path: driverDir(P.runDir, ACCEPTED_ORDER_FILE), why: "the order as accepted, where the run kept no stated facts or record" },
+    { path: P.instructedScope, why: "the order's goods, where the run kept no order" },
+    { path: P.inboundRequest, why: "the verbatim request, where the run kept no order" },
+  ];
+}
+function wordCrowdingReads(P) {
+  return [{ path: P.wordCrowding, why: "wordCrowdingExtra words each title word's counts from it; absent, the block reads not computed" }];
+}
 function titlePositionReads(P) {
   return [
     { path: P.titlePosition, why: "titlePositionExtra lists each placed registration's computed position from it; absent, every placed registration is listed unknown" },
@@ -676,6 +756,29 @@ export function sandboxManifest(name, P, opts = {}) {
     }
   }
   return [...out.values()];
+}
+
+/**
+ * Copy a sandbox manifest's files and folders from the canonical run into `shadowDir`, at the same relative paths.
+ * What the canonical run does not hold is skipped: `sandboxGaps` decides whether that absence is honest. A run's
+ * record log may be held only as its archived .gz (providers/_shared/record-log-file.mjs), and is copied in that form.
+ */
+export function copySandbox(manifest, runDir, shadowDir) {
+  const copyTree = (src, dst) => {
+    for (const ent of readdirSync(src, { withFileTypes: true })) {
+      const s = join(src, ent.name), d = join(dst, ent.name);
+      if (ent.isDirectory()) { mkdirSync(d, { recursive: true }); copyTree(s, d); }
+      else if (ent.isFile()) copyFileSync(s, d);
+    }
+  };
+  for (const e of manifest) {
+    const src = existsSync(e.path) ? e.path
+      : !e.dir && basename(e.path) === RUN_RECORD_LOG_FILE && existsSync(`${e.path}.gz`) ? `${e.path}.gz` : null;
+    if (!src) continue;
+    const dst = join(shadowDir, src.slice(runDir.length + 1));
+    if (e.dir) { mkdirSync(dst, { recursive: true }); copyTree(src, dst); }
+    else { mkdirSync(dirname(dst), { recursive: true }); copyFileSync(src, dst); }
+  }
 }
 
 /** The derivation ids whose output `name`'s sandbox needs, in registry order. */

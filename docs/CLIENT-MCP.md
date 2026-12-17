@@ -37,8 +37,8 @@ shows in a diff of that file.
 
 - A tool whose answer differs by session has two entries: `client` for sessions on the Client face and the
   API-key door, whose answers are the scrubbed cut, and `staff` for every other session.
-- The six tools that change something (`start_run`, `stop_run`, `feed_context`, `what_if_run`,
-  `mark_sent`, `ack_event`) add an `outcome` field that says whether it happened. A refusal answers
+- Tools that make changes add an `outcome` field that says whether the action happened.
+  For example, the operations-only `claim_delivery` answers `claimed` or `not-claimed` for a Watch message. A refusal answers
   `outcome: "refused"`, with the refusal's sentence in `reason`. `start_run` sent the reference of an order the
   same company already placed answers `outcome: "already-filed"` with that order's state, and queues nothing.
 - The six report readers (`brief`, `list_findings`, `get_finding`, `list_evidence`, `list_searches`,
@@ -81,7 +81,7 @@ ids to the denylist and strikes them from the record; it does not stop the unit 
 `clearotron disconnect --everyone`, which states how many keys and how many people that is before
 acting — and does not stop the service either.
 
-An `account` principal reaches **twenty** tools, for its own companies only — everything carrying
+An `account` principal reaches **twenty-seven** tools, for its own companies only — everything carrying
 `accountSafe: true` in `TOOL_SCOPES` (`shared/scope.mjs`), and nothing else:
 
 | Layer | Tools |
@@ -92,6 +92,7 @@ An `account` principal reaches **twenty** tools, for its own companies only — 
 | the run lifecycle | `list_runs`, `describe_options`, `plan_run`, `start_run`, `order_status`, `stop_run` |
 | what-if | `what_if_plan` (free), `what_if_run` (queues a sandbox job), `what_if_result` (collects it) |
 | the source offer | `server_info` (this server's name, version, licence, source repository and the commit it runs; it reads no run) |
+| watched filings | `watch_find`, `watch_start`, `watch_list`, `watch_get`, `watch_mark_read`, `watch_stop`, `watch_resume`: the person's own watches on a US or EU filing's status. Finding a filing and changing a watch need Run clearances; another person's watch is answered as one that does not exist |
 
 The evidence layer exists because a lawyer defending a filing decision needs the records
 under the report, not just its prose. It projects named structured fields and enums derived from
@@ -230,7 +231,7 @@ long-lived credential pointed at it can spend without limit.
    `CLIENT_MCP_ACCOUNT_ACCESS=1` + `CLEAROTRON_ACCESS_FILE`, and drop the CF AUD lines (unused here).
 3. Verify before exposing: `curl 127.0.0.1:<port>/healthz`; the boot log says `API-KEY door — no auth
    proxy in front`; an MCP request **without** a key is a 401.
-4. Mint a key, hand it over with the address. `tools/list` must be exactly the twenty `account` tools
+4. Mint a key, hand it over with the address. `tools/list` must be exactly the twenty-seven `account` tools
    above — anything more means the door resolved a wider principal than `account`.
 
 ## Turning it on

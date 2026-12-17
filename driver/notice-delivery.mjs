@@ -4,7 +4,7 @@
 // recorded from first sight to confirmed delivery, across restarts.
 //
 // WHAT IS OWED, AND WHERE IT IS READ FROM. A notice is owed for what an order's receipt says (order-receipt.mjs) and
-// for the engine check's record, never for an outbox marker: a marker is an edge-trigger that the owed-run rescan
+// for the engine and Watch check records, never for an outbox marker: a marker is an edge-trigger that the owed-run rescan
 // drops again and a courier's acknowledgement deletes, so a record keyed on one would be made twice or lose its
 // source. What is owed, to whom:
 //
@@ -12,6 +12,8 @@
 //   an order refused at dispatch      the person who placed it, and the operator (the pre-start checks, the sign-in)
 //   a run that stopped                the person who placed it, and the operator
 //   the engine check failing          the operator
+//   Watch checks interrupted          the operator, and a recovery only after the interruption was accepted
+//   a Watch packet set aside          the operator, until the service confirms the send
 //   a finished report's send stuck    the operator alone (design, 2026-11-26): the report is the courier's to deliver,
 //                                     and the outbox's no-progress breaker setting its marker aside is the confirmed
 //                                     failure (quarantine/STUCK-ALERTS.jsonl). Elapsed time alone raises nothing. The
@@ -52,6 +54,10 @@ import { config } from "./driver.config.mjs";
 import { receiptIn } from "./order-receipt.mjs";
 import { NOTICE_AUDIENCES, noticeRoute, postNotice } from "./notice-route.mjs";
 import { engineCheckDir } from "./engine/health.mjs";
+import { NOTICE_KINDS, operatorChecks } from "./watch/episodes.mjs";
+import { SOURCE_CATALOGUE } from "./watch/source-catalogue.mjs";
+import { watchPacket } from "./watch/packet-names.mjs";
+import { receiptFile, deliveryTestFile } from "./watch/store.mjs";
 import { owedPacket, sendSettled, settleSend } from "./send-settle.mjs";
 import { runDirFor } from "./outbox-backoff.mjs";   // the run a stuck marker names, live or archived
 import { note } from "./log.mjs";
@@ -61,6 +67,7 @@ import { parseEnvFile } from "../shared/env-file-merge.mjs";
 export const NOTICE_STATES = Object.freeze(["pending", "attempted", "confirmed", "failed", "ambiguous"]);
 /** What the operator does next, as a code: the words are the owner's. */
 export const NEXT_ACTIONS = Object.freeze({ "check-engine": "check-engine", "read-the-run": "read-the-run",
+  "check-watch-source": "check-watch-source",
   "settle-with-receiver": "settle-with-receiver", "release-the-delivery": "release-the-delivery" });
 
 const deliveriesDir = () => join(config.outboxDir, "deliveries");
@@ -121,7 +128,7 @@ function lastWritten(qdir, ref) {
 }
 
 /**
- * Every notice owed, read from the queue's receipts and the engine check's record. PURE over the files it reads.
+ * Every notice owed, read from the queue, check records and set-aside log.
  * `since` holds, per audience, the time from which it is owed notices (null: not served). An order written before
  * every audience's time is passed over unread, so a pass costs what is new, not the install's whole history.
  * Each: { id, eventKey, kind, audience, recipient, body, at, settle? }.
@@ -175,14 +182,15 @@ export function owedNotices({ queueDirs = config.queueDirs, since = { submitter:
       }
     }
   }
-  // A finished report's send the courier could not make: one alert per marker the no-progress breaker set aside, while
-  // the run it names is still owed. A run settled since (the courier delivered it) is owed no alert.
+  // One alert per set-aside while the send is owed. Watch packets name a receipt instead of a run.
   for (const rec of stuckDeliveries()) {
-    const runId = String(rec.marker ?? "").replace(/(\.failed)?\.pending$/, "");
+    const watch = watchPacket(rec.marker);
+    if (watch && watchSendSettled(watch)) continue;
+    const runId = watch ? null : String(rec.marker ?? "").replace(/(\.failed)?\.pending$/, "");
     const runDir = runId ? runDirFor(runId) : null;
     if (runDir && sendSettled(runDir)) continue;
     owed.push({ eventKey: `stuck\u0000${rec.marker}\u0000${rec.ts}`, kind: "delivery-stuck", audience: "operator", recipient: OPERATOR, at: rec.ts,
-      body: { fault: { kind: "delivery-stuck", runId: runId || null, strikes: rec.strikes ?? null, nextAction: NEXT_ACTIONS["release-the-delivery"] } },
+      body: { fault: { kind: "delivery-stuck", runId: runId || null, ...watch, strikes: rec.strikes ?? null, nextAction: NEXT_ACTIONS["release-the-delivery"] } },
       diagnostic: { marker: rec.marker ?? null, packet: rec.kind ?? null, recover: rec.recover ?? null } });
   }
   // The engine check: one notice per failing episode, the alert the check itself raised.
@@ -196,6 +204,23 @@ export function owedNotices({ queueDirs = config.queueDirs, since = { submitter:
       body: { fault: { kind: "engine-check-failed", engine, nextAction: NEXT_ACTIONS["check-engine"] } },
       diagnostic: { mode: rec.mode ?? null, basis: rec.basis ?? null, headline: rec.headline ?? null, fix: rec.fix ?? null } });
   }
+  // An operator joining after the interruption gets neither half. A failed or uncertain send must be
+  // confirmed before its recovery is owed, even if the filings have already recovered.
+  if (served.includes("operator")) {
+    let episodes = [];
+    try { episodes = operatorChecks(config.workspaceRoot); }
+    catch { note("[notices] could not read the Watch check record. The next pass will try again."); }
+    for (const { key, at, resumedAt, office, source, reason, since: began, filings } of episodes) {
+      if (!owedTo("operator", at)) continue;
+      const eventKey = `${NOTICE_KINDS.interrupted}\u0000${key}`;
+      const fields = { office, source, reason, since: began, filings };
+      owed.push({ eventKey, kind: NOTICE_KINDS.interrupted, audience: "operator", recipient: OPERATOR, at,
+        body: { fault: { kind: NOTICE_KINDS.interrupted, ...fields, nextAction: NEXT_ACTIONS["check-watch-source"] } } });
+      if (!resumedAt || readJsonSafe(recordPath(deliveryId(eventKey, "operator", "operator")))?.state !== "confirmed") continue;
+      owed.push({ eventKey: `${NOTICE_KINDS.recovered}\u0000${key}`, kind: NOTICE_KINDS.recovered, audience: "operator", recipient: OPERATOR, at: resumedAt,
+        body: { fault: { kind: NOTICE_KINDS.recovered, ...fields, resumedAt, nextAction: null } } });
+    }
+  }
   return owed.filter((n) => owedTo(n.audience, n.at))
     .map((n) => ({ ...n, id: deliveryId(n.eventKey, n.audience, n.audience === "operator" ? "operator" : submitterKey(n.recipient)) }));
 }
@@ -207,6 +232,15 @@ function stuckDeliveries() {
   let text = "";
   try { text = readFileSync(join(config.outboxDir, "quarantine", "STUCK-ALERTS.jsonl"), "utf8"); } catch { return []; }
   return text.split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter((r) => r?.marker && r?.ts);
+}
+
+function watchSendSettled({ deliveryId: id, notice }) {
+  if (notice === "watch-delivery-test") {
+    const test = readJsonSafe(deliveryTestFile(config.workspaceRoot));
+    return test?.id === id && test.state === "verified";
+  }
+  const receipt = readJsonSafe(receiptFile(config.workspaceRoot, id));
+  return receipt?.id === id && receipt.kind === notice && receipt.state === "sent";
 }
 
 /**
@@ -433,6 +467,42 @@ export function reconcileNotice(id, answer, { now = Date.now() } = {}) {
 //
 // In the words approved for status (2026-11-27), counted and worded for the state the install is in. A notice a later event
 // superseded asks nothing and is not shown; a confirmed one is not listed at all.
+
+// The operator's Watch lines, in the approved words: the source by its board name, the time as the board shows it in UTC,
+// and the reason where the check knows it: the office refused the key, or the installation has none (no request was
+// made). Every other cause, and a legacy `key-rejected` that cannot tell those two apart, names no reason: the
+// operator's action is the same.
+const UNREADABLE_CHECKS = "· whether Watch checks are interrupted could not be determined — the check record was unreadable. This is not a report that checks are running.";
+// Each reason as approved, with what follows it: W15's sentence keeps its full stop, and the label "A key is needed",
+// approved without one, takes the line's own separator.
+const REASONS = Object.freeze({ "key-refused": "The office refused this installation's key. ", "key-missing": "A key is needed · " });
+const CHANGE_SOURCES = "Change sources and keys in terminal setup.";
+const MAY_BE_MISSING = "Changes during the interruption may be missing.";
+const utcWhen = (iso) => {
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return "";
+  const fmt = (o) => new Intl.DateTimeFormat("en-GB", { ...o, timeZone: "UTC" }).format(d);
+  return ` ${fmt({ day: "numeric", month: "short" })} ${fmt({ hour: "2-digit", minute: "2-digit", hour12: false })} UTC`;
+};
+
+/** Every open episode, and the most recent recovery per source and reason when none is open. */
+export function watchStatusLines(root = config.workspaceRoot) {
+  let episodes;
+  try { episodes = operatorChecks(root); }
+  catch { return [UNREADABLE_CHECKS]; }
+  const open = [], closed = new Map();
+  for (const e of episodes) {
+    const group = `${e.source}\u0000${e.reason}`;
+    if (!e.resumedAt) open.push(e);
+    else if (!closed.has(group) || atMs(e.resumedAt) > atMs(closed.get(group).resumedAt)) closed.set(group, e);
+  }
+  for (const e of open) closed.delete(`${e.source}\u0000${e.reason}`);
+  return [...open, ...closed.values()].map(({ office, source, reason, since, filings, resumedAt }) => {
+    const head = `Watch · ${SOURCE_CATALOGUE[source]?.label ?? office}:`, count = `${filings} ${filings === 1 ? "filing" : "filings"}`;
+    return resumedAt ? `${head} Checks resumed${utcWhen(resumedAt)} · ${count}. ${MAY_BE_MISSING}`
+      : `${head} Checks interrupted${utcWhen(since)} · ${count} · ${Object.hasOwn(REASONS, reason) ? REASONS[reason] : ""}${CHANGE_SOURCES}`;
+  });
+}
 
 /**
  * Status's lines for the notices not yet confirmed. PURE. `listed` is undeliveredNotices(); `command` is how this

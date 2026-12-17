@@ -183,12 +183,12 @@ test("THE REFUSAL ISSUES NO INSTRUCTIONS — a tool result that redirects behavi
   assert.equal(/\byou\b|\byour\b|\bcontinue with\b|\bdo not\b/i.test(reason), false, reason);
 });
 
-test("nothing to protect ⇒ no write-boundary hook, and the turn's settings are the read fence alone", () => {
+test("nothing to protect ⇒ no write-boundary hook, and the turn's settings are the read fence and automatic memory off", () => {
   assert.equal(writeBoundarySettings({}), null);
   const { args } = buildClaudeArgs({ message: "hi" });
   const at = args.indexOf("--settings");
   assert.ok(at > 0 && args.indexOf("--settings", at + 1) < 0, "every turn carries one --settings, the read fence");
-  assert.deepEqual(JSON.parse(args[at + 1]), { permissions: { blockReadsOutsideWorkingDirectories: true } });
+  assert.deepEqual(JSON.parse(args[at + 1]), { permissions: { blockReadsOutsideWorkingDirectories: true }, autoMemoryEnabled: false });
 });
 
 // ── LETTER CASE, DECIDED BY THE PROTECTED FOLDER'S OWN DISK ─────────────────────────────────────────────

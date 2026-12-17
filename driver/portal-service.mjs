@@ -170,6 +170,7 @@ import { reportRoutes } from "./portal-routes/report.mjs";
 import { runRoutes } from "./portal-routes/run.mjs";
 import { runsRoutes } from "./portal-routes/runs.mjs";
 import { usageRoutes } from "./portal-routes/usage.mjs";
+import { watchRoutes } from "./portal-routes/watch.mjs";
 import { MAX_BRIEF, makeReadBudget } from "./compose-read.mjs";
 import { BRAND, ORGANISATION_NAME, PALETTE, FAVICON_LINK, bracketMark, DOOR_ROOT, DOOR_ROOT_DARK, DOOR_THEME_INIT } from "../shared/brand.mjs";
 import { TEXT_FONT_STYLE } from "../shared/brand-fonts.mjs";   // the text face, carried in the page rather than fetched
@@ -1060,6 +1061,7 @@ export function makePortalService({
       { const answer = await queueRoutes(svc, request); if (answer !== undefined) return answer; }   // portal-routes/queue.mjs
       { const answer = await configRoutes(svc, request); if (answer !== undefined) return answer; }   // portal-routes/config.mjs
       { const answer = await usageRoutes(svc, request); if (answer !== undefined) return answer; }   // portal-routes/usage.mjs
+      { const answer = await watchRoutes(svc, request); if (answer !== undefined) return answer; }   // portal-routes/watch.mjs
       { const answer = await connectRoutes(svc, request); if (answer !== undefined) return answer; }   // portal-routes/connect.mjs
       { const answer = await runsRoutes(svc, request); if (answer !== undefined) return answer; }   // portal-routes/runs.mjs
       { const answer = await reportRoutes(svc, request); if (answer !== undefined) return answer; }   // portal-routes/report.mjs

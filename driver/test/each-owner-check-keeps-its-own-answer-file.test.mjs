@@ -45,7 +45,7 @@ test("every row keeps its own answer, and the reading seat is pointed at it", as
     const K = { runDir: d, ownerChecks: join(d, "_driver", "owner-checks.json") };
     writeFileSync(K.ownerChecks, JSON.stringify({ schema: 1, checks: rows }));
     const lines = ownerCheckLines(K);
-    rows.forEach((r, i) => assert.ok(lines[i].endsWith(join(d, "research", r.payloadFile)), `line ${i} points elsewhere`));
+    rows.forEach((r, i) => assert.ok(lines[i].includes(`kept whole in research/${r.payloadFile}: "`), `line ${i} points elsewhere`));
     // THE CONTROL: the old name, the owner's Latin letters alone, puts these six rows in three files.
     const oldName = (o) => `owner-${o.owner.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "owner"}.md`;
     assert.equal(new Set(ROWS.map(oldName)).size, 3, "the fixture no longer reproduces the clash");

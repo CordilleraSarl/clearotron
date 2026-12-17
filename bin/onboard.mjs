@@ -110,7 +110,8 @@ import { overlayReport, renderOverlayReport } from "../shared/doctrine-overlay.m
 import { whereSavesGo, storeCommitRefusal, storeInRepo, storeOutsideRepoMessage, resolveStoreRepoRoot } from "../shared/store-in-repo.mjs";   // — doctor says where a portal save goes once it is committed, and why saved searches are off
 import { engineInventory, engineMode, ENGINE_MODES } from "../driver/config-inventory.mjs";   //
 import { probeEngineTurn, probeFailureText, PROBE_TIMEOUT_SEC, engineEnvKeys, namingProgram } from "../driver/engine/probe.mjs";
-import { probeCliVersion } from "../driver/engine/cli-version.mjs";   // the engine question reads each program's version the way a run records it
+import { probeCliVersion } from "../driver/engine/cli-version.mjs";
+import { SERVICES_QUESTION, SERVICE_CHOICES, OFFICE_ROWS, servicesOffered, watchSetupPlan, sourceCell, officeOptions, US_KEY_STEP, NO_OFFICE_LINE, watchingSummary } from "../driver/watch/setup.mjs";   // loads nothing that reads an office   // the engine question reads each program's version the way a run records it
 
 // THE PROVING SENTENCES NAME NO MODEL. They printed the driver's tier word, which is an Anthropic model's
 // name, on both engines, so a codex user was told setup was about to spend on a model family they do not
@@ -219,6 +220,35 @@ export function carryResearchChoice(service, { home = homedir(), written = ENV_P
       write(file, mergeEnvFile(read(file), { [WEB_RESEARCH_SETTING]: to }, { by: "setup", refresh: [WEB_RESEARCH_SETTING] }).text);
       out.push({ file, ok: true, from, to });
     } catch (e) { out.push({ file, ok: false, from, to, code: e?.code ?? String(e?.message ?? e).slice(0, 80) }); }
+  }
+  return out;
+}
+
+/**
+ * Watching's settings, carried into the settings files a units-run worker reads that already hold a line for them, as the
+ * web-research choice is (carryResearchChoice): the worker, the portal and both connectors read their units' file before
+ * setup's, so an earlier answer left in a line there would outlive this one. Only a line that is there and names
+ * something else changes, in place; a file with no line, or no file, is left alone, since setup's file is read after it.
+ * Returns each file changed or refused, `{ file, ok, code? }`. No value is returned. `home` is named so a test drives a
+ * temporary install. IMPURE (reads, writes).
+ */
+export function carryWatchSettings(values, { home = homedir(), written = ENV_PATH, unit = "clearotron-worker.service",
+  read = (f) => readFileSync(f, "utf8"), write = writeSecretFile } = {}) {
+  const wanted = Object.entries(values ?? {}).filter(([, v]) => v != null && String(v).trim() !== "");
+  const unitText = readIfPresent(join(home, ".config", "systemd", "user", unit));
+  if (!wanted.length || unitText == null) return [];
+  const out = [];
+  for (const file of new Set(environmentFilesOf(unitText, home, readDropIns(unit, { home, read })) ?? [])) {
+    if (file === written) continue;
+    let text;
+    try { text = read(file); } catch (e) { if (e?.code === "ENOENT") continue; out.push({ file, ok: false, code: e?.code ?? "unreadable" }); continue; }
+    const lines = parseEnvFile(text);
+    const change = Object.fromEntries(wanted.filter(([k, v]) => k in lines && String(lines[k]).trim() !== String(v)));
+    if (!Object.keys(change).length) continue;
+    try {
+      write(file, mergeEnvFile(text, change, { by: "setup", refresh: Object.keys(change) }).text);
+      out.push({ file, ok: true });
+    } catch (e) { out.push({ file, ok: false, code: e?.code ?? String(e?.message ?? e).slice(0, 80) }); }
   }
   return out;
 }
@@ -4513,6 +4543,16 @@ try {
   say(banner({ title: "Clearotron setup", subtitle: "one pass, and everything here but your organisation's name is skippable", style,
                mark: bracketAsciiCells(), columns: process.stdout.columns }));
   say("");
+  // ── WHAT THIS INSTALLATION RUNS: clearances, watching, or both (driver/watch/setup.mjs) ─────────────
+  // Asked first, as the design asks it, so Watching only meets no question about an AI or a register. An
+  // installation that never chose watching is offered Clearances only, and that answer changes nothing.
+  const savedSettings = existsSync(ENV_PATH) ? readEnvFile(ENV_PATH) : {};
+  const services = await choose(SERVICES_QUESTION, SERVICE_CHOICES.map((c) => ({ ...c, label: `${c.label} — ${c.detail}` })),
+    Math.max(0, SERVICE_CHOICES.findIndex((c) => c.id === servicesOffered(savedSettings))));
+  // The register chosen in the clearance steps, read again after them; Watching only chooses none.
+  let spec = null;
+  let registerSelected = false;
+  if (services.clearances) {
   say(`  ${style.bold("Before you start")} — what this setup can take, so nothing here surprises you:`);
   // `product`, not `label`: the labels are engineer sentences carrying flag names, and a question a
   // lawyer reads may not (the first rule). The AI by the name the engine question gives it.
@@ -4526,6 +4566,7 @@ try {
     }
   }
   say("  Every one can be skipped and added later; each skip states what stays off until you do.\n");
+  }
 
   // 1 ── Node
   say("  Node");
@@ -4537,6 +4578,9 @@ try {
   }
   ok(`node ${nodeV.current}`);
 
+  // THE CLEARANCE STEPS — the AI, the register and the search credentials — for an installation that runs clearances.
+  // Left unindented so the steps read as they did; the block closes before the data folders, which every install needs.
+  if (services.clearances) {
   // 2 ── the engine: which one, which binary, and PROOF that it can run a turn
   //
   // This step used to resolve `claude` and nothing else, then write CLEAROTRON_AI=anthropic-agent five
@@ -4862,7 +4906,7 @@ try {
   // unset was reachable only by picking a vendor and skipping its credential, so a reader who meant "none
   // yet" had to pretend to choose one. Choosing it takes the branch a skipped credential reaches below.
   const provider = await choose("Which register?", [...PROVIDERS.map((p) => ({ label: `${p.label} — ${p.cost}`, spec: p })), { label: "None for now", spec: null }], 0);
-  let spec = provider.spec;
+  spec = provider.spec;
   if (spec) {
     say(`\n  ${spec.label}: covers ${spec.covers}`);
     for (const w of spec.warnings ?? []) warn(w);
@@ -4887,7 +4931,7 @@ try {
   // is single-valued with no default, a run already refuses by name when it is unset
   // (driver.config.mjs), and the Installation settings page already says a register is needed.
   // One register per install, any one of them sufficient, none a precondition for another.
-  let registerSelected = spec != null;
+  registerSelected = spec != null;
   // What THIS step collected, so abandoning the selection can take it back. Measured: a register with
   // two required credentials — `euipo`, `free-tier` — let a reader supply the first and skip the second,
   // and the first was written to the .env with no CLEAROTRON_DATABASE beside it. `candidate` is
@@ -5075,6 +5119,77 @@ try {
       }
     }
   }
+
+  }   // the clearance steps
+
+  // ── WATCH SOURCES: one source per office, or Off (driver/watch/setup.mjs) ─────────────────────────────
+  // Nothing here reads an office: a source with every setting stays Untested until the worker's first live read
+  // proves it. The EU source uses the EUIPO credential clearances use, asked for here only where it is missing and
+  // checked the way the register step checks it. Every other answer writes only watching's own settings.
+  let watchWrites = {};
+  if (services.watching) {
+    const offices = {};
+    let plan = watchSetupPlan({ service: services.id, env: { ...savedSettings, ...candidate } });
+    for (;;) {
+      // The board's table under its heading, then its two buttons as the menu.
+      const table = (plan.sources ?? []).map((x) => `    ${OFFICE_ROWS[x.office]}  ${sourceCell(x)}`);
+      // Every office switched off is refused, and the line under the table says what to do about it.
+      const under = plan.refused === "no-office" ? [`    ${NO_OFFICE_LINE}`] : [];
+      const next = await choose(["Watch sources", ...table, ...under].join("\n"), [{ label: "Continue" }, { label: "Change watch sources" }], 0);
+      if (next.label === "Continue" && !plan.refused) break;
+      for (const office of Object.keys(OFFICE_ROWS)) {
+        const options = officeOptions(office);
+        const now = plan.sources?.find((x) => x.office === office);
+        offices[office] = (await choose(OFFICE_ROWS[office], options, now?.state === "off" ? 1 : 0)).value;
+      }
+      const tried = watchSetupPlan({ service: services.id, offices, env: { ...savedSettings, ...candidate } });
+      if (!tried.refused) plan = tried;
+      else plan = { ...plan, refused: tried.refused, sources: Object.keys(OFFICE_ROWS).map((office) => ({ office, state: "off" })) };
+    }
+    // The US source's one setting, its own TSDR key, asked masked where it is missing. Nothing reads the office here: the
+    // source stays Untested until the worker's first read with it.
+    const us = plan.sources.find((s) => s.office === "US");
+    for (const k of us?.needs ?? []) {
+      say(`\n  ${US_KEY_STEP}`);
+      // No register's entry describes this source, so askedMasked is given none and masks the key: the safe side.
+      const spec = null;
+      const v = await askValue(`${k}:`, { secret: askedMasked(spec, k), skippable: true });
+      if (v !== null) candidate[k] = v;
+    }
+    const eu = plan.sources.find((s) => s.office === "EU");
+    const collected = [];
+    {
+      // The EUIPO register's own entry, so each credential is asked and masked exactly as the register step asks it.
+      const spec = PROVIDERS.find((p) => p.id === "euipo");
+      for (const k of eu?.needs ?? []) {
+        const v = await askValue(`${k}:`, { secret: askedMasked(spec, k), skippable: true });
+        if (v === null) break;
+        candidate[k] = v;
+        collected.push(k);
+      }
+      // Only a whole credential is checked and kept: one skipped half-way is discarded, as the register step discards it.
+      if (collected.length < (eu?.needs?.length ?? 0)) for (const k of collected.splice(0)) delete candidate[k];
+      // The register's own fixed setting, as the register step writes it: the EU source reads production alone, and a
+      // credential is checked against the environment it will be used in.
+      if (eu && eu.state !== "off" && !present({ ...savedSettings, ...candidate }.EUIPO_ENVIRONMENT)) Object.assign(candidate, spec.extra);
+    }
+    if (collected.length) {
+      say("\n  Checking the EUIPO credential by asking EUIPO for a token…");
+      const v = await validateEuipo({ clientId: candidate.EUIPO_CLIENT_ID, clientSecret: candidate.EUIPO_CLIENT_SECRET, environment: candidate.EUIPO_ENVIRONMENT });
+      if (v.ok) ok("EUIPO issued a token — the credential works.");
+      else {
+        problem(`EUIPO refused: ${v.error}`);
+        say(`\n  ${whatSetupLeft(leftSoFar()) ?? "Nothing has been written."} Re-run setup with a working credential.`);
+        aborted = "euipo";
+        throw new Error("euipo");
+      }
+    }
+    watchWrites = plan.set;
+  } else watchWrites = watchSetupPlan({ service: services.id, env: savedSettings }).set;
+  // Written by name, so every reader of what setup writes sees these three; the plan holds no other (setup.mjs).
+  if (watchWrites.CLEAROTRON_WATCHING !== undefined) candidate.CLEAROTRON_WATCHING = watchWrites.CLEAROTRON_WATCHING;
+  if (watchWrites.CLEAROTRON_WATCH_US_SOURCE !== undefined) candidate.CLEAROTRON_WATCH_US_SOURCE = watchWrites.CLEAROTRON_WATCH_US_SOURCE;
+  if (watchWrites.CLEAROTRON_WATCH_EU_SOURCE !== undefined) candidate.CLEAROTRON_WATCH_EU_SOURCE = watchWrites.CLEAROTRON_WATCH_EU_SOURCE;
 
   // 7 ── data-plane paths, explicit, never the code default
   say("\n  Where this install keeps its data");
@@ -5316,7 +5431,7 @@ try {
       aborted = "preflight";
       throw new Error("preflight");
     }
-  } else {
+  } else if (services.clearances) {
     say("");
     prose(REGISTER_CHECK_SKIPPED);
   }
@@ -5347,8 +5462,11 @@ try {
   // of the restart sentence. No value is printed.
   const carried = carryResearchChoice(candidate[WEB_RESEARCH_SETTING]);
   const carriedKey = carryResearchKey(candidate.PERPLEXITY_API_KEY);
+  // Watching's own settings reach the units' file the same way: only a line already there that names something else.
+  const carriedWatch = carryWatchSettings({ CLEAROTRON_WATCHING: candidate.CLEAROTRON_WATCHING,
+    CLEAROTRON_WATCH_US_SOURCE: candidate.CLEAROTRON_WATCH_US_SOURCE, CLEAROTRON_WATCH_EU_SOURCE: candidate.CLEAROTRON_WATCH_EU_SOURCE });
   const shown = new Set();
-  for (const c of [...carried, ...carriedKey.files]) {
+  for (const c of [...carried, ...carriedKey.files, ...carriedWatch]) {
     if (c.ok) { if (!shown.has(c.file)) ok(`${c.file} (mode 600)`); shown.add(c.file); }
     else warn(`${c.file} (not written: ${c.code})`);
   }
@@ -5456,6 +5574,8 @@ try {
     stateLine("register", candidate.CLEAROTRON_DATABASE, "no register, so every search refuses until one is chosen"),
     // Who runs it, and for Perplexity whether its key is here: a skipped key is an answer the reader cannot reconstruct.
     stateLine("web research", ((svc) => svc === "perplexity" && present(candidate.PERPLEXITY_API_KEY) ? "perplexity, a key" : svc)(String(candidate[WEB_RESEARCH_SETTING] ?? "").trim()), WEB_RESEARCH_ADMIN_SENTENCE),
+    // Each office's source as the Watch sources table shows it, or the approved "You can add watching later."
+    stateLine("watching", watchingSummary({ ...savedSettings, ...candidate }), SERVICE_CHOICES.find((c) => c.id === "clearances-only").detail),
     stateLine("data directory", candidate.CLEAROTRON_REPORTS_DIR, "unset"),
     stateLine("configuration store", candidate.CLEAROTRON_CUSTOMERS_DIR, "the bundled demo roster"),
     stateLine("notification links", candidate.CLEAROTRON_REPORTS_URL, "notifications carry no link into the report"),
@@ -5539,7 +5659,7 @@ try {
     const { PRODUCTS } = await import("../driver/products.mjs");
     const enrollable = caseLawInventory(process.env).filter((r) => r.enrolment === "oauth");
     const needs = PRODUCTS.filter((pr) => pr.caseLaw).map((pr) => pr.name);
-    if (needs.length && !enrollable.some((r) => r.configured)) {
+    if (services.clearances && needs.length && !enrollable.some((r) => r.configured)) {
       say("\n  Case law");
       say(`  ${needs.join(" and ")} reasons against case law and oppositions. No case-law source is`);
       say("  enrolled on this install, so that search will run and its report will state the gap rather than");
@@ -5550,7 +5670,9 @@ try {
   }
 
   // NO AI, SAID AS PLAINLY AS NO REGISTER, with the one command that adds one. Enter at every prompt ends here,
-  // because installing a vendor's program is never the default.
+  // because installing a vendor's program is never the default. Said only where clearances were set up: an installation
+  // that runs watching alone was asked for neither, and needs neither.
+  if (services.clearances) {
   if (!aiChosen) {
     warn(`no AI is chosen, so \`${invocationPrefix()}clearotron run\` will refuse at its door.`);
     say(`    Set it by re-running \`${invocationPrefix()}clearotron install\`.\n`);
@@ -5563,6 +5685,7 @@ try {
     say(`    Set it by re-running \`${invocationPrefix()}clearotron install\`.`);
     say(`    \`${invocationPrefix()}clearotron doctor\` says which state this install is in, at any time.\n`);
   }
+  }   // where clearances were set up
 } catch (e) {
   if (!aborted) {
     muted = false;

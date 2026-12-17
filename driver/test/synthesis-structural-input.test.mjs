@@ -136,8 +136,9 @@ test("the synthesis dispatch composes both structural blocks, carrying the missi
   const { ctx } = fixtureRun();
   const { text, ids } = composeDispatchExtra("synthesis", ctx);
 
-  assert.deepEqual(ids.map((x) => x.id), ["synthesis-plan-audit", "synthesis-coverage-ledger"],
-    "both blocks build, in registry order — an id missing here is a block the dispatch silently did not carry");
+  // The order's own words ride on every dispatch: an order that states nothing still gets its absence lines.
+  assert.deepEqual(ids.map((x) => x.id), ["synthesis-plan-audit", "synthesis-coverage-ledger", "synthesis-word-crowding", "synthesis-order-words"],
+    "both blocks build, in registry order (and the word counts, which say `not computed` when the run holds none) — an id missing here is a block the dispatch silently did not carry");
 
   assert.ok(text.includes(MISSING_QID),
     `the receipt block must name the qid that never ran (${MISSING_QID}) VERBATIM — a truncated or summarised identifier is one the seat cannot match back to the plan`);
@@ -320,7 +321,7 @@ test("synthesis's sandbox manifest carries the receipt, the frozen plan and the 
   ]) assert.ok(held.has(path), `synthesis's sandbox must hold ${path} — ${why}`);
 
   const ids = DISPATCH_EXTRAS.filter((x) => x.stage === "synthesis").map((x) => x.id);
-  assert.deepEqual(ids, ["synthesis-plan-audit", "synthesis-coverage-ledger", "synthesis-title-position"],
+  assert.deepEqual(ids, ["synthesis-plan-audit", "synthesis-coverage-ledger", "synthesis-title-position", "synthesis-owner-use", "synthesis-word-crowding", "synthesis-use-period", "synthesis-order-words"],
     "every block is DECLARED; the import-time guard in pipeline.mjs binds each to a builder in the same commit");
 });
 
@@ -472,8 +473,8 @@ test("a findings surface that empties between passes removes the list the earlie
 
 test("the stale-repair and corrective passes both rebuild the list before they dispatch synthesis", () => {
   const src = driverSource("pipeline.mjs");
-  assert.match(src, /synthesis: \(ctx\) => \{ prepareDeclinationSpec\(ctx, ctx\.paths\); return repairStage\("synthesis"\)\(ctx\); \}/,
-    "the stale-repair arm rebuilds it, so an emptied surface empties its list");
+  assert.match(src, /synthesis: async \(ctx\) => \{ await askNamedOwners\(ctx\.paths\.runDir\); prepareDeclinationSpec\(ctx, ctx\.paths\); return repairStage\("synthesis"\)\(ctx\); \}/,
+    "the stale-repair arm rebuilds it, after asking the owners a repeated placement named, so an emptied surface empties its list");
   const corrective = src.slice(onlyAt(src, "const preCorrective = snapshotFindingsForCorrections("),
     onlyAt(src, 'trigger: "corrective" });'));
   // Between the two, only the reading of the review its message and its positions are composed from.

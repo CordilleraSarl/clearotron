@@ -18,7 +18,7 @@ Change behaviour in these files, never in a tool handler.
 ## What writes or spends
 
 - `ops.mjs` — the write verbs: `start_run`, `stop_run`, `feed_context`, plus the delivery seam
-  (`list_outbox_events`, `get_delivery_packet`, `ack_event`, `mark_sent`). Writes in an agent's own queue and run
+  (`list_outbox_events`, `get_delivery_packet`, `claim_delivery`, `ack_event`, `mark_sent`). Writes in an agent's own queue and run
   dirs *and* clears `.pending` markers in the one shared outbox (`CLEAROTRON_OUTBOX_DIR`, default
   `<workspaceRoot>/clearance-outbox`), which is why `ack_event` is account-gated; shells nothing. **`start_run`
   enqueues a job that spends real money.**

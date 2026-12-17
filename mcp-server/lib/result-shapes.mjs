@@ -30,15 +30,26 @@ export function outputSchemaFor(name, { client = false } = {}) {
   return entry.all ?? entry[client ? "client" : "staff"] ?? null;
 }
 
-// THE SIX VERBS THAT CHANGE SOMETHING, and how each says whether it happened. Each reads a field the verb already
+// THE VERBS THAT CHANGE SOMETHING, and how each says whether it happened. Each reads a field the verb already
 // returns, so the outcome is the verb's own fact under one name, never a second judgement of it.
+const watchOff = (r) => r?.watching === false || r?.installation?.watchingOn === false;
 const OUTCOMES = {
   start_run: (r) => (r?.queued === true ? "queued" : r?.existing === true ? "already-filed" : null),
   stop_run: (r) => (typeof r?.action === "string" ? r.action : null),
   feed_context: (r) => (r?.ok === true ? "written" : null),
-  mark_sent: (r) => (r?.alreadySent === true ? "already-sent" : r?.alreadySent === false ? "marked-sent" : null),
+  // A watch notice's settle says which of its three outcomes it recorded; a run's settle is only ever a send.
+  claim_delivery: (r) => (r?.claimed === true ? "claimed" : r?.claimed === false ? "not-claimed" : null),
+  mark_sent: (r) => (r?.alreadySent === true ? "already-sent"
+    : r?.deliveryId != null ? ({ sent: "marked-sent", failed: "marked-failed", uncertain: "marked-uncertain" }[r?.state] ?? null)
+    : r?.alreadySent === false ? "marked-sent" : null),
   ack_event: (r) => (r?.alreadyGone === true ? "already-gone" : r?.alreadyGone === false ? "acknowledged" : null),
   what_if_run: (r) => (r?.queued === true ? "queued" : r?.ok === true ? "completed" : r?.ok === false ? "failed" : null),
+  // The watch verbs: each says what it did to the person's own watch, or that watching is off on this installation.
+  watch_start: (r) => (watchOff(r) ? "watching-off" : r?.cancelled ? "cancelled" : r?.started ? "started" : r?.existing ? "already-watching"
+    : r?.stopped ? "stopped" : r?.changed ? "changed" : r?.refused ? "office-refused" : null),
+  watch_mark_read: (r) => (watchOff(r) ? "watching-off" : r?.marked === true ? "marked" : r?.marked === false ? "not-marked" : null),
+  watch_stop: (r) => (watchOff(r) ? "watching-off" : r?.stopped ? "stopped" : null),
+  watch_resume: (r) => (watchOff(r) ? "watching-off" : r?.resumed ? "resumed" : null),
 };
 export const WRITE_VERBS = Object.freeze(Object.keys(OUTCOMES));
 

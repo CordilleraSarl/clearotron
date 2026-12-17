@@ -119,6 +119,8 @@ const ACCOUNTED = [
   ["scripts/e2e.mjs", 'origin.protocol === "https:" ? "node:https" : "node:http"', "one of two built-in modules"],
   ["driver/test/owner-descriptor-claims-only-what-it-observes.test.mjs", "PRODUCER_URL.href", "a URL, not a path"],
   ["driver/test/preflight-engine-binary.test.mjs", "specifier", "an engine adapter specifier, asserted to be a file URL on the line before"],
+  ["mcp-server/test/a-watch-notice-settles-with-evidence-inside-its-company.test.mjs", "url",
+    "a file URL from new URL(…, import.meta.url).href, handed to each racing worker and imported in its source text"],
   // REMOVED: driver/test/product-identity.test.mjs. Its line was `const probe = "import('" + … + "')"`,
   // a call being ASSEMBLED AS TEXT for a child script, and the extractor could not tell that from a
   // call in this file — so it needed an exemption to stay quiet. It can tell now, the entry accounts

@@ -10,6 +10,7 @@ import { api } from './contract/api.ts'
 import { startEarly } from './state/useApi.ts'
 import { Home } from './screens/Home.tsx'
 import { Clearances } from './screens/Clearances.tsx'
+import { WatchList } from './screens/WatchList.tsx'
 import { Result } from './screens/Result.tsx'
 import { NewClearance } from './screens/NewClearance.tsx'
 import { NewCompany } from './screens/NewCompany.tsx'
@@ -81,6 +82,8 @@ function screen(id: ScreenId, ctx: ShellContext) {
       return <Home key={ownerKey(ctx)} ctx={ctx} />
     case 'clearances':
       return <Clearances key={ownerKey(ctx)} ctx={ctx} />
+    case 'watch':
+      return <WatchList key={ownerKey(ctx)} ctx={ctx} />
     case 'new':
       // Keyed on the ?search= slug: editing search X, editing search Y, and a fresh composer are
       // three different mounts. Without the key, sidebar "New clearance" from edit mode reconciles

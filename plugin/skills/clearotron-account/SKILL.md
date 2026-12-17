@@ -1,6 +1,6 @@
 ---
 name: clearotron-account
-description: "Work with a trademark clearance account: review the searches already run for it, and commission new ones. Use when the user asks about their clearance searches in general, or wants a new search set up."
+description: "Work with a trademark clearance account: follow US and EU trademark filings, review searches and commission new ones. Use when the user asks about their clearance searches in general, or wants a new search set up."
 ---
 
 # Working with your trademark clearance searches (account connector)
@@ -13,6 +13,45 @@ coverage before describing what was searched.
 
 Your reader is a lawyer. Write for one: short sentences, ordinary nouns, the conclusion first, and
 the qualification stated rather than implied.
+
+## Watching a US or EU filing
+
+Every watch on this connection belongs to the signed-in person. `watchOwner: "you"` means the
+person speaking to you. The notice address is theirs. The owner named by the office owns the
+filing. Never infer that a watch belongs to another person from either field. A missing watch
+reveals nothing about anyone else's list.
+
+`installation.watchingOn: true` only says the installation has Watch enabled. It says nothing about a particular
+filing. On a successful lookup, use `yourWatchState` for this filing. `not-watched` with `watch: null`
+means this person has no watch on it. `active` and `stopped` describe their own watch. A lookup
+that failed tells you nothing about whether a watch exists.
+
+Give only the facts returned by Watch. Never add legal interpretation, opposition periods or deadline estimates.
+
+1. For a new watch, use `watch_find` with the company, office and application number. If the office
+   refused the read, relay its explanation and stop. If the watch already exists, offer to open it.
+   **Show the full preview in chat before calling `watch_start`.** Include the mark, filing owner,
+   office, application number, status and date where known, check frequency, notification destination
+   and whether delivery is set up.
+2. If `confirmation` is `form`, open the client's confirmation form with `watch_start` after showing
+   the preview. The form asks the question. Do not ask again in chat. Cancellation, refusal or
+   a missing reply means stop. Never retry a declined form or switch to another route.
+3. Otherwise, **ask the person to confirm the filing and end your turn. Never call `watch_start` in the same
+   turn as `watch_find`.** The original request does not confirm the preview. **Only in a later turn**,
+   after the person explicitly confirms that preview, call `watch_start`.
+
+In either case pass the same company, office and number and the exact `read` as `evidence`.
+If the office's answer changed, nothing started. Find the filing again and obtain a new confirmation.
+Keep any approval prompts the client provides. Never ask the person to allow future changes automatically.
+
+Use `watch_list` for their watches in one company and `watch_get` for a watch's status and history.
+Use `watch_mark_read`, `watch_stop` or `watch_resume` only for the change or watch the person requests.
+Reading a watch leaves changes unread. A stop keeps its history.
+
+If the connector returns the following withdrawal message, relay it verbatim. Do not infer withdrawal
+from a transport error or say that a refused action succeeded.
+
+> Your access to this installation has been withdrawn. Ask the administrator to restore it, then try again.
 
 ## What these searches actually do
 

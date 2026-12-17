@@ -36,6 +36,10 @@ backstop (the markers are edge-triggers, **not** the source of truth — see Wri
 | **pre-run-failed** | `intake-<base>.prerun-failed.pending` | JSON packet | `<base>.failed` + `.result` in the queue |
 | **late-bind-ack** | `<runId>.bindack.pending` | JSON packet | `customer-late-bind-ack` event in `_driver/run.jsonl` |
 | **engine-check-failed** | `engine-check-<engine>.failed.pending` | JSON packet for the operator: no run, no requester | `<CLEAROTRON_WORK_DIR>/engine-check/<engine>.check.json` |
+| **watch-status-changed** | `watch-<deliveryId>.status-changed.pending` | JSON packet: one person's notice of one status change on a filing they watch | its receipt, `<CLEAROTRON_WORK_DIR>/watching/notices/<deliveryId>.json` |
+| **watch-checks-interrupted** | `watch-<deliveryId>.checks-interrupted.pending` | JSON packet: one person's notice for every filing one episode interrupted on one source | its receipt, as above |
+| **watch-checks-resumed** | `watch-<deliveryId>.checks-resumed.pending` | JSON packet: one person's notice for every filing whose checks resumed | its receipt, as above |
+| **watch-delivery-test** | `watch-<deliveryId>.delivery-test.pending` | JSON packet: an administrator's test message, sent to their own address | `<CLEAROTRON_WORK_DIR>/watching/delivery-test.json` |
 
 An outbox packet holds the notice a person reads and the routing it is sent by, and nothing else. The stage, the reason
 as the engine reported it and the check's own words stay in the record in the last column. A packet an earlier version
@@ -165,9 +169,24 @@ action, whatsappTo, text }` — confirmation that a mid-run applicant binding (`
 
 ## The PURE-MCP integrator loop (no filesystem access needed)
 
-An agent-platform integrator (e.g. one whose file sandbox cannot reach the product's data plane)
-drives the whole delivery side over the ops MCP face — mint its token verb-scoped:
-`--verbs start_run,feed_context,mark_sent,ack_event`.
+Assign each clearance `agent` to exactly one courier. Match the event's `agent` to that assignment
+before sending or acknowledging. A `start_run` reply names the queue used. Without an explicit agent,
+the installation uses `CLEAROTRON_DEFAULT_AGENT` (default `localagent`). Leave other agents' events pending.
+
+For Watch the agent routes a wake. Portal watches and tests use the default. An operations connection can
+supply an agent when it starts a watch. Only a courier authorised for the intended address and company
+may compete to send. A test without a company requires installation-wide access. Operator alerts
+(`audience: "operator"`) stay pending. Never send or claim them.
+
+**Check the connected server before sending any Watch message.** Use the installation's `clearotron mcp`
+or its operations HTTP connector. The plugin runs a pinned stable version which may lack Watch delivery.
+Check `tools/list` on the intended connection for `claim_delivery` and for `mark_sent` accepting `deliveryId`,
+`courier`, `claimToken`, `outcome` and `via` without a required `runId`. If these are missing, send nothing.
+For intake and delivery over HTTP, issue a separate key per service with
+`--verbs start_run,feed_context,claim_delivery,mark_sent,ack_event`. A Watch-only courier needs
+`--verbs claim_delivery,mark_sent`. Both permissions are required to win a claim.
+Replace an older restricted key when enabling these actions. Check the companies it can serve and
+reconnect with the new key. Keep the same key through confirmation.
 
 1. **`list_outbox_events`** — every pending event, parsed (legacy delivered markers normalized to
    `{kind:"delivered", runId}`; the other kinds return their full self-contained packet).
@@ -187,6 +206,20 @@ drives the whole delivery side over the ops MCP face — mint its token verb-sco
 5. Leave `engine-check-failed` pending. It is for this install's operator, who sees the failure in
    `clearotron status`, and it has no requester: do not route, mark or acknowledge it. The next passing
    engine check takes it back.
+6. For `watch-status-changed`, `watch-checks-interrupted`, `watch-checks-resumed` and `watch-delivery-test`,
+   check the address and your send record, then call **`claim_delivery { deliveryId, courier }`**. Give each
+   courier a configured name of 1–100 characters. Only `ok: true`, `claimed: true`, the matching ID,
+   a private `claimToken` and an unexpired `expiresAt` permit one submission. A missing, lost, expired or
+   negative reply means no send. Keep the token private to this attempt and out of logs.
+7. Immediately before submitting, recheck that the same packet is still pending. Follow
+   [the courier guide](../skills/clearotron-ops/COURIER.md) for the exact fields to email to
+   `recipient.email` or, for a test, `to`. Confirm with
+   **`mark_sent { deliveryId, courier, claimToken, outcome, via: "email", messageId | attestation }`**.
+   A confirmed `sent` needs evidence. Retry lost confirmations with identical evidence and token.
+   A definite rejection (`failed`) allows a fresh claim. Unknown acceptance (`uncertain`) and an
+   unsettled claim after 65 minutes forbid another submission. Never use `ack_event` for Watch.
+   After an uncertain test the administrator may choose **Repeat test**. Only a confirmed test starts
+   notices. A later test preserves the start recorded in `<CLEAROTRON_WORK_DIR>/watching/delivery.json`.
 
 **Poll at any hour.** Owed work does not keep office hours: a run that fails at 03:00 owes its requester
 a notice at 03:00. Ask the door directly with **`list_runs({ sendPending: true })`** — the no-filesystem
@@ -200,7 +233,7 @@ those companies' runs, so a run for a company the token does not carry is invisi
 mint the integrator's token to cover every company it delivers for, and re-mint it when one is added.
 And a `limit` you pass yourself is obeyed as given: for this query, do not pass one.
 
-The filesystem loop below remains equivalent for integrators that do have data-plane access.
+Use the filesystem loop below for clearances only. Watch always requires the operations claim and confirmation above.
 
 ## The integrator's loop
 
@@ -240,8 +273,8 @@ install behaves exactly as described above.
 | `CLEAROTRON_NOTICE_AUDIENCES` | `submitter`, `operator`, or both. An audience left out stays with the courier: its packets are left in the outbox, untouched. |
 | `CLEAROTRON_NOTICE_DEDUPE` | `1` when the receiver drops a repeated `Idempotency-Key`. |
 
-**What is owed, and to whom.** Notices are read from the order's receipt in the queue and from the
-engine check's record, never from the `.pending` markers:
+**What is owed, and to whom.** The worker reads order receipts, engine and Watch check records, and the
+outbox's record of deliveries set aside.
 
 | What happened | The person who placed the order | The operator |
 |---|---|---|
@@ -249,9 +282,12 @@ engine check's record, never from the `.pending` markers:
 | Refused at dispatch (the checks before a run starts, the engine's sign-in) | yes | yes |
 | A run stopped before delivering | yes | yes |
 | The engine check failed | | yes |
+| Watch checks were interrupted | no | yes |
+| Watch checks resumed | no | only after the receiver accepted the interruption |
+| A Watch packet was set aside | no | yes, unless the service has since confirmed the send |
 | A finished report's send is stuck: the courier's wakes delivered nothing, and the outbox set its marker aside (`quarantine/STUCK-ALERTS.jsonl`) | no | yes |
 
-The route carries failures only. A finished report reaches its submitter through the courier, as before, and the
+The route carries failures and Watch recoveries. A finished report reaches its submitter through the courier, as before, and the
 receipt shows it ready. A send that is merely still owed raises nothing; only the outbox's own record of a stuck
 send does. That alert settles nothing: the report stays owed to its submitter, and the courier's delivery settles it,
 with no second search.
@@ -268,7 +304,7 @@ in `<outbox>/deliveries/route-since.json`, and an audience the route stops servi
 
 **The request.** One `POST` per notice, `Content-Type: application/json`, header `Idempotency-Key:
 <deliveryId>`. The body carries `deliveryId`, `kind` (`order-refused`, `run-stopped`,
-`engine-check-failed`, `delivery-stuck`), `audience`, `recipient` and `at`, and then:
+`engine-check-failed`, `delivery-stuck`, `watch-checks-interrupted`, `watch-checks-resumed`), `audience`, `recipient` and `at`, and then:
 
 - for the person who placed the order, `order`: the receipt as `order_status` gives it to a company
   (`reference`, `state`, `terminal`, `runId`, `reason`, which is always empty, and for an order refused
@@ -279,6 +315,13 @@ in `<outbox>/deliveries/route-since.json`, and an audience the route stops servi
   (`check-engine`, `read-the-run`, and for a stuck send `release-the-delivery`). The recorded reason, the
   stage, the engine check's own lines and the outbox's marker and recovery step are kept in the install's
   own delivery record (`diagnostic`), never in a notice.
+
+For Watch, the operator's `fault` contains `kind`, `office`, `source`, `reason`, `since`, the count of distinct
+filings (`filings`), and `nextAction` (`check-watch-source`). Recovery adds `resumedAt` and sets `nextAction` to
+`null`. The two notices share an episode and have distinct delivery ids. With or without a route,
+`clearotron status` shows interruptions and recoveries. The courier handles only the separate personal notices.
+For a Watch packet set aside, `delivery-stuck` names the packet's `deliveryId` and kind (`notice`) in `fault`,
+with `runId` set to `null`. The alert's own delivery id stays separate.
 
 Neither carries a sentence for the recipient: the words are the receiver's to choose. Nothing sent for
 one company names another company or its orders.

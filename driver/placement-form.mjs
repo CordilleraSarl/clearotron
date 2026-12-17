@@ -35,7 +35,7 @@
 //     the SEAT selects   — it names the record/position ids worth tiering. That selection IS the judgment.
 //     the DRIVER fills   — mark, owner, records, territories, classes, machine-copied from the fold,
 //                          never re-typed, so a transcription slip cannot reach a client deliverable.
-//     the SEAT judges    — tier, reason, borderline, and nothing else.
+//     the SEAT judges    — tier, reason, borderline, owner_check, and nothing else.
 //
 // Selecting ANY record of a position selects the whole position: a Madrid family is one candidate, which
 // is the unit a tier decision is actually about. The seat already does this by hand — 193 of 397 archived
@@ -64,12 +64,15 @@ export const PLACEMENT_FORM_NAME = "placement-form.json";
 /** The driver's own copy sits beside the seat's, in `_driver/`. PURE string work. */
 export const placementFormSidecarName = (formName = PLACEMENT_FORM_NAME) => `${formName.replace(/\.json$/, "")}.form.json`;
 
-// The three fields that are JUDGMENT. Everything else on a row is the driver's, machine-copied from the
-// fold on every pass, so a seat that rewrites them changes nothing about what it is judged on.
+// The fields that are JUDGMENT. Everything else on a row is the driver's, machine-copied from the fold on
+// every pass, so a seat that rewrites them changes nothing about what it is judged on. `owner_check` is the
+// step naming a row whose rating could turn on what its owner sells: the driver asks that owner one question
+// before the writer runs (clearance-owner-checks.mjs). Code never chooses which owners to ask.
 export const seatFields = (row) => ({
   tier: typeof row?.tier === "string" ? row.tier.trim() : null,
   reason: typeof row?.reason === "string" ? row.reason.trim() : null,
   borderline: row?.borderline === true ? true : null,
+  owner_check: row?.owner_check === true ? true : null,
 });
 
 // What a row the SEAT adds owes. Carried as DATA of the file, on every pass — not as prose about it, and
@@ -447,6 +450,7 @@ export function renderEntry(canonical, row) {
     reason: f.reason,
   };
   if (f.borderline === true) e.borderline = true;
+  if (f.owner_check === true) e.owner_check = true;
   return e;
 }
 
@@ -581,7 +585,7 @@ export function buildSelectionIndex({ floors = null, positions = null } = {}) {
       row_id: shortId("PR", key), kind: "register",
       mark: mark ?? null, owner: owner ?? null,
       jurisdiction: (extra.territories ?? []).join(", "),
-      records: uris, ...extra, tier: null, reason: null, borderline: null,
+      records: uris, ...extra, tier: null, reason: null, borderline: null, owner_check: null,
     };
   };
   for (const pos of posList) {
@@ -652,7 +656,7 @@ export function seatRows(rows, driverKeys) {
       owner: typeof r.owner === "string" ? r.owner : null,
       jurisdiction: typeof r.jurisdiction === "string" ? r.jurisdiction : "",
       records: (Array.isArray(r.records) ? r.records : []).filter((u) => typeof u === "string" && u.trim()),
-      tier: f.tier, reason: f.reason, borderline: f.borderline,
+      tier: f.tier, reason: f.reason, borderline: f.borderline, owner_check: f.owner_check,
     });
   }
   return out;

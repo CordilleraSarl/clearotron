@@ -6,7 +6,7 @@
 // then writes the attempt's row in the stage's own log and its event on the run's spine. All of it records; nothing
 // here breaks, parks or retries.
 
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { driverDir } from "../run-record.mjs";
 import { envOn } from "../driver.config.mjs";
 import { stageLog, runLog, note, outputMeta } from "../log.mjs";
@@ -81,7 +81,32 @@ export function attemptSpeed(turn, requested = "standard") {
   return turn?.speed ?? { requested, standardBecause: null, served: null, basis: "unknown", calls: null, state: null, disabledReason: null, notice: null };
 }
 
-export function writeAttemptRow({ name, engine, agent, model, speed, files, runDir, followup, bandSize, derivedLimit, auth },
+/**
+ * THE EFFORT ON EVERY ATTEMPT ROW: the tier the stage declared, the tier the engine was handed, the effort the program was
+ * started at (read by the adapter from the command it launched), and the effort the declared tier asks of this engine.
+ * `mismatch` says whether the launch is what was declared, and is null, never false, when a side is unknown: a turn that
+ * never started, an engine that does not say what it launched, or a dispatch that states no tier.
+ */
+export function attemptEffort(turn, { engine, thinking, declaredThinking } = {}) {
+  const declared = declaredThinking ?? null;
+  const sent = turn?.effort?.sent ?? null;
+  const expected = declared != null && typeof engine?.effortFor === "function" ? engine.effortFor(declared) : null;
+  return { declared, handed: thinking ?? null, sent, expected,
+    mismatch: sent != null && expected != null ? sent !== expected : null };
+}
+
+/** What a stage's last attempt row says its session was launched with, for a caller that ran it; null when there is none. */
+export function lastLaunch(runDir, label) {
+  let rows = [];
+  try { rows = readFileSync(driverDir(runDir, `${label}.jsonl`), "utf8").split("\n").filter(Boolean); } catch { return null; }
+  for (let i = rows.length - 1; i >= 0; i--) {
+    let r; try { r = JSON.parse(rows[i]); } catch { continue; }
+    if (r && Number.isFinite(r.attempt)) return { model: r.modelUsed ?? null, modelActual: r.modelActual ?? null, effort: r.effort ?? null };
+  }
+  return null;
+}
+
+export function writeAttemptRow({ name, engine, agent, model, thinking, declaredThinking, speed, files, runDir, followup, bandSize, derivedLimit, auth },
   { lastUnion, lastCoverageUnion, lastPlacementUnion }, facts) {
   const { attempt, key, warm, warmEscalatedAt, effTimeout, dispatch, witnessed, wire, turn, cli, modelRequested,
     modelActual, modelBasis, modelSnapshot, modelMismatch, providerReported, timedOutBy, fail, formRepairsThisAttempt, rescued, quiescentMs,
@@ -120,6 +145,9 @@ export function writeAttemptRow({ name, engine, agent, model, speed, files, runD
     // different from "this record predates the gauge".
     modelActual, modelBasis, modelSnapshot, modelMismatch, providerReported,
     speed: attemptSpeed(turn, speed),
+    // Whether the engine's automatic memory was on, from what the program was handed; null for a turn that never started.
+    memory: turn?.memory ?? null,
+    effort: attemptEffort(turn, { engine, thinking, declaredThinking }),
     cliVersion: cli.version, cliVersionProbe: cli.probe, ...(cli.why ? { cliVersionWhy: cli.why } : {}), cliSource: cli.source,
     cliFloor: cli.floor ?? null, cliBelowFloor: cli.belowFloor ?? null,
     // W3 billing telemetry: which engine ran + the RESOLVED billing mode (subscription vs api-key). This
@@ -268,7 +296,7 @@ export function writeAttemptRow({ name, engine, agent, model, speed, files, runD
   });
 }
 
-export function writeAttemptEvent({ name, maxRetries, runDir, bandSize, derivedLimit, auth, model, speed }, facts) {
+export function writeAttemptEvent({ name, engine, maxRetries, runDir, bandSize, derivedLimit, auth, model, thinking, declaredThinking, speed }, facts) {
   const { attempt, warm, warmEscalatedAt, dispatch, wire, turn, cli, modelRequested, modelActual, modelBasis, modelSnapshot, modelMismatch,
     providerReported, timedOutBy, fail, formRepairsThisAttempt, rescued, quiescentMs, rescueRefused, rescueRefusedFile, rescueRefusedReason,
     attemptRefusals, attemptKilledWhile, wrote, quantity, noChange } = facts;
@@ -289,6 +317,8 @@ export function writeAttemptEvent({ name, maxRetries, runDir, bandSize, derivedL
       // The speed the turn asked for and was served, so a run's rollup counts every session from the spine alone
       // (run-speed.mjs).
       speed: attemptSpeed(turn, speed),
+      memory: turn?.memory ?? null,
+      effort: attemptEffort(turn, { engine, thinking, declaredThinking }),
       cliVersion: cli.version, cliVersionProbe: cli.probe, ...(cli.why ? { cliVersionWhy: cli.why } : {}), cliSource: cli.source,
     cliFloor: cli.floor ?? null, cliBelowFloor: cli.belowFloor ?? null,
       wrote, warm: warm || undefined, warmEscalated: attempt === warmEscalatedAt || undefined,

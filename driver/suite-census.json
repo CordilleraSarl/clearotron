@@ -333,6 +333,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-clearance-asks-the-owners-placement-named-before-the-writer.test.mjs": {
+          "tests": 12,
+          "asserts": 65,
+          "skips": 0,
+          "todos": 0
+        },
         "a-clearance-footer-names-the-scale-its-gauge-names.test.mjs": {
           "tests": 4,
           "asserts": 7,
@@ -485,7 +491,7 @@
         },
         "a-conflict-names-every-country-its-records-stand-in.test.mjs": {
           "tests": 8,
-          "asserts": 34,
+          "asserts": 44,
           "skips": 0,
           "todos": 0
         },
@@ -570,6 +576,12 @@
         "a-corrective-pass-builds-the-cards-on-the-settled-record.test.mjs": {
           "tests": 1,
           "asserts": 7,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-count-only-question-keeps-the-registers-per-office-counts.test.mjs": {
+          "tests": 5,
+          "asserts": 15,
           "skips": 0,
           "todos": 0
         },
@@ -1349,7 +1361,7 @@
         },
         "a-knockout-defect-reaches-the-step-that-can-repair-it.test.mjs": {
           "tests": 33,
-          "asserts": 183,
+          "asserts": 185,
           "skips": 0,
           "todos": 0
         },
@@ -1397,7 +1409,7 @@
         },
         "a-knockout-is-reviewed-once-for-facts-and-ratings.test.mjs": {
           "tests": 7,
-          "asserts": 27,
+          "asserts": 29,
           "skips": 0,
           "todos": 0
         },
@@ -1535,7 +1547,7 @@
         },
         "a-knockout-review-is-handed-the-opinions-and-their-evidence.test.mjs": {
           "tests": 4,
-          "asserts": 23,
+          "asserts": 25,
           "skips": 0,
           "todos": 0
         },
@@ -1614,6 +1626,12 @@
         "a-knockouts-owner-lookups-run-side-by-side.test.mjs": {
           "tests": 4,
           "asserts": 13,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-large-chart-marker-is-a-serious-on-field-conflict.test.mjs": {
+          "tests": 4,
+          "asserts": 11,
           "skips": 0,
           "todos": 0
         },
@@ -1800,6 +1818,12 @@
         "a-missing-fate-count-says-why.test.mjs": {
           "tests": 3,
           "asserts": 7,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-missing-watch-key-is-said-to-be-missing-and-a-refused-one-refused.test.mjs": {
+          "tests": 3,
+          "asserts": 6,
           "skips": 0,
           "todos": 0
         },
@@ -2211,6 +2235,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-rating-experiment-carries-the-runs-frozen-method.test.mjs": {
+          "tests": 2,
+          "asserts": 14,
+          "skips": 0,
+          "todos": 0
+        },
         "a-re-run-unit-is-told-why-a-row-is-not-its-to-close.pipeline.test.mjs": {
           "tests": 2,
           "asserts": 9,
@@ -2451,6 +2481,18 @@
           "skips": 0,
           "todos": 0
         },
+        "a-registration-in-another-form-reaches-rating-and-review-as-its-own-record.test.mjs": {
+          "tests": 5,
+          "asserts": 19,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-registrations-use-period-is-computed-from-its-dates.test.mjs": {
+          "tests": 11,
+          "asserts": 49,
+          "skips": 0,
+          "todos": 0
+        },
         "a-rehearsal-dry-runs-the-version-a-cut-would-publish.test.mjs": {
           "tests": 10,
           "asserts": 41,
@@ -2575,6 +2617,12 @@
           "tests": 3,
           "asserts": 8,
           "skips": 1,
+          "todos": 0
+        },
+        "a-report-keeps-the-us-and-eu-filings-it-cites-for-watching.test.mjs": {
+          "tests": 5,
+          "asserts": 15,
+          "skips": 0,
           "todos": 0
         },
         "a-report-names-its-places-and-labels-its-controls.test.mjs": {
@@ -2973,6 +3021,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-sentence-that-reads-like-a-rule-is-listed-for-the-reviewer.test.mjs": {
+          "tests": 9,
+          "asserts": 38,
+          "skips": 0,
+          "todos": 0
+        },
         "a-session-cut-off-keeps-its-own-stream-and-what-it-spent.test.mjs": {
           "tests": 6,
           "asserts": 25,
@@ -3073,6 +3127,12 @@
           "tests": 9,
           "asserts": 19,
           "skips": 5,
+          "todos": 0
+        },
+        "a-stage-cannot-load-a-note-an-earlier-stage-left.test.mjs": {
+          "tests": 5,
+          "asserts": 26,
+          "skips": 0,
           "todos": 0
         },
         "a-stage-cut-off-mid-stream-ends-its-child-its-stream-and-its-record.test.mjs": {
@@ -3381,6 +3441,66 @@
           "skips": 0,
           "todos": 0
         },
+        "a-watch-change-reaches-the-outbox-once-delivery-is-set-up.test.mjs": {
+          "tests": 14,
+          "asserts": 72,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-watch-follows-the-permission-to-order-a-clearance.test.mjs": {
+          "tests": 3,
+          "asserts": 7,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-watch-is-the-signed-in-persons-and-nobody-elses.test.mjs": {
+          "tests": 20,
+          "asserts": 105,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-watch-notice-has-a-receipt-and-is-sent-once.test.mjs": {
+          "tests": 7,
+          "asserts": 18,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-watch-notice-says-only-what-the-design-words.test.mjs": {
+          "tests": 5,
+          "asserts": 17,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-watch-number-is-keyed-by-its-office.test.mjs": {
+          "tests": 6,
+          "asserts": 19,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-watch-read-is-the-filing-asked-for-or-a-named-refusal.test.mjs": {
+          "tests": 11,
+          "asserts": 40,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-watch-reports-each-status-change-once-and-no-other.test.mjs": {
+          "tests": 9,
+          "asserts": 22,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-watched-filing-keeps-each-change-once-for-each-person.test.mjs": {
+          "tests": 15,
+          "asserts": 47,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-watching-only-setup-asks-nothing-about-clearances.test.mjs": {
+          "tests": 3,
+          "asserts": 22,
+          "skips": 3,
+          "todos": 0
+        },
         "a-watchlist-entry-keeps-its-row.test.mjs": {
           "tests": 4,
           "asserts": 8,
@@ -3654,6 +3774,12 @@
         "an-assistant-starts-a-run-in-its-own-queue.test.mjs": {
           "tests": 2,
           "asserts": 5,
+          "skips": 0,
+          "todos": 0
+        },
+        "an-attempt-records-the-effort-its-session-was-started-at.test.mjs": {
+          "tests": 5,
+          "asserts": 22,
           "skips": 0,
           "todos": 0
         },
@@ -5085,6 +5211,12 @@
           "skips": 0,
           "todos": 0
         },
+        "each-office-is-read-within-its-allowance.test.mjs": {
+          "tests": 8,
+          "asserts": 41,
+          "skips": 0,
+          "todos": 0
+        },
         "each-ordered-title-is-searched-in-its-own-job.test.mjs": {
           "tests": 6,
           "asserts": 28,
@@ -5541,6 +5673,12 @@
           "skips": 1,
           "todos": 0
         },
+        "filings-in-a-report-are-offered-to-who-may-read-it-and-order-in-its-company.test.mjs": {
+          "tests": 3,
+          "asserts": 13,
+          "skips": 0,
+          "todos": 0
+        },
         "findings-gate-token.test.mjs": {
           "tests": 5,
           "asserts": 16,
@@ -5604,6 +5742,12 @@
         "form-neighbourhood.test.mjs": {
           "tests": 20,
           "asserts": 89,
+          "skips": 0,
+          "todos": 0
+        },
+        "forty-filings-behind-one-rejected-key-make-one-notice.test.mjs": {
+          "tests": 4,
+          "asserts": 19,
           "skips": 0,
           "todos": 0
         },
@@ -6382,8 +6526,8 @@
           "todos": 0
         },
         "placement-form.test.mjs": {
-          "tests": 13,
-          "asserts": 48,
+          "tests": 14,
+          "asserts": 50,
           "skips": 0,
           "todos": 0
         },
@@ -7611,6 +7755,12 @@
           "skips": 0,
           "todos": 0
         },
+        "setup-turns-watching-on-only-when-chosen-and-reads-no-office.test.mjs": {
+          "tests": 8,
+          "asserts": 32,
+          "skips": 0,
+          "todos": 0
+        },
         "shipped-brand-is-the-product.test.mjs": {
           "tests": 7,
           "asserts": 24,
@@ -8152,8 +8302,8 @@
           "todos": 0
         },
         "the-courier-routes-every-event-and-only-its-own.test.mjs": {
-          "tests": 5,
-          "asserts": 15,
+          "tests": 9,
+          "asserts": 52,
           "skips": 0,
           "todos": 0
         },
@@ -8338,8 +8488,8 @@
           "todos": 0
         },
         "the-end-of-setup-agrees-with-what-it-left-unset.test.mjs": {
-          "tests": 9,
-          "asserts": 24,
+          "tests": 10,
+          "asserts": 27,
           "skips": 0,
           "todos": 0
         },
@@ -8394,6 +8544,12 @@
         "the-env-file-lives-where-an-upgrade-cannot-reach.test.mjs": {
           "tests": 4,
           "asserts": 14,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-eu-watch-source-reads-the-office-record.test.mjs": {
+          "tests": 8,
+          "asserts": 28,
           "skips": 0,
           "todos": 0
         },
@@ -8817,9 +8973,21 @@
           "skips": 0,
           "todos": 0
         },
+        "the-operator-hears-when-watch-checks-stop-and-resume.test.mjs": {
+          "tests": 11,
+          "asserts": 51,
+          "skips": 0,
+          "todos": 0
+        },
         "the-operator-is-told-where-failure-notices-go.test.mjs": {
           "tests": 7,
           "asserts": 42,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-orders-own-words-reach-rating-on-both-levels.test.mjs": {
+          "tests": 10,
+          "asserts": 34,
           "skips": 0,
           "todos": 0
         },
@@ -9310,8 +9478,8 @@
           "todos": 0
         },
         "the-review-sees-every-position-the-writer-excluded.test.mjs": {
-          "tests": 26,
-          "asserts": 126,
+          "tests": 27,
+          "asserts": 138,
           "skips": 0,
           "todos": 0
         },
@@ -9639,6 +9807,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-us-watch-source-reads-tsdrs-st96-reply.test.mjs": {
+          "tests": 9,
+          "asserts": 41,
+          "skips": 0,
+          "todos": 0
+        },
         "the-variants-stage-is-not-asked-for-a-question-per-market.test.mjs": {
           "tests": 1,
           "asserts": 2,
@@ -9711,6 +9885,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-worker-reads-watched-filings-only-when-watching-is-on.test.mjs": {
+          "tests": 3,
+          "asserts": 3,
+          "skips": 0,
+          "todos": 0
+        },
         "the-worklist-comes-from-the-call-not-the-document.test.mjs": {
           "tests": 3,
           "asserts": 11,
@@ -9755,7 +9935,7 @@
         },
         "the-writer-writes-from-the-work-it-is-handed.test.mjs": {
           "tests": 8,
-          "asserts": 35,
+          "asserts": 36,
           "skips": 0,
           "todos": 0
         },
@@ -10065,6 +10245,24 @@
           "skips": 0,
           "todos": 0
         },
+        "watch-checks-run-in-the-background-one-pass-at-a-time.test.mjs": {
+          "tests": 3,
+          "asserts": 10,
+          "skips": 0,
+          "todos": 0
+        },
+        "watch-notices-start-only-once-a-test-message-is-confirmed-sent.test.mjs": {
+          "tests": 5,
+          "asserts": 26,
+          "skips": 0,
+          "todos": 0
+        },
+        "watching-set-in-setup-reaches-the-worker-its-units-start.test.mjs": {
+          "tests": 3,
+          "asserts": 9,
+          "skips": 3,
+          "todos": 0
+        },
         "wave-boundaries.test.mjs": {
           "tests": 3,
           "asserts": 12,
@@ -10101,8 +10299,20 @@
           "skips": 0,
           "todos": 0
         },
+        "what-connects-a-trader-to-the-owner-is-kept-once-and-every-rating-step-reads-it.test.mjs": {
+          "tests": 4,
+          "asserts": 19,
+          "skips": 0,
+          "todos": 0
+        },
         "what-doctor-passes-a-search-accepts.test.mjs": {
           "tests": 15,
+          "asserts": 49,
+          "skips": 0,
+          "todos": 0
+        },
+        "what-each-owner-does-is-one-shape-on-both-levels.test.mjs": {
+          "tests": 13,
           "asserts": 49,
           "skips": 0,
           "todos": 0
@@ -10134,6 +10344,12 @@
         "withheld-states-its-scope.test.mjs": {
           "tests": 8,
           "asserts": 18,
+          "skips": 0,
+          "todos": 0
+        },
+        "word-crowding.test.mjs": {
+          "tests": 12,
+          "asserts": 64,
           "skips": 0,
           "todos": 0
         },
@@ -10292,9 +10508,27 @@
           "skips": 0,
           "todos": 0
         },
+        "a-watch-notice-settles-with-evidence-inside-its-company.test.mjs": {
+          "tests": 22,
+          "asserts": 128,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-watch-starts-only-on-a-read-the-person-confirmed.test.mjs": {
+          "tests": 2,
+          "asserts": 10,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-watch-tool-acts-only-for-a-person-who-holds-the-access.test.mjs": {
+          "tests": 9,
+          "asserts": 26,
+          "skips": 0,
+          "todos": 0
+        },
         "a-write-verb-says-whether-it-happened.test.mjs": {
           "tests": 3,
-          "asserts": 31,
+          "asserts": 38,
           "skips": 0,
           "todos": 0
         },
@@ -10581,8 +10815,8 @@
           "todos": 0
         },
         "scope.test.mjs": {
-          "tests": 30,
-          "asserts": 121,
+          "tests": 31,
+          "asserts": 128,
           "skips": 0,
           "todos": 0
         },
@@ -10635,8 +10869,8 @@
           "todos": 0
         },
         "the-connector-says-what-its-handlers-do.test.mjs": {
-          "tests": 8,
-          "asserts": 37,
+          "tests": 9,
+          "asserts": 39,
           "skips": 0,
           "todos": 0
         },
@@ -10661,6 +10895,12 @@
         "the-package-starts-the-mcp-server.test.mjs": {
           "tests": 6,
           "asserts": 22,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-personal-connector-shows-whose-watch-it-is.test.mjs": {
+          "tests": 1,
+          "asserts": 58,
           "skips": 0,
           "todos": 0
         },
@@ -10726,6 +10966,12 @@
         "aScreenAwaitingACompanyAsksNothing.test.ts": {
           "tests": 3,
           "asserts": 13,
+          "skips": 0,
+          "todos": 0
+        },
+        "aWatchAnswerIsReadClosedAndShownAsTheOfficeWordsIt.test.ts": {
+          "tests": 8,
+          "asserts": 34,
           "skips": 0,
           "todos": 0
         },
@@ -10870,6 +11116,12 @@
         "fieldEditing.test.ts": {
           "tests": 9,
           "asserts": 27,
+          "skips": 0,
+          "todos": 0
+        },
+        "filingsInAReportAreReadClosedAndOfferAWatchOnlyWhereOneCanStart.test.ts": {
+          "tests": 2,
+          "asserts": 6,
           "skips": 0,
           "todos": 0
         },
@@ -11176,6 +11428,18 @@
         "useYourAI.test.ts": {
           "tests": 17,
           "asserts": 76,
+          "skips": 0,
+          "todos": 0
+        },
+        "watchActions.test.ts": {
+          "tests": 5,
+          "asserts": 36,
+          "skips": 0,
+          "todos": 0
+        },
+        "watchNavigation.test.ts": {
+          "tests": 2,
+          "asserts": 6,
           "skips": 0,
           "todos": 0
         },

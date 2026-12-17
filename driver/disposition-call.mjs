@@ -304,7 +304,7 @@ export function foldCallVerdicts(records) {
  * The receipts audit built its `refusalReasons` map by walking `partitionUnruledByLedger(...).rows` —
  * the rows that are STILL UNRULED and were addressed. That is a correct population for the question
  * "which outstanding obligation is looping", and the wrong one for the question the field's own name
- * answers. On R5 round 7a30934b every obligation ended up ruled, so `obligationsUnruled` was 0, the
+ * answers. On one test run every obligation ended up ruled, so `obligationsUnruled` was 0, the
  * partition returned `rows: []` by its `total === 0` branch, and the artifact recorded
  * `refusalReasons: {}` against a ledger holding 193 refusal tokens over 8 types.
  *

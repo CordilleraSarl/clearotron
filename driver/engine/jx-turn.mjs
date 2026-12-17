@@ -85,7 +85,7 @@ export function readJxTuple(tuple, { vendor, authMode, cloud = null, engine }) {
   const model = tuple?.modelWire ?? null;
   // The turn's speed record as the adapter wrote it: what it asked for, why standard where the run asked fast, and what
   // the program reported serving. Null where no turn ran.
-  const base = { model, vendor, authMode, cloud, usage, engine, speed: tuple?.speed ?? null };
+  const base = { model, vendor, authMode, cloud, usage, engine, speed: tuple?.speed ?? null, memory: tuple?.memory ?? null };
   // WHETHER TRUNCATION IS OBSERVABLE IS A FACT ABOUT THE ADAPTER, NOT ABOUT THIS TURN. It is keyed on the
   // engine deliberately: `anthropic-agent` writes `stopReason: r?.stop_reason` unconditionally, so the
   // KEY is present on every one of its turns whether or not the wire said anything — testing for the key

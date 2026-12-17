@@ -58,7 +58,8 @@ test("resolveScope: local=ops; firm-staff+no-token=internal; user-token=run-boun
   // internal arm of authorize() refuses every write whatever they say.
   assert.deepEqual(resolveScope({ firmStaff: true }), { kind: "internal", runId: null, sub: null, verbs: null, accounts: "*",
     everything: true, genericOrgs: [], permissions: { run: false, manage: false } });
-  assert.deepEqual(resolveScope({ innerToken: mintToken({ scope: "ops" }) }), { kind: "ops", runId: null, sub: null, verbs: null, accounts: "*" });
+  const opsKey = mintToken({ scope: "ops" });
+  assert.deepEqual(resolveScope({ innerToken: opsKey }), { kind: "ops", runId: null, sub: null, jti: verifyToken(opsKey).jti, verbs: null, accounts: "*" });
   assert.deepEqual(resolveScope({ innerToken: mintToken({ scope: "user", runId: "R" }) }), { kind: "user", runId: "R", sub: null, verbs: null, accounts: null });
 }));
 
@@ -394,4 +395,17 @@ test("a readable denylist still answers both ways — the refusal is not uncondi
   assert.equal(isRevoked("not-listed", { denylistPath: path }), false, "an id that is not on the list is not revoked");
   writeFileSync(path, "# armed by the arm\nlisted-jti\n");
   assert.equal(isRevoked("listed-jti", { denylistPath: path }), true, "and one that is, is");
+}));
+
+test("an operations key grants only the requested Watch actions and a claim needs settlement permission", () => withSecret(() => {
+  const scoped = (...verbs) => resolveScope({ innerToken: mintToken({ scope: "ops", verbs, sub: "example", accounts: ["example-studio"] }) });
+  const forWatch = scoped("watch_find", "watch_start", "watch_mark_read", "watch_stop", "watch_resume", "claim_delivery", "mark_sent");
+  for (const verb of [...forWatch.verbs, "watch_list", "watch_get", "list_outbox_events"])
+    assert.doesNotThrow(() => authorize(forWatch, verb, {}));
+  assert.throws(() => authorize(forWatch, "start_run", {}), /verb-scoped/);
+  assert.throws(() => authorize(scoped("watch_start"), "watch_find", {}), /verb-scoped/);
+  assert.throws(() => authorize(scoped("claim_delivery"), "claim_delivery", {}), /requires mark_sent/);
+  assert.throws(() => authorize(scoped("mark_sent"), "claim_delivery", {}), /verb-scoped/);
+  assert.throws(() => scoped("watch_get"), /unknown write verb/);
+  for (const kind of ["account", "internal", "user"]) assert.throws(() => authorize({ kind }, "claim_delivery", {}));
 }));

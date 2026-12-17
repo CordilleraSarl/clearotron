@@ -15,6 +15,7 @@ import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { NO_AI_CHOSEN } from "../../bin/onboard.mjs";
+import { SERVICE_CHOICES } from "../watch/setup.mjs";
 
 const SRC = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "bin", "onboard.mjs"), "utf8");
 const AT = SRC.indexOf('style.bold("Setup finished.")');
@@ -43,6 +44,15 @@ test("the summary names the AI, set or not, and says what having none means", ()
   assert.ok(line, "the summary of what the install has leaves out the AI");
   assert.match(line[1], /demo works without one/, "the summary takes NO_AI_CHOSEN's words for what still works");
   assert.match(line[1], /real search needs one/, "and for what does not");
+});
+
+test("the summary names watching, set or not: each office's source, or the approved \"You can add watching later.\"", () => {
+  assert.match(SUMMARY, /stateLine\("watching", watchingSummary\(\{ \.\.\.savedSettings, \.\.\.candidate \}\), SERVICE_CHOICES\.find\(\(c\) => c\.id === "clearances-only"\)\.detail\)/,
+    "the summary of what the install has leaves out watching, or words it in other than the approved sentence");
+  const stateLine = (label, value, absent) => `${value ? "set" : "not set"} — ${label}: ${value || absent}`;
+  assert.equal(stateLine("watching", "", SERVICE_CHOICES.find((c) => c.id === "clearances-only").detail), "not set — watching: You can add watching later.");
+  assert.ok(SUMMARY.includes('const stateLine = (label, value, absent) => `${value ? "set" : "not set"} — ${label}: ${value || absent}`;')
+    || SRC.slice(SRC.lastIndexOf("const stateLine", AT), AT).includes('`${value ? "set" : "not set"} — ${label}: ${value || absent}`'), "the summary's row form changed");
 });
 
 test("the ending calls the reader's computer an install, not by our own word for it", () => {

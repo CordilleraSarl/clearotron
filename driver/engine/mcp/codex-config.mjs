@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { basename, dirname, join } from "node:path";
 import { tomlString } from "../../../shared/toml-string.mjs"; import { driverDir } from "../../run-record.mjs";
 import { proxyOf } from "./proxy-settings.mjs";
+import { CODEX_MEMORIES_FEATURE } from "../auto-memory.mjs";
 
 //   • mcpConfig     — the claude-shaped JSON string `{mcpServers:{name:{command,args,env,connectionTimeoutMs?}}}`
 //                     (buildGatherMcpConfig → JSON.stringify)
@@ -302,7 +303,9 @@ const withheldNames = (withheld) => {
 //
 // The shell snapshot is off wherever names are withheld from commands (`commandEnvToml` says why).
 export function featuresToml(withheld = []) {
-  return ["[features]", "apps = false", ...(withheldNames(withheld).length ? ["shell_snapshot = false"] : []), ""];
+  // `memories = false`: Codex's memories are off by default, and written off so a later default cannot turn them on
+  // (auto-memory.mjs).
+  return ["[features]", "apps = false", `${CODEX_MEMORIES_FEATURE} = false`, ...(withheldNames(withheld).length ? ["shell_snapshot = false"] : []), ""];
 }
 
 // ── the stage's permission profile: what its shell commands may read and write ──────────────────────

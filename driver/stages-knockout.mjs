@@ -32,6 +32,9 @@ import { defectEvidence } from "./ko-review-evidence.mjs";   // each stage's val
 import { queryKey } from "./connotation-search.mjs";
 import { readMeaningLanguagePlan, languageListText, unlistedMarkets, listSourceClause } from "./scope-languages.mjs";
 import { paths as runPathsOf } from "./run-record.mjs";
+import { KNOCKOUT_OWNER_USE_HEADING, OWNER_USE_NOT_CHECKED, knockoutOwnerUse, ownerUseLine } from "./owner-use.mjs";
+import { knockoutUsePeriodBlock } from "./use-period-block.mjs";
+import { knockoutOrderWordsBlock } from "./order-words.mjs";
 
 // The Knockout's validators by the names its stages declare: the lane's own table, and the three records' own checks.
 const KO_VALIDATORS = { ...koValidators, validateKnockoutRegisterFile, validateKnockoutReviewFile, validateKnockoutCorrectionFile };
@@ -41,39 +44,33 @@ const lines = (...xs) => xs.filter(Boolean).join("\n");
 const reads = (skillReads) => `First, read and follow exactly: ${skillReads.join(", ")}.`;
 
 /**
- * One line per owner the driver looked up, for the assess dispatch.
+ * WHAT EACH OWNER OF THE FILINGS HANDED DOES WITH ITS MARK, as the run found it (owner-use.mjs), for the assess dispatch:
+ * one line per owner of a filing held for these names, the lookup the driver made for it where there is one, else
+ * `no owner check or use check`. It replaced the list of looked-up owners alone, in the same place: never a second copy.
  *
- * BOTH OUTCOMES ARE NAMED, and that is the point. A row whose search answered gets its payload path; a
- * row whose search did NOT answer says so in the dispatch itself. Listing only the answered ones would
+ * What follows is that list's reason, and it holds for the block.
+ *
+ * EVERY OUTCOME IS NAMED, and that is the point. An owner whose search answered has its answer quoted and its file
+ * named; one whose search did NOT answer reads `looked, no answer`; one no search was made for reads `no owner check or use check`.
+ * Listing only the answered ones would
  * leave the seat unable to tell "nobody searched this owner" from "the search found nothing", and those
  * two license completely different reads — the second is a fact about the owner's visibility, the first
  * is a gap the seat would fill by inferring from the name, which is the defect this whole issue is about.
  *
- * Returns [] when the lane did not run or the store is unreadable, so the dispatch simply omits the block
- * rather than naming a path that is not there.
+ * Returns [] when no filing is held for these names and no lookup was made, so the dispatch omits the block.
  */
+export function ownerUseRecords(K, names = null) {
+  const readOr = (p) => { try { return existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : null; } catch { return null; } };
+  const recordsDoc = readOr(K.registerRecords);
+  const checksDoc = readOr(K.ownerChecks);
+  const all = names ?? [...(recordsDoc?.marks ?? []).map((m) => m?.name), ...(checksDoc?.checks ?? []).map((c) => c?.mark)].filter(Boolean);
+  const answerOf = (file) => { try { return readFileSync(join(K.runDir, "research", file), "utf8"); } catch { return null; } };
+  return knockoutOwnerUse({ recordsDoc, checksDoc, names: all, answerOf });
+}
+
+/** The block's lines for these names (ownerUseRecords), one per owner. */
 export function ownerCheckLines(K, names = null) {
-  let doc = null;
-  try { doc = existsSync(K.ownerChecks) ? JSON.parse(readFileSync(K.ownerChecks, "utf8")) : null; } catch { doc = null; }
-  // A name's rating reads the checks made for its own filings (`names`; every check when null). Another business that bears on it
-  // arrives with the earlier rights handed across the order, with its checks.
-  const want = names ? new Set(names.map((n) => String(n).trim().toLowerCase())) : null;
-  const mine = (Array.isArray(doc?.checks) ? doc.checks : []).filter((c) => !want || want.has(String(c?.mark ?? "").trim().toLowerCase()));
-  // A family reads an identical question's answer once.
-  const asked = new Set();
-  const checks = names && names.length > 1 ? mine.filter((c) => !c?.query || (!asked.has(c.query) && asked.add(c.query))) : mine;
-  return checks.map((c) => {
-    // The owner is named with the filing marks it holds, never with the name screened.
-    const marks = (Array.isArray(c.filingMarks) ? c.filingMarks : []).map((f) => `"${f.mark}"`);
-    const joined = marks.length > 1 ? `${marks.slice(0, -1).join(", ")} and ${marks.at(-1)}` : marks[0];
-    const who = joined ? `${c.owner} (proprietor of the filings for ${joined})` : c.owner;
-    // A row with no answer on disk is a lookup that did not answer — failed, empty, or unsaved — and the
-    // line says exactly that. "Returned nothing" read as a search that ran and found nothing, which is the
-    // other fact the comment above keeps apart, and the seat wrote it into the read as one.
-    return c.ok && c.payloadFile
-      ? `- ${who}: ${join(K.runDir, "research", c.payloadFile)}`
-      : `- ${who}: THE SEARCH DID NOT ANSWER. Say so in the read; do not infer the trade from the name.`;
-  });
+  return ownerUseRecords(K, names).map(ownerUseLine);
 }
 
 // ── Paths (knockout-own; beside the standard _driver sidecars) ───────────────────────────────────────
@@ -291,6 +288,30 @@ export function calibrationExcerptOf(text, ref) {
   let end = L.findIndex((l, i) => i > moves && /^#{1,3} /.test(l));
   if (end < 0) end = L.length;
   return `=== MANUAL EXCERPT: ${ref}, from "The reasoning to reproduce" to the end of "Two calibration moves" ===\n`
+    + `${L.slice(start, end).join("\n").replace(/\s+$/, "")}\n=== END MANUAL EXCERPT ===`;
+}
+
+/** The base reasoning manual every rating step reads, where the dispute type and what connects a trader to the owner are kept once. */
+export const BASE_REASONING_MANUAL = "skills/clearance-search/firm-wide-reasoning.md";
+export const DISPUTE_TYPE_HEADING = "### The dispute type, where the framework rates one";
+
+/**
+ * The base manual's section on the dispute type, whole, framed for the correction's opening message. PURE.
+ *
+ * THE SECTION, NOT THE MANUAL (design, 2026-12-16). A correction re-rates a finding's inputs, so it needs what connects a trader
+ * to the owner and the dispute type, which the section holds once. The whole manual would sit in every correction's opening
+ * message, and a correction does not read the rater's manuals (measured in testing, 2026-11-24). The section runs from its
+ * heading to the next heading.
+ *
+ * null where the heading is missing: the correction then reads the whole manual, so the section is never dropped.
+ */
+export function disputeTypeExcerptOf(text, ref = BASE_REASONING_MANUAL) {
+  const L = String(text ?? "").split("\n");
+  const start = L.findIndex((l) => l.trimEnd() === DISPUTE_TYPE_HEADING);
+  if (start < 0) return null;
+  let end = L.findIndex((l, i) => i > start && /^#{1,3} /.test(l));
+  if (end < 0) end = L.length;
+  return `=== MANUAL EXCERPT: ${ref}, the section "${DISPUTE_TYPE_HEADING.replace(/^#+ /, "")}" ===\n`
     + `${L.slice(start, end).join("\n").replace(/\s+$/, "")}\n=== END MANUAL EXCERPT ===`;
 }
 
@@ -570,7 +591,7 @@ export const KO_STAGES = {
     validate: declaredValidator("knockout-assess", KO_VALIDATORS),
     reads: (K) => ({ files: [K.plan, K.instructedScope, ...asRequested(K), ...frozenRules(K), K.registerRecords, K.registerCounts, K.ownerChecks],
       dirs: [K.researchDir], message: true, deck: true }),
-    message: ({ K, job, chunkNo, chunkMarks, chunkTotal, framework, frameworkPath, probeNote, frameworkMethod, registerRecordsFile = null, registerRecordsForm = null, earlierRightsLines = [], earlierRightsFile = null, planFile = null, calibrationExcerpt = null, titlePositionBlock = "" }) => lines(
+    message: ({ K, job, chunkNo, chunkMarks, chunkTotal, framework, frameworkPath, probeNote, frameworkMethod, registerRecordsFile = null, registerRecordsForm = null, earlierRightsLines = [], earlierRightsFile = null, planFile = null, calibrationExcerpt = null, titlePositionBlock = "", wordCrowdingBlock = "" }) => lines(
       // The deck path comes from ctx (attachKnockoutFramework resolves it once, on the fresh and the
       // resume path both) — never recomputed here, because "which deck" is one decision.
       reads(["skills/knockout-assess/SKILL.md", frameworkPath, "skills/clearance-search/firm-wide-reasoning.md"].filter(Boolean)),
@@ -623,14 +644,21 @@ export const KO_STAGES = {
       // AND THE NEGATIVE CASE IS ORDERED TOO, because it is the one that produced the original defect:
       // where the lookup did not answer, the honest sentence is that it did not, NOT a fresh inference
       // from the owner's name dressed as a finding.
+      //
+      // The owners' lines are the owner-use block (owner-use.mjs): every owner of a filing held for these names, the
+      // lookup made for it or `no owner check or use check`. The two rules below ride only where a lookup was made.
       ownerCheckLines(K, chunkMarks.map((m) => m.name)).length
         ? [
-          `WHAT THESE OWNERS ACTUALLY SELL — the driver ran ONE scoped web search per promoted filing's proprietor BEFORE this stage, so you are not guessing from the company name. Payloads:`,
+          KNOCKOUT_OWNER_USE_HEADING,
           ...ownerCheckLines(K, chunkMarks.map((m) => m.name)),
+          ...(ownerUseRecords(K, chunkMarks.map((m) => m.name)).some((r) => r.status !== OWNER_USE_NOT_CHECKED) ? [
           `USE THEM. When you write a registerReads row for one of these filings, your "read" must state what the owner actually sells ACCORDING TO THAT PAYLOAD, not what the company's name suggests and not what its class numbers imply. An owner's name is not evidence of its trade. A company name that reads as a line of business is a guess that happens to land sometimes, and the run where it lands is indistinguishable from the run where it does not — which is the reasoning this rule exists to stop.`,
           `WHERE A PAYLOAD SAYS THE SEARCH FOUND NOTHING, say that plainly in the read — "a search for the proprietor's trade returned nothing" — and reason from the register record alone. Do NOT substitute an inference from the owner's name for the answer the search did not give. The report prints the filing card's owner-check source line from the driver's record. A finding may cite a supporting URL from the saved owner check under the held-source rule.`,
+          ] : []),
         ].join("\n")
         : "",
+      // Whether each filing held for these names is still inside its owner's period to start using it (use-period-block.mjs).
+      knockoutUsePeriodBlock(K, chunkMarks.map((m) => m.name)),
       // ── THE READ REACHES THE PAGE ────────────────────────────────────────────
       //
       // Until now nothing this seat concluded about an INDIVIDUAL filing could reach a reader. A filing
@@ -653,6 +681,10 @@ export const KO_STAGES = {
       // WHERE EACH FILING HANDED TO A NAME SITS IN THAT NAME, after the filings and the earlier rights it positions
       // (title-position-block.mjs knockoutTitlePositionBlock): the same computed input the writer and the reviewer of a search get.
       titlePositionBlock || "",
+      // How often each word of each name appears on the registers searched (word-crowding-block.mjs), as the search's get it.
+      wordCrowdingBlock || "",
+      // What the order says about the product and how the name will be used, in its own words (order-words.mjs).
+      knockoutOrderWordsBlock(K),
       `The FROZEN framework in force (rate in ITS band vocabulary, highest→lowest ${framework.bands.map((b) => b.label).join(" · ")}): ${paths(K.runDir).framework}`,
       frameworkMethod ? methodDictation(frameworkMethod) : "",
       frameworkMethod ? `- inputs: ${inputsShape(frameworkMethod)} — the framework's own inputs for this finding, each one of the values it lists, reasoned in its order before the band. On every rated finding.` : "",
@@ -755,7 +787,7 @@ export const KO_STAGES = {
     //
     // Every block below is the driver's, passed at dispatch, and each has a default, so the message composes on a ctx without them.
     // A heading over no rows would hand the seat an absence dressed as evidence, so each block is left out when it is empty.
-    message: ({ K, frameworkPath = null, digestLines = [], searchedRows = [], setAsideRows = [], sourceLines = [], ownerCheckRows = [], sourceAnswers = [], earlierRightsReview = [], registerTableFile = null, titlePositionBlock = "" }) => lines(
+    message: ({ K, frameworkPath = null, digestLines = [], searchedRows = [], setAsideRows = [], sourceLines = [], ownerCheckRows = [], sourceAnswers = [], earlierRightsReview = [], registerTableFile = null, titlePositionBlock = "", wordCrowdingBlock = "" }) => lines(
       // THE CLIENT'S QUESTION LEADS, in the owner's words (ruling 2026-09-24).
       `Does the report answer the client's question: who could object, how strong they are, what the client should do? Are the marks a lawyer would list present, and is each position written from the record that matters?`,
       reads(["skills/knockout-assess/SKILL.md", "skills/clearance-search/firm-wide-reasoning.md", frameworkPath].filter(Boolean)),
@@ -771,6 +803,9 @@ export const KO_STAGES = {
       // What each rating did with the earlier rights it was handed from the order's other names.
       earlierRightsReview.length ? [EARLIER_RIGHTS_REVIEW, ...earlierRightsReview].join("\n") : "",
       titlePositionBlock || "",
+      wordCrowdingBlock || "",
+      // What the order says about the product and how the name will be used, in its own words (order-words.mjs).
+      knockoutOrderWordsBlock(K),
       `rests_on takes a recordId, a question qid, or a URL from ${PERMITTED_SOURCES}. A failed question's qid supports a statement about the failure, not a finding about filings the question never returned. ${SIBLING_SOURCE}`,
       sourceAnswers.length
         ? [`THESE CITATIONS WERE LEFT OUT AS NOT HELD, AND THE FINDINGS THAT CITED THEM CHANGED AFTERWARDS. Read each against that problem: a claim still without held support is a material defect.`, ...sourceAnswers].join("\n")
@@ -779,7 +814,8 @@ export const KO_STAGES = {
       // they cite. Each call the review makes carries the conversation so far, so what it would otherwise fetch in calls is here once.
       digestLines.length ? [`THE OPINION SUMMARIES, as rated, one block a name. Findings carry their ordinals; their sources are named by record ID or address.`, ...digestLines].join("\n") : "",
       sourceLines.length ? [`THEIR CITED EVIDENCE, each source once, with what this run holds of it and the opinion that cites it:`, ...sourceLines].join("\n") : "",
-      ownerCheckRows.length ? [`THE OWNER CHECKS behind each name's filings, each with its answer:`, ...ownerCheckRows].join("\n") : "",
+      ownerCheckRows.length ? [KNOCKOUT_OWNER_USE_HEADING, ...ownerCheckRows].join("\n") : "",
+      knockoutUsePeriodBlock(K),
       searchedRows.length ? [`WHAT WAS SEARCHED, per name: each register question with its count, and what the reading read or left unread:`,
         `The report states each name's register coverage itself. Raise a search here only where a claim on the page depends on it.`, ...searchedRows].join("\n") : "",
       setAsideRows.length ? [`THE WEB LEADS THE RATING SET ASIDE, with its reason for each:`, ...setAsideRows].join("\n") : "",
@@ -793,13 +829,16 @@ export const KO_STAGES = {
     model: "opus", thinking: "high", timeoutSec: 1200, stallSec: 600,
     // DECLARATIVE ONLY on this lane, as the assess stage records; the effective read is in the message. A CORRECTION READS ITS DEFECT,
     // NOT THE RATER'S MANUALS: measured in testing, 2026-11-24, Claude's corrections averaged 0.85M tokens each, reading those
-    // manuals whole. It is handed its defect, what that rests on and the customer's framework.
-    skillReads: [],
+    // manuals whole. It is handed its defect, what that rests on and the customer's framework. It re-rates a finding's inputs,
+    // so it is handed the base manual's section on the dispute type, where what connects a trader to the owner is kept once
+    // (disputeTypeExcerptOf; design, 2026-12-16): the whole manual only where that section's heading is missing, and the
+    // Knockout rating manual never. Declared because the message carries that manual's words and names it, either way.
+    skillReads: ["skills/clearance-search/firm-wide-reasoning.md"],
     out: (K, chunkNo) => knockoutCorrectionFile(K.runDir, chunkNo),
     validate: declaredValidator("knockout-correct", KO_VALIDATORS),
     reads: (K) => ({ files: [paths(K.runDir).knockoutCorrectionWork, knockoutReviewFile(K.runDir, 0), K.plan, K.instructedScope,
       ...asRequested(K), ...frozenRules(K), K.registerRecords, K.ownerChecks], dirs: [K.researchDir], deck: true }),
-    message: ({ K, job = {}, chunkNo, work = null, chunkMarks = [], frameworkPath = null, frameworkMethod = null }) => {
+    message: ({ K, job = {}, chunkNo, work = null, chunkMarks = [], frameworkPath = null, frameworkMethod = null, disputeTypeExcerpt = null }) => {
       const asRated = (() => { try { return JSON.parse(readFileSync(K.assessChunk(chunkNo), "utf8")); } catch { return null; } })();
       const scope = chunkScope(work, chunkNo, asRated);
       const ordinalOf = (d) => (asRated?.marks ?? []).find((m) => m?.name === d.mark)?.findings?.find((f) => sameFinding(f, d.names))?.ordinal;
@@ -807,8 +846,11 @@ export const KO_STAGES = {
       // sources the finding it names cites, as the run holds them. The correction reads its defect, not the run's whole record.
       const plan = (() => { try { return JSON.parse(readFileSync(K.plan, "utf8")); } catch { return null; } })();
       const restsOn = defectEvidence(scope.defects, asRated, K.runDir, plan);
+      // The section on the dispute type, cut once per run by the pipeline; the whole manual where the section was not found.
+      const manuals = [frameworkPath, disputeTypeExcerpt ? null : BASE_REASONING_MANUAL].filter(Boolean);
       return lines(
-        frameworkPath ? reads([frameworkPath]) : "",
+        manuals.length ? reads(manuals) : "",
+        disputeTypeExcerpt ?? "",
         REVIEW_APPLIES_THE_SUPPLIED_FRAMEWORK,
         `An independent check read this rated order and raised the defects below. Repair what the evidence supports, and nothing else.`,
         requestLine(K,

@@ -330,6 +330,17 @@ export function withPlanRegions(q, plan) {
  * @param deps.predicateParams / deps.buildEntryQuery / deps.describeEntry — shape adapters.
  * @param deps.countParams — params merged for a count-only descriptor probe (corsearch: { limit: 1 }).
  */
+/**
+ * The per-office counts a count answer carried, as a block's `per_office_counts`, or nothing. Only finite, non-negative
+ * numbers are kept; an answer with none gives no field at all, so an office without a count is never read as a zero.
+ */
+export function perOfficeCountsOf(parsed) {
+  const raw = parsed?.per_office ?? parsed?.per_office_counts;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const kept = Object.fromEntries(Object.entries(raw).filter(([office, n]) => String(office).trim() && typeof n === "number" && Number.isFinite(n) && n >= 0));
+  return Object.keys(kept).length ? { per_office_counts: kept } : {};
+}
+
 export function makeExecutePlan(deps) {
   const {
     search: rawSearch,
@@ -693,6 +704,11 @@ export function makeExecutePlan(deps) {
           ...(parsed?.owner_resolution ? { owner_resolution: parsed.owner_resolution } : {}),
           // what the counted total counts, when the register said (enumerate.mjs, "what the total counts")
           ...(counted && typeof parsed?.total_counts === "string" ? { total_counts: parsed.total_counts } : {}),
+          // THE REGISTER'S OWN PER-OFFICE COUNTS, where its answer had them: the same field an over-ceiling enumeration keeps.
+          // The count call returns them in the answer that carries the total, so keeping them asks the register nothing more;
+          // dropping them left a count over every office together where the register had said how many in each. Where the
+          // answer had none the field is absent, never zeros.
+          ...(counted ? perOfficeCountsOf(parsed) : {}),
           reason: ownerUnverified ? unresolvedOwnerCountReason(e.term ?? (e.terms ?? [])[0], coveredBy)
             : parsed ? descriptorReason
             : refusedBeforeSendingReason(r?.text)

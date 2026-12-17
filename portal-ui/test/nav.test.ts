@@ -41,7 +41,9 @@ test('a screen reached from a row still resolves, even though the sidebar never 
   //
   // COMPANY SETTINGS IS ONE ITEM, and the company's three pages are its children in their reading order:
   // one place with three pages, not three places.
-  assert.deepEqual(ids, ['home', 'new', 'clearances', 'brand', 'ai'])
+  // THE WATCH LIST FOLLOWS CLEARANCES, for a person who may order clearances (the watching design, approved for build
+  // on 2026-12-14).
+  assert.deepEqual(ids, ['home', 'new', 'clearances', 'watch', 'brand', 'ai'])
   const settings = navFor(RUNNER).find((e) => e.id === 'brand')
   assert.equal(settings?.label, 'Company settings')
   assert.deepEqual(settings?.children?.map((c) => c.label), ['Profile', 'Projects', 'Search templates'])
@@ -57,7 +59,7 @@ test('THE LINE: every sidebar entry declares which side of the switcher it is on
   }
   const g = navGroupsFor(RUNNER)
   assert.deepEqual(g.account.map((e) => e.id), ['home'], 'reviewed across everything')
-  assert.deepEqual(g.owner.map((e) => e.id), ['new', 'clearances', 'brand'], 'one company at a time')
+  assert.deepEqual(g.owner.map((e) => e.id), ['new', 'clearances', 'watch', 'brand'], 'one company at a time')
   // PINNED TO THE BOTTOM, not last in the list (owner, 2026-09-18). Last in the list drew it straight
   // under Company settings on a tall screen, with the rail's whole empty height below it.
   assert.deepEqual(g.foot.map((e) => e.id), ['ai'], 'Connect your AI is pinned to the bottom of the rail')
@@ -88,7 +90,7 @@ test('THE LINE: every sidebar entry declares which side of the switcher it is on
   assert.deepEqual(navGroupsFor(MANAGER).owner.map((e) => e.id), g.owner.map((e) => e.id))
   assert.deepEqual(navGroupsFor(READER).account.map((e) => e.id), ['home'])
   assert.deepEqual(navGroupsFor(READER).owner.map((e) => e.id), ['clearances', 'brand'],
-    'no New clearance for a person who cannot start one')
+    'no New clearance and no Watch list for a person who cannot start a clearance')
   assert.deepEqual(navGroupsFor(MANAGER).foot.map((e) => e.id), ['ai'])
   assert.deepEqual(navGroupsFor(READER).foot.map((e) => e.id), ['ai'])
 })

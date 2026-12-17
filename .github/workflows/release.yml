@@ -305,6 +305,14 @@ jobs:
       # before the notes are consumed: a flag or a missing answer holds the cut, and a push that moved no
       # pin reads nothing. The token is this job's own, whose `statuses` right covers reading one. A dispatch
       # that reaches this job is a real cut: the job's condition already turns the rehearsal and the publish away.
+      # WHAT THE RELEASE DOES TO THE MODEL'S INSTRUCTIONS, IN TWO NUMBERS PER FILE. For every manual and stage
+      # file: the sentences that read like rules, and the words, beside the last stable tag's. Information for
+      # the person cutting, never a threshold: a count can be met by moving a rule into an example, so nothing
+      # here holds the cut, and the step cannot fail the job.
+      - name: The served instructions, counted beside the last stable release
+        continue-on-error: true
+        run: node scripts/rule-candidates.mjs --census
+
       - name: A moved engine pin has a passing bench replay
         if: github.event_name == 'workflow_dispatch'
         env:

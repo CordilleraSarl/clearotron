@@ -100,9 +100,17 @@ test("a report link's served briefing sends a clearance to its cards and a Knock
 });
 
 test("a run-failed notice is settled with mark_sent, as the courier's instructions and the outbox both say", () => {
-  assert.match(def("list_outbox_events").description, /settle delivered and run-failed events with mark_sent, and every other kind with ack_event/);
+  assert.match(def("list_outbox_events").description, /Settle delivered and run-failed events with mark_sent.*claim_delivery before sending and mark_sent afterwards.*ack_event/);
   assert.match(def("ack_event").description, /Delivered and run-failed events are settled by mark_sent instead\./);
   assert.match(pack("clearotron-ops", "COURIER.md"), /`kind: "run-failed"`.*\*\*`mark_sent \{ runId, messageId \}`\*\*, not `ack_event`/);
+});
+
+test("both Watch delivery tools require a new outbox read before mailing the exact supplied words", () => {
+  for (const name of ["claim_delivery", "list_outbox_events"]) {
+    const instructions = def(name).description;
+    assert.match(instructions, /list_outbox_events again.*immediately before/);
+    assert.match(instructions, /Copy title exactly as the subject and first body line.*supplied labels verbatim or plain URLs/);
+  }
 });
 
 test("feed_context is described as taking what its handler takes", () => {

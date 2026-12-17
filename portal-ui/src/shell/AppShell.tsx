@@ -28,8 +28,9 @@ import { ALL_OWNERS, ownerNameMap, ownerNameFrom } from '../contract/ownerNames.
 import { switcherKeys, switcherLabel, pickerGroups, type CompanyGroup, type CompanyRow } from './companyRows.ts'
 import { permissionsPhrase } from './accessWords.ts'
 import { canManage } from './permissions.ts'
+import { canRun } from './permissions.ts'   // who the Watch list's count is for
 import { NEW_COMPANY_PATH } from './CompanyPicker.tsx'
-import { GENERIC_ACCOUNT, isGenericKey, orgOfGeneric } from '../contract/genericKey.ts'
+import { GENERIC_ACCOUNT, isGenericKey, orgOfGeneric, runKey } from '../contract/genericKey.ts'
 import { companyFactsMap, type CompanyFacts } from '../contract/companyFacts.ts'
 import type { RosterCompany } from '../contract/api.ts'
 
@@ -112,10 +113,13 @@ function NavList({
   current,
   go,
   collapsed,
+  counts,
 }: {
   readonly entries: readonly NavEntry[]
   readonly current: ScreenId | null
   readonly go: (p: string) => void
+  /** A number beside an entry: the Watch list's filings with an unread change. Zero is not drawn. */
+  readonly counts?: Readonly<Partial<Record<ScreenId, number>>>
   readonly collapsed: boolean
 }) {
   // A PARENT THAT IS OPEN CLOSES ON A SECOND CLICK, and opens again on a third — a toggle both ways, as
@@ -148,6 +152,7 @@ function NavList({
             >
               <Icon name={e.icon} />
               {collapsed ? null : <span>{e.label}</span>}
+              {!collapsed && (counts?.[e.id] ?? 0) > 0 ? <span className="nav-count">{counts?.[e.id]}</span> : null}
             </button>
             {/* Sub-items reveal under their parent when it is active, per the design. */}
             {e.children && open && !collapsed ? (
@@ -334,6 +339,12 @@ export function AppShell({ render }: { readonly render: (screen: ScreenId, ctx: 
   // The shell therefore waits for the FIRST answer only: a reload keeps the answer it has on screen until
   // the new one lands, rather than blanking every screen for the length of a request.
   const { result: meResult, reload: reloadMe } = useLoad(() => api.me(), [])
+  // THE WATCH LIST'S COUNT, loaded here with `me` and above every early return, so the hooks run in the same order
+  // on every render. Asked again on each move, so reading a change lowers it on the next screen; asked only for a
+  // person who may order clearances, the only people the Watch list is for.
+  const mayWatch = meResult?.kind === 'ok' && canRun(meResult.value)
+  const { result: watchRes } = useLoad(
+    () => (mayWatch ? api.watchSummary() : Promise.resolve({ kind: 'notFound' as const })), [mayWatch, path, visit])
 
   // — subscribed for the life of the shell, which is the life of the app. The
   // unsubscribe matters in the test environment and under a remount, where a stale closure holding a
@@ -517,6 +528,10 @@ export function AppShell({ render }: { readonly render: (screen: ScreenId, ctx: 
 
   // What every screen means by "the company in view": the switcher's choice, or the only one there is.
   const ownerInView = owner ?? sole
+  // The Watch list's count, from the summary loaded beside `me` above: the filings with an unread change in the
+  // company in view, or in every company when none is.
+  const watchSummary = watchRes?.kind === 'ok' && watchRes.value.watching ? watchRes.value : null
+  const navCounts = { watch: watchSummary ? watchSummary.rows.filter((r) => r.unread > 0 && (ownerInView === null || runKey(r) === ownerInView)).length : 0 }
 
   const body = entry
     ? render(entry.id, { me, owner: ownerInView, setOwner: setOwnerGuarded, refreshCompanies,
@@ -628,7 +643,7 @@ export function AppShell({ render }: { readonly render: (screen: ScreenId, ctx: 
                   />
                 </div>
               )}
-              <NavList entries={groups.owner} current={entry?.id ?? null} go={go} collapsed={collapsed && !mobile} />
+              <NavList entries={groups.owner} current={entry?.id ?? null} go={go} collapsed={collapsed && !mobile} counts={navCounts} />
             </div>
           ) : null}
         </div>

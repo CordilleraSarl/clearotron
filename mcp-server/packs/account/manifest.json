@@ -28,6 +28,13 @@
     "what_if_result",
     "plan_run",
     "start_run",
-    "stop_run"
+    "stop_run",
+    "watch_find",
+    "watch_start",
+    "watch_list",
+    "watch_get",
+    "watch_mark_read",
+    "watch_stop",
+    "watch_resume"
   ]
 }

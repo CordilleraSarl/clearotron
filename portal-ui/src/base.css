@@ -3789,3 +3789,73 @@ ol.steps > li::before {
 .nc-speed-line { color: var(--text-body); font-size: 13px; }
 .nc-speed-note { color: var(--text-muted); font-size: 12.5px; line-height: 1.45; }
 @media (max-width: 560px) { .nc-speed-pair { grid-template-columns: 1fr; } }
+
+/* ── THE WATCH LIST ─────────────────────────────────────────────────────────────────────────────────────
+   One company's watched filings, with the selected filing beside the list on a desktop. A phone shows one at a
+   time: the list, or the record with Back. A status wraps to its full length and is never cut short. */
+.watch-counts { margin: 4px 0 0; color: var(--text-muted); }
+.watch-empty-head { margin: 0; font-size: 18px; }
+.watch-split { display: grid; grid-template-columns: minmax(260px, 360px) 1fr; gap: 24px; align-items: start; margin-top: 8px; }
+.watch-rows { list-style: none; margin: 0; padding: 0; }
+.watch-row {
+  display: flex; gap: 12px; width: 100%; padding: 12px 10px; text-align: left; font: inherit; color: inherit;
+  background: none; border: 0; border-bottom: 1px solid var(--border-hairline); cursor: pointer;
+}
+.watch-row[aria-current='true'] { background: var(--accent-wash); }
+.watch-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.watch-row-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.watch-row-head { display: flex; align-items: center; gap: 8px; }
+.watch-mark { font-weight: 600; overflow-wrap: anywhere; }
+.watch-status { overflow-wrap: anywhere; }
+.watch-row-foot { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--text-muted); font-size: 13px; }
+.watch-flag { color: var(--text-accent); font-weight: 600; }
+.watch-tile {
+  flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 8px;
+  background: var(--surface-sunken); color: var(--text-muted); font-weight: 700;
+}
+.watch-tile-lg { width: 48px; height: 48px; font-size: 20px; }
+.watch-record { min-width: 0; }
+.watch-back { display: none; }
+.watch-record-head { display: flex; align-items: flex-start; gap: 14px; }
+.watch-record-head > div { flex: 1; min-width: 0; }
+.watch-record-mark { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
+.watch-record-line { margin: 2px 0 0; color: var(--text-muted); overflow-wrap: anywhere; }
+.watch-now { margin: 16px 0; padding: 14px 16px; border: 1px solid var(--border-hairline); border-radius: 10px; background: var(--surface-raised); }
+.watch-now p { margin: 0 0 4px; }
+.watch-now-status { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.watch-muted { color: var(--text-muted); }
+.watch-alert { color: var(--text-accent); font-weight: 600; }
+.watch-settings .cfg-line { flex-wrap: wrap; overflow-wrap: anywhere; }
+.watch-settings .cfg-name { flex-basis: 110px; }
+.watch-steps { padding-left: 18px; }
+.watch-steps li { margin-block: 8px; }
+.watch-steps b { display: block; color: var(--text-strong); }
+.watch-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.watch-facts { display: grid; gap: 8px; margin: 12px 0; }
+.watch-facts > div { display: grid; grid-template-columns: minmax(140px, 200px) 1fr; gap: 12px; }
+.watch-facts dt { color: var(--text-muted); }
+.watch-facts dd { margin: 0; overflow-wrap: anywhere; }
+.watch-history { list-style: none; margin: 8px 0 16px; padding: 0; }
+.watch-history li { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border-hairline); }
+.watch-history-what { overflow-wrap: anywhere; }
+.watch-confirm { margin-top: 12px; }
+.watch-add { margin-top: 12px; }
+.watch-field { display: grid; gap: 4px; margin: 0 0 12px; max-width: 360px; }
+.watch-field [aria-invalid='true'] { border-color: var(--accent); }
+@media (max-width: 899px) {
+  .watch-split { grid-template-columns: 1fr; }
+  .watch-split[data-open='record'] .watch-list-pane { display: none; }
+  .watch-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+  .watch-facts > div { grid-template-columns: 1fr; gap: 2px; }
+}
+.watch-home-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; text-align: left; }
+.watch-home-what { overflow-wrap: anywhere; font-size: 17px; font-weight: 700; color: var(--text-strong); }
+.watch-home-line { grid-column: 1; color: var(--text-muted); font-size: 13px; overflow-wrap: anywhere; }
+.watch-home-row .chip { grid-column: 2; grid-row: 1 / span 2; }
+.nav-count { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent-wash); color: var(--text-accent); font-size: 12px; font-weight: 700; text-align: center; }
+
+/* Filings in this report: one row per cited filing, its values and its watch control side by side. */
+.report-filings-at { margin: 6px 0 12px; color: var(--text-muted); }
+.report-filings-list { list-style: none; margin: 0; padding: 0; }
+.report-filing { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border-hairline); }
+.report-filing-line, .report-filing-status { color: var(--text-muted); font-size: 13px; overflow-wrap: anywhere; }

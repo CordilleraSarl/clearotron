@@ -41,7 +41,7 @@ import { logTurnaroundReconciliation } from "./run-quote.mjs";
 import { RunCancelled, assertNotCancelledBeforePublish, isCancelled, readCancel, stopsWithTheRun } from "./cancel.mjs";   // stop-by-user: never the failure lane below
 import { attachFramework } from "./run-attachments.mjs";   // the one framework freeze, both products'
 import { stampKnockoutPlainLanguage } from "./knockout-plain-language.mjs";
-import { KO_STAGES, KO_STEPS, KO_STEP_REGISTER_COUNT, koSteps, koPaths, kebab, knockoutGridSpec, KNOCKOUT_WEB, KNOCKOUT_MINUTES_BAR, knockoutBarVerdict, koChunks, groupRecordsDoc, filingsOnce, expandFilingsOnce, sameRecord, calibrationExcerptOf, readerProviderDoc } from "./stages-knockout.mjs";
+import { ownerUseRecords, KO_STAGES, KO_STEPS, KO_STEP_REGISTER_COUNT, koSteps, koPaths, kebab, knockoutGridSpec, KNOCKOUT_WEB, KNOCKOUT_MINUTES_BAR, knockoutBarVerdict, koChunks, groupRecordsDoc, filingsOnce, expandFilingsOnce, sameRecord, calibrationExcerptOf, disputeTypeExcerptOf, BASE_REASONING_MANUAL, readerProviderDoc } from "./stages-knockout.mjs";
 import { workedExamplesFor } from "./framework.mjs";   // which worked examples the rating's calibration comes from
 import { familiesDefect } from "./knockout-frame-record.mjs";
 import { registerTable, writeRegisterTable } from "./ko-register-tables.mjs";
@@ -66,6 +66,7 @@ import { chunkBasePath, correctionAnswers, correctionOutcomes, correctionWork, c
 import { knockoutAssessSourceDefects } from "./knockout-assess-record.mjs";
 import { EARLIER_RIGHTS_FILE, earlierRights, earlierRightsGroupDoc, earlierRightsGroupFile, earlierRightsLines, earlierRightsOutcome, earlierRightsReviewLines } from "./ko-earlier-rights.mjs";
 import { knockoutTitlePositionBlock } from "./title-position-block.mjs";
+import { deriveKnockoutWordCrowding, wordCrowdingBlockFor } from "./word-crowding-block.mjs";
 import { unresolvedFlags } from "./corrections-feedforward.mjs";
 import { knockoutRegisterChunkFile, knockoutRegisterChunksFile, settledKnockoutReading } from "./knockout-register-record.mjs";
 import { stripNextStepSections } from "./knockout-next-step.mjs";
@@ -82,8 +83,9 @@ import { rollupTokens, stampTokenRollup } from "./tokens.mjs";
 import { recordRunConsumption } from "./consumption-ledger.mjs";
 // The scoped owner lookup a promoted register filing is owed. Bounded, deduplicated
 // per owner, and structurally unable to withhold a report.
-import { composeOwnerQuery, ownerPayloadFile, ownersOwedACheck, runOwnerChecks } from "./owner-use-check.mjs";
-import { isResearchAnswer } from "./research-answers.mjs";
+import { composeOwnerQuery, heldOwnerChecks, ownersOwedACheck, runOwnerChecks } from "./owner-use-check.mjs";
+export { heldOwnerChecks };   // where its tests import it from; it lives beside the checks, which both levels ask
+import { ownerUseDocument } from "./owner-use.mjs";
 
 const DRIVER_DIR = dirname(fileURLToPath(import.meta.url));
 export const TRIAGE_FRAMEWORK = "skills/clearance-search/risk-framework-triage.md";
@@ -127,6 +129,21 @@ function calibrationExcerptFor(ctx) {
   ctx.koCalibrationExcerpt = text == null ? null : calibrationExcerptOf(text, ref);
   runLog(ctx.run.runDir, { event: "knockout-calibration", ref, chars: ctx.koCalibrationExcerpt?.length ?? 0, ...(text == null ? { unreadable: true } : {}) });
   return ctx.koCalibrationExcerpt;
+}
+
+/**
+ * The base manual's section on the dispute type that a correction is handed (disputeTypeExcerptOf). Read once per run, at the
+ * first correction; the journal records how much, or that the section was not found and the correction reads the whole manual.
+ * A manual that cannot be read gives none, and the correction is told to read the manual itself.
+ */
+function disputeTypeExcerptFor(ctx) {
+  if (ctx.koDisputeTypeExcerpt !== undefined) return ctx.koDisputeTypeExcerpt;
+  let text = null;
+  try { text = readFileSync(config.resolveSkillPath(BASE_REASONING_MANUAL), "utf8"); } catch { text = null; }
+  ctx.koDisputeTypeExcerpt = text == null ? null : disputeTypeExcerptOf(text);
+  runLog(ctx.run.runDir, { event: "knockout-dispute-type", ref: BASE_REASONING_MANUAL, chars: ctx.koDisputeTypeExcerpt?.length ?? 0,
+    ...(text == null ? { unreadable: true } : ctx.koDisputeTypeExcerpt == null ? { wholeManual: true } : {}) });
+  return ctx.koDisputeTypeExcerpt;
 }
 
 function attachKnockoutFramework(ctx) {
@@ -218,7 +235,9 @@ async function knockoutReviewingPass({ ctx, run, K, merged, plan, chunks, compos
     await koStage("knockout-review", ctx, {
       msgCtx: { ...reviewEvidenceCtx(run, merged, plan), sourceAnswers: sourceAnswered.map(sourceAnswerLine), earlierRightsReview: earlierRightsReviewLines(rightsOutcome), ...reviewTableCtx(run, K, plan),
         // The review is handed the same positions the ratings were, for every name it reviews (title-position-block.mjs).
-        titlePositionBlock: knockoutTitlePositionBlock(readJsonOrNull(K.registerRecords), rightsDoc, merged.marks.map((m) => m.name)) },
+        titlePositionBlock: knockoutTitlePositionBlock(readJsonOrNull(K.registerRecords), rightsDoc, merged.marks.map((m) => m.name)),
+        // ...and the same counts per word the ratings were (word-crowding-block.mjs), from the file written before them.
+        wordCrowdingBlock: wordCrowdingBlockFor(readJsonOrNull(paths(run.runDir).wordCrowding), merged.marks.map((m) => m.name)) },
     });
   } catch (e) {
     return keep("stage-failed", { reason: String(e?.message ?? e).slice(0, 200) });
@@ -336,7 +355,7 @@ async function correctOnce({ ctx, run, K, plan, chunks, composeRecord, work, mer
   await runBatched(touched, KO_CONCURRENT_TURNS, async (c) => {
     try {
       if (isCancelled(run.runDir)) throw new RunCancelled("knockout-correct", readCancel(run.runDir));
-      await koStage("knockout-correct", ctx, { chunkNo: c, msgCtx: { work, chunkMarks: chunks[c], framework: ctx.framework, frameworkMethod: ctx.frameworkMethod ?? null } });
+      await koStage("knockout-correct", ctx, { chunkNo: c, msgCtx: { work, chunkMarks: chunks[c], framework: ctx.framework, frameworkMethod: ctx.frameworkMethod ?? null, disputeTypeExcerpt: disputeTypeExcerptFor(ctx) } });
     } catch (e) {
       thrown.push({ c, e });
       failed.push({ chunk: c, reason: String(e?.message ?? e).slice(0, 200) });
@@ -473,36 +492,6 @@ export function koStaleness(runDir, label, now) {   // @internal
 }
 
 /**
- * Which owner checks this run already holds an answer to, and which it must still ask. PURE but for reads of the
- * answers' own files.
- *
- * AN OWNER CHECK IS PAID FOR, AND ITS ANSWER DOES NOT CHANGE WITHIN THE RUN (2026-11-11), as a register answer does
- * not. So a resume asks again only what the run holds no answer to. A held row answers an owed check only when it is
- * the same question: the same name, owner, filings and classes, the same words put to the provider at the same depth,
- * and an answer whose payload is still under research/ beside it. Anything else is unfinished work and is asked: a
- * failed check, a check with no row, a row whose payload is gone, and an owner or filing that changed. A changed
- * owner does not inherit another owner's answer. A held row is returned as it was written, its time and its sources
- * included, so what the rating reads is the evidence the run paid for.
- */
-export function heldOwnerChecks(priorRows, owed, { runDir, preset }) {   // @internal
-  const sameSet = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length
-    && [...a].map(String).sort().join("\u0000") === [...b].map(String).sort().join("\u0000");
-  const rows = Array.isArray(priorRows) ? priorRows : [];
-  const held = new Map();
-  const ask = [];
-  owed.forEach((o, i) => {
-    const payloadFile = ownerPayloadFile(o);
-    const row = rows.find((r) => r?.ok === true && r.mark === o.mark && r.owner === o.owner
-      && sameSet(r.recordIds, o.recordIds) && sameSet(r.classes, o.classes)
-      && r.query === composeOwnerQuery(o) && r.preset === preset && r.payloadFile === payloadFile);
-    let answer = null;
-    try { answer = row ? readFileSync(join(runDir, "research", payloadFile), "utf8") : null; } catch { answer = null; }
-    if (row && isResearchAnswer(answer)) held.set(i, row); else ask.push(o);
-  });
-  return { held, ask };
-}
-
-/**
  * What a Knockout stage holds, judged by the lane's own rule. PURE but for reads of the output and of its record.
  *
  * A held output that does not validate is stale, named by its validator's reason, and is run again. One that
@@ -553,7 +542,8 @@ export const KNOCKOUT_LANE = {   // @internal — a test runs a stage table of i
       dispatch: () => ({
         agent: ctx.agent,
         message,
-        model, thinking: def.thinking,
+        // The lane hands every engine its stage's tier as declared, so what is declared is what is handed.
+        model, thinking: def.thinking, declaredThinking: def.thinking ?? null,
         sessionKey: `clearance-${ctx.run.slug}-${ctx.run.codename}-${label}`,
         timeoutSec: def.timeoutSec, stallSec: def.stallSec,
         expectFile: out, validate: def.validate, runDir,
@@ -1103,7 +1093,7 @@ export async function knockoutInner(ctx, job, opts = {}) {
             // per-mark detail (classes/ref from the request, e.g. the cockpit's "NAME [9, 42]" rows) — the
             // frame reads THIS file, so without it those classes silently vanished (review 2026-07-17)
             marksDetailed: markRows.map((m) => ({ name: String(m.name), ...(Array.isArray(m.classes) && m.classes.length ? { classes: m.classes } : {}), ...(m.ref ? { ref: m.ref } : {}) })),
-          }, null, 2) + "\n"); writeStatedFacts(paths(run.runDir), job);   // what the order states, kept with its source (stated-facts.mjs)
+          }, null, 2) + "\n"); writeStatedFacts(paths(run.runDir), job); writeOrderWords(paths(run.runDir), job, { level: "knockout" });   // what the order states, kept with its source (stated-facts.mjs)
         } catch (e) { note(`instructed-scope write failed (non-fatal): ${e.message}`); }
         // THE LANGUAGES THE MEANING SCREEN OWES, frozen from the order before the frame runs, as the clearance lane
         // freezes them (scope-languages.mjs). Written once, so a resume frames against the list it started with.
@@ -1383,6 +1373,10 @@ export async function knockoutInner(ctx, job, opts = {}) {
                 runLog(run.runDir, { event: "knockout-owner-checks", owners: 0, answered: 0, unanswered: 0,
                   detail: "no promoted filing names a proprietor to search" });
               }
+              // The run's record of what each owner of a held filing does with its mark, as the lookups found it
+              // (owner-use.mjs): the same records the rating and review blocks are built from.
+              const ownerUse = ownerUseRecords(K);
+              if (ownerUse.length) atomicWrite(paths(run.runDir).ownerUse, JSON.stringify(ownerUseDocument(ownerUse, { level: "knockout" }), null, 1) + "\n");
             } catch (e) {
               // Structural only — runOwnerChecks itself never throws. Non-fatal by the same rule as the
               // listing above: a report is never withheld for a check that could not run.
@@ -1525,9 +1519,13 @@ export async function knockoutInner(ctx, job, opts = {}) {
         // WHERE EACH FILING HANDED TO A NAME SITS IN THAT NAME (title-position-block.mjs): the held filings and the earlier rights,
         // each name its own title. Computed before the rating, from what it is handed.
         const heldRecords = readJsonOrNull(K.registerRecords);
+        // HOW OFTEN EACH WORD OF EACH NAME APPEARS ON THE REGISTERS SEARCHED (word-crowding-block.mjs): written once for every
+        // name, from the counts the run holds, before the first rating; each group reads its own names' lines.
+        const crowding = deriveKnockoutWordCrowding(run.runDir, registerCounts ?? readJsonOrNull(K.registerCounts), chunks.flat().map((m) => m.name));
         const positionCtx = (c) => {
           const block = knockoutTitlePositionBlock(heldRecords, rightsDoc, chunks[c].map((m) => m.name));
-          return block ? { titlePositionBlock: block } : {};
+          const counts = wordCrowdingBlockFor(crowding, chunks[c].map((m) => m.name));
+          return { ...(block ? { titlePositionBlock: block } : {}), ...(counts ? { wordCrowdingBlock: counts } : {}) };
         };
         const assessFailures = [];
         await runBatched(chunks.map((_, c) => c), KO_CONCURRENT_TURNS, async (c) => {
@@ -1808,3 +1806,4 @@ export async function knockoutInner(ctx, job, opts = {}) {
   ] });
 }
 import { writeStatedFacts } from "./stated-facts.mjs";
+import { writeOrderWords } from "./order-words.mjs";

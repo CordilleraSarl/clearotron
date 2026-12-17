@@ -7,6 +7,7 @@
 // that module lives in the modules beside it, which it imports.
 import { buildCorrectionsApplied, correctionsAppliedTable, scopeDrift } from "../corrections-feedforward.mjs";
 import { planAuditExtra, prepareDeclinationSpec } from "../dispatch-extras.mjs";
+import { ownerUseExtra } from "../owner-use-block.mjs";
 import { evidenceClaimTable, evidenceClaimViolations } from "../evidence-claim-invariant.mjs";
 import { parseFindingsJsonLenient } from "../findings-model.mjs";
 import { note, runLog } from "../log.mjs";
@@ -248,9 +249,14 @@ export async function runCorrectionCycle({ ctx, run, P, verdict, firstRef, synth
     const reviewShaBefore = shaOf(P.seniorEyeReview);
     let reviewBefore = null;
     try { reviewBefore = readFileSync(P.seniorEyeReview, "utf8"); } catch { reviewBefore = null; }
+    // WHAT EACH OWNER DOES WITH ITS MARK, as the run holds it now, on either recheck (design, 2026-12-16). An owner check
+    // asked for a newly named owner before the writer's repeat is not in the research file, so the recheck sees it here or
+    // not at all. Both are fresh sessions (no engine resumes by key), so each is handed the whole block, as the full review was.
+    const ownerLines = ownerUseExtra(ctx, { stage: "refute" });
     const rc = firstRef.key
       ? await stage("narrative-refutation", ctx, {
           force: true, sessionKey: firstRef.key, model: firstRef.model, thinking: firstRef.thinking, trigger: "verdict-recheck",
+          ...(ownerLines ? { extra: ownerLines } : {}),
           // The record its flags and the table above number, which is the writer's own while a fold is in force: a
           // correction that saved nothing leaves the earlier pass's fold standing (record-fold.mjs).
           followup: repairFollowup("narrative-refutation:verdict-recheck", {
@@ -261,7 +267,8 @@ export async function runCorrectionCycle({ ctx, run, P, verdict, firstRef, synth
               narratives: [lastAcceptedCall(run.runDir)?.narrative], seq0: recheckSeq0 }),
           }),
         })
-      : await stage("narrative-refutation", ctx, { force: true, model: firstRef.model, thinking: firstRef.thinking, trigger: "verdict-recheck", ...(planAuditExtra(ctx) ? { extra: planAuditExtra(ctx) } : {}) });
+      : await stage("narrative-refutation", ctx, { force: true, model: firstRef.model, thinking: firstRef.thinking, trigger: "verdict-recheck",
+          ...((x) => (x ? { extra: x } : {}))([planAuditExtra(ctx), ownerLines].filter(Boolean).join("\n\n")) });
     // A RECHECK COUNTS ONLY WHEN THIS DISPATCH SAVED A REVIEW. A reviewer whose every save was refused writes
     // nothing, and the stage still reads ok on the review that stands from before the correction, so its verdict and
     // its points would pass as the review of the corrected record, and the receipt would stop a resume from finishing

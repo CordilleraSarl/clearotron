@@ -43,10 +43,10 @@ test("a lookup that did not answer is named as one to the reading seat, never as
     writeFileSync(K.ownerChecks, JSON.stringify({ schema: 1, checks: rows }));
     const lines = ownerCheckLines(K);
     assert.equal(lines.length, 3, "one line per owner, answered or not");
-    assert.ok(lines[0].endsWith(join(d, "research", rows[0].payloadFile)), "the answered lookup points at its file");
+    assert.ok(lines[0].includes(`: found. the answer, kept whole in research/${rows[0].payloadFile}: "`), "the answered lookup is quoted and points at its file");
     for (const i of [1, 2]) {
-      assert.match(lines[i], /THE SEARCH DID NOT ANSWER\. Say so in the read; do not infer the trade from the name\./);
-      assert.doesNotMatch(lines[i], /RETURNED NOTHING/, "a non-answer is not a search that found nothing");
+      assert.match(lines[i], /: looked, no answer\. asked of /);
+      assert.doesNotMatch(lines[i], /RETURNED NOTHING|not found where looked|: found\./, "a non-answer is not a search that found nothing");
     }
     // these rows claim no source, so nothing can print them as a search that found nothing
     assert.deepEqual(rows.slice(1).map((r) => [r.ok, r.source]), [[false, null], [false, null]]);

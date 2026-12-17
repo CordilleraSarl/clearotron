@@ -333,7 +333,7 @@ export function recordConnotationAudit(run, P) {   // @internal
       // `obligationsAddressedNotDischarged`, and it is correctly EMPTY when nothing is outstanding.
       // `refusalReasons` now means what its name says — every refusal and drop the ledger recorded.
       //
-      // The rename is the fix, not a tidy-up. On R5 round 7a30934b the artifact carried
+      // The rename is the fix, not a tidy-up. On one test run the artifact carried
       // `refusalReasons: {}` beside a ledger of 193 refusals over 8 types, because everything had been
       // discharged by the end. Nothing was wrong with the number; the name promised the other population,
       // so an empty map read as "nothing was refused" and took the acceptance criterion C with it.

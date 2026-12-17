@@ -74,7 +74,7 @@ test("run from the copy setup installed from npx, a cancel names that copy and w
 test("after setup installed the AI's program, a cancel names the program and its folder", { skip: SKIP }, () => {
   const m = machine();
   try {
-    const out = m.setup([[MENU, "1\r"], ["now\\? \\[y/N\\] $", "y\r"], [MENU, CTRL_C]]);
+    const out = m.setup([[MENU, "\r"], [MENU, "1\r"], ["now\\? \\[y/N\\] $", "y\r"], [MENU, CTRL_C]]);
     assert.match(out, /✓ installed: /, `the stand-in npm did not install the program, so this arm proves nothing:\n${out}`);
     assert.deepEqual(cancelled(out), {
       line: `setup: cancelled. No settings were written. ${CLAUDE.vendor}'s CLI stays installed in ${m.engines}.`, exit: "2" }, out);
@@ -84,7 +84,7 @@ test("after setup installed the AI's program, a cancel names the program and its
 test("after a test turn, with nothing installed, a cancel says the turn's files stay", { skip: SKIP }, () => {
   const m = machine({ claude: true });
   try {
-    const out = m.setup([[MENU, "1\r"], [MENU, "\r"], ["\\[Y/n\\] $", "\r"], [ANY, CTRL_C]]);
+    const out = m.setup([[MENU, "\r"], [MENU, "1\r"], [MENU, "\r"], ["\\[Y/n\\] $", "\r"], [ANY, CTRL_C]]);
     assert.match(out, /completed a turn/, `no turn ran, so this arm proves nothing:\n${out}`);
     assert.deepEqual(cancelled(out), {
       line: "setup: cancelled. Clearotron wrote nothing; the AI program's test turn keeps its own files.", exit: "2" }, out);
@@ -94,7 +94,7 @@ test("after a test turn, with nothing installed, a cancel says the turn's files 
 test("with setup's copy, the AI's program and a test turn, a cancel names all three", { skip: SKIP }, () => {
   const m = machine();
   try {
-    const out = m.setup([[MENU, "1\r"], ["now\\? \\[y/N\\] $", "y\r"], [MENU, "\r"], ["\\[Y/n\\] $", "\r"], [ANY, CTRL_C]],
+    const out = m.setup([[MENU, "\r"], [MENU, "1\r"], ["now\\? \\[y/N\\] $", "y\r"], [MENU, "\r"], ["\\[Y/n\\] $", "\r"], [ANY, CTRL_C]],
       { CLEAROTRON_RELOCATED: "1" });
     assert.match(out, /completed a turn/, `no turn ran, so this arm proves nothing:\n${out}`);
     assert.deepEqual(cancelled(out), {

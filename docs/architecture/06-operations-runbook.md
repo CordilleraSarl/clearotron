@@ -277,10 +277,8 @@ address is admitted, nobody else is enrolled, and enforcement is already on.
 
 ### Ops tokens — a credential for the verbs that spend
 
-Reading a finished run needs no token beyond the identity your edge proves. The seven write verbs do:
-`start_run`, `stop_run`, `feed_context`, `mark_sent`, `ack_event`, and the two `what_if_*` sandbox verbs
-that never leave stdio. They write into the data plane, and `start_run` bills a real search — so an
-automated caller gets a credential minted for it rather than borrowing a person's.
+On the operations HTTP connector, give each service its own credential. Limit it to the actions
+it needs. This example allows a service to submit a billable search and add context to it.
 
 ```
 node mcp-server/mint-token.mjs --scope ops --sub <principal-name> \
@@ -289,8 +287,11 @@ node mcp-server/mint-token.mjs --scope ops --sub <principal-name> \
 
 - `--sub` names the principal, and it rides into every audit line. Two integrations holding ops
   tokens are then distinguishable in the log; one shared token makes them permanently indistinguishable.
-- `--verbs` is required for an ops token: it lists the write tools the token may call. A connector minted without `stop_run`
-  cannot call it — the check sits at the one chokepoint every tool call passes, not in each tool.
+- `--verbs` lists the actions the token may use. A clearance courier needs `mark_sent,ack_event`.
+  A Watch courier requires `claim_delivery,mark_sent` on the same key. Verify the
+  [claim procedure](../DELIVERY.md) before sending. To manage personal watches, include
+  `watch_find,watch_start,watch_mark_read,watch_stop,watch_resume`. Replace old restricted
+  keys to add actions and reconnect before starting a new delivery.
 - `--accounts` caps the token to a set of company keys, so a trial integration can start demo
   searches and never a real company's.
 - The token is printed once and stored nowhere. Losing it means minting another.

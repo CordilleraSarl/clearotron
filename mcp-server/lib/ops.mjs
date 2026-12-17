@@ -21,7 +21,7 @@ import { admittedSearches, oneLeftRefusal } from "../../driver/urgent-count.mjs"
 import { ORDER_REF_RE, orderRefRefusal, filedReference, orderAlreadyFiled, orderReceipt, orderAnswer, RECEIPT_STATES } from "../../driver/order-receipt.mjs";   // one rule for filing and finding an order
 import { orderUrgency } from "./urgent.mjs";   // whether this installation can run an Urgent order, as the run asks it   //
 import { resolveRun, runAccountKey } from "./runs.mjs";
-import { accountVisible, assertAccountAccess, attributionOf, grantsGeneric, GENERIC_NOT_GRANTED } from "../../shared/scope.mjs";
+import { authorize, accountVisible, assertAccountAccess, attributionOf, grantsGeneric, GENERIC_NOT_GRANTED } from "../../shared/scope.mjs";
 import { requestCancel, isCancelled } from "../../driver/cancel.mjs";   // one marker shape, shared with the engine
 import { readEngineChild, engineChildIsLive, endEngineChild } from "../../driver/engine/child-record.mjs";   //
 import { killEscalateMs } from "../../driver/engine/common.mjs";   // the watchdogs' grace, reused by an immediate stop
@@ -30,7 +30,15 @@ import { userOutboxPacket } from "../../driver/outbox-notices.mjs";   // so does
 import { stopReason } from "../../shared/stop-reason.mjs";   //
 import { envFrom } from "../../shared/env-aliases.mjs";   // — resolves EITHER spelling; names the retired one because that is the live-writable half
 import { driverDir, paths, readJson } from "../../driver/run-record.mjs";   // — one definition of where `_driver/` is
-import { owedPacket, sendSettled, clearSendMarkers, settleSend } from "../../driver/send-settle.mjs";   // one settle for every sender
+import { owedPacket, sendSettled, clearSendMarkers, settleSend } from "../../driver/send-settle.mjs";
+import { claimDelivery as acquireDelivery, claimExpired } from "../../driver/watch/delivery-claims.mjs";
+import { followerAccess, grantsForPass } from "../../driver/watch/access.mjs";
+import { stopForLostAccess } from "../../driver/watch/watches.mjs";
+import { settleNotice, receiptFile, recipientKey } from "../../driver/watch/notices.mjs";   // a watch notice's receipt, settled by mark_sent
+import { outboxName, WATCH_PACKET, watchPairs, withdrawUnreachable } from "../../driver/watch/deliver.mjs";
+import { watchPacket } from "../../driver/watch/packet-names.mjs";
+import { deliveryTestOf, settleDeliveryTest, testPacketName } from "../../driver/watch/delivery-test.mjs";
+import { load as loadWatchRecord } from "../../driver/watch/store.mjs";   // one settle for every sender
 
 // Queue resolution (mirrors the enqueue CLI, docs/INTAKE.md): with NO explicit agent, a
 // headless deployment's CLEAROTRON_QUEUE_DIR wins; otherwise the default agent's workspace queue. An
@@ -606,9 +614,32 @@ export async function stopRun(args = {}, { scope, endTurn = endEngineChild } = {
 export function listOutboxEvents() {
   let names = [];
   try { names = readdirSync(config.outboxDir).filter((f) => f.endsWith(".pending")); } catch { /* no outbox yet */ }
+  let maySend;
   const events = names.sort().map((file) => {
     let raw;
     try { raw = readFileSync(join(config.outboxDir, file), "utf8"); } catch { return null; } // raced an ack — skip
+    const watch = watchPacket(file);
+    if (watch) {
+      try {
+        const packet = JSON.parse(raw);
+        const test = watch.notice === "watch-delivery-test";
+        const record = test ? deliveryTestOf(config.workspaceRoot, watch.deliveryId)
+          : loadWatchRecord(receiptFile(config.workspaceRoot, watch.deliveryId));
+        if (!record || record.id !== watch.deliveryId || packet?.kind !== watch.notice || !packetMatches(packet, record)) return null;
+        const failed = test ? record.state === "unverified" && record.settled?.outcome === "failed" : record.state === "failed";
+        if (record.state !== "pending" && !failed) return null;
+        // The second read before submission can follow a withdrawal or a lost grant.
+        // Listing never acquires or releases a claim. Only the claim holder can settle it.
+        if (record.claim && record.state === "pending") {
+          if (claimExpired(record, new Date())) return null;
+          if (!test) {
+            maySend ??= followerAccess(grantsForPass());
+            if (maySend(record.recipient) !== true) return null;
+          }
+        }
+        return { ...packet, file };
+      } catch { return null; }
+    }
     try { return { file, ...JSON.parse(raw) }; }
     catch { return { file, kind: "delivered", runId: file.replace(/\.pending$/, ""), agent: raw.trim() || null }; }
   }).filter(Boolean)
@@ -684,6 +715,10 @@ export function ackEvent(args = {}, { scope } = {}) {
   if (!file) throw new Error("ack_event: file is required (from list_outbox_events)");
   if (file !== basename(file) || !file.endsWith(".pending"))
     throw new Error("ack_event: file must be a bare *.pending name exactly as list_outbox_events returned it");
+  // A watch notice is settled, never acknowledged: an acknowledgement would take it out of the outbox with no record of
+  // whether it was sent. Refused on its name, before anything is read, so the answer says nothing about whether it exists.
+  if (WATCH_PACKET.test(file))
+    throw new Error("ack_event: a watch notice is settled by mark_sent { deliveryId, courier, claimToken, outcome, via } after claim_delivery with the send's evidence, never acknowledged");
   const p = join(config.outboxDir, file);
   const ABSENT = { ok: true, file, alreadyGone: true };   // the one answer a scoped caller may ever see for a foreign event
   if (!existsSync(p)) return ABSENT;
@@ -735,8 +770,12 @@ function ackVisible(path, file, scope) {
 // So the packet is EITHER. Nothing else changes: the same .sent guard, the same atomic sendPending flip,
 // the same idempotent marker cleanup. Delivery is checked first so a run that failed, was repaired and
 // then delivered settles against its delivery — the newer, truer record of what the reader received.
-export function markSent(args = {}) {
-  if (!args.runId) throw new Error("mark_sent: runId is required");
+export function markSent(args = {}, extra = {}) {
+  if (args.deliveryId != null) {
+    if (args.runId != null) throw new Error("mark_sent: pass runId for a run's packet or deliveryId for a watch notice, not both");
+    return markWatchNoticeSent(args, extra);
+  }
+  if (!args.runId) throw new Error("mark_sent: runId is required (or deliveryId, for a watch notice)");
   const run = resolveRun(String(args.runId));
   if (!run) throw new Error(`mark_sent: run "${args.runId}" not found`);
   const owed = owedPacket(run.runDir);
@@ -765,6 +804,79 @@ export function markSent(args = {}) {
   const { statusFlipped } = settleSend({ run, askedId: args.runId, evidence: { messageId, attestation }, via: "mcp/mark_sent" });
   return { ok: true, runId: run.runId, alreadySent: false,
     note: `.sent written${statusFlipped ? ", sendPending cleared" : " (status.json flip FAILED — the rollup settles from .sent)"}, outbox marker removed.` };
+}
+
+// Claim and settlement use the very same company gate. A foreign id looks exactly like an unknown one.
+// The caller identity comes only from the authenticated scope. A courier name by itself proves nothing.
+function watchDelivery(tool, args, scope) {
+  authorize(scope, tool, args);
+  const id = String(args.deliveryId ?? "");
+  if (!/^[0-9a-f]{24}$/.test(id)) throw new Error(`${tool}: deliveryId is a watch notice's 24-character id, exactly as its packet carries it`);
+  const notFound = new Error(`${tool}: no watch notice "${id}"`);
+  const root = config.workspaceRoot;
+  let receipt;
+  try { receipt = loadWatchRecord(receiptFile(root, id)); } catch { throw notFound; }
+  const route = receipt ? receipt.recipient : deliveryTestOf(root, id);
+  if (!route || (!seesEveryAccount(scope) && !accountVisible(scope, route.account ?? null, route.organisation ?? null))) throw notFound;
+  const courier = typeof args.courier === "string" ? args.courier.trim() : "";
+  if (!courier || courier.length > 100) throw new Error(`${tool}: courier is required and must be at most 100 characters`);
+  return { id, root, test: !receipt, notFound, caller: { sub: scope.sub, jti: scope.jti, courier, claimToken: args.claimToken } };
+}
+
+const pendingPacket = (name) => join(config.outboxDir, `${name}.pending`);
+const removePacket = (name) => rmSync(pendingPacket(name), { force: true });
+
+// A receipt can outlive a withdrawal or a move to quarantine. Require the current, matching packet as well.
+function outboxHas(name, record) {
+  let packet;
+  try { packet = readJson(pendingPacket(name)); } catch { return false; }
+  return packetMatches(packet, record);
+}
+
+function packetMatches(packet, record) {
+  const route = record.recipient ?? record;
+  if (packet?.deliveryId !== record.id || packet.kind !== (record.kind ?? "watch-delivery-test")
+      || packet.audience === "operator" || packet.account !== route.account
+      || (packet.organisation ?? null) !== (route.organisation ?? null)) return false;
+  if (!record.recipient) return packet.to === route.to && packet.recipient == null;
+  return packet.recipient?.email === route.email && packet.to == null && packet.recipient.account === route.account
+    && (packet.recipient.organisation ?? null) === (route.organisation ?? null);
+}
+
+export function claimDelivery(args = {}, { scope } = {}) {
+  const { root, id, caller, test, notFound } = watchDelivery("claim_delivery", args, scope);
+  const result = acquireDelivery(root, id, { test, caller, outboxHas, removePacket });
+  if (result.withdrawn) {
+    // Stop the same person's other watches in this company too, as the worker does on access loss.
+    const now = new Date();
+    const denied = (w) => recipientKey(w) === recipientKey(result.withdrawn);
+    for (const { watch } of watchPairs(root).pairs)
+      if (watch.state === "active" && denied(watch)) stopForLostAccess(root, watch, now);
+    withdrawUnreachable(root, { now, removePacket, mayFollow: (w) => !denied(w) });
+    return { ok: true, deliveryId: id, claimed: false };
+  }
+  if (result.unknown) throw notFound;
+  if (result.busy) throw new Error("claim_delivery: the delivery record is busy. Do not send.");
+  return result;
+}
+
+export function markWatchNoticeSent(args = {}, { scope } = {}) {
+  const { root, id, caller, test, notFound } = watchDelivery("mark_sent", args, scope);
+  const outcome = args.outcome ?? "sent";
+  if (!["sent", "failed", "uncertain"].includes(outcome)) throw new Error("mark_sent: outcome is sent, failed or uncertain");
+  const via = typeof args.via === "string" && args.via.trim() ? args.via.trim() : null;
+  if (!via) throw new Error("mark_sent: via is required for a watch notice: the channel it went through, such as email or whatsapp");
+  const messageId = typeof args.messageId === "string" && args.messageId.trim() ? args.messageId.trim() : null;
+  const attestation = typeof args.attestation === "string" && args.attestation.trim() ? args.attestation.trim() : null;
+  const settle = test ? settleDeliveryTest : settleNotice;
+  const res = settle(root, id, { outcome, messageId, attestation, via, caller, removePacket });
+  if (res.busy) throw new Error("mark_sent: the delivery record is busy. Retry the confirmation only.");
+  if (res.unknown) throw notFound;
+  if (res.refused) throw new Error(`mark_sent: ${res.refused}`);
+  // Record the result first. A proof replay after a crash between these writes can still clean up the packet.
+  const state = test ? res.settled.settled.outcome : res.settled.state;
+  if (state === "sent" || state === "uncertain") removePacket(test ? testPacketName(id) : outboxName(res.settled));
+  return { ok: true, deliveryId: id, state, alreadySent: Boolean(res.alreadySent) };
 }
 
 // feed_context — late-bind the applicant + exclusions onto a run (the B5b binding the pipeline's pre-start

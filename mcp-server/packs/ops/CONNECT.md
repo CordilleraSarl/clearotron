@@ -4,12 +4,15 @@
 
 ```sh
 node mcp-server/mint-token.mjs --scope ops --sub <principal-name> \
-  --verbs start_run,feed_context,mark_sent,ack_event --ttl-days 30
+  --verbs start_run,feed_context,claim_delivery,mark_sent,ack_event --ttl-days 30
 ```
 
 - `--sub` names the principal in the audit log — one token per integration, never shared.
 - `--verbs` is least privilege: the list above fits an intake+courier agent; add `stop_run` only if
-  a human-confirmed halt path exists. Reads are always available to an ops token.
+  a human-confirmed halt path exists. For a Watch-only courier use `--verbs claim_delivery,mark_sent`.
+  To manage personal watches add `watch_find,watch_start,watch_mark_read,watch_stop,watch_resume`.
+  `watch_list` and `watch_get` are reads. Replace an existing restricted key to grant new actions.
+  Before handling Watch, follow the capability check and claim procedure in `COURIER.md`.
 - **Record the printed `jti`** — writing it into the server's denylist file revokes the token, checked
   on every token verification (the operations runbook). A session already open keeps the scope it resolved at
   creation, so close it too if the revocation is urgent. Rotation of the signing secret is

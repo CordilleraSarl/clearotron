@@ -10,6 +10,13 @@ over stdio, on your own machine. The first start downloads that exact version of
 from npm, with its dependencies. On Windows the first start downloads the package and can take a minute;
 if Claude reports a timeout, start it again.
 
+## Watch delivery
+
+Before sending a Watch notice or an administrator's test, check the actual operations connection
+as described in [the courier guide](skills/clearotron-ops/COURIER.md). The pinned stable server
+may lack `claim_delivery`. Use the installation's compatible operations connector for Watch.
+Without a successful claim, send nothing.
+
 ## What it reads
 
 It reads run directories off your disk: the finished searches of a Clearotron install. On a machine with

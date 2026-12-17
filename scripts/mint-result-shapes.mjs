@@ -61,6 +61,23 @@ const feedContext = closed(["outcome", "ok", "runId", "wrote", "note"], {
 const markSent = closed(["outcome", "ok", "runId", "alreadySent", "note"], {
   outcome: { enum: ["marked-sent", "already-sent"] }, ok: { const: true }, runId: S, alreadySent: B, note: S });
 
+// A watch notice's settle, by its deliveryId: what its receipt now reads.
+const markWatchNotice = closed(["outcome", "ok", "deliveryId", "state", "alreadySent"], {
+  outcome: { enum: ["marked-sent", "marked-failed", "marked-uncertain", "already-sent"] }, ok: { const: true }, deliveryId: S,
+  state: { enum: ["sent", "failed", "uncertain"] }, alreadySent: B });
+
+// The watch verbs. Open: a watch carries the fields its record holds, and those grow with the record.
+// Keep the operations contract. Personal responses distinguish installation settings from an individual watch.
+const installation = (on) => closed(["watchingOn"], { watchingOn: { const: on } });
+const watchVerb = (outcomes, extra = {}, personalOnly = []) => ({
+  staff: either(
+    open(["outcome", "watching"], { outcome: { enum: outcomes }, watching: { const: true }, ...extra }),
+    closed(["outcome", "watching"], { outcome: { const: "watching-off" }, watching: { const: false } })),
+  client: either(
+    open(["outcome", "installation", "watchOwner"], { outcome: { enum: [...outcomes, ...personalOnly] }, installation: installation(true), watchOwner: { const: "you" }, ...extra }),
+    closed(["outcome", "installation"], { outcome: { const: "watching-off" }, installation: installation(false) })),
+});
+
 const ackEvent = closed(["outcome", "ok", "file", "alreadyGone"], {
   outcome: { enum: ["acknowledged", "already-gone"] }, ok: { const: true }, file: S, alreadyGone: B });
 
@@ -195,8 +212,17 @@ const shapes = {
   start_run: { all: either(startRun, startRunExisting) },
   stop_run: { all: either(...stopRun) },
   feed_context: { all: either(feedContext) },
-  mark_sent: { all: either(markSent) },
+  claim_delivery: { all: either(
+    closed(["outcome", "ok", "deliveryId", "claimed", "claimToken", "expiresAt"], {
+      outcome: { const: "claimed" }, ok: { const: true }, deliveryId: S, claimed: { const: true }, claimToken: S, expiresAt: S }),
+    closed(["outcome", "ok", "deliveryId", "claimed"], {
+      outcome: { const: "not-claimed" }, ok: { const: true }, deliveryId: S, claimed: { const: false } })) },
+  mark_sent: { all: either(markSent, markWatchNotice) },
   ack_event: { all: either(ackEvent) },
+  watch_start: watchVerb(["started", "already-watching", "stopped", "changed", "office-refused"], {}, ["cancelled"]),
+  watch_mark_read: watchVerb(["marked", "not-marked"], { marked: B }),
+  watch_stop: watchVerb(["stopped"]),
+  watch_resume: watchVerb(["resumed"]),
   what_if_run: { staff: either(whatIfRan("completed", true), whatIfRan("failed", false)), client: either(whatIfQueuedClient) },
   ...reads,
   ...reports,

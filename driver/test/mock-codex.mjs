@@ -92,6 +92,19 @@ const resumed = resumeIdx >= 0 ? (argv.slice(resumeIdx + 1).find((a) => a && a !
 // Every existing test that threads a resumeRef without seeding a session is entitled to the old
 // permissive behaviour; only a test that opted INTO session persistence gets a store that can say no.
 const codexHomeDir = process.env.CODEX_HOME || "";
+// MEMORIES, by the vendor's documented rule (driver/engine/auto-memory.mjs quotes the pages): off by default, on only where
+// the home's config.toml says `memories = true` in its [features] table, and kept under the Codex home.
+//   MOCK_CODEX_MEMORY_LOG=<file>   — one JSON line per session: { memories: "on"|"off", notes: the note files its home holds }
+//   MOCK_CODEX_MEMORY_WRITE=<text> — the session leaves <text> as a note in its home's memories_v2/, as any session could
+if (process.env.MOCK_CODEX_MEMORY_LOG || process.env.MOCK_CODEX_MEMORY_WRITE) {
+  let toml = ""; try { toml = readFileSync(join(codexHomeDir, "config.toml"), "utf8"); } catch { /* no config */ }
+  const features = /^\[features\]\n([\s\S]*?)(?=^\[|(?![\s\S]))/m.exec(toml)?.[1] ?? "";
+  const memories = /^memories\s*=\s*true\s*$/m.test(features) ? "on" : "off";
+  const notes = [];
+  for (const d of ["memories", "memories_v2"]) { try { for (const f of readdirSync(join(codexHomeDir, d))) notes.push(`${d}/${f}`); } catch { /* none */ } }
+  if (process.env.MOCK_CODEX_MEMORY_LOG) appendFileSync(process.env.MOCK_CODEX_MEMORY_LOG, JSON.stringify({ memories, notes }) + "\n");
+  if (process.env.MOCK_CODEX_MEMORY_WRITE) { mkdirSync(join(codexHomeDir, "memories_v2"), { recursive: true }); writeFileSync(join(codexHomeDir, "memories_v2", "note.md"), process.env.MOCK_CODEX_MEMORY_WRITE + "\n"); }
+}
 const sessionsDir = codexHomeDir ? join(codexHomeDir, "sessions") : "";
 const rolloutFor = (id) => {
   if (!sessionsDir || !existsSync(sessionsDir)) return null;

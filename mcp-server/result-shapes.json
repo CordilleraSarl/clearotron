@@ -445,6 +445,85 @@
       ]
     }
   },
+  "claim_delivery": {
+    "all": {
+      "type": "object",
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "ok",
+            "deliveryId",
+            "claimed",
+            "claimToken",
+            "expiresAt"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "claimed"
+            },
+            "ok": {
+              "const": true
+            },
+            "deliveryId": {
+              "type": "string"
+            },
+            "claimed": {
+              "const": true
+            },
+            "claimToken": {
+              "type": "string"
+            },
+            "expiresAt": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "ok",
+            "deliveryId",
+            "claimed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "not-claimed"
+            },
+            "ok": {
+              "const": true
+            },
+            "deliveryId": {
+              "type": "string"
+            },
+            "claimed": {
+              "const": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "refused"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    }
+  },
   "mark_sent": {
     "all": {
       "type": "object",
@@ -477,6 +556,43 @@
             },
             "note": {
               "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "ok",
+            "deliveryId",
+            "state",
+            "alreadySent"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "enum": [
+                "marked-sent",
+                "marked-failed",
+                "marked-uncertain",
+                "already-sent"
+              ]
+            },
+            "ok": {
+              "const": true
+            },
+            "deliveryId": {
+              "type": "string"
+            },
+            "state": {
+              "enum": [
+                "sent",
+                "failed",
+                "uncertain"
+              ]
+            },
+            "alreadySent": {
+              "type": "boolean"
             }
           }
         },
@@ -527,6 +643,551 @@
             },
             "alreadyGone": {
               "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "refused"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "watch_start": {
+    "staff": {
+      "type": "object",
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "watching"
+          ],
+          "properties": {
+            "outcome": {
+              "enum": [
+                "started",
+                "already-watching",
+                "stopped",
+                "changed",
+                "office-refused"
+              ]
+            },
+            "watching": {
+              "const": true
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "watching"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "watching-off"
+            },
+            "watching": {
+              "const": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "refused"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "client": {
+      "type": "object",
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "installation",
+            "watchOwner"
+          ],
+          "properties": {
+            "outcome": {
+              "enum": [
+                "started",
+                "already-watching",
+                "stopped",
+                "changed",
+                "office-refused",
+                "cancelled"
+              ]
+            },
+            "installation": {
+              "type": "object",
+              "required": [
+                "watchingOn"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "watchingOn": {
+                  "const": true
+                }
+              }
+            },
+            "watchOwner": {
+              "const": "you"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "installation"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "watching-off"
+            },
+            "installation": {
+              "type": "object",
+              "required": [
+                "watchingOn"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "watchingOn": {
+                  "const": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "refused"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "watch_mark_read": {
+    "staff": {
+      "type": "object",
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "watching"
+          ],
+          "properties": {
+            "outcome": {
+              "enum": [
+                "marked",
+                "not-marked"
+              ]
+            },
+            "watching": {
+              "const": true
+            },
+            "marked": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "watching"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "watching-off"
+            },
+            "watching": {
+              "const": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "refused"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "client": {
+      "type": "object",
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "installation",
+            "watchOwner"
+          ],
+          "properties": {
+            "outcome": {
+              "enum": [
+                "marked",
+                "not-marked"
+              ]
+            },
+            "installation": {
+              "type": "object",
+              "required": [
+                "watchingOn"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "watchingOn": {
+                  "const": true
+                }
+              }
+            },
+            "watchOwner": {
+              "const": "you"
+            },
+            "marked": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "installation"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "watching-off"
+            },
+            "installation": {
+              "type": "object",
+              "required": [
+                "watchingOn"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "watchingOn": {
+                  "const": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "refused"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "watch_stop": {
+    "staff": {
+      "type": "object",
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "watching"
+          ],
+          "properties": {
+            "outcome": {
+              "enum": [
+                "stopped"
+              ]
+            },
+            "watching": {
+              "const": true
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "watching"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "watching-off"
+            },
+            "watching": {
+              "const": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "refused"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "client": {
+      "type": "object",
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "installation",
+            "watchOwner"
+          ],
+          "properties": {
+            "outcome": {
+              "enum": [
+                "stopped"
+              ]
+            },
+            "installation": {
+              "type": "object",
+              "required": [
+                "watchingOn"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "watchingOn": {
+                  "const": true
+                }
+              }
+            },
+            "watchOwner": {
+              "const": "you"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "installation"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "watching-off"
+            },
+            "installation": {
+              "type": "object",
+              "required": [
+                "watchingOn"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "watchingOn": {
+                  "const": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "refused"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "watch_resume": {
+    "staff": {
+      "type": "object",
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "watching"
+          ],
+          "properties": {
+            "outcome": {
+              "enum": [
+                "resumed"
+              ]
+            },
+            "watching": {
+              "const": true
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "watching"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "watching-off"
+            },
+            "watching": {
+              "const": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "refused"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "client": {
+      "type": "object",
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "installation",
+            "watchOwner"
+          ],
+          "properties": {
+            "outcome": {
+              "enum": [
+                "resumed"
+              ]
+            },
+            "installation": {
+              "type": "object",
+              "required": [
+                "watchingOn"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "watchingOn": {
+                  "const": true
+                }
+              }
+            },
+            "watchOwner": {
+              "const": "you"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "installation"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "watching-off"
+            },
+            "installation": {
+              "type": "object",
+              "required": [
+                "watchingOn"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "watchingOn": {
+                  "const": false
+                }
+              }
             }
           }
         },
