@@ -17,14 +17,13 @@ const PART_WORD: Readonly<Record<string, string>> = { 'us-board': 'Board', 'us-d
 /** How many kinds of entry the line names before it counts the rest. */
 const NAMED = 3
 
-// WHAT KIND OF ENTRY, for the line only: so a batch of four amendments and a letter of protest reads as one amendment,
-// the protest, and a count, rather than the first three amendments with the protest behind "2 more". Read from the
-// office's own words, first match wins; an entry matching none is a kind of its own. A kind says nothing about what
-// an entry means or what anyone should do: every entry stays, with its date, when the filing is opened.
-const KINDS: readonly RegExp[] = [/amendment/i, /protest/i, /opposition|oppose/i, /extension/i, /publication|published/i,
-  /registration|registered/i, /abandon/i, /office action|non-final|final refusal|refusal/i, /statement of use/i, /allowance/i,
-  /assignment|ownership/i, /correspondence|address|attorney|representative/i, /petition/i, /specimen/i, /renewal|section 8|section 9|section 15/i,
-  /cancel/i, /fee/i, /response/i, /examin/i]
+// WHAT KIND OF ENTRY, for the line only: a batch of four amendments and a letter of protest reads as one amendment,
+// the protest, and a count, rather than the first three amendments with the protest behind "2 more". Only entries
+// that repeat one kind of paperwork are grouped: amendments, changes of correspondence or representative, and fees.
+// Every other entry is its own kind by its own words, so a request is never folded into its grant, nor an approval
+// for publication into the publication. A kind says nothing about what an entry means or what anyone should do: every
+// entry stays, with its date, when the filing is opened.
+const KINDS: readonly RegExp[] = [/amendment/i, /correspondence|change of address|attorney|representative/i, /\bfees?\b/i]
 const kindOf = (x: WatchActivity, words: string) => {
   const i = KINDS.findIndex((k) => k.test(words))
   return `${x.part ?? ''}:${i >= 0 ? i : words.toLowerCase()}`
