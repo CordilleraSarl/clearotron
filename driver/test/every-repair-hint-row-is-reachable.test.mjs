@@ -32,6 +32,7 @@ const EXAMPLES = {
   receipts_short: "invalid_file:x.json:receipts_short",
   grid_ledger_unparseable: "invalid_file:common-law-grid.json:grid_ledger_unparseable",
   grid_join_missing: "invalid_file:common-law-grid.json:grid_join_missing",
+  grid_pages_unread: "invalid_file:common-law-findings.half-b.md:grid_pages_unread:3,4/4 (2 of 4 cells with candidates not served to this review)",
   platforms_missing: "invalid_file:common-law-grid.json:platforms_missing",
   connotation_query_unrecorded: "invalid_file:x.json:connotation_query_unrecorded",
   connotation_search_missing: "invalid_file:x.json:connotation_search_missing",

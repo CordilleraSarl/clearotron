@@ -183,3 +183,275 @@ test("the assistant explains a refused filing the same way at lookup and confirm
   const admin = await find(d, OPS, { person: "admin@example.invalid" });
   assert.equal(admin.read.message, "Change sources and keys in terminal setup.");
 });
+
+test("the installation controls activity in chat and the portal, including unread counts and notice failures", async (t) => {
+  const { REHEARSAL_ACTIVITY_SETTING } = await import("../../driver/watch/source-catalogue.mjs");
+  const { filingFile, receiptFile, save, watchFile, watchIdOf } = await import("../../driver/watch/store.mjs");
+  const { watchRoutes } = await import("../../driver/portal-routes/watch.mjs");
+  const { makePrincipal } = await import("../../driver/portal-access.mjs");
+  const d = deps();
+  const account = ANNA_SIGNED_IN.accounts[0], email = ANNA_SIGNED_IN.sub;
+  const principal = makePrincipal({ email, grants });
+  const w = { email, account, organisation: null, filingKey: "US:00000123", office: "US", number: "00000123" };
+  const id = watchIdOf(w), part = "us-prosecution", at = "2032-05-03T08:00:00Z", startedAt = "2032-05-01T08:00:00Z";
+  const prior = { key: "prior", text: "Earlier document", dates: [], sources: [], firstSeq: 0 };
+  const entry = { key: "entry", text: "More evidence", dates: [], sources: [], firstSeq: 1 };
+  const startedActivity = { at: startedAt, parts: { [part]: { complete: true, entries: [prior] } } };
+  const watch = { ...w, id, state: "active", startedAt, startedActivity, read: [], periods: [{ fromSeq: 0, from: startedAt, toSeq: null }] };
+  save(watchFile(d.root, watch), watch);
+  const events = [{ seq: 1, kind: "activity", at, part, entries: ["entry"], owedTo: [id] },
+    { seq: 2, kind: "change", at, to: { text: "Registered" }, owedTo: [id] }];
+  save(filingFile(d.root, w.filingKey), { lastGood: { status: { text: "Registered" } }, events,
+    activity: { [part]: { entries: [prior, entry], baselineAt: startedAt, lastCompleteAt: at } } });
+  for (const [seq, state] of [[1, "failed"], [2, "uncertain"]]) {
+    save(receiptFile(d.root, state), { state, watches: [id], events: [{ filing: w.filingKey, seq }], sent: { at, via: "email" } });
+  }
+  const old = process.env[REHEARSAL_ACTIVITY_SETTING];
+  t.after(() => {
+    if (old === undefined) delete process.env[REHEARSAL_ACTIVITY_SETTING];
+    else process.env[REHEARSAL_ACTIVITY_SETTING] = old;
+  });
+  for (const on of [true, false, true]) {
+    // The connector and the portal can run in separate processes. Each follows its own switch.
+    const request = { account, activity: !on, [REHEARSAL_ACTIVITY_SETTING]: on ? "off" : "on" };
+    const portal = async (tail, query = request) => (await watchRoutes({ workspaceRoot: d.root, watching: true }, {
+      method: "GET", parts: ["portal", "api", "watch", ...tail], principal, grantsHere: grants, query,
+    })).json;
+    process.env[REHEARSAL_ACTIVITY_SETTING] = on ? "on" : "off";
+    const detail = await portal([id]);
+    const list = await portal([]);
+    assert.equal(list.usActivity, on ? true : undefined);
+    const summaries = [await portal(["summary"]), await portal(["summary"], {})];
+    process.env[REHEARSAL_ACTIVITY_SETTING] = on ? "off" : "on";
+    const as = (tool) => watchTool(tool, { ...request, watchId: id }, { scope: ANNA_SIGNED_IN },
+      { ...d, env: on ? { ...ENV, [REHEARSAL_ACTIVITY_SETTING]: "on" } : ENV });
+    for (const { watch: view } of [detail, await as("watch_get")]) {
+      assert.deepEqual(view.unread, on ? [1, 2] : [2]);
+      assert.deepEqual(view.history.map((x) => x.kind), on ? ["activity", "change"] : ["change"]);
+      assert.equal(view.history.at(-1).send.state, "uncertain");
+      assert.equal(view.startedActivity?.parts[part].entries[0].text, on ? prior.text : undefined);
+      assert.equal(view.coverage?.[part].complete, on ? true : undefined);
+      assert.equal(Object.hasOwn(view, "earlier"), false);
+      if (!on) assert.doesNotMatch(JSON.stringify(view), /Earlier document|More evidence|us-prosecution/);
+    }
+    for (const summary of summaries) {
+      assert.equal(summary.sendFailed.length, on ? 1 : 0);
+      assert.equal(summary.sendUnconfirmed.length, 1);
+    }
+    for (const row of [list.items[0], (await as("watch_list")).items[0], ...summaries.map((s) => s.unread[0])]) {
+      assert.equal(row.unread, on ? 2 : 1);
+      assert.equal(row.latestActivity?.text, on ? entry.text : undefined);
+      assert.equal(row.coverage[part]?.complete, on ? true : undefined);
+      assert.equal(row.sendFailed, on);
+      assert.equal(row.sendUnconfirmed, true);
+    }
+  }
+});
+
+test("the portal and connector date each company's coverage from its own complete read, including after a partial or disabled start", async (t) => {
+  const { REHEARSAL_ACTIVITY_SETTING } = await import("../../driver/watch/source-catalogue.mjs");
+  const { filingFile, load, save } = await import("../../driver/watch/store.mjs");
+  const { recordActivity } = await import("../../driver/watch/filing-state.mjs");
+  const { watchRoutes } = await import("../../driver/portal-routes/watch.mjs");
+  const { makePrincipal } = await import("../../driver/portal-access.mjs");
+  const old = process.env[REHEARSAL_ACTIVITY_SETTING];
+  t.after(() => {
+    if (old === undefined) delete process.env[REHEARSAL_ACTIVITY_SETTING];
+    else process.env[REHEARSAL_ACTIVITY_SETTING] = old;
+  });
+  const second = { ...ANNA_SIGNED_IN, sub: "ben@example.invalid", accounts: ["other-example"] };
+  const filing = { office: "US", number: "00000123" }, part = "us-documents";
+  const time = (day) => new Date(Date.UTC(2032, 4, day, 12));
+  const at = (day) => time(day).toISOString();
+  for (const portal of [true, false]) for (const disabled of [true, false]) {
+    const d = deps();
+    let day = 1, on = true;
+    const now = () => time(day);
+    const sourceFor = () => ({ office: "US", id: "uspto-tsdr", available: true, recordsOf: (b) => b, activityParts: [part],
+      fetchOne: async (n) => ({ httpStatus: 200, body: [{ office: "US", applicationNumber: n.number, kind: "application",
+        statusCode: "X", statusText: "Recorded", activity: [{ part, complete: day === 1, entries: [] }] }] }) });
+    const act = async (scope, action, args = {}) => {
+      process.env[REHEARSAL_ACTIVITY_SETTING] = on ? "on" : "off";
+      const request = { account: scope.accounts[0], ...args };
+      if (!portal) return watchTool("watch_" + action, request, { scope },
+        { ...d, sourceFor, now, env: on ? { ...ENV, [REHEARSAL_ACTIVITY_SETTING]: "on" } : ENV });
+      const principal = makePrincipal({ email: scope.sub, grants });
+      const tail = action === "get" ? [args.watchId] : action === "find" ? ["find"] : [];
+      return (await watchRoutes({ workspaceRoot: d.root, now, watching: true, watchSourceFor: sourceFor }, {
+        method: ["get", "list"].includes(action) ? "GET" : "POST", parts: ["portal", "api", "watch", ...tail],
+        principal, grantsHere: grants, body: request, query: request,
+      })).json;
+    };
+    const start = async (scope) => {
+      const { read } = await act(scope, "find", filing);
+      return (await act(scope, "start", { ...filing, [portal ? "preview" : "evidence"]: read })).started;
+    };
+    const first = await start(ANNA_SIGNED_IN);
+    const file = filingFile(d.root, first.filingKey);
+    const check = (day, data) => save(file, recordActivity(load(file), { part, source: "uspto-tsdr", entries: [], ...data }, { now: time(day) }).filing);
+    check(1, { part: "us-board", from: "2032-05-01", through: "2032-05-01" });
+    check(2, { part: "us-board", failed: true });
+    if (!disabled) check(2, { failed: true });
+    day = 3;
+    on = !disabled;
+    const added = await start(second);
+    on = true;
+    const coverage = async () => {
+      const { watch } = await act(second, "get", { watchId: added.id });
+      const row = (await act(second, "list")).items[0];
+      assert.deepEqual(row.coverage, watch.coverage);
+      assert.equal(watch.firstReadActivity, null, "another company's snapshot cannot fill this watch");
+      assert.doesNotMatch(JSON.stringify([watch.coverage, row.coverage]), /2032-05-0[12]|\b[12] May 2032/);
+      return watch.coverage;
+    };
+    const before = await coverage();
+    assert.equal(before[part].firstCompleteAt, null);
+    assert.equal(before[part].lastCompleteAt, null);
+    assert.equal(before[part].unverifiedSince, disabled ? null : at(3));
+    assert.equal(before[part].message, "Documents not checked.");
+    assert.equal(before["us-board"].through, null);
+    assert.equal(before["us-board"].failedSince, at(3));
+    check(4, { complete: true });
+    check(4, { part: "us-board", from: "2032-05-03", through: "2032-05-04", missing: [{ from: "2032-05-03" }] });
+    const recovered = await coverage();
+    assert.equal(recovered[part].firstCompleteAt, at(4));
+    assert.equal(recovered[part].message, "Documents checked from 4 May 2032.");
+    assert.equal(recovered["us-board"].message, "Board entries not checked for 3 May 2032.");
+    check(5, { complete: true });
+    const later = await coverage();
+    assert.equal(later[part].firstCompleteAt, at(4), "the first success survives later empty reads");
+    assert.equal(later[part].lastCompleteAt, at(5));
+    const original = (await act(ANNA_SIGNED_IN, "get", { watchId: first.id })).watch;
+    assert.equal(original.coverage[part].firstCompleteAt, at(1));
+  }
+});
+
+test("turning off activity protects earlier starts and read markers through every personal action", async (t) => {
+  const { REHEARSAL_ACTIVITY_SETTING } = await import("../../driver/watch/source-catalogue.mjs");
+  const { filingFile, load, save, watchFile, WATCHING_DIR } = await import("../../driver/watch/store.mjs");
+  const { recordActivity, afterCheck } = await import("../../driver/watch/filing-state.mjs");
+  const { watchRoutes } = await import("../../driver/portal-routes/watch.mjs");
+  const { makePrincipal } = await import("../../driver/portal-access.mjs");
+  const old = process.env[REHEARSAL_ACTIVITY_SETTING];
+  t.after(() => {
+    if (old === undefined) delete process.env[REHEARSAL_ACTIVITY_SETTING];
+    else process.env[REHEARSAL_ACTIVITY_SETTING] = old;
+  });
+  const second = { ...ANNA_SIGNED_IN, sub: "ben@example.invalid", accounts: ["other-example"] };
+  const part = "us-prosecution", filing = { office: "US", number: "00000123" };
+  const entry = { code: "X1", text: "First document", date: "2031-12-30" };
+  const next = { code: "X2", text: "Later document", date: "2032-01-02" };
+  const fresh = { code: "X3", text: "New document", date: "2032-01-04" };
+  for (const portal of [true, false]) for (const phase of ["off", "pending-key", "pending-file", "disabled-client"]) {
+    const d = deps();
+    let on = true, day = 1, scope = ANNA_SIGNED_IN;
+    const now = () => new Date(Date.UTC(2032, 0, day));
+    let entries = [entry];
+    const sourceFor = () => ({ office: "US", id: "uspto-tsdr", available: true, recordsOf: (b) => b,
+      fetchOne: async (n) => ({ httpStatus: 200, body: [{ office: "US", applicationNumber: n.number, kind: "application",
+        statusCode: "X", statusText: "Recorded", ...(on ? { activity: [{ part, complete: true, entries }] } : {}) }] }) });
+    const act = async (action, watchId, args = {}) => {
+      process.env[REHEARSAL_ACTIVITY_SETTING] = portal === on ? "on" : "off";
+      const principal = makePrincipal({ email: scope.sub, grants });
+      const request = { account: scope.accounts[0], ...args, activity: !on };
+      if (!portal) return watchTool("watch_" + (action === "read" ? "mark_read" : action), { ...request, watchId },
+        { scope }, { ...d, sourceFor, now, env: on ? { ...ENV, [REHEARSAL_ACTIVITY_SETTING]: "on" } : ENV });
+      const tail = action === "get" ? [watchId] : watchId ? [watchId, action] : action === "find" ? ["find"] : [];
+      return (await watchRoutes({ workspaceRoot: d.root, now, watching: true, watchSourceFor: sourceFor }, {
+        method: ["get", "list"].includes(action) ? "GET" : "POST", parts: ["portal", "api", "watch", ...tail], principal, grantsHere: grants, body: request, query: request,
+      })).json;
+    };
+    const start = async () => {
+      const { read } = await act("find", null, filing);
+      return act("start", null, { ...filing, [portal ? "preview" : "evidence"]: read });
+    };
+    const { started } = await start();
+    assert.equal(started.startedActivity.parts[part].entries[0].text, entry.text);
+    day++;
+    const file = filingFile(d.root, started.filingKey);
+    // In a fresh store the confirmed list is valid. After an off pass, a request can see
+    // the switch on before the worker has given this filing its new silent baseline.
+    const period = join(d.root, WATCHING_DIR, "activity-period.json");
+    const initial = load(file);
+    const pending = phase.startsWith("pending");
+    const transition = phase === "off" ? { state: "off", version: 2, since: now().toISOString() }
+      : { state: "on", version: 3, since: now().toISOString(),
+        pending: pending ? [phase === "pending-key" ? { file, key: started.filingKey } : { file }] : [] };
+    save(period, transition);
+    if (phase === "disabled-client") on = false;
+    entries = [entry, next];
+    if (pending) assert.ok((await act("find", null, { ...filing, number: "00000456" })).read.activity);
+    const found = (await act("find", null, filing)).read;
+    assert.equal(found.activity, null);
+    assert.deepEqual(found.activityExpected, []);
+    assert.equal((await start()).existing.startedActivity, null);
+    scope = second;
+    const { started: added } = await start();
+    assert.equal(added.startedActivity, null);
+    assert.equal(load(watchFile(d.root, added)).startedActivity, null);
+    const waiting = (await act("get", added.id)).watch;
+    assert.equal(waiting.firstReadActivity, null);
+    if (pending) assert.equal(waiting.coverage[part].warning, "unchecked");
+    else assert.equal(waiting.coverage, null);
+    assert.deepEqual(load(file).activity, initial.activity);
+    assert.deepEqual(load(file).events.filter((e) => e.kind === "activity"), []);
+    day++;
+    if (phase === "disabled-client") {
+      // Only this client withheld the lists. The worker must still tell the first
+      // follower about the change that arrived between its own active reads.
+      assert.equal(load(file).activityOff, undefined);
+      save(file, recordActivity(load(file), { part, source: "uspto-tsdr", complete: true, entries }, { now: now() }).filing);
+      assert.deepEqual((await act("get", added.id)).watch.unread, []);
+      scope = ANNA_SIGNED_IN;
+      on = true;
+      const current = (await act("get", started.id)).watch;
+      assert.equal(current.unread.length, 1);
+      assert.deepEqual(current.history.filter((e) => e.kind === "activity").map((e) => e.entries[0].text), [next.text]);
+      continue;
+    }
+    assert.equal(load(file).activityOff, true);
+    save(period, { state: "on", version: 3, since: now().toISOString(), pending: [] });
+    assert.ok((await act("find", null, filing)).read.activity);
+    assert.equal((await act("get", added.id)).watch.firstReadActivity, null, "an older baseline is still not this period's first read");
+    save(file, recordActivity(load(file), { part, source: "uspto-tsdr", complete: true, entries: [entry, next] }, { now: now() }).filing);
+    assert.deepEqual(load(file).events.filter((e) => e.kind === "activity"), [], "the first read is silent");
+    assert.equal((await act("get", added.id)).watch.firstReadActivity.at, now().toISOString());
+    scope = ANNA_SIGNED_IN;
+    const saved = () => load(watchFile(d.root, started));
+    day++;
+    entries = [entry, next, fresh];
+    save(file, recordActivity(load(file), { part, source: "uspto-tsdr", complete: true, entries }, { now: now() }).filing);
+    const seq = load(file).events.find((e) => e.kind === "activity").seq;
+    assert.equal((await act("list")).items[0].latestActivity.text, fresh.text);
+    if (pending) save(period, { ...transition, since: now().toISOString() });
+    else on = false;
+    assert.equal((await act("list")).items[0].latestActivity, null);
+    assert.deepEqual((await act("get", started.id)).watch.unread, []);
+    assert.equal((await start()).existing.startedActivity, null);
+    assert.equal((await act("read", started.id, { seq })).marked, false);
+    assert.deepEqual(saved().read, []);
+    assert.equal((await act("stop", started.id)).stopped.startedActivity, null);
+    assert.equal((await start()).stopped.startedActivity, null);
+    assert.equal((await act("resume", started.id)).resumed.startedActivity, null);
+    assert.deepEqual(saved().startedActivity, started.startedActivity);
+    if (pending) save(period, { state: "on", version: 3, since: now().toISOString(), pending: [] });
+    on = true;
+    assert.deepEqual((await start()).existing.startedActivity, started.startedActivity);
+    assert.equal((await act("read", started.id, { seq })).marked, true);
+    assert.deepEqual(saved().read, [seq]);
+    on = false;
+    const { read } = await act("find", null, filing);
+    const changed = { ...read, statusKey: "Y", status: { text: "Registered", code: "Y", date: "2032-01-02" } };
+    const status = afterCheck(load(file), changed, { now: now(), intervalMs: 3_600_000 });
+    save(file, status.filing);
+    const change = status.newEvents.find((e) => e.kind === "change").seq;
+    assert.equal((await act("read", started.id, { seq: change })).marked, true);
+    assert.deepEqual((await start()).existing.read, [change]);
+    assert.deepEqual((await act("stop", started.id)).stopped.read, [change]);
+    assert.deepEqual((await start()).stopped.read, [change]);
+    assert.deepEqual((await act("resume", started.id)).resumed.read, [change]);
+    assert.deepEqual(saved().read, [seq, change]);
+    on = true;
+    assert.deepEqual((await start()).existing.read, [seq, change]);
+  }
+});

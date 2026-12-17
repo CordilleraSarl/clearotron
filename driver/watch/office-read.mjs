@@ -25,6 +25,7 @@
 
 import { normaliseApplicationNumber, filingKey } from "./application-number.mjs";
 import { officeRecordLink } from "../publish/office-record-links.mjs";
+import { activityOf } from "./activity.mjs";
 
 export const READ_REFUSALS = Object.freeze([
   "invalid-number", "unsupported-office", "unavailable-source", "absent", "ambiguous", "mismatch", "incomplete", "denied", "temporary",
@@ -99,14 +100,18 @@ export async function readFiling({ office, number }, { source, now = () => new D
   let reply;
   try { reply = await source.fetchOne(n); } catch { reply = { transport: "network" }; }
   if (reply?.refused) return refusal(reply.refused.kind, { source: source.id, reason: reply.refused.reason });
-  const failed = classifyReply(reply, { provesAbsence: source.provesAbsence ?? null });
-  if (failed) return { ...failed, source: source.id };
-
-  const records = source.recordsOf(reply.body);
-  if (!records) return refusal("incomplete", { source: source.id, cause: "not-a-record" });
-  const m = matchReply([n], records).get(filingKey(n));
-  if (!m.ok) return { ...m, source: source.id };
-  return readOf(n, m.record, source, now());
+  try {
+    const failed = classifyReply(reply, { provesAbsence: source.provesAbsence ?? null });
+    if (failed) return { ...failed, source: source.id };
+    const records = source.recordsOf(reply.body);
+    if (!records) return refusal("incomplete", { source: source.id, cause: "not-a-record" });
+    const m = matchReply([n], records).get(filingKey(n));
+    if (!m.ok) return { ...m, source: source.id };
+    return readOf(n, m.record, source, now());
+  } catch {
+    // Refuse this filing alone. A parser error can quote the office's reply.
+    return refusal("incomplete", { source: source.id, cause: "unreadable-body" });
+  }
 }
 
 /** A matched record as the read a watch keeps. A record without a status is no read at all. */
@@ -134,5 +139,12 @@ export function readOf(n, r, source, at) {
     officeRecord: link?.href ? { label: link.label, href: link.href } : null,
     history,
     limitations,
+    // The office's dated entries, one part per list (activity.mjs), and the parts this source supplies: a part it
+    // supplies and this read lacks is unverified, never "nothing new". Never status history.
+    activity: activityOf(r),
+    // A record read as if activity were off (its lists withheld until the filing is marked to start afresh) names none.
+    activityExpected: !r.activityOff && Array.isArray(source.activityParts) ? [...source.activityParts] : [],
+    ...(r.activityOff ? { activityWithheld: true } : {}),
+    ...(r.detailsReadAt ? { detailsReadAt: r.detailsReadAt } : {}),
   };
 }

@@ -101,6 +101,11 @@ test("both Watch routes require another outbox read after a claim and use only t
   assert.ok(COURIER.includes("`list_outbox_events` → `claim_delivery` → **`list_outbox_events` again** → one email → `mark_sent`"));
   assert.match(COURIER, /Copy the top-level `title` exactly as the subject and as the first line of the body/);
   assert.match(COURIER, /supplied label verbatim or the plain URL alone/);
+  assert.match(COURIER, /`displayLinks`.*`label`.*`href`.*Open watch.*Office record/);
+  assert.match(COURIER, /field names, never labels/);
+  assert.match(COURIER, /Only for the three notice kinds in step 9.*leave the subject blank/);
+  assert.match(COURIER, /Leave `watch-activity` pending.*Never claim, send, mark or acknowledge an activity notice without its own valid title/);
+  assert.doesNotMatch(COURIER, /(?:openWatch|officeRecord)\s*:/);
   assert.match(step("watch-status-changed"), /After each successful claim, call `list_outbox_events` again.*company, recipient, wording and links.*send nothing/);
   assert.match(step("watch-delivery-test"), /After winning, .*call `list_outbox_events` again.*Repeat it on the first body line/);
 });

@@ -406,3 +406,164 @@ test("a move to another organisation before the first pickup withdraws a Generic
     assert.ok(!existsSync(join(OUTBOX, file)));
   } finally { allow(); }
 });
+
+test("A mixed notice always offers the ordinary status. Proof covers activity only on an explicit matching claim", async () => {
+  const { filingFile, load, save } = await import("../../driver/watch/store.mjs");
+  const pass = (activityNotices) => noticePass(ROOT, {
+    now: new Date(), activityNotices, handOff: writeOutboxPacket, outboxHas: (name) => existsSync(join(OUTBOX, name + ".pending")),
+  });
+  const who = { account: "example-studio", organisation: null, email: "anna@example.invalid", emailVerified: true, agent: "example-assistant" };
+  const ops = { scope: MINE }, courier = "example-service";
+  for (const [i, mode] of ["ordinary", "both", "off", "failed", "changed", "in-flight"].entries()) {
+    const number = "0999998" + i;
+    const read = { ok: true, office: "US", applicationNumber: number, mark: "Example", source: "uspto-tsdr",
+      statusKey: "630", status: { text: "Filed", code: "630", date: "2026-12-01" }, readAt: at(1).toISOString() };
+    const { started } = await startWatch(ROOT, who, { read, now: at(1), intervalMs: HOUR_MS });
+    const file = filingFile(ROOT, started.filingKey), filing = load(file);
+    const owedTo = [started.id], part = "us-prosecution";
+    filing.events.push({ at: at(2).toISOString(), seq: ++filing.seq, owedTo, kind: "change", from: { text: "Filed" }, to: { text: "Examined" } });
+    filing.events.push({ at: at(2).toISOString(), seq: ++filing.seq, owedTo, kind: "activity", part, entries: ["row"] });
+    filing.activity = { [part]: { entries: [{ key: "row", firstSeq: filing.seq, text: "Amendment" }] } };
+    save(file, filing);
+    pass(true);
+    const offered = () => listOutboxEvents().events.find((p) => p.values?.applicationNumber === number);
+    const packet = offered();
+    assert.equal(packet.kind, "watch-status-changed");
+    assert.equal(packet.activity.filings[0].entries[0].text, "Amendment");
+    const { deliveryId } = packet, activityDeliveryId = packet.activity.deliveryId;
+    assert.notEqual(activityDeliveryId, deliveryId);
+    const request = { deliveryId, courier, activityDeliveryId };
+    assert.equal(claimDelivery({ ...request, activityDeliveryId: deliveryId }, ops).claimed, false);
+    if (mode === "failed") {
+      const first = claimDelivery(request, ops);
+      assert.equal(first.activityDeliveryId, activityDeliveryId);
+      assert.equal(markSent({ ...first, courier, via: "email", outcome: "failed" }, ops).state, "failed");
+    }
+    if (mode === "off" || mode === "failed") pass(false);
+    if (mode === "changed") {
+      packet.activity.filings[0].entries[0].text = "Different entry";
+      writeFileSync(join(OUTBOX, packet.file), JSON.stringify(packet));
+    }
+    if (["off", "failed", "changed"].includes(mode)) {
+      assert.equal(offered().activity, undefined);
+      assert.equal(claimDelivery(request, ops).claimed, false);
+      assert.equal(offered().deliveryId, deliveryId);
+    }
+    const both = mode === "both" || mode === "in-flight";
+    const grant = claimDelivery(both ? request : { deliveryId, courier }, ops);
+    assert.equal(grant.claimed, true);
+    assert.equal(grant.activityDeliveryId, both ? activityDeliveryId : undefined);
+    if (mode === "in-flight") pass(false);
+    assert.equal(offered().title, packet.title);
+    if (both) assert.deepEqual(offered().activity, packet.activity);
+    assert.equal(claimDelivery(request, ops).claimed, false);
+    const proof = { deliveryId, courier, claimToken: grant.claimToken, outcome: "sent", via: "email", messageId: "example-" + i };
+    assert.equal(markSent(proof, ops).state, "sent");
+    assert.equal(markSent({ ...proof, activityDeliveryId }, ops).alreadySent, true);
+    assert.equal(stateOf(deliveryId), "sent");
+    assert.equal(stateOf(activityDeliveryId), both ? "sent" : "saved");
+    assert.equal(receipts(ROOT).find((r) => r.id === activityDeliveryId).sent?.messageId, both ? proof.messageId : undefined);
+    pass(true);
+    assert.equal(offered(), undefined);
+    assert.equal(claimDelivery(request, ops).claimed, false);
+    assert.equal(receipts(ROOT).filter((r) => r.watches.includes(started.id)).length, 2);
+  }
+});
+
+test("Only a matching activity claim may send a standalone notice, with the supplied rows and gaps unchanged", async () => {
+  const { recordNotices } = await import("../../driver/watch/notices.mjs");
+  const deliveryId = "facade".repeat(4), kind = "watch-activity", account = "example-studio";
+  const recipient = { account, organisation: null, email: "anna@example.invalid" };
+  const notice = { id: deliveryId, kind, recipient, watches: [], events: [], deliverable: true };
+  const packet = { deliveryId, kind, account, recipient, title: "Example · New activity", filings: [{
+    line: "Example · US 00000011", lines: [{ text: "2 Dec 2032 · Amendment" }], coverage: [], displayLinks: [],
+  }] };
+  const handOff = (id, value) => writeOutboxPacket("watch-" + id + ".activity", value);
+  recordNotices(ROOT, [notice], { now: new Date(), packetOf: () => packet, handOff });
+  const ops = { scope: MINE }, courier = "example-courier", alone = { deliveryId, courier };
+  const both = { ...alone, activityDeliveryId: deliveryId };
+  const offered = () => listOutboxEvents().events.find((p) => p.deliveryId === deliveryId);
+  assert.equal(offered().title, packet.title);
+  assert.equal(claimDelivery(alone, ops).claimed, false);
+  assert.equal(claimDelivery({ ...alone, activityDeliveryId: "a".repeat(24) }, ops).claimed, false);
+  assert.throws(() => claimDelivery(both, { scope: THEIRS }), /no watch notice/);
+  const tampered = structuredClone(packet);
+  tampered.filings[0].coverage.push("Board entries not checked for 1 Dec 2032.");
+  handOff(deliveryId, tampered);
+  assert.equal(offered(), undefined);
+  assert.equal(claimDelivery(both, ops).claimed, false);
+  handOff(deliveryId, packet);
+  const win = claimDelivery(both, ops);
+  assert.equal(win.claimed, true);
+  assert.equal(win.activityDeliveryId, deliveryId);
+  assert.equal(claimDelivery(both, ops).claimed, false);
+  assert.deepEqual(offered().filings, packet.filings);
+  const proof = { ...alone, via: "email", claimToken: win.claimToken, messageId: "example-proof", outcome: "sent" };
+  assert.equal(markSent(proof, ops).state, "sent");
+  assert.equal(markSent(proof, ops).alreadySent, true);
+  assert.equal(offered(), undefined);
+});
+
+test("the stdio client accepts the complete delivery exchange for status, activity and both together", async (t) => {
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { StdioClientTransport } = await import("@modelcontextprotocol/sdk/client/stdio.js");
+  const { fileURLToPath } = await import("node:url");
+  const { filingFile, load, save } = await import("../../driver/watch/store.mjs");
+  const { afterCheck } = await import("../../driver/watch/filing-state.mjs");
+  const client = new Client({ name: "example-courier", version: "1" });
+  t.after(() => client.close());
+  await client.connect(new StdioClientTransport({
+    command: process.execPath, args: [fileURLToPath(new URL("../server.mjs", import.meta.url))], stderr: "ignore",
+    env: { ...process.env, TRADEMARK_MCP_AUDIT_LOG: join(ROOT, "courier-audit.jsonl") },
+  }));
+  // Listing the tools first makes the SDK validate each structured reply against the advertised schema.
+  const { tools } = await client.listTools();
+  for (const name of ["list_outbox_events", "claim_delivery", "mark_sent"]) assert.ok(tools.find((tool) => tool.name === name)?.outputSchema);
+  const valid = new AjvJsonSchemaValidator().getValidator(tools.find((tool) => tool.name === "claim_delivery").outputSchema);
+  const call = async (name, args = {}) => {
+    const result = await client.callTool({ name, arguments: args });
+    assert.ok(!result.isError && result.structuredContent, name);
+    return result.structuredContent;
+  };
+  const who = { account: "example-studio", email: "anna@example.invalid", emailVerified: true, agent: "example-assistant" };
+  const courier = "example-courier";
+  for (const [i, mode] of ["status", "activity", "mixed"].entries()) {
+    const number = "0888800" + i;
+    const read = { ok: true, office: "US", applicationNumber: number, mark: "Example", source: "uspto-tsdr",
+      statusKey: "630", status: { text: "Filed", code: "630" }, readAt: at(1).toISOString(),
+      activity: [{ part: "us-documents", complete: true, entries: [] }] };
+    const { started } = await startWatch(ROOT, who, { read, now: at(1), intervalMs: HOUR_MS });
+    const file = filingFile(ROOT, started.filingKey);
+    const next = { ...read, readAt: at(2).toISOString() };
+    if (mode !== "activity") Object.assign(next, { statusKey: "640", status: { text: "Examined", code: "640" } });
+    if (mode !== "status") next.activity = [{ part: "us-documents", complete: true, entries: [{ text: "Amendment" }] }];
+    save(file, afterCheck(load(file), next, { now: at(2), intervalMs: HOUR_MS }).filing);
+    noticePass(ROOT, { now: at(2), activityNotices: true, handOff: writeOutboxPacket });
+    const offered = async () => (await call("list_outbox_events")).events.find((p) =>
+      p.values?.applicationNumber === number || p.filings?.some((f) => f.applicationNumber === number));
+    const packet = await offered();
+    assert.equal(packet.kind, mode === "activity" ? "watch-activity" : "watch-status-changed");
+    const { deliveryId } = packet;
+    const activityDeliveryId = mode === "activity" ? deliveryId : packet.activity?.deliveryId;
+    if (mode === "mixed") assert.ok(activityDeliveryId && activityDeliveryId !== deliveryId);
+    if (mode === "status") assert.equal(activityDeliveryId, undefined);
+    const request = { deliveryId, courier, ...(activityDeliveryId ? { activityDeliveryId } : {}) };
+    const grant = await call("claim_delivery", request);
+    assert.equal(grant.outcome, "claimed");
+    assert.equal(grant.activityDeliveryId, activityDeliveryId);
+    assert.ok(grant.claimToken);
+    assert.equal(valid({ ...grant, activityDeliveryId: "x".repeat(24) }).valid, false);
+    assert.equal(valid({ ...grant, activityDeliveryId: "a".repeat(23) }).valid, false);
+    assert.equal(valid({ ...grant, unexpected: true }).valid, false);
+    assert.deepEqual(await offered(), packet);
+    const denied = await call("claim_delivery", request);
+    assert.equal(denied.outcome, "not-claimed");
+    assert.ok(!Object.hasOwn(denied, "activityDeliveryId") && !Object.hasOwn(denied, "claimToken"));
+    assert.equal(valid({ ...denied, activityDeliveryId: deliveryId }).valid, false);
+    const proof = { deliveryId, courier, claimToken: grant.claimToken, outcome: "sent", via: "email", messageId: "example-proof-" + i };
+    assert.equal((await call("mark_sent", proof)).outcome, "marked-sent");
+    assert.equal((await call("mark_sent", proof)).outcome, "already-sent");
+    assert.equal(await offered(), undefined);
+    if (activityDeliveryId) assert.equal(stateOf(activityDeliveryId), "sent");
+  }
+});

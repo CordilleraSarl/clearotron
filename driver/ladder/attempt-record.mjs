@@ -271,6 +271,9 @@ export function writeAttemptRow({ name, engine, agent, model, thinking, declared
     // (manuals-seen.mjs); null where the stream cannot say. A resumed turn is sent only its repair and is shown only what it
     // read after resuming, so read it beside `warm`.
     manualsSeen: measureManualsSeen(turn, witnessed.told, engine.name, { sent: wire?.text }),
+    // WHAT THE TURN'S SESSION RECORD SHOWS IT RECEIVED of the web pages served to it (grid-pages.mjs markReceivedPages):
+    // received, unreceived (with their page ids) and unverified. Absent where nothing was served to a common-law seat.
+    gridPages: turn?.gridPages ?? undefined,
     // AD-4 emitted-vs-landed, UNCONDITIONAL (was success-only, which made a failed attempt's mid-write
     // artifact invisible): `output` = what LANDED on disk after this attempt (null when the stage has no
     // expected file); `wrote` = whether THIS attempt emitted it (see the computation above the runDir

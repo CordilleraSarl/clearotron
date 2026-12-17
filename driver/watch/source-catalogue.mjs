@@ -39,10 +39,18 @@ export const OFFICE_SETTINGS = Object.freeze({ US: "CLEAROTRON_WATCH_US_SOURCE",
 /** The US source's key: a TSDR key of its own, never the bulk register download's `USPTO_API_KEY`. */
 export const TSDR_KEY_SETTING = "CLEAROTRON_WATCH_TSDR_KEY";
 
-/** Each source's settings from the environment, and each office's switch. */
+/**
+ * The internal switch for the rehearsal of activity checks, `on` or off. Nothing writes it and no screen shows it. Off,
+ * every source reads what the first beta read, for a preview, a confirmation and a scheduled check alike: no office
+ * entries, documents or Board days are recorded, so no person's view or notice carries any.
+ */
+export const REHEARSAL_ACTIVITY_SETTING = "CLEAROTRON_WATCH_REHEARSAL_ACTIVITY";
+export const rehearsalActivityOn = (env = process.env) => String(env?.[REHEARSAL_ACTIVITY_SETTING] ?? "").trim() === "on";
+
+/** Each source's settings from the environment, each office's switch, and whether activity is read. */
 export function settingsFromEnv(env = process.env) {
   const offices = Object.fromEntries(Object.entries(OFFICE_SETTINGS).map(([office, name]) => [office, String(env[name] ?? "").trim() || null]));
-  return { offices, "uspto-tsdr": { key: env[TSDR_KEY_SETTING] },
+  return { offices, ...(rehearsalActivityOn(env) ? { activity: true } : {}), "uspto-tsdr": { key: env[TSDR_KEY_SETTING] },
     euipo: { environment: env.EUIPO_ENVIRONMENT, clientId: env.EUIPO_CLIENT_ID, clientSecret: env.EUIPO_CLIENT_SECRET } };
 }
 

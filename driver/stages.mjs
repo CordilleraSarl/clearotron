@@ -1581,6 +1581,10 @@ export const STAGES = {
         class: "mechanical:code-assigned", tokens: [],
         why: "The driver computes the batch count before dispatch and prints it. On the deterministic branch the plugin owns the chunking outright. No token in validators.commonLaw speaks about it — a gap.",
       },
+      "candidate parts — receive every part of the grid's candidates through the research tool": {
+        class: "mechanical:tool-written", tokens: ["grid_pages_unread"],
+        why: "The research tool records each part as it returns it (grid-pages.mjs) and the validator credits only that record. The model's only contribution is the calls; a file read of the ledger is never credited, because nothing records what of it reached the model.",
+      },
       "per-candidate taxonomy judgement — which returned candidates are confusion risks / commercial awareness / competitor intel / PR risk": {
         class: "judgment", tokens: ["missing", "too_short"],
         why: "#850 keeps it: the legal filter over raw unjudged web output is the stage's reason to exist.",
@@ -1745,6 +1749,10 @@ export const STAGES = {
       "half scoping — cover ONLY this half's dictated terms, never widen beyond the spec": {
         class: "mechanical:pre-bound", tokens: ["grid_join_missing"],
         why: "The partition is computed by the driver and written into the spec; the tool runs exactly it. The instruction restates a bound the model cannot cross.",
+      },
+      "candidate parts — receive every part of the grid's candidates through the research tool (seats a/b)": {
+        class: "mechanical:tool-written", tokens: ["grid_pages_unread"],
+        why: "The research tool records each part as it returns it (grid-pages.mjs) and the validator credits only that record. The model's only contribution is the calls; a file read of the ledger is never credited, because nothing records what of it reached the model.",
       },
       "per-candidate taxonomy judgement over the candidates the tool returned (seats a/b)": {
         class: "judgment", tokens: ["missing", "too_short"],

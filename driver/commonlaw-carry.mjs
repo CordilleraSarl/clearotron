@@ -240,7 +240,7 @@ const bump = (o, k) => { o[k] = (o[k] ?? 0) + 1; };
  * Classify ONE candidate. FIXED PRECEDENCE, and `stage-incomplete` outranks everything a completed
  * stage could have said — the same rule and the same reason as record-carry.mjs. PURE.
  */
-export function classifyCandidate(cand, { surfaces, completed, evidence, consumed = true, slice = "common-law" } = {}) {
+export function classifyCandidate(cand, { surfaces, completed, evidence, consumed = true, slice = "common-law", unreviewed = null } = {}) {
   const seat = { cell: cand.cell, term: cand.term, platform: cand.platform, title: cand.title, url: cand.url };
 
   // FIRST, and ahead of the URL match deliberately. An unconsumed slice is structurally incapable of
@@ -269,6 +269,23 @@ export function classifyCandidate(cand, { surfaces, completed, evidence, consume
     return { ...seat, reach: "retrieved", stopped_at: "grid", reason: "grid:cell-no-hit",
       reason_source: "step-structural", joined_on: "cell",
       detail: `the grid recorded this cell as ${cand.status || "(no status)"}, so its candidates were retrieved but the cell itself reports nothing to carry` };
+  }
+
+  // A CELL ITS REVIEW WAS NEVER SERVED (grid-pages.mjs): the sweep kept the notes as they stand and recorded the cell as
+  // not reviewed. A row the notes give it is not a ruling on candidates the review never received, so it stays unexplained.
+  // Two reasons, kept apart: results no review ever received, and results an earlier conversation received while the one
+  // whose notes were kept did not, so what that conversation made of them is unknown.
+  if (unreviewed?.has(cand.cell)) {
+    const how = unreviewed.get?.(cand.cell);
+    const earlier = how === "earlier-conversation";
+    if (how === "unreceived") return { ...seat, reach: "cell-hit", stopped_at: "findings", reason: "findings:never-received",
+      reason_source: "absent", joined_on: null,
+      detail: "the research tool sent this cell's candidates and the session record shows the review never received them; the sweep recorded it as not reviewed, and any row the findings give it is not a ruling on them" };
+    return { ...seat, reach: "cell-hit", stopped_at: "findings", reason: earlier ? "findings:not-reviewed-here" : "findings:never-served",
+      reason_source: "absent", joined_on: null,
+      detail: earlier
+        ? "an earlier conversation was served this cell's candidates and the conversation whose notes were kept was not; the sweep recorded it as not reviewed, and any row the findings give it is not a ruling on them"
+        : "the research tool never served this cell's candidates to any review, and the sweep recorded it as not reviewed; any row the findings give it is not a ruling on them" };
   }
 
   // The cell was a hit. Did the findings rule on it?
@@ -373,7 +390,7 @@ export function planVsExecutedChannels(opts) {
 }
 
 export function traceCommonLawCarry({ gridRaw = null, findingsText = "", outcomes = {}, planned = null,
-  consumed = true, slice = "common-law" } = {}) {
+  consumed = true, slice = "common-law", unreviewed = null, pages = null } = {}) {
   const grid = parseGridCandidates(gridRaw);
   if (!grid.ok) {
     return { schema_version: COMMONLAW_CARRY_SCHEMA_VERSION, computable: false, reason: grid.reason, slice };
@@ -389,7 +406,7 @@ export function traceCommonLawCarry({ gridRaw = null, findingsText = "", outcome
   const byReason = {}, bySource = {}, byReach = {}, byJoin = {};
   const rows = [];
   for (const cand of grid.candidates) {
-    const c = classifyCandidate(cand, { surfaces, completed, evidence, consumed, slice });
+    const c = classifyCandidate(cand, { surfaces, completed, evidence, consumed, slice, unreviewed });
     bump(byReach, c.reach);
     bump(byJoin, c.joined_on ?? "(none)");
     if (c.reason) bump(byReason, c.reason);
@@ -458,6 +475,10 @@ export function traceCommonLawCarry({ gridRaw = null, findingsText = "", outcome
       channels: planVsExecutedChannels({ planned, cells: grid.cells, gaps: grid.gaps }),
       cells_with_reasoned_row: cellsRowed.size,
     },
+    // WHAT THE WEB REVIEW WAS SENT AND RECEIVED, cell by cell (grid-pages.mjs seatPageCounts): received, unverified (no
+    // readable session record), known unseen, never served, not reviewed in the kept conversation, unaccounted. null when
+    // the run holds no record of pages at all: unknown, never a count of none.
+    pages,
     by_reach: byReach,
     by_reason: byReason,
     by_reason_source: bySource,

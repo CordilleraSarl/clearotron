@@ -34,11 +34,14 @@ test("a corrective arm's sandbox carries the state the corrective pass starts fr
   for (const p of state) assert.ok(!fresh.has(p), `a first pass's sandbox carries ${p}, which a first pass is never handed`);
 });
 
-test("a later review's arm carries what the full review was shown and the run's research; a full review's arm carries no research", () => {
+test("a later review's arm carries what the full review was shown, and no review arm carries the run's whole research", () => {
   const P = paths("/run");
   const full = driverDir("/run", "review-exclusions-full.json"), research = driverDir("/run", "research-answers.jsonl");
   const later = new Set(sandboxManifest("narrative-refutation", P, { dispatchTrigger: "verdict-recheck" }).map((e) => e.path));
-  assert.ok(later.has(full) && later.has(research), "a later review's arm would read as a run with no full review on record, or be told of no research");
+  assert.ok(later.has(full), "a later review's arm would read as a run with no full review on record");
+  // Never the run's whole answers file, on any trigger: the arm composes the full review, and that file holds answers the
+  // run got after it. The experiment writes the answers the full review was shown to hold instead.
+  assert.ok(!later.has(research), "a review arm on a later trigger carries every answer the run kept");
   // …and what each exclusion's evidence and the writer's numbering are read from, without which every exclusion reads as changed.
   for (const f of ["declination-spec.json", "fold.json", "findings-unfolded.json"])
     assert.ok(later.has(driverDir("/run", f)), `a later review's arm does not carry _driver/${f}`);

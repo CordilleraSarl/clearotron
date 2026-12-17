@@ -22,11 +22,24 @@ test("a status change reads as the design's notice", () => {
   assert.equal(p.sentence, "The status changed from Approved for publication to Published for opposition on 8 Dec 2026.");
   assert.deepEqual(p.unworded, []);
   assert.deepEqual(Object.keys(p.links), ["openWatch", "officeRecord"]);
+  assert.deepEqual(p.displayLinks, [
+    { label: "Open watch", href: p.links.openWatch },
+    { label: "Office record", href: p.links.officeRecord },
+  ]);
+  assert.deepEqual(p.displayLinks.map(({ label, href }) => [label, href].join(" ")), [
+    "Open watch https://portal.invalid/watch/1",
+    "Office record " + filing().lastGood.officeRecord.href,
+  ]);
+  const missing = filing();
+  delete missing.lastGood.officeRecord;
+  const empty = statusChangedPacket({ notice: NOTICE("watch-status-changed"), filing: missing, entry: change(), company: "Example Studio" });
+  assert.deepEqual(empty.displayLinks, []);
   assert.equal(p.deliveryId, "0123456789abcdef01234567");
 });
 
 test("a change omits a missing date and never invents status wording", () => {
   const undated = statusChangedPacket({ notice: NOTICE("watch-status-changed"), filing: filing(), entry: change({ key: "PUBLISHED", text: "Published for opposition", date: null }), company: "Example Studio" });
+  assert.deepEqual(undated.displayLinks, [{ label: "Office record", href: undated.links.officeRecord }]);
   assert.deepEqual([undated.sentence, undated.unworded, undated.values.officeDate], ["The status changed from Approved for publication to Published for opposition.", [], null]);
   const coded = statusChangedPacket({ notice: NOTICE("watch-status-changed"), filing: filing(), entry: change({ key: "630", text: null, date: "2026-12-08" }), company: "Example Studio" });
   assert.deepEqual([coded.sentence, coded.unworded], [null, ["status-wording"]], "a bare code is never turned into words");
@@ -41,6 +54,7 @@ test("an interruption and a recovery read as the design's notices for one filing
     "We last checked this filing successfully on 12 December at 10:00 UTC. Changes after that may be missing. We’ll keep trying.", []]);
   const r = episodePacket({ notice: NOTICE("watch-checks-resumed"), company: "Example Studio",
     items: [{ filing: filing("Dravolex", "00000068"), entry: { kind: "recovered", gap: { from: "2026-12-13T10:00:00Z", to: "2026-12-14T09:00:00Z" } } }] });
+  for (const { filings } of [i, r]) assert.deepEqual(filings[0].displayLinks, [{ label: "Office record", href: filings[0].officeRecord }]);
   assert.deepEqual([r.filings[0].title, r.filings[0].sentence], ["Dravolex · Checks resumed",
     "Checks resumed on 14 December. Review the office record for activity during the interruption."]);
 });
