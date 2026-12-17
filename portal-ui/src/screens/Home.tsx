@@ -283,8 +283,9 @@ export function Home({ ctx }: { readonly ctx: ShellContext }) {
         </div>
       ) : null}
 
-      {/* Two running clearances take a laptop's first screen down to its middle: the Watch preview gives up a line. */}
-      {canRun(ctx.me) ? <HomeWatched ctx={ctx} preview={cards.length >= 2 ? 2 : 3} /> : null}
+      {/* A running clearance's card takes room on a laptop's first screen: while one runs, the Watch preview gives up a
+          line, so the latest finished report still shows whole. Measured at 1366 × 768 with invented runs. */}
+      {canRun(ctx.me) ? <HomeWatched ctx={ctx} preview={cards.length ? 2 : 3} /> : null}
       {recent.length ? <RecentlyFinished rows={recent} total={finishedCount} ctx={ctx} /> : null}
 
       {answer === 'ok' && !cards.length && !queue.length && !recent.length && !stopped.length && !acked.length ? (
