@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { lineOrder, waitingForSlotLine, writeQueueOrder } from "../queue-order.mjs";
+import { lineOrder, reorderQueue, waitingForSlotLine } from "../queue-order.mjs";
 import { scanAccountRuns } from "../portal-service.mjs";
 import { queuedStep } from "../portal-runs.mjs";
 import { orderAnswer, orderReceipt } from "../order-receipt.mjs";
@@ -77,11 +77,16 @@ test("the count falls as searches start, and a stopped search leaves it", () => 
   assert.equal(read("birchfield").find((r) => r.runId === "bir-2").step, "Waiting for a free slot.");
 });
 
-test("a reorder of the line is the order counted, as the runner admits it", () => {
-  const { q, read } = line();
-  writeQueueOrder(q, ["amb-2"]);
-  assert.equal(read("amberley").find((r) => r.runId === "amb-2").step, "Waiting for a free slot.");
-  assert.equal(read("amberley").find((r) => r.runId === "amb-1").step, "Waiting for a free slot. 1 search is ahead of yours.");
+test("an organisation reorders only its own searches, among the places they hold, and never moves ahead of another's", () => {
+  const { workspaceRoot, read } = line();
+  // Amberley asks for its newest first, as the Home queue's drag sends it.
+  reorderQueue({ workspaceRoot, order: ["amb-2", "amb-1"], allowed: new Set(["amb-1", "amb-2"]) });
+  assert.equal(read("amberley").find((r) => r.runId === "amb-2").step, "Waiting for a free slot.", "it took its own first place");
+  assert.equal(read("amberley").find((r) => r.runId === "amb-1").step, "Waiting for a free slot. 3 searches are ahead of yours.", "and its own last place");
+  assert.deepEqual(read("birchfield").map((r) => [r.runId, r.step]).sort(), [
+    ["bir-1", "Waiting for a free slot. 1 search is ahead of yours."],
+    ["bir-2", "Waiting for a free slot. 2 searches are ahead of yours."],
+  ], "Birchfield's places did not move");
 });
 
 test("each lane keeps its own order, and across lanes the oldest head goes first", () => {

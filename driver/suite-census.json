@@ -3467,7 +3467,7 @@
         },
         "a-waiting-search-says-how-many-searches-are-ahead-of-it.test.mjs": {
           "tests": 6,
-          "asserts": 21,
+          "asserts": 22,
           "skips": 0,
           "todos": 0
         },
@@ -4067,7 +4067,7 @@
         },
         "an-organisations-plan-counts-each-person-across-its-companies.test.mjs": {
           "tests": 8,
-          "asserts": 44,
+          "asserts": 45,
           "skips": 0,
           "todos": 0
         },

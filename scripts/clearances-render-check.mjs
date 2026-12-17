@@ -33,6 +33,8 @@ import { spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { browserRun } from "../shared/browser-temp-root.mjs";
 
+/** A waiting search's line, as the server words it (driver/queue-order.mjs waitingForSlotLine). */
+const WAITING_LINE = 'Waiting for a free slot. 2 searches are ahead of yours.'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const DIST = join(HERE, '..', 'portal-ui', 'dist')
 const keep = process.argv.includes('--keep')
@@ -165,7 +167,8 @@ const RUNS = () => [
   }),
   // AQUAPLUS: a search waiting for a slot, above two finished ones. `issuedAt` is what orders a thread,
   // and a queued run's is the moment it was queued — which is why the name's Updated date is today's.
-  run({ runId: 'aq-plus-3', markName: 'AQUAPLUS', title: 'AQUAPLUS', date: '2026-09-16', issuedAt: '2026-09-16T08:00:00Z', state: 'queued', band: null, tone: null, report: null, product: 'multi-country-focus-search', stageLabel: 'Depth 3' }),
+  // Its step is the server's waiting line: how many searches are ahead of it in the installation's line.
+  run({ runId: 'aq-plus-3', markName: 'AQUAPLUS', title: 'AQUAPLUS', date: '2026-09-16', issuedAt: '2026-09-16T08:00:00Z', state: 'queued', band: null, tone: null, report: null, product: 'multi-country-focus-search', stageLabel: 'Depth 3', step: WAITING_LINE }),
   run({ runId: 'aq-plus-2', markName: 'AQUAPLUS', title: 'AQUAPLUS', date: '2026-09-02', issuedAt: '2026-09-02T15:00:00Z', band: 'Medium', tone: 'medium', product: 'global-preliminary-search' }),
   run({ runId: 'aq-plus-1', markName: 'AQUAPLUS', title: 'AQUAPLUS', date: '2026-08-21', issuedAt: '2026-08-21T10:00:00Z', band: 'Severe', tone: 'severe', product: 'knockout-search', stageLabel: 'Depth 1' }),
   run({ runId: 'aq-max-1', markName: 'AQUAMAX', title: 'AQUAMAX', date: '2026-08-28', issuedAt: '2026-08-28T09:00:00Z', band: 'Manageable', tone: 'low', product: 'full-country-search' }),
@@ -1329,7 +1332,8 @@ if (plus && group && aster && coral && tide && max) {
   ok(!aster.twisty && !coral.twisty && !tide.twisty && !max.twisty, 'a name with one search still draws an expand control')
 
   // A name with a search waiting: status, ring, the latest report's band with its date, today's date.
-  ok(plus.status === 'Queued · 1 search', `AQUAPLUS reads "${plus.status}", not "Queued · 1 search"`)
+  // Its status line beneath is the waiting search's: how many searches are ahead of it in the installation's line.
+  ok(plus.status === 'Queued · 1 search' + WAITING_LINE, `AQUAPLUS reads "${plus.status}", not "Queued · 1 search" over "${WAITING_LINE}"`)
   ok(/\bqueued\b/.test(plus.dot?.cls ?? ''), `AQUAPLUS's status dot is not the queued ring: ${plus.dot?.cls}`)
   ok(plus.risk.replace(/^Risk /, '').startsWith('Medium') && plus.risk.endsWith('Latest report · 2026-09-02'), `AQUAPLUS's risk cell reads "${plus.risk}"`)
   // A name still in progress carries no date under its status: the board draws "In progress" and its step.
@@ -1340,7 +1344,7 @@ if (plus && group && aster && coral && tide && max) {
 
   // The searches under it.
   if (queuedSearch && latestSearch && olderSearch) {
-    ok(queuedSearch.status === 'Queued' && queuedSearch.risk === '—' && !queuedSearch.open && queuedSearch.menu,
+    ok(queuedSearch.status === 'Queued' + WAITING_LINE && queuedSearch.risk === '—' && !queuedSearch.open && queuedSearch.menu,
       `the queued search reads status "${queuedSearch.status}", risk "${queuedSearch.risk}", open ${JSON.stringify(queuedSearch.open)}, menu ${queuedSearch.menu}`)
     ok(latestSearch.nameCell.includes('Latest report') && latestSearch.open?.text === 'Open report', `the newest finished search reads "${latestSearch.nameCell}" with ${JSON.stringify(latestSearch.open)}`)
     ok(!olderSearch.nameCell.includes('Latest report') && olderSearch.open?.text === 'Open report', `the older search reads "${olderSearch.nameCell}"`)

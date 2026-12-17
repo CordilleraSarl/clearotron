@@ -120,7 +120,9 @@ const queueFor = (root) => join(root, "workspace-intake-agent", "studio", "clear
 const runToExit = (env) => new Promise((resolve) => {
   const c = spawn(process.execPath, [RUNNER], { env, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
+  c.stdout.setEncoding("utf8");
   c.stdout.on("data", (d) => { log += d; });
+  c.stderr.setEncoding("utf8");
   c.stderr.on("data", (d) => { log += d; });
   c.on("exit", (code) => resolve({ code, log }));
 });
@@ -148,6 +150,7 @@ test("the runner's claim refuses a person's second Knockout search, admits a col
   const refused = await runToExit(env);
   assert.equal(refused.code, 0, refused.log);
   assert.match(refused.log, /daily allowance: ana@ridgeway\.example has used 1 of 1 Knockout search\(es\) today in Ridgeway Trial's plan/, refused.log.slice(-2000));
+  assert.equal(readFileSync(join(queueFor(root), "job-a.failed.kind"), "utf8").trim(), "run-cap", "a used allowance is filed as the daily cap");
   writeFileSync(join(queueFor(root), "job-b.json"), JSON.stringify(job("TMP9502", "ben@ridgeway.example")));
   const admitted = await runToExit(env);
   assert.equal(admitted.code, 0, admitted.log);

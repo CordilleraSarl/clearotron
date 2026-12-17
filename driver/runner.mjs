@@ -1049,18 +1049,23 @@ async function claimAndPrep(jsonFile, qdir, agentId) {
   // THE ORGANISATION'S PLAN (plan-allowance.mjs): the searches it may order, and each person's day. Read from the grants
   // file the doors read; a file named and unreadable refuses the order rather than run it uncounted.
   const person = typeof job.forwarderEmail === "string" && job.forwarderEmail.includes("@") ? job.forwarderEmail.trim().toLowerCase() : null;
-  let grants = null, planMsg = null;
+  // Each refusal is filed by its own kind, which is all a person is told of it: a grants file that cannot be read is the
+  // installation's setup, a search outside the plan is the plan's policy, an order with no signed-in person to count it
+  // against is told to ask for help, and a used allowance is the daily cap.
+  let grants = null, planMsg = null, planKind = "run-cap";
   try { grants = grantsForDecision(); }
-  catch (e) { planMsg = `organisation plan: ${String(e?.message ?? e).slice(0, 200)}`; }
+  catch (e) { planMsg = `organisation plan: ${String(e?.message ?? e).slice(0, 200)}`; planKind = "setup"; }
   if (!planMsg) {
     const refused = planRefusal({ queueDirs: config.queueDirs, grants, account: effProfile?.key ?? null,
       tenant: typeof job.tenant === "string" && job.tenant ? job.tenant : null, person, product: policy.product,
       searches, clientRun: job.clientPrincipal === true });
     planMsg = planWallLine(refused, grants);
+    if (refused?.why === "level") planKind = "policy";
+    else if (refused?.why === "no-person") planKind = "other";
   }
   if (planMsg) {
     note(`[runner] ${base} ${planMsg}`);
-    await failAtIntake(procPath, qdir, base, agentId, job, { classify: "clarify", errors: [planMsg] }, [planMsg], "run-cap");
+    await failAtIntake(procPath, qdir, base, agentId, job, { classify: "clarify", errors: [planMsg] }, [planMsg], planKind);
     return null;
   }
   // Matter-dedup gate (the observed double-enqueue): a prior run of THIS matter from another message — e.g.
