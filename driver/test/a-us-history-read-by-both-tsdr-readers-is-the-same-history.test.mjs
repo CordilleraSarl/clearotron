@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 import { watchSourceFor } from "../watch/sources.mjs";
 import { checkPass } from "../watch/checker.mjs";
 import { noticePass } from "../watch/deliver.mjs";
-import { previewFor, startFor } from "../watch/service.mjs";
+import { previewFor, startFor, listWatches } from "../watch/service.mjs";
 import { readFiling } from "../watch/office-read.mjs";
 import { receipts } from "../watch/notices.mjs";
 import { filingFile, load } from "../watch/store.mjs";
@@ -140,6 +140,8 @@ const filing = (root, number) => load(filingFile(root, `US:${number}`));
 const history = (root, number) => filing(root, number).activity["us-prosecution"];
 const activityEvents = (root, number) => filing(root, number).events.filter((e) => e.kind === "activity");
 const kinds = (result) => result.events.map((e) => e.kind);
+/** Each of a person's filings with its unread count, as the Watch list and Home read it. */
+const unreadOf = (root, person) => Object.fromEntries(listWatches(root, person, { activity: true }).items.map((r) => [r.number, r.unread]));
 
 test("started from the single reply, then grouped, grouped, alone and grouped on unchanged history: nothing for anyone", async (t) => {
   const root = workspace(t);
@@ -188,6 +190,7 @@ test("genuine entries are news once, an earlier-dated one marked late, and two d
   assert.deepEqual(event.late.map((k) => kept.get(k).text), [LATE.text.toLowerCase()], "only the entry dated before the newest kept one is late");
   assert.deepEqual(event.owedTo.length, 2, "each follower is owed it");
   assert.equal(history(root, A).entries.length, HISTORY.length + 3);
+  for (const person of [anna, ben]) assert.equal(unreadOf(root, person)[A], 1, "a genuine event is unread, late entry and all; none is taken for a copy");
   run(1.5);
   assert.equal(outbox.size, 2, "one notice to each person");
   for (const packet of outbox.values()) assert.equal(packet.filings.flatMap((f) => f.entries).length, 3);
@@ -305,6 +308,7 @@ test("a status worded with a link reads alike through both readers, as words wit
 // notice carries the copies as its activity.
 const FIXTURE = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fixtures", "watch-us-history-kept-twice.json"), "utf8"));
 const [C, D, E] = ["99999803", "99999804", "99999805"];
+const carol = person("carol@example.invalid", "example-labs"), dan = person("dan@example.invalid");
 function keptTwice(t) {
   const root = mkdtempSync(join(tmpdir(), "watch-kept-twice-"));
   t.after(() => rmSync(root, { force: true, recursive: true }));
@@ -327,6 +331,8 @@ test("a store holding history twice is quiet from the next check on, single or g
   assert.deepEqual(before, { [A]: 10, [B]: 10, [C]: 11, [D]: 10, [E]: 5 }, "as the earlier readers left it");
   assert.match(filing(root, E).lastGood.status.text, /<a /, "and the linked status kept with its markup");
   const sentBefore = receiptOf(root, anna.email);
+  const unreadBefore = [anna, ben, carol, dan].map((p) => unreadOf(root, p));
+  assert.deepEqual(unreadBefore, [{ [A]: 0, [B]: 0, [E]: 0 }, { [A]: 0 }, { [C]: 1 }, { [D]: 1 }], "only the genuine entry and the status change are unread");
   const pendingBefore = new Set(outbox.keys());
   for (const [hour, how] of [[2, "grouped"], [3, "alone"], [4, "grouped"]]) {
     const o = storeOffice();
@@ -336,6 +342,7 @@ test("a store holding history twice is quiet from the next check on, single or g
     assert.equal(filing(root, E).lastAttempt.kind, "ok", `hour ${hour}: the linked status is read`);
     run(hour + 0.5);
     assert.deepEqual(new Set(outbox.keys()), pendingBefore, `hour ${hour}: no notice made, none withdrawn`);
+    assert.deepEqual([anna, ben, carol, dan].map((p) => unreadOf(root, p)), unreadBefore, `hour ${hour}: no replay turns unread`);
   }
   assert.doesNotMatch(filing(root, E).lastGood.status.text, /[<>]/, "the stored wording loses its markup, as a wording-only update");
   assert.equal(filing(root, E).events.filter((e) => e.kind === "change").length, 0);
@@ -348,6 +355,7 @@ test("a store holding history twice is quiet from the next check on, single or g
   assert.deepEqual(kinds(await pass(root, storeOffice([added]).sourceFor, 5)), ["activity"]);
   const [, fresh] = activityEvents(root, A);
   assert.deepEqual([fresh.entries.length, fresh.owedTo.length], [1, 2]);
+  for (const person of [anna, ben]) assert.equal(unreadOf(root, person)[A], 1, "the genuine entry is unread, the replay beside it is not");
   run(5.5);
   const made = [...outbox.keys()].filter((name) => !pendingBefore.has(name));
   assert.equal(made.length, 2);
