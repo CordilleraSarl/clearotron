@@ -1845,6 +1845,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-mixed-upgrade-batch-shows-only-its-new-entries-as-news.test.mjs": {
+          "tests": 3,
+          "asserts": 15,
+          "skips": 0,
+          "todos": 0
+        },
         "a-mock-run-never-reaches-a-real-register.test.mjs": {
           "tests": 2,
           "asserts": 5,
