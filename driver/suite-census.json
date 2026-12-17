@@ -1162,8 +1162,8 @@
           "todos": 0
         },
         "a-full-review-arm-is-handed-the-research-the-full-review-held.test.mjs": {
-          "tests": 11,
-          "asserts": 28,
+          "tests": 14,
+          "asserts": 40,
           "skips": 0,
           "todos": 0
         },
@@ -1673,6 +1673,12 @@
         },
         "a-late-synthesis-save-keeps-the-seams-writes.test.mjs": {
           "tests": 2,
+          "asserts": 16,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-later-pass-arm-is-handed-only-what-its-pass-recorded.test.mjs": {
+          "tests": 6,
           "asserts": 16,
           "skips": 0,
           "todos": 0
@@ -9515,7 +9521,7 @@
         },
         "the-review-arm-is-given-what-the-review-reads.test.mjs": {
           "tests": 3,
-          "asserts": 8,
+          "asserts": 9,
           "skips": 0,
           "todos": 0
         },
