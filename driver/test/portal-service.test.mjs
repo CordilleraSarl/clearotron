@@ -1148,7 +1148,7 @@ test("scanAccountRuns: a job still in the QUEUE is listed as queued — the wind
   const queued = rows.filter((r) => r.state === "queued");
   assert.deepEqual(queued.map((r) => r.runId), ["portal-abc123"], "the pending job, and only it");
   assert.equal(queued[0].markName, "LUMEN", "named by its mark, not by a job id nobody recognises");
-  assert.equal(queued[0].step, "Waiting to start");
+  assert.equal(queued[0].step, "Waiting for a free slot.", "nothing is ahead of it in the installation's line");
   assert.equal(queued[0].report, null);
   assert.equal(scanAccountRuns({ poolRoot, workspaceRoot, account: "zephyr" }).some((r) => r.state === "queued"), false,
     "and it is account-scoped like every other row");

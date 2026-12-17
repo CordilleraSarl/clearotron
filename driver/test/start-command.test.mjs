@@ -322,7 +322,7 @@ test("the portal only relabels a queued row on an EXPLICIT no — never on 'not 
   const src = codeOf(driverSource("portal-service.mjs"));
   // `draining` is tri-state on purpose: true (a worker beat recently), false (we are supervising one and it
   // is gone), null (nobody told us — every deployment that is not a local install). Only false may relabel.
-  assert.match(src, /draining === false \? "Waiting for a worker" : "Waiting to start"/,
+  assert.match(src, /draining === false \? "Waiting for a worker" : waitingForSlotLine\(ahead\) \?\? "Waiting to start"/,
     "the queued label no longer distinguishes an explicit 'no worker' from 'not known', so a deployment that never reports would alarm");
   // — the PRODUCER no longer lives here. It was an inline ternary whose only guard was this file's
   // consumer check, so planting `: false` on it left the suite green while turning every deployed queued

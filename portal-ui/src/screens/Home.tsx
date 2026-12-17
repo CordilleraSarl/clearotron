@@ -885,6 +885,8 @@ function Queue({
               </span>
               <span className="home2-qdepth">{runProductLabel(r.productName, r.marks.length)}</span>
               {mayRun ? <CancelButton run={r} onChanged={onChanged} /> : null}
+              {/* How many searches are ahead of it in the installation's line, on a line of its own under the row. */}
+              {cardReason(r) ? <span className={`home2-qwait${mayRun ? ' with-grip' : ''}`}>{cardReason(r)}</span> : null}
             </div>
           ))}
         </div>

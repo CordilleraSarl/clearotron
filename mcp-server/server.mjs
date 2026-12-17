@@ -290,6 +290,8 @@ function queuedSummary(o) {
     state: "queued", location: "queue", tier: null, caption: null, url: null,
     markName: o.markName, ref: o.ref, classes: o.classes,
     step: o.step,
+    // How many searches are ahead of this one in the installation's line, every organisation's: a count only.
+    searchesAhead: o.searchesAhead ?? null,
     startedAt: null, updatedAt: o.queuedAt, deliveredAt: null,
     reason: null, resetsAt: null, recoveryResumesAt: null,
     sendPending: false, sent: false,

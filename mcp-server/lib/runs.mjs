@@ -160,7 +160,7 @@ export function queuedOrders({ agent, mark } = {}) {
   const walk = walkRuns({ workspaceRoot: config.workspaceRoot, queueDirs: config.queueDirs });
   const needle = String(mark ?? "").trim().toLowerCase();
   const out = [];
-  for (const { lane, file, job, mtimeMs } of walk.queued) {
+  for (const { lane, file, job, mtimeMs, ahead } of walk.queued) {
     const laneAgent = config.agentIdFromQueueDir(lane) ?? config.defaultAgent;
     if (agent && laneAgent !== agent) continue;
     const markName = batchMarkName(job.marks, typeof job.markName === "string" && job.markName ? job.markName : undefined) ?? null;
@@ -170,7 +170,7 @@ export function queuedOrders({ agent, mark } = {}) {
     out.push({ runId: job.id ?? file.replace(/\.json$/, ""), agent: laneAgent, account: job.profileKey ?? "generic",
       organisation: typeof job.tenant === "string" && job.tenant ? job.tenant : null, markName, projectKey,
       product: typeof job.product === "string" ? job.product : null, ref: job.ref ?? null, classes: job.classes ?? null,
-      queuedAt, step: queuedStep(walk.draining) });
+      queuedAt, step: queuedStep(walk.draining, ahead), searchesAhead: Number.isInteger(ahead) ? ahead : null });
   }
   return out.sort((a, b) => b.queuedAt.localeCompare(a.queuedAt));
 }

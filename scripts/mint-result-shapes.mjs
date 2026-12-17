@@ -42,9 +42,12 @@ const startRun = closed(["outcome", "ok", "id", "agent", "queue", "queued", "war
 const ORDER_STATES = { enum: Object.keys(RECEIPT_STATES) };
 // `reasonKind` says which check refused an order before any run (driver/order-receipt.mjs REFUSAL_KINDS), null otherwise.
 const REFUSAL_KIND = { type: ["string", "null"], enum: [...REFUSAL_KINDS, null] };
+// A WAITING ORDER says how many searches are ahead of it in the installation's line, as a count and in its line
+// (driver/order-receipt.mjs orderAnswer); an order in any other state carries neither.
+const WAITING = { searchesAhead: { type: "integer", minimum: 0 }, step: S };
 const startRunExisting = closed(["outcome", "ok", "id", "existing", "state", "terminal", "runId", "reason", "reasonKind", "updatedAt"], {
   outcome: { const: "already-filed" }, ok: { const: true }, id: S, existing: { const: true }, state: ORDER_STATES, terminal: B,
-  runId: SN, reason: SN, reasonKind: REFUSAL_KIND, updatedAt: SN });
+  runId: SN, reason: SN, reasonKind: REFUSAL_KIND, updatedAt: SN, ...WAITING });
 
 const stopRun = [
   closed(["outcome", "ok", "action", "id", "note"], { outcome: { const: "dequeued" }, ok: { const: true }, action: { const: "dequeued" }, id: S, note: S }),
@@ -103,6 +106,8 @@ const runRowProps = {
   startedAt: SN, updatedAt: SN, deliveredAt: SN, reason: ANY,
   resetsAt: SN, recoveryResumesAt: SN, sendPending: B, sent: B,
   channels: closed(["email", "whatsapp"], { email: channel, whatsapp: channel }),
+  // A queued order's count of the searches ahead of it in the installation's line (mcp-server/lib/runs.mjs queuedOrders).
+  searchesAhead: N("integer"),
 };
 const RUN_ROW_REQUIRED = ["runId", "slug", "codename", "date", "agent", "client", "project", "product", "state", "location", "tier", "caption",
   "url", "markName", "ref", "classes", "step", "startedAt", "updatedAt", "deliveredAt", "reason", "resetsAt",
@@ -114,7 +119,7 @@ const { url: _u, agent: _a, ...clientRowProps } = runRowProps;
 const clientRunRow = closed(RUN_ROW_REQUIRED.filter((k) => !["url", "agent", "reason"].includes(k)), { ...clientRowProps, reason: S, reasonRedacted: { const: true } });
 
 const orderFound = (extra) => closed(["found", "reference", "state", "terminal", "runId", "reason", "reasonKind", "updatedAt", ...Object.keys(extra)],
-  { found: { const: true }, reference: S, state: ORDER_STATES, terminal: B, runId: SN, reason: SN, reasonKind: REFUSAL_KIND, updatedAt: SN, ...extra });
+  { found: { const: true }, reference: S, state: ORDER_STATES, terminal: B, runId: SN, reason: SN, reasonKind: REFUSAL_KIND, updatedAt: SN, ...WAITING, ...extra });
 const orderNotFound = closed(["found", "basis"], { found: { const: false }, basis: { enum: ["not-found", "invalid-reference", "could-not-look", "ambiguous"] } });
 
 const reads = {

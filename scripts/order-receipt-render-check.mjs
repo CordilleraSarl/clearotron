@@ -129,8 +129,8 @@ const expect = (name, t, ...res) => { for (const re of res) if (!re.test(t)) fai
 const never = (name, t, ...res) => { for (const re of res) if (re.test(t)) failures.push(`${name}: the page says ${re}, which it must not`) }
 
 await cdp('Page.enable')
-let t = await open([receipt({ state: 'waiting' })], /Clearance queued/)
-expect('waiting', t, /Clearance queued/, /View in Clearances/)
+let t = await open([receipt({ state: 'waiting', searchesAhead: 2, step: 'Waiting for a free slot. 2 searches are ahead of yours.' })], /Clearance queued/)
+expect('waiting', t, /Clearance queued/, /Waiting for a free slot\. 2 searches are ahead of yours\./, /View in Clearances/)
 never('waiting', t, /did not start|Order started/)
 await capture('waiting')
 

@@ -28,6 +28,7 @@ import { createHash } from "node:crypto";
 import { join, basename, dirname, resolve } from "node:path";
 import { deriveSlug } from "./phase0.mjs";
 import { stopReason } from "../shared/stop-reason.mjs";   // a cancelled order says it was stopped, never a blank reason
+import { lineOrder, orderedQueueFiles, queuedAtOf, waitingForSlotLine } from "./queue-order.mjs";   // the installation's line
 
 /**
  * The reference an order is known by: its queue file's name. The connector's start_run admits exactly these ids, so a
@@ -269,11 +270,32 @@ function listQueues(queueDirs) {
   return { listings, unreadable };
 }
 
+/**
+ * How many waiting orders are ahead of `ref` in the installation's line, over every listing and every organisation, as
+ * the runs list counts them (queue-order.mjs `ordersAhead`). Null when it is not waiting in any of them. A count only.
+ */
+function aheadIn(listings, qdir, ref) {
+  const entries = [];
+  let mine = null;
+  for (const { qdir: lane, names } of listings) {
+    const ordered = orderedQueueFiles(lane, names.filter((n) => n.endsWith(".json") && !n.startsWith(".")));
+    for (const [laneIdx, f] of ordered.entries()) {
+      let at = 0;
+      try { at = queuedAtOf(readJsonSafe(join(lane, f)), statSync(join(lane, f)).mtimeMs); } catch { /* gone since the listing */ }
+      const e = { lane, laneIdx, at };
+      entries.push(e);
+      if (lane === qdir && f === `${ref}.json`) mine = e;
+    }
+  }
+  return mine ? lineOrder(entries).indexOf(mine) : null;
+}
+
 /** Every order held under any of `refs`, in any of the listings, whoever's it is. */
 function heldUnder(listings, refs) {
   const hits = [];
   for (const ref of refs) for (const { qdir, names } of listings) {
     const r = receiptIn(qdir, ref, names);
+    if (r?.state === "waiting") r.ahead = aheadIn(listings, qdir, ref);
     if (r) hits.push(r);
   }
   return hits;
@@ -285,7 +307,7 @@ function receiptOf(r) {
     reference: r.reference, state: r.state, stateText: RECEIPT_STATES[r.state], terminal: TERMINAL.has(r.state),
     reason: r.reason ?? null, runId: r.runId ?? null, ...(r.kind ? { kind: r.kind } : {}), ...(r.reasonKind ? { reasonKind: r.reasonKind } : {}),
     account: r.job?.profileKey ?? null, ...(r.job?.profileKey === "generic" ? { organisation: r.job?.tenant ?? null } : {}),
-    updatedAt: r.updatedAt,
+    updatedAt: r.updatedAt, ...(Number.isInteger(r.ahead) ? { ahead: r.ahead } : {}),
   };
 }
 
@@ -298,9 +320,13 @@ function receiptOf(r) {
  * `<id>.failed.reason`. `withAccount` adds whose order it is, for a caller who sees every account.
  */
 export function orderAnswer(r, { withAccount = false } = {}) {
+  // A WAITING ORDER SAYS HOW MANY SEARCHES ARE AHEAD OF IT in the installation's line, every organisation's, in the
+  // line the runs list gives it: a count, and nothing of the searches counted.
+  const waiting = r.state === "waiting" && Number.isInteger(r.ahead);
   return {
     reference: r.reference, state: r.state, terminal: r.terminal, runId: r.runId ?? null, reason: null,
     reasonKind: r.state === "refused" ? (r.reasonKind ?? "other") : null, updatedAt: r.updatedAt ?? null,
+    ...(waiting ? { searchesAhead: r.ahead, step: waitingForSlotLine(r.ahead) } : {}),
     ...(withAccount ? { account: r.account ?? null, organisation: r.organisation ?? null } : {}),
   };
 }

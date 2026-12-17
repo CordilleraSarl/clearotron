@@ -29,6 +29,11 @@ export type OrderReceipt = {
   /** Set on a refused order only. */
   readonly reasonKind: RefusalKind | null
   readonly updatedAt: string | null
+  /**
+   * A waiting order's line, as the server words it: "Waiting for a free slot." and how many searches are ahead of it in
+   * the installation's line. A count only; absent on any other state, or from a server that does not count.
+   */
+  readonly waitingLine: string | null
 }
 
 const STATES: readonly ReceiptState[] = ['waiting', 'checking', 'running', 'resumable', 'refused', 'failed', 'delivered', 'cancelled']
@@ -42,7 +47,7 @@ export function decodeReceipt(b: Record<string, unknown>): OrderReceipt | null {
   if (!state || !reference) return null
   const kind = KINDS.find((k) => k === b['reasonKind']) ?? (state === 'refused' ? 'other' : null)
   return { reference, state, terminal: b['terminal'] === true, runId: str(b['runId']), reasonKind: state === 'refused' ? kind : null,
-    updatedAt: str(b['updatedAt']) }
+    updatedAt: str(b['updatedAt']), waitingLine: state === 'waiting' ? str(b['step']) : null }
 }
 
 /**
@@ -58,7 +63,7 @@ export function decodeReceipt(b: Record<string, unknown>): OrderReceipt | null {
  * `unchecked` is true when the last look failed: the state is what the look before it found.
  */
 export type ReceiptView =
-  | { readonly kind: 'waiting'; readonly unchecked: boolean }
+  | { readonly kind: 'waiting'; readonly unchecked: boolean; readonly line?: string | null }
   | { readonly kind: 'checking'; readonly unchecked: boolean }
   | { readonly kind: 'started'; readonly runId: string; readonly unchecked: boolean }
   | { readonly kind: 'refused'; readonly reference: string; readonly reasonKind: RefusalKind; readonly unchecked: boolean }
@@ -71,7 +76,7 @@ export const FIRST_VIEW: ReceiptView = { kind: 'waiting', unchecked: false }
 /** The view one receipt gives. PURE. */
 export function viewOf(r: OrderReceipt): ReceiptView {
   switch (r.state) {
-    case 'waiting': return { kind: 'waiting', unchecked: false }
+    case 'waiting': return { kind: 'waiting', unchecked: false, line: r.waitingLine }
     case 'checking': return { kind: 'checking', unchecked: false }
     case 'running':
     case 'resumable':
