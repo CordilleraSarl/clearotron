@@ -139,6 +139,7 @@ import { withWebResearchFromFiles } from "./web-research-files.mjs";   // — th
 import { PLAN_MAX_NAME_LENGTH } from "./register-plan.mjs";   // — the budget the screen states
 import { productRows } from "./product-rows.mjs";
 import { readFlagSnapshot, builtFor, registerCanCountFor, registerTerritoriesFor, registerLabelFor, caseLawReadyFor, webResearchFor } from "./flag-snapshot.mjs";
+import { registerShownFor } from "./order-register.mjs";   // the register an order is searched on, for what a screen says about it
 import { isDemo, demoPostureLine } from "./demo-posture.mjs";   
 import { orderTimeRefusal } from "./run-requirements.mjs";   // the runner's own test for "can this install run a search"
 import { runTables } from "./order-tables.mjs";               // …asked of the runner's own tables, so the two cannot disagree
@@ -171,6 +172,7 @@ import { runRoutes } from "./portal-routes/run.mjs";
 import { runsRoutes } from "./portal-routes/runs.mjs";
 import { usageRoutes } from "./portal-routes/usage.mjs";
 import { watchRoutes } from "./portal-routes/watch.mjs";
+import { registerKeyRoutes } from "./portal-routes/register-key.mjs";
 import { MAX_BRIEF, makeReadBudget } from "./compose-read.mjs";
 import { BRAND, ORGANISATION_NAME, PALETTE, FAVICON_LINK, bracketMark, DOOR_ROOT, DOOR_ROOT_DARK, DOOR_THEME_INIT } from "../shared/brand.mjs";
 import { TEXT_FONT_STYLE } from "../shared/brand-fonts.mjs";   // the text face, carried in the page rather than fetched
@@ -709,16 +711,19 @@ export function makePortalService({
   // would go stale in exactly the situation someone is actively trying to fix. Missing snapshot ⇒ the
   // module's own BUILT, i.e. degrade to available.
   readBuilt = () => builtFor(readFlagSnapshot(poolRoot)),
-  readCanCount = () => registerCanCountFor(readFlagSnapshot(poolRoot)),
+  // EACH READER BELOW THAT NAMES A REGISTER TAKES THE ORDER IT IS ASKED ABOUT, and answers for that order's register: its
+  // organisation's own where it has one (order-register.mjs `registerShownFor`), else the installation's. Asked with no
+  // order, each answers for the installation's register, as before.
+  readCanCount = (job = null) => { const snap = readFlagSnapshot(poolRoot); return registerCanCountFor(snap, registerShownFor(job, { snapshot: snap, grants: typeof grants === "function" ? grants() : grants })); },
   // — which composer territories the wired register reaches. Same injection as readCanCount and
   // read from the same snapshot, because the portal has no engine environment and cannot work it out.
   // THREE answers survive the read: null (unrestricted), an array, or undefined (the snapshot does not
   // say — fail open). registerTerritoriesFor is what keeps them apart.
-  readTerritories = () => registerTerritoriesFor(readFlagSnapshot(poolRoot)),
+  readTerritories = (job = null) => { const snap = readFlagSnapshot(poolRoot); return registerTerritoriesFor(snap, registerShownFor(job, { snapshot: snap, grants: typeof grants === "function" ? grants() : grants })); },
   // What to CALL the wired register on screen. Beside `readTerritories` and injected for the same
   // reason: the covered set says a territory cannot be searched, and this says by what — the screen
   // cannot name the register from the key without printing an engine identifier at a client.
-  readRegisterLabel = () => registerLabelFor(readFlagSnapshot(poolRoot)),
+  readRegisterLabel = (job = null) => { const snap = readFlagSnapshot(poolRoot); return registerLabelFor(snap, registerShownFor(job, { snapshot: snap, grants: typeof grants === "function" ? grants() : grants })); },
   // — whether this deployment has a case-law source enrolled at all. Same
   // injection and same snapshot as the two above, and the same tri-state: null is "the snapshot does not
   // say", which must not render as a warning on a working box.
@@ -762,7 +767,9 @@ export function makePortalService({
   const connectCaches = { door: { at: 0, url: null, kind: null }, connections: { at: 0, key: null, seen: null } };
   const sweepJtis = (now = Date.now()) => { for (const [k, exp] of usedJtis) if (exp < now) usedJtis.delete(k); };
 
-  const searchesFor = (account, principal) => {
+  const searchesFor = (account, principal, tenant = null) => {
+    // The order this screen is about, as far as the register goes: its company, or the organisation whose Generic it is.
+    const order = { profileKey: account, tenant: account === "generic" ? (() => { try { return genericOrgOf(principal, tenant); } catch { return null; } })() : null };
     // A SAVED-SEARCH STORE THAT CANNOT BE READ COSTS THE SAVED SEARCHES, NOT THE MENU. Every product is
     // still offered; the list comes back empty with a sentence saying why, and only a person who sees
     // everything is shown the store's own error, which names a server path.
@@ -773,9 +780,9 @@ export function makePortalService({
       recipesNote = `Saved searches could not be read on this installation, so none are listed${cause}.`;
     }
     const built = readBuilt();
-    const canCount = readCanCount();
-    const territories = readTerritories();
-    const registerLabel = readRegisterLabel();
+    const canCount = readCanCount(order);
+    const territories = readTerritories(order);
+    const registerLabel = readRegisterLabel(order);
     const caseLawReady = readCaseLaw();
     const webResearch = readWebResearch();
     return {
@@ -1061,6 +1068,7 @@ export function makePortalService({
       { const answer = await queueRoutes(svc, request); if (answer !== undefined) return answer; }   // portal-routes/queue.mjs
       { const answer = await configRoutes(svc, request); if (answer !== undefined) return answer; }   // portal-routes/config.mjs
       { const answer = await usageRoutes(svc, request); if (answer !== undefined) return answer; }   // portal-routes/usage.mjs
+      { const answer = await registerKeyRoutes(svc, request); if (answer !== undefined) return answer; }   // portal-routes/register-key.mjs
       { const answer = await watchRoutes(svc, request); if (answer !== undefined) return answer; }   // portal-routes/watch.mjs
       { const answer = await connectRoutes(svc, request); if (answer !== undefined) return answer; }   // portal-routes/connect.mjs
       { const answer = await runsRoutes(svc, request); if (answer !== undefined) return answer; }   // portal-routes/runs.mjs

@@ -16,12 +16,20 @@ import { crowdNoteFor } from "./crowd-note.mjs";   // how the unit decides on a 
 import { proposeSupplemental } from "./supplemental.mjs";
 import { narrowingFields } from "./proposal-fields.mjs";
 import { CLARIVATE_PROPOSE_TOOL } from "./clarivate-propose-tool.mjs";
+import { settleServerCredentials } from "../run-choices.mjs";
 
 const provider = process.argv[2] ?? "";
 if (!/^[a-z][a-z-]*$/.test(provider)) {
   process.stderr.write(`[mcp:register] needs a provider name as its argument, and was given ${JSON.stringify(provider)}\n`);
   process.exit(2);
 }
+// WHOSE ACCOUNT THIS SERVER SEARCHES, from the run's own record, before the provider reads a setting. A run on an
+// organisation's register starts with every register credential this server inherited taken out, and then its
+// organisation's own key, opened from the key store now, or the free registers' access alone (register-keys.mjs). The
+// key reaches this process and no other: not the AI program that started it, nor its command line, nor the run's
+// folder. A record that cannot be read leaves no credential at all, so the server refuses rather than guess whose
+// account it is. A run on the installation's register is served as before.
+settleServerCredentials(process.env);
 const here = dirname(fileURLToPath(import.meta.url));
 const { mount } = await import(pathToFileURL(join(here, "..", "..", "..", "providers", provider, "src", "mount.js")).href);
 const { version, tools } = mount({ proposeSupplemental, narrowingFields, CLARIVATE_PROPOSE_TOOL });

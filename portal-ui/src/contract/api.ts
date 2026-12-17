@@ -25,6 +25,7 @@ import { asTone } from './tone.ts'
 import type { BriefRead } from './composeRead.ts'
 import type { CompanyFacts } from './companyFacts.ts'
 import { wireAccount } from './genericKey.ts'
+import type { RegisterKeyOutcome, RegisterKeyState, RegisterName } from './registerKey.ts'
 import { decodeWatchList, decodeWatchDetail, decodeFound, decodeStarted, decodeSummary, decodeWatchSettings, decodeReportFilings, type ReportFilings, type WatchList, type WatchDetail, type WatchFilter, type Found, type Started, type Summary, type WatchSettings } from './watch.ts'
 import type { BillingRefusal } from './engineState.ts'
 
@@ -1235,6 +1236,12 @@ export type FlagView = {
    * tell", neither is "no auth", and the screen says so in words rather than rendering a blank row.
    */
   readonly auth: AuthState | null
+  /**
+   * How many organisations search a register of their own, beside the installation's, which is the default for every
+   * organisation never assigned one. Counts only. Null where this build did not send it, or the grants file or the key
+   * store could not be read.
+   */
+  readonly organisationRegisters?: { readonly organisations: number; readonly assigned: number; readonly ownKeys: number } | null
 }
 
 /**
@@ -1961,6 +1968,26 @@ function decodePerson(r: Record<string, unknown>): Person {
   }
 }
 
+const decodeRegisterName = (v: unknown): RegisterName | null => {
+  const r = asRecord(v)
+  const id = asString(r['id'])
+  return id ? { id, label: asString(r['label']) ?? id } : null
+}
+function decodeRegisterKeyState(b: Record<string, unknown>): RegisterKeyState {
+  const own = asRecord(b['own'])
+  const ownRegister = decodeRegisterName(own['register'])
+  return {
+    organisation: asString(b['organisation']) ?? '',
+    organisationName: asString(b['organisationName']) ?? asString(b['organisation']) ?? '',
+    register: decodeRegisterName(b['register']),
+    withoutKey: decodeRegisterName(b['withoutKey']),
+    own: ownRegister ? { register: ownRegister, setAt: asString(own['setAt']) } : null,
+    choices: asArray(b['choices']).map(decodeRegisterName).filter((c): c is RegisterName => c !== null),
+  }
+}
+const registerKeyOutcome = (v: unknown): RegisterKeyOutcome =>
+  v === 'saved' || v === 'refused' || v === 'removed' || v === 'none' ? v : 'unchecked'
+
 export const api = {
   me: (): Promise<Result<Me>> =>
     call('/portal/api/me', (b) => ({
@@ -2494,6 +2521,18 @@ export const api = {
   watchDeliveryTest: (owner: string | null): Promise<Result<unknown>> =>
     call(`/portal/api/watch/settings/delivery-test`, (b) => b, { method: 'POST', body: JSON.stringify(owner ? wireAccount(owner) : {}) }),
 
+  /** An organisation's own register key: what it searches with, and the key it holds by register and date. Never the key. */
+  registerKey: (organisation: string): Promise<Result<RegisterKeyState>> =>
+    call(`/portal/api/register-key?tenant=${encodeURIComponent(organisation)}`, decodeRegisterKeyState),
+  /** Check a key with its register and keep it only if accepted. `outcome` says which; the key is never sent back. */
+  saveRegisterKey: (organisation: string, register: string, key: string): Promise<Result<{ readonly outcome: RegisterKeyOutcome; readonly state: RegisterKeyState | null }>> =>
+    call('/portal/api/register-key', (b) => ({ outcome: registerKeyOutcome(b['outcome']), state: b['ok'] === true ? decodeRegisterKeyState(b) : null }),
+      { method: 'POST', body: JSON.stringify({ tenant: organisation, register, key }) }),
+  /** Remove the organisation's own key; its next searches use the register it was assigned. */
+  removeRegisterKey: (organisation: string): Promise<Result<{ readonly outcome: RegisterKeyOutcome; readonly state: RegisterKeyState }>> =>
+    call(`/portal/api/register-key?tenant=${encodeURIComponent(organisation)}`, (b) => ({ outcome: registerKeyOutcome(b['outcome']), state: decodeRegisterKeyState(b) }),
+      { method: 'DELETE' }),
+
   usage: (account: string | null): Promise<Result<Usage>> =>
     call(`/portal/api/usage${accountQuery(account)}`, (b) => ({
       account: asString(b['account']) ?? '',
@@ -2756,6 +2795,11 @@ export const api = {
       // value to `{}`, which would decode as a portal with an empty-string mode and no issuer — a
       // confident description of a door nobody configured. Null must survive the hop so the screen can
       // say "this build did not send it" rather than draw a blank row.
+      organisationRegisters: (() => {
+        const o = asRecord(b['organisationRegisters'])
+        const n = asNumber(o['organisations']), a = asNumber(o['assigned']), k = asNumber(o['ownKeys'])
+        return n === null || a === null || k === null || o['couldNotLook'] === true ? null : { organisations: n, assigned: a, ownKeys: k }
+      })(),
       auth: b['auth'] != null && typeof b['auth'] === 'object' && !Array.isArray(b['auth'])
         ? (() => {
             const a = asRecord(b['auth'])

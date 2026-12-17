@@ -32,6 +32,7 @@ import { runStreamingChild, absolutizeSkillRefs, outputRule, FILE_OUTPUT, EVIDEN
 import { renderCodexConfigToml } from "./mcp/codex-config.mjs";
 import { resolveAuthMode } from "./auth.mjs";
 import { sessionSpeed } from "./speed.mjs";   // — whether this session's model can take the speed its run asks for
+import { programEnvFor } from "./run-choices.mjs";   // an organisation's run starts without the installation's paid register keys
 import { engineEnv, codexCommandWithheld } from "./engine-env.mjs";
 import { resolveEngineProgram } from "../driver.config.mjs";   // — the one place that finds the program; it reads every spelling of the setting
 import { codexAutoMemory } from "./auto-memory.mjs";
@@ -1077,7 +1078,8 @@ export const openaiAgentEngine = {
     let authMaster = null, seeded = null;
     try {
       // Auth toggle (may throw loud on api-key-without-key — a config error, not a retryable failure).
-      const { env: baseEnv, mode } = spawnEnv(process.env, codexHome);
+      // From the run's own starting environment: on an organisation's run, no paid register key of the installation's.
+      const { env: baseEnv, mode } = spawnEnv(programEnvFor(runDir), codexHome);
       // The home's own working folder, as the turn's temp folder, with the sandbox on or off.
       const workDir = ensureWorkFolder(codexHome);
       const env = withWorkFolder(baseEnv, workDir);

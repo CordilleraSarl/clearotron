@@ -2985,6 +2985,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-search-is-refused-only-when-neither-its-organisation-nor-the-installation-has-a-register.test.mjs": {
+          "tests": 3,
+          "asserts": 5,
+          "skips": 0,
+          "todos": 0
+        },
         "a-search-not-carried-out-says-why-in-plain-words.test.mjs": {
           "tests": 5,
           "asserts": 21,
@@ -4038,6 +4044,18 @@
         "an-ordinary-word-that-sounds-different-is-not-searched.test.mjs": {
           "tests": 9,
           "asserts": 26,
+          "skips": 0,
+          "todos": 0
+        },
+        "an-organisation-on-its-own-register-never-reaches-the-installations.test.mjs": {
+          "tests": 13,
+          "asserts": 61,
+          "skips": 0,
+          "todos": 0
+        },
+        "an-organisations-own-key-is-added-on-its-key-page.test.mjs": {
+          "tests": 5,
+          "asserts": 30,
           "skips": 0,
           "todos": 0
         },
@@ -11163,7 +11181,7 @@
         },
         "composerProduct.test.ts": {
           "tests": 40,
-          "asserts": 163,
+          "asserts": 164,
           "skips": 0,
           "todos": 0
         },

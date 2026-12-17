@@ -16,14 +16,14 @@ export const adapter = {
   // provider and we do not know its per-record URL, so the card says so and says it is unfinished.
   // "placeholder" is the reader-facing admission; anything else would read as a citation.
   recordCitation: "placeholder",
-  async recordFetch(uri, { agentId, sessionKey, recordLog = null }) {
-    if (!process.env.CLARIVATE_API_KEY) return { ok: false, cause: "CLARIVATE_API_KEY absent from driver env" };
+  async recordFetch(uri, { agentId, sessionKey, recordLog = null, env = process.env }) {
+    if (!env.CLARIVATE_API_KEY) return { ok: false, cause: "CLARIVATE_API_KEY absent from driver env" };
     let doRecordFetch, DEFAULT_BASE;
     try { ({ doRecordFetch, DEFAULT_BASE } = await import("./core.js")); }
     catch (e) { return { ok: false, cause: `plugin core unavailable: ${e.message}` }; }
-    const base = process.env.CLARIVATE_API_BASE || DEFAULT_BASE;
+    const base = env.CLARIVATE_API_BASE || DEFAULT_BASE;
     try {
-      const r = await doRecordFetch(process.env.CLARIVATE_API_KEY, base,
+      const r = await doRecordFetch(env.CLARIVATE_API_KEY, base,
         { record_ids: [uri] }, { kind: "record_fetch", agentId, sessionKey, sessionId: null, recordLog });
       const err = typeof r?.text === "string" && r.text.startsWith("ERROR") ? r.text : null;
       return err ? { ok: false, cause: err.slice(0, 140) } : { ok: true };
@@ -34,29 +34,29 @@ export const adapter = {
   // ASKED WITH THE REGISTER'S OWN SPELLING OF THE ID. The run keys its records by a lowercased ref (record-uri.mjs), and
   // the image endpoint refuses a lowercased id: "HTTP 400: id - Not a valid id." on 12 of 12 requests of a demo re-run,
   // 2026-11-20. The saved record keeps the id as the register gave it (`guid`, `uri`), so that is what is sent.
-  async markImage(uri, { agentId, sessionKey, recordLog = null, record = null }) {
-    if (!process.env.CLARIVATE_API_KEY) return { ok: false, cause: "CLARIVATE_API_KEY absent from driver env" };
+  async markImage(uri, { agentId, sessionKey, recordLog = null, record = null, env = process.env }) {
+    if (!env.CLARIVATE_API_KEY) return { ok: false, cause: "CLARIVATE_API_KEY absent from driver env" };
     let doMarkImage, DEFAULT_BASE;
     try { ({ doMarkImage, DEFAULT_BASE } = await import("./core.js")); }
     catch (e) { return { ok: false, cause: `plugin core unavailable: ${e.message}` }; }
-    const base = process.env.CLARIVATE_API_BASE || DEFAULT_BASE;
+    const base = env.CLARIVATE_API_BASE || DEFAULT_BASE;
     try {
       const id = [record?.guid, record?.uri].find((v) => typeof v === "string" && v.trim()) ?? uri;
-      return await doMarkImage(process.env.CLARIVATE_API_KEY, base, id, { kind: "image", agentId, sessionKey, sessionId: null, recordLog });
+      return await doMarkImage(env.CLARIVATE_API_KEY, base, id, { kind: "image", agentId, sessionKey, sessionId: null, recordLog });
     } catch (e) { return { ok: false, cause: `fetch threw: ${e.message}` }; }
   },
   // Depth 2's count, same contract as corsearch's (see above). A TRUE count-only call here: POST
   // /count fetches no records and works at any magnitude. regions[] is mandatory on this provider,
   // so a worldwide count is a disclosed capability gap rather than a number — register-count.mjs
   // refuses the run up front instead of letting every mark fail one at a time.
-  async countHits({ name, matchMode, classes, regions }, { agentId, sessionKey, recordLog = null }) {
-    if (!process.env.CLARIVATE_API_KEY) return { ok: false, total: null, reason: "CLARIVATE_API_KEY absent from driver env" };
+  async countHits({ name, matchMode, classes, regions }, { agentId, sessionKey, recordLog = null, env = process.env }) {
+    if (!env.CLARIVATE_API_KEY) return { ok: false, total: null, reason: "CLARIVATE_API_KEY absent from driver env" };
     let doCountHits, DEFAULT_BASE;
     try { ({ doCountHits, DEFAULT_BASE } = await import("./core.js")); }
     catch (e) { return { ok: false, total: null, reason: `plugin core unavailable: ${e.message}` }; }
-    const base = process.env.CLARIVATE_API_BASE || DEFAULT_BASE;
+    const base = env.CLARIVATE_API_BASE || DEFAULT_BASE;
     try {
-      return await doCountHits(process.env.CLARIVATE_API_KEY, base,
+      return await doCountHits(env.CLARIVATE_API_KEY, base,
         { ...(Array.isArray(name) ? { names: name } : { name }), match_mode: matchMode, nice_classes: classes ?? [], ...(regions?.length ? { regions } : {}) },
         { kind: "count_hits", agentId, sessionKey, sessionId: null, recordLog });
     } catch (e) { return { ok: false, total: null, reason: `count threw: ${e.message}` }; }
@@ -80,12 +80,12 @@ export const adapter = {
   // Class scope comes from the SEARCH (`classFilter: "native"`), as on every other provider here.
   // `in_scope_classes` is deliberately NOT sent to the screen: there it drives `screen_verdict`, a
   // keep/drop judgment, and this lane adds none — it prints what the register said.
-  async listRecords({ name, matchMode, classes, regions, limit }, { agentId, sessionKey, recordLog = null }) {
-    if (!process.env.CLARIVATE_API_KEY) return { ok: false, records: null, reason: "CLARIVATE_API_KEY absent from driver env" };
+  async listRecords({ name, matchMode, classes, regions, limit }, { agentId, sessionKey, recordLog = null, env = process.env }) {
+    if (!env.CLARIVATE_API_KEY) return { ok: false, records: null, reason: "CLARIVATE_API_KEY absent from driver env" };
     let doSearch, doBatchScreen, DEFAULT_BASE;
     try { ({ doSearch, doBatchScreen, DEFAULT_BASE } = await import("./core.js")); }
     catch (e) { return { ok: false, records: null, reason: `plugin core unavailable: ${e.message}` }; }
-    const base = process.env.CLARIVATE_API_BASE || DEFAULT_BASE;
+    const base = env.CLARIVATE_API_BASE || DEFAULT_BASE;
     const tctx = { kind: "record_list", agentId, sessionKey, sessionId: null, recordLog };
     const readJson = (r, what) => {
       const text = typeof r?.text === "string" ? r.text : "";
@@ -95,7 +95,7 @@ export const adapter = {
     };
     let ids, total;
     try {
-      const { doc, err } = readJson(await doSearch(process.env.CLARIVATE_API_KEY, base,
+      const { doc, err } = readJson(await doSearch(env.CLARIVATE_API_KEY, base,
         { name, match_mode: matchMode, nice_classes: classes ?? [], ...(regions?.length ? { regions } : {}) }, tctx), "search");
       if (err) return { ok: false, records: null, reason: err };
       if (!Array.isArray(doc?.results))
@@ -108,7 +108,7 @@ export const adapter = {
     // Nothing to hydrate is a real, answered zero — and it keeps the screen call unmade.
     if (!ids.length) return { ok: true, records: [], total };
     try {
-      const { doc, err } = readJson(await doBatchScreen(process.env.CLARIVATE_API_KEY, base, { uris: ids }, tctx), "screen");
+      const { doc, err } = readJson(await doBatchScreen(env.CLARIVATE_API_KEY, base, { uris: ids }, tctx), "screen");
       if (err) return { ok: false, records: null, reason: err };
       if (!Array.isArray(doc?.rows))
         return { ok: false, records: null, reason: "the screen response carried no rows[], so nothing was listed — which is not the same as no filings" };
@@ -147,14 +147,14 @@ export const adapter = {
   // what code can do deterministically, which is the transcription lane this whole design closes.
   // Signature note: the clarivate core takes (apiKey, base, params, tctx), not corsearch's
   // (sessionKey, params, tctx) — the base is threaded explicitly here.
-  async executePlan({ planPath, axis, outputPath, qids }, { agentId, sessionKey, recordLog = null, reaskTimedOut = false }) {
-    if (!process.env.CLARIVATE_API_KEY) return { ok: false, cause: "CLARIVATE_API_KEY absent from driver env" };
+  async executePlan({ planPath, axis, outputPath, qids }, { agentId, sessionKey, recordLog = null, reaskTimedOut = false, env = process.env }) {
+    if (!env.CLARIVATE_API_KEY) return { ok: false, cause: "CLARIVATE_API_KEY absent from driver env" };
     let doExecutePlan, DEFAULT_BASE;
     try { ({ doExecutePlan, DEFAULT_BASE } = await import("./core.js")); }
     catch (e) { return { ok: false, cause: `plugin core unavailable: ${e.message}` }; }
-    const base = process.env.CLARIVATE_API_BASE || DEFAULT_BASE;
+    const base = env.CLARIVATE_API_BASE || DEFAULT_BASE;
     try {
-      const r = await doExecutePlan(process.env.CLARIVATE_API_KEY, base,
+      const r = await doExecutePlan(env.CLARIVATE_API_KEY, base,
         { plan_path: planPath, axis, output_path: outputPath, ...(Array.isArray(qids) && qids.length ? { qids } : {}) },
         { kind: "execute_plan", agentId, sessionKey, sessionId: null, recordLog, ...(reaskTimedOut ? { reaskTimedOut: true } : {}) });
       const text = typeof r?.text === "string" ? r.text : "";

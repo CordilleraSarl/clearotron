@@ -42,8 +42,8 @@ export async function runRoutes({ poolRoot, workspaceRoot, secret, queueDirs, tr
       const { resolved } = resolveFor(job);
       const cause = resolved && !resolved.clarify
         ? productAvailability(policyFor(resolved.product), {
-          built: readBuilt(), registerCanCount: readCanCount(),
-          registerTerritories: readTerritories(), geography: productRow(resolved.product)?.geography ?? null,
+          built: readBuilt(), registerCanCount: readCanCount(job),
+          registerTerritories: readTerritories(job), geography: productRow(resolved.product)?.geography ?? null,
           webResearch: readWebResearch(),
           demo,   // — the wall reads the same cause the label does
         })
@@ -247,7 +247,7 @@ export async function runRoutes({ poolRoot, workspaceRoot, secret, queueDirs, tr
     // hours quoted for a worldwide search on a partial register overstate the work. That is not a
     // bill — the quote is hours, and nothing on this path converts to currency — and it is recorded
     // on the issue rather than silently adjusted here.
-    const planCoverage = coverageDisclosure(planRow?.geography ?? null, readTerritories());
+    const planCoverage = coverageDisclosure(planRow?.geography ?? null, readTerritories(job));
     return { status: 200, json: { ok: true, account, selector, name, stageLabel, marks: nMarks,
       coverage: planCoverage ? { reached: planCoverage.reached, missing: planCoverage.missing, note: planCoverage.note } : null,
       // The PRODUCT's floor, and the client reads `effort.turnaround` in preference to it — that one

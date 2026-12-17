@@ -2,9 +2,10 @@
 
 This directory holds one adapter per external data source. Two kinds live here:
 
-- **Registers** — the trademark offices a clearance searches. **Exactly one is active per install**, chosen
-  by `CLEAROTRON_DATABASE`. There is no default and no fallback: unset, a run refuses and names the
-  variable.
+- **Registers** — the trademark offices a clearance searches. **The installation's register is chosen by
+  `CLEAROTRON_DATABASE`**, and an organisation can be given its own register and key on top of it
+  (INSTALL.md §8, *A register per organisation*). There is no default and no fallback: with neither set, a
+  run refuses and names the variable.
 - **Research and support** — the marketplace/common-law sweep (`perplexity`), the Chinese marketplace
   search (`serpapi`), the native-script candidate lane (`jx`), and an OAuth bridge to case-law sources
   (`oauth-mcp-bridge`).
@@ -44,7 +45,7 @@ the vendor's own site, over either adapter that needs a sales agreement.
 
 One API key, issued self-serve from the vendor's own site: no sales call, no contract, no waiting. It
 covers the **US and EU registers together**, plus WIPO/Madrid, the UK, Switzerland, Canada, Australia,
-France, Spain, Italy, Mexico, Brazil, Singapore, Norway and Sweden — **fifteen offices**. Native sound-alike search, exact result counts,
+France, Spain, Italy, Mexico, Brazil, Chile, Singapore, Norway and Sweden — **sixteen offices**. Native sound-alike search, exact result counts,
 opposition state, and one call returns every layer of rights binding a territory, so an EU trade mark that
 blocks use in France is actually found rather than missed by a national-only search.
 
@@ -111,7 +112,7 @@ carries the probe that established it.
 | | Signa | Free tier | EUIPO | USPTO local | Corsearch | Clarivate |
 |---|---|---|---|---|---|---|
 | **How you get it** | self-serve key | free, two accounts | free account | free account + build | sales | sales |
-| **Offices** | 11 | 2 (EU + US) | 1 (EU) | 1 (US) | global | 186 |
+| **Offices** | 16 | 2 (EU + US) | 1 (EU) | 1 (US) | global | 186 |
 | **WIPO / Madrid layer** | yes | no | no | no | yes | yes |
 | **Sound-alike (phonetic)** | native | — | — | — | native | search only |
 | **Exact result counts** | yes | partial | yes | yes | yes | yes |

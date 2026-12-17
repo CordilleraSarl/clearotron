@@ -14,7 +14,7 @@ import { recordRunConsumption } from "./consumption-ledger.mjs";
 import { localLanguageStateOf } from "./coverage-rows-run.mjs";
 import { degradedParts, writeDegradedParts } from "./degraded-parts.mjs";
 import { config } from "./driver.config.mjs";
-import { registerAdapter } from "./engine/run-choices.mjs";   // the run's register adapter, from ctx.register
+import { registerAdapter, runRegisterAdapter } from "./engine/run-choices.mjs";   // the run's register adapter, from ctx.register
 import { note, runLog } from "./log.mjs";
 import { markLogos, logosStep } from "./mark-logos.mjs";
 import { freezePictures, clearancePages } from "./web-pictures.mjs";
@@ -73,7 +73,7 @@ export async function deliveryEndState({ P, agent, ctx, job, run, opts = {} }) {
       } catch (e) { runLog(run.runDir, { event: "degraded-parts-failed", cause: String(e?.message ?? e).slice(0, 200) }); }
       // THE LOGOS, once the findings are final and before the page is built (mark-logos.mjs): one image request per
       // cited registration whose record carries a logo, from this run's own register. It never stops the publish.
-      logosStep(run.runDir, await markLogos(run.runDir, { findingsPath: P.findings, provider: (() => { try { return registerAdapter(ctx.register ?? null); } catch { return null; } })(),
+      logosStep(run.runDir, await markLogos(run.runDir, { findingsPath: P.findings, provider: (() => { try { return runRegisterAdapter(ctx); } catch { return null; } })(),
         injectedFetcher: Boolean(opts.recordFetcher), agentId: agent }));
       // THE WEB PICTURES the step beside the writer has finished, for the cards as published (web-pictures.mjs). It
       // waits for nothing: what is not ready now is not in the report, and nothing republishes it later.

@@ -13,14 +13,16 @@ import { engineProvenance } from "../engine-build.mjs";
 import { recordEngineAnswered } from "../engine/health.mjs";
 import { preflightEngineTurn } from "../engine/probe.mjs";
 import { engineNamed, registeredEngines, selectEngine } from "../engine/registry.mjs";
-import { RunChoiceUnavailable, readRunChoices, recordRunChoices, registerAdapter, registerDoor, registerForRun, unservedChoice } from "../engine/run-choices.mjs";
+import { RunChoiceUnavailable, readRunChoices, recordRunChoices, registerAdapter, registerDoor, registerEnvFor, registerForRun, unservedChoice } from "../engine/run-choices.mjs";
+import { decideOrderRegister, refusalDetail } from "../order-register.mjs";
+import { registerEnvForRecord } from "../register-keys.mjs";
 import { urgentDecision } from "../engine/speed.mjs";
 import { installWebResearch, researchDoor, WEB_RESEARCH_BEFORE_THE_SETTING, WEB_RESEARCH_SETTING } from "../web-research.mjs";
 import { serveOwnQuestions } from "../own-search-questions.mjs";   // a run on its own search has its stages' questions answered here
 import { resolveAuthMode } from "../engine/auth.mjs";
 import { note, runLog } from "../log.mjs";
 import { buildRunContext } from "../phase0.mjs";
-import { profileStoreResolution } from "../profiles.mjs";
+import { profileStoreResolution, resolveEffectiveProfile } from "../profiles.mjs";
 import { RECORDS_MODES, heldRegisterCredentials, savedRecordFetch } from "../record-replay.mjs";
 import { attachProfile, attachSearchPolicy, depthLadderEvent } from "../run-attachments.mjs";
 import { findRunDate, resumeStopRefusal } from "../run-resume.mjs";
@@ -124,8 +126,23 @@ export async function openRun({ job, opts }) {
   // it needs no register key and refuses to start while one is set: a stage's register tools read the same key.
   if (opts.records != null && !RECORDS_MODES.includes(opts.records))
     throw new Error(`--records: unknown value "${opts.records}" — one of: ${RECORDS_MODES.join(", ")}`);
+  // THE REGISTER A NEW RUN IS SEARCHED ON, decided once, here, for the organisation its order belongs to
+  // (order-register.mjs), and recorded with the run below. A resume keeps what its start recorded. Nothing has been spent:
+  // an order nothing may serve is refused now, by name. An installation with no register and an organisation with none
+  // of its own meets the door below as before, which names the setting.
+  let decided = null;
+  if (!resuming) {
+    // The company the order names, where it names one; else the one the roster resolves it to. A company the roster
+    // cannot place is still decided by the organisation that holds it, never sent to the installation's register.
+    let company = typeof job.profileKey === "string" && job.profileKey.trim() ? job.profileKey.trim() : null;
+    if (!company) { try { company = resolveEffectiveProfile(job).profile?.key ?? null; } catch { company = null; } }
+    decided = decideOrderRegister({ account: company, tenant: job.tenant ?? null });
+    if (decided.refused === "no-register") decided = null;
+    else if (!decided.register) throw new Error(`the order was not started: ${refusalDetail(decided)}`);
+  }
+  const forDoor = recorded.state === "recorded" ? recorded : decided ? { state: "recorded", ...decided } : recorded;
   if (opts.records === "replay") {
-    const held = heldRegisterCredentials(registerAdapter(parkedRun ? registerForRun(parkedRun.runDir) : null));   // the run's register
+    const held = heldRegisterCredentials(registerAdapter(parkedRun ? registerForRun(parkedRun.runDir) : null), registerEnvFor(forDoor, process.env));   // the run's register, on its own settings
     if (held.length)
       throw new Error(`--records replay: ${held.join(" + ")} is set, so a stage's register tools could still reach the register — unset it for this resume, which answers every record fetch from the run's own records`);
     opts.recordFetcher ??= (uri) => savedRecordFetch(opts.__runRef?.runDir, uri);
@@ -134,11 +151,20 @@ export async function openRun({ job, opts }) {
   // checks a copy of the environment naming the run's register, never a changed process environment; a register that
   // is not the machine's and fails the door parks the run with the door's own words. The machine's fails as before.
   // Which runs meet the door, the Knockout lane included, is `registerDoor`'s answer.
-  const door = registerDoor(recorded, { machineRegister: REGISTER_PROVIDER ?? null, knockout: koSelector, fetchesInjected: Boolean(opts.recordFetcher) });
+  //
+  // AN ORGANISATION'S REGISTER meets the door on its own settings (run-choices.mjs `registerDoor`). A new run whose
+  // organisation's key cannot be opened is refused before anything is spent. A resumed one is never parked to wait for
+  // the machine and never moved to it: it runs on, its register refuses, and the report discloses the outage.
+  if (decided?.key === "organisation" && !opts.recordFetcher && !registerEnvForRecord(decided).opened)
+    throw new Error(`the order was not started: organisation "${decided.organisation}" holds a ${decided.register} key that could not be opened, and its searches are never moved to another register's account`);
+  const door = registerDoor(forDoor, { machineRegister: REGISTER_PROVIDER ?? null, knockout: koSelector, fetchesInjected: Boolean(opts.recordFetcher) });
   if (door) {
     try { preflightCredentials(door.env); } catch (e) {
-      if (!door.parks) throw e;
-      throw park({ kind: "register", recorded: recorded.register, machine: REGISTER_PROVIDER ?? null, detail: e?.message ?? e });
+      if (door.organisation && resuming) {
+        note(`[register] this run's organisation register cannot be reached on its own settings; it runs on and discloses what was not searched`);
+        try { runLog(parkedRun.runDir, { event: "register-key-unavailable", register: forDoor.register ?? null, key: forDoor.key ?? null }); } catch { /* best-effort */ }
+      } else if (!door.parks) throw e;
+      else throw park({ kind: "register", recorded: recorded.register, machine: REGISTER_PROVIDER ?? null, detail: e?.message ?? e });
     }
   }
   // -6 — and the RESEARCH credential, for every product that searches the web, a Knockout's included (design,
@@ -322,14 +348,20 @@ export async function openRun({ job, opts }) {
   // Best-effort like its neighbours: a run whose record cannot be written runs on as a run with no record.
   try {
     const machine = { engine: selectEngine().name, register: REGISTER_PROVIDER ?? null };
+    // The register this run is searched on, as decided above for its organisation; the machine's for a resume's record.
+    // An installation with no organisations records the register alone, as it always has.
+    const onRegister = !decided ? { register: machine.register }
+      : decided.organisation == null && decided.key === "install" ? { register: decided.register }
+      : { register: decided.register, organisation: decided.organisation ?? null, key: decided.key };
     // AN URGENT ORDER IS DECIDED HERE, ONCE (engine/speed.mjs): fast on this installation, or standard and why. A resume
     // keeps what its start recorded, so no retry or resumed stage changes speed.
     const urgent = !isResume && job?.urgent === true ? urgentDecision({ ordered: true, engine: machine.engine, auth: authOrNull(machine.engine) }) : null;
-    const held = isResume ? readRunChoices(run.runDir) : recordRunChoices(run.runDir, { ...machine, urgent, research: runResearch });
+    const held = isResume ? readRunChoices(run.runDir) : recordRunChoices(run.runDir, { engine: machine.engine, ...onRegister, urgent, research: runResearch });
     const registerDiffers = held.state === "recorded" && held.register !== machine.register;
     runLog(run.runDir, { event: "run-choices", state: held.state, written: held.written === true,
       engine: held.engine ?? null, register: held.register ?? null, machineEngine: machine.engine, machineRegister: machine.register,
       ...(held.urgent ? { urgent: held.urgent } : {}),
+      ...(held.key ? { organisation: held.organisation ?? null, key: held.key } : {}),
       research: held.research ?? null, machineResearch: machineResearch.service ?? null, researchChosen: machineResearch.chosen,
       ...(registerDiffers ? { registerDiffers: true } : {}) });
     if (registerDiffers)
@@ -341,6 +373,10 @@ export async function openRun({ job, opts }) {
     // has been spent yet, so it stops here and says why.
     if (!isResume && runResearch === "own")
       throw new Error(`the run's record of its web-research service could not be written, so its own web search cannot be used: ${String(e?.message ?? e).slice(0, 300)}`);
+    // NOR FOR AN ORGANISATION'S REGISTER: without the record every later call would read the machine's register, which is
+    // somebody else's account. Nothing has been spent yet.
+    if (!isResume && (decided?.key === "organisation" || decided?.key === "free"))
+      throw new Error(`the run's record of its organisation's register could not be written, so it is not started on the installation's: ${String(e?.message ?? e).slice(0, 300)}`);
   }
   // A RUN WHOSE SEARCHES ARE ITS OWN AI PROGRAM'S has its stages' research questions answered by this process, with a
   // session of its engine (own-search-questions.mjs), from here until the segment ends (pipeline.mjs). Nothing is asked

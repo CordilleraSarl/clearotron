@@ -452,6 +452,7 @@ import { pinEnv, envFrom } from "../shared/env-aliases.mjs";
 import { isEntrypoint } from "../shared/is-entrypoint.mjs";   // — one entry-point test, all spellings
 // one synopsis reader for every verb that prints one.
 import { usageBlock } from "../shared/usage-block.mjs";
+import { registerKeysDir } from "../driver/register-keys.mjs";   // where organisations' own register keys are kept, for doctor to name
 import { invoke } from "../shared/invocation.mjs";   // — name a command the reader can actually type
 import { parseEnvFile } from "../shared/env-file-merge.mjs";   // — ONE KEY=value reader, taken from a leaf: the unit renderer re-exports this same function, and it is a COMMAND, so importing it from here would put a command in this binary's graph
 import { mergeEnvFile } from "../shared/env-file-merge.mjs";   // — the one in-place line writer, for the web-research line setup carries into the units' file
@@ -3194,6 +3195,12 @@ async function sayRegister({ hosted, unitEnv, serviceKnown, serviceValue }) {
   // says it could not look rather than reporting the register absent. That reader is `serviceValue`, above
   // the opening, which shares it with the research section.
   const prov = serviceKnown ? serviceValue("CLEAROTRON_DATABASE") : null;
+  // AN INSTALLATION WHOSE ORGANISATIONS EACH HAVE A REGISTER OF THEIR OWN needs none of its own: install's register question
+  // can be skipped. It is still unfinished for any organisation never assigned one, and says which.
+  const grantsForCheck = serviceKnown ? serviceValue("CLEAROTRON_ACCESS_FILE")?.v ?? null : null;
+  const { organisationRegisters } = await import("../driver/organisation-registers-report.mjs");
+  const orgReport = organisationRegisters({ grantsPath: grantsForCheck, installRegister: prov?.v ?? null });
+  const orgsWithOwn = orgReport.rows.filter((r) => r.how === "own key" || r.how === "assigned");
   if (!serviceKnown) {
     info(`the units are installed but their environment could not be read (${unitEnv?.why ?? "no reason given"}) — `
       + "which register the services search, and whether its keys are set, is not judged here: a failure to look, not a finding");
@@ -3206,7 +3213,10 @@ async function sayRegister({ hosted, unitEnv, serviceKnown, serviceValue }) {
   // closing line came to say "Nothing wrong with what is configured" above a sentence reading "every
   // search refuses until one is". `blocking` prints the same `!` and is named in the verdict, so the
   // reader who reads only the last line is told what the reader who read every line was told.
-  if (!prov) {
+  if (!prov && orgsWithOwn.length && orgsWithOwn.length === orgReport.rows.length) {
+    info(`no installation register is set (CLEAROTRON_DATABASE): every organisation searches its own, listed below, and an organisation added without one is refused until it is assigned one`);
+  }
+  else if (!prov) {
     blocking(`no register is selected — CLEAROTRON_DATABASE is not set and there is NO default, so every search refuses until one is`);
     info(`  set it to one of: ${PROVIDERS.map((p) => p.id).join(", ")} — any one of them is enough, and none needs another`);
     info(`  re-run \`${invoke("install")}\` to set it`);
@@ -3245,6 +3255,22 @@ async function sayRegister({ hosted, unitEnv, serviceKnown, serviceValue }) {
         else if (c) ok(`${k} present (${c.from}) — presence only; add --probe-providers to prove it retrieves`);
         else info(`${k} is NOT set — ${spec.id} will run without it and DISCLOSE the offices it cannot reach as deferred coverage. Set it to search them.`);
       }
+    }
+  }
+  // EACH ORGANISATION'S REGISTER, by organisation and register name: the one it was assigned, its own key's, or the
+  // installation's for one never assigned. Never a key. Read from the grants file the services read and this account's
+  // key store; where either cannot be read, said as a failure to look.
+  {
+    if (grantsForCheck) {
+      const report = orgReport;
+      say("\n  Organisations' registers");
+      if (report.couldNotLook) info(`could not read ${report.couldNotLook}: which register each organisation searches is not judged here`);
+      else if (!report.rows.length) info("no organisations: every search uses the installation's register");
+      for (const r of report.rows) {
+        if (r.how === "refused") problem(`${r.name} (${r.organisation}) — assigned ${r.label} and holds no key of its own for it, so its searches are refused; add its key with \`${invoke("register")} ${r.organisation} --key ${r.register}\``);
+        else ok(`${r.name} (${r.organisation}) — ${r.label}, ${r.how === "own key" ? "on its own key" : r.how === "assigned" ? "assigned" : "the installation's"}`);
+      }
+      if (report.rows.length) info(`${report.ownKeys} of ${report.rows.length} organisations hold their own register key, read from ${registerKeysDir()}, this login's store: the services read the store of the account that runs them`);
     }
   }
 }
@@ -4902,6 +4928,10 @@ try {
   // "(default)" below is the answer Enter picks, so the line says what the engine does with none: it refuses.
   say("  This decides which register gets searched, and which vendor gets billed. Every search refuses");
   say("  until one is set.");
+  // THE INSTALLATION'S REGISTER IS THE DEFAULT, not the only one (ruled 2026-12-17): an
+  // organisation can be given its own register and key later, and this one serves every organisation that is not.
+  say(`  It is the default: an organisation can be given its own register and key later (\`${invoke("register")}\`),`);
+  say("  and this one serves every organisation that is not.");
   // THE LAST ROW IS NOT A REGISTER, as on the AI question, and with the same words. Leaving the register
   // unset was reachable only by picking a vendor and skipping its credential, so a reader who meant "none
   // yet" had to pretend to choose one. Choosing it takes the branch a skipped credential reaches below.

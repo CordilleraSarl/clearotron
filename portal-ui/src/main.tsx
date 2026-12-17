@@ -16,6 +16,7 @@ import { NewClearance } from './screens/NewClearance.tsx'
 import { NewCompany } from './screens/NewCompany.tsx'
 import { SavedSearches } from './screens/SavedSearches.tsx'
 import { Preferences } from './screens/Preferences.tsx'
+import { RegisterKey } from './screens/RegisterKey.tsx'
 import { UseYourAI } from './screens/UseYourAI.tsx'
 import { OrderReceipt } from './screens/OrderReceipt.tsx'
 import { Profile } from './screens/Profile.tsx'
@@ -150,6 +151,9 @@ function screen(id: ScreenId, ctx: ShellContext) {
       return <NewCompany ctx={ctx} />
     case 'preferences':
       return <Preferences ctx={ctx} />
+    // Unkeyed on the company in view: the key belongs to the organisation the address names.
+    case 'register-key':
+      return <RegisterKey ctx={ctx} />
     // No ctx: the source offer is the same for every reader and depends on no account, no owner and
     // no role. Passing one would imply a scope it does not have.
     case 'about':

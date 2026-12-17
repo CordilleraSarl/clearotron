@@ -543,16 +543,21 @@ test('the takeover survives a product change, because every product can express 
 // ── the one line a screen shows for a territory the register cannot search ──────────────────────────
 
 test('the not-available line is the owner\'s ruled bytes, and names no register when there is none', () => {
-  assert.equal(notAvailableLine(['China'], 'Signa'), 'China \u00b7 not available with register Signa')
-  assert.equal(notAvailableLine(['China', 'Japan'], 'Signa'), 'China, Japan \u00b7 not available with register Signa')
+  // APPROVED 2026-12-17, replacing the ruling of 2026-09-17: the second sentence tells the reader what they can do.
+  const add = ' Add your own register key in Settings to search it.'
+  assert.equal(notAvailableLine(['France'], 'Free tier (EUIPO + USPTO local index)'),
+    'France \u00b7 not available with register Free tier (EUIPO + USPTO local index). Add your own register key in Settings to search it.',
+    'the approved line, character for character')
+  assert.equal(notAvailableLine(['China'], 'Signa'), `China \u00b7 not available with register Signa.${add}`)
+  assert.equal(notAvailableLine(['China', 'Japan'], 'Signa'), `China, Japan \u00b7 not available with register Signa.${add}`)
   // NO NAME TO USE — the clause goes, exactly as the door's own sentence drops it. Printing the
   // provider key instead would put our vocabulary on a client's screen.
-  assert.equal(notAvailableLine(['China']), 'China \u00b7 not available')
-  assert.equal(notAvailableLine(['China'], null), 'China \u00b7 not available')
-  assert.equal(notAvailableLine(['China'], '   '), 'China \u00b7 not available',
+  assert.equal(notAvailableLine(['China']), `China \u00b7 not available.${add}`)
+  assert.equal(notAvailableLine(['China'], null), `China \u00b7 not available.${add}`)
+  assert.equal(notAvailableLine(['China'], '   '), `China \u00b7 not available.${add}`,
     'a blank label was printed as a register name')
   // The suggestion row already prints the territory, so the line carries no name of its own there.
-  assert.equal(notAvailableLine([], 'Signa'), 'not available with register Signa')
+  assert.equal(notAvailableLine([], 'Signa'), `not available with register Signa.${add}`)
 })
 
 // HOW SOON'S WORDS (board Urgent clearance, approved 2026-11-25): an Urgent turnaround is said in full words

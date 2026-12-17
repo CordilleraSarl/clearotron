@@ -66,6 +66,8 @@ export type ScreenId =
   | 'brand.searches'
   // making a company — deliberately outside the `brand.` prefix (see above)
   | 'new-company'
+  // an organisation's own register key, reached from the New clearance line (screens/RegisterKey.tsx)
+  | 'register-key'
   // administration — dot-scoped under a real parent that SHOULD highlight for them
   | 'admin'
   | 'admin.config'
@@ -260,6 +262,9 @@ export const NAV: readonly NavEntry[] = [
   // `needs` rather than a check in the markup, per this file's opening rule. It is the same permission
   // as the control that opens it — the people who may manage.
   { id: 'new-company', label: 'New company', path: '/portal/brand/new', icon: 'plus-circle', needs: 'manage', hidden: true },
+  // Off the rail: Manage is not enough on its own (it must cover the whole organisation), so it is reached from the
+  // New clearance line, which links it only for a person who can use it.
+  { id: 'register-key', label: 'Register key', path: '/portal/register-key', icon: 'settings', needs: 'manage', hidden: true },
 
   // Administration, reached from the AVATAR MENU rather than the sidebar — it is rare, it is not part of
   // the work lane, and it belongs to the person rather than to either scope. `hidden`, not deleted:

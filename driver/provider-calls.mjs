@@ -6,7 +6,7 @@
 //
 // Moved out of pipeline.mjs unchanged, so that the steps import these instead of having them handed in.
 import { parsePrRiskResults } from "./connotation-search.mjs";
-import { registerAdapter } from "./engine/run-choices.mjs";
+import { runRegisterAdapter } from "./engine/run-choices.mjs";
 import { noteRegisterServed } from "./register-served.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -32,7 +32,20 @@ export function noteAdapter(ctx, adapter) {
 }
 
 export async function defaultRecordFetcher(uri, ctx) {
-  return noteAdapter(ctx, registerAdapter(ctx.register)).recordFetch(uri, ctx);
+  return noteAdapter(ctx, runRegisterAdapter(ctx)).recordFetch(uri, ctx);
+}
+
+/**
+ * The record fetcher for one run: `defaultRecordFetcher`, with every call carrying the run and its register.
+ *
+ * A step hands its fetch a small context of its own (the agent, a session key, the record log), and that context names
+ * no run. Unbound, the register it fetched from was the machine's, whatever the run recorded: a run on an organisation's
+ * register would have fetched a cited record on the installation's register and key. Every step that fetches a record
+ * for a run takes its fetcher from here.
+ */
+export function recordFetcherForRun(runCtx) {
+  const bound = { run: runCtx?.run ?? null, paths: runCtx?.paths ?? null, register: runCtx?.register ?? null };
+  return (uri, ctx) => defaultRecordFetcher(uri, { ...(ctx ?? {}), ...bound });
 }
 
 /**
