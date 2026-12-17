@@ -1,5 +1,9 @@
 # trademark-artifacts-mcp
 
+## 0.9.0-beta.0
+
+No changes in this release.
+
 ## 0.8.2
 
 No changes in this release.
