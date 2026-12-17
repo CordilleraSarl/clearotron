@@ -63,11 +63,34 @@ type Coverage = {
   readonly message: string | null
 }
 
+/**
+ * The one event a row leads with, chosen on the server for Home and the Watch list alike: the person's newest unread
+ * change or activity in detection order, or with nothing unread, their newest one already read. `date` is the office's
+ * own date for it; `detectedAt` is when this installation found it. `entry` is the newest-dated entry of an activity
+ * batch and `more` counts the batch's other entries.
+ */
+export type WatchHeadline = {
+  readonly seq: number
+  readonly kind: 'change' | 'activity'
+  readonly detectedAt: string | null
+  readonly read: boolean
+  readonly date: string | null
+  readonly from: OfficeStatus | null
+  readonly to: OfficeStatus | null
+  readonly entry: WatchActivity | null
+  readonly more: number
+}
+
+export type OfficeLink = { readonly label: string | null; readonly href: string }
+
 export type WatchRow = {
   readonly id: string
   readonly office: string
   readonly number: string
   readonly mark: string | null
+  readonly owners: readonly string[]
+  readonly officeRecord: OfficeLink | null
+  readonly event: WatchHeadline | null
   readonly state: 'active' | 'stopped'
   readonly status: OfficeStatus | null
   readonly unread: number
@@ -112,7 +135,7 @@ export type WatchDetail = {
   readonly status: OfficeStatus | null
   readonly previousStatus: OfficeStatus | null
   readonly changedAt: string | null
-  readonly officeRecord: { readonly label: string | null; readonly href: string } | null
+  readonly officeRecord: OfficeLink | null
   readonly lastSuccessfulCheck: string | null
   readonly lastSuccessfulCheckMessage: string | null
   readonly interrupted: boolean
@@ -221,6 +244,29 @@ export function decodeStatus(v: unknown): OfficeStatus | null {
   return s.text || s.code ? s : null
 }
 
+const owners = (v: unknown): readonly string[] => arr(v).filter((o): o is string => typeof o === 'string' && o.trim().length > 0)
+
+/** Only an https address is offered as the office record: anything else is not a link to the office. */
+function officeLink(v: unknown): OfficeLink | null {
+  const record = rec(v)
+  const href = sourceHref(record['href'])
+  return href ? { label: str(record['label']), href } : null
+}
+
+/** A headline the server sent in a shape this file does not know is no headline, never a guess at one. */
+function decodeHeadline(v: unknown): WatchHeadline | null {
+  const r = rec(v)
+  const seq = num(r['seq'])
+  const kind = r['kind'] === 'change' || r['kind'] === 'activity' ? r['kind'] : null
+  if (seq === null || !Number.isSafeInteger(seq) || seq < 1 || !kind) return null
+  const entry = kind === 'activity' ? decodeActivity(r['entry']) : null
+  if (kind === 'activity' && !entry) return null
+  const more = num(r['more'])
+  return { seq, kind, detectedAt: str(r['detectedAt']), read: r['read'] === true, date: officeDate(r['date']),
+    from: kind === 'change' ? decodeStatus(r['from']) : null, to: kind === 'change' ? decodeStatus(r['to']) : null,
+    entry, more: more !== null && Number.isSafeInteger(more) && more > 0 ? more : 0 }
+}
+
 function decodeRow(v: unknown): WatchRow | null {
   const r = rec(v)
   const id = str(r['id'])
@@ -228,7 +274,8 @@ function decodeRow(v: unknown): WatchRow | null {
   const number = str(r['number'])
   if (!id || !office || !number) return null
   return {
-    id, office, number, mark: str(r['mark']), state: r['state'] === 'stopped' ? 'stopped' : 'active',
+    id, office, number, mark: str(r['mark']), owners: owners(r['owners']), officeRecord: officeLink(r['officeRecord']),
+    event: decodeHeadline(r['event']), state: r['state'] === 'stopped' ? 'stopped' : 'active',
     status: decodeStatus(r['status']), unread: num(r['unread']) ?? 0, interrupted: r['interrupted'] === true,
     sendFailed: r['sendFailed'] === true, sendUnconfirmed: r['sendUnconfirmed'] === true, lastSuccessfulCheck: str(r['lastSuccessfulCheck']),
     latestActivity: decodeActivity(r['latestActivity']), coverage: coverage(r['coverage']),
@@ -268,8 +315,6 @@ export function decodeWatchDetail(b: Record<string, unknown>): WatchDetail | nul
   const office = str(w['office'])
   const number = str(w['number'])
   if (!id || !office || !number) return null
-  const record = rec(w['officeRecord'])
-  const href = sourceHref(record['href'])
   const source = rec(w['source'])
   const every = num(source['every'])
   const notifications = rec(rec(w['details'])['notifications'])
@@ -278,10 +323,9 @@ export function decodeWatchDetail(b: Record<string, unknown>): WatchDetail | nul
   const original = startedAt && snapshot['at'] === startedAt && !snapshot['fromFirstRead']
   return {
     id, office, number, state: w['state'] === 'stopped' ? 'stopped' : 'active', mark: str(w['mark']),
-    owners: arr(w['owners']).filter((o): o is string => typeof o === 'string' && o.length > 0),
+    owners: owners(w['owners']),
     status: decodeStatus(w['status']), previousStatus: decodeStatus(w['previousStatus']), changedAt: officeDate(w['changedAt']),
-    // Only an https address is offered as the office record: anything else is not a link to the office.
-    officeRecord: href ? { label: str(record['label']), href } : null,
+    officeRecord: officeLink(w['officeRecord']),
     lastSuccessfulCheck: str(w['lastSuccessfulCheck']), lastSuccessfulCheckMessage: str(w['lastSuccessfulCheckMessage']),
     interrupted: w['interrupted'] === true,
     unread: arr(w['unread']).filter((s): s is number => typeof s === 'number'),
@@ -313,8 +357,34 @@ export function statusWords(s: OfficeStatus | null): string | null {
   return s.code
 }
 
-/** The first letter of the mark, for the tile beside it. It is not the filed image, and no image is fetched. */
-export const tileLetter = (mark: string | null): string => (mark?.trim().charAt(0) ?? '').toUpperCase() || '·'
+/**
+ * The statuses the EU office's own trademark search interface names (version 1.1.0 of its specification). Each is
+ * already a short name, shown in sentence case: "APPLICATION_PUBLISHED" reads "Application published".
+ */
+export const EU_STATUSES: readonly string[] = ['RECEIVED', 'UNDER_EXAMINATION', 'APPLICATION_PUBLISHED', 'REGISTRATION_PENDING',
+  'REGISTERED', 'WITHDRAWN', 'REFUSED', 'OPPOSITION_PENDING', 'APPEALED', 'CANCELLATION_PENDING', 'CANCELLED', 'SURRENDERED',
+  'EXPIRED', 'APPEALABLE', 'START_OF_OPPOSITION_PERIOD', 'ACCEPTANCE_PENDING', 'ACCEPTED', 'REMOVED_FROM_REGISTER']
+
+// A full stop after one of these does not end the office's sentence: "Sec. 8", "U.S. registration", "No. 5".
+const NOT_AN_END = /(?:^|[\s(])(?:[A-Za-z]|Sec|Secs|No|Nos|Reg|Inc|Ltd|Co|Corp|Art|Arts|para|U\.S|v|vs)\.$/
+
+/**
+ * A status as a row or a filing's page shows it: short, and in the office's own words. A US office wording can run
+ * to a paragraph; its first sentence is shown and the rest stays behind the office record. Wording that still holds
+ * markup is not shown as words at all, and the status falls back to the office's own code, as a status the office
+ * gave no wording for does. Nothing is added: no meaning, importance, deadline or action is put into the words.
+ */
+export function shortStatus(s: OfficeStatus | null): string | null {
+  if (!s) return null
+  const words = s.text && !/[<>]/.test(s.text) ? statusWords({ ...s, code: null }) : null
+  if (!words) return s.code
+  const ends = /\.\s+(?=[A-Z0-9“"(])/g
+  for (let m = ends.exec(words); m; m = ends.exec(words)) {
+    const head = words.slice(0, m.index + 1)
+    if (!NOT_AN_END.test(head)) return head.slice(0, -1)
+  }
+  return words.replace(/\.$/, '')
+}
 
 /** A filing the office answered for, as the confirmation shows it. `evidence` goes back unchanged on Start watching. */
 export type FoundFiling = {
