@@ -11,7 +11,7 @@
 import { join } from "node:path";
 import { readdirSync } from "node:fs";
 import { activityPeriod, load, watchesDir, filingFile, WATCHING_DIR, CouldNotLook } from "./store.mjs";
-import { startWatch, stopWatch, resumeWatch, markRead, viewOf, firstReadActivityOf, watchKey } from "./watches.mjs";
+import { startWatch, stopWatch, resumeWatch, markRead, viewOf, firstReadActivityOf, watchKey, statusShown } from "./watches.mjs";
 import { rehearsalActivityOn } from "./source-catalogue.mjs";
 import { activityWords, coverageLines } from "./activity-words.mjs";
 import { ACTIVITY_PARTS } from "./activity.mjs";
@@ -90,7 +90,7 @@ function activityEntry(saved, part, late = false, officeRecord = null, options =
   return { part, text, code, type, date, dates, proceeding, document, board, ref, late, message, displayLinks,
     publishedOn: saved.publishedOn ?? null, publishedLate: saved.publishedLate === true,
     beforeStart: saved.beforeStart === true, onStartDay: saved.onStartDay === true, background: saved.background === true,
-    correction: saved.correction === true, links: [...links.values()] };
+    correction: saved.correction === true, repeat: saved.repeat === true, links: [...links.values()] };
 }
 
 // Only the copy recorded at this person's start can supply these entries and links. In particular,
@@ -167,7 +167,7 @@ function personalActivity(filing, view, timeZone = installationZone()) {
       if (event.owed !== false) latestActivity = line;
       entries.push(line);
     }
-    return entries.length ? [{ seq, part, at, kind: "activity", entries }] : [];
+    return entries.length ? [{ seq, part, at, kind: "activity", owed: event.owed !== false, replay: event.replay === true, entries }] : [];
   });
   // Keep undated background after the dated entries. Publication and check days are separate evidence.
   const earlier = [...background.values()].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
@@ -198,18 +198,57 @@ function coverageOf(view, activity, filing, watch, timeZone = installationZone()
   }));
 }
 
+// The office's date of an entry, for choosing the newest: an undated entry sorts before every dated one.
+const officeDay = (entry) => entry?.date ?? "";
+
+/**
+ * The one event a row leads with, chosen once here so Home and the Watch list cannot disagree: this person's newest
+ * unread change or activity in the order it was detected, or with nothing unread, their newest one already read. An
+ * event that only repeats entries already held is never chosen, and inside an activity event only its genuine entries
+ * count. They come newest office date first, the newest as `entry` and every one in `entries`: an entry found late
+ * keeps its own older date, and the last entry walked can be the oldest in its batch.
+ */
+function headlineEvent(view, events) {
+  const unread = new Set(view.unread);
+  const shown = events.flatMap((e) => {
+    if (e.kind === "change") return [{ e, entries: [] }];
+    if (e.kind !== "activity" || e.owed === false || e.replay === true) return [];
+    const entries = e.entries.filter((x) => x.repeat !== true);
+    return entries.length ? [{ e, entries }] : [];
+  });
+  const pick = [...shown].reverse().find(({ e }) => unread.has(e.seq)) ?? shown.at(-1);
+  if (!pick) return null;
+  const { e } = pick;
+  // Newest office date first; entries on one day keep the office's order. Every entry is sent, so a batch that mixes
+  // kinds of entry shows them together rather than behind a count.
+  const entries = pick.entries.map((x, i) => [x, i]).sort(([a, i], [b, j]) => officeDay(b).localeCompare(officeDay(a)) || i - j).map(([x]) => x);
+  const entry = entries[0] ?? null;
+  return { seq: e.seq, kind: e.kind, detectedAt: e.at ?? null, read: !unread.has(e.seq),
+    date: e.kind === "change" ? e.to?.date ?? null : entry?.date ?? null,
+    from: e.kind === "change" ? e.from ?? null : null, to: e.kind === "change" ? e.to ?? null : null,
+    entry, entries, more: Math.max(0, entries.length - 1) };
+}
+
+/** Unread first, then the most recently detected, then by mark and number: one order for every surface. */
+export const rowOrder = (a, b) => (b.unread > 0) - (a.unread > 0)
+  || (b.headline?.detectedAt ?? "").localeCompare(a.headline?.detectedAt ?? "")
+  || (a.mark ?? "").localeCompare(b.mark ?? "") || a.number.localeCompare(b.number);
+
 function rowOf({ watch, filing }, sends, period) {
   const activity = period?.(watch.filingKey) ?? false;
   const v = viewOf(filing, watch, { activity });
-  const { latestActivity } = personalActivity(filing, v);
+  const { latestActivity, events } = personalActivity(filing, v);
   // A receipt for an activity-only notice must not appear on Home while activity is off.
   // A grouped receipt still belongs to each visible change it covers.
   const email = v.events.map((e) => sends.get(e.seq)).filter((s) => s && byEmail(s));
   return {
     id: watch.id, office: watch.office, number: watch.number, mark: filing.lastGood?.mark ?? null, state: watch.state,
+    owners: filing.lastGood?.owners ?? [], officeRecord: v.officeRecord ?? null,
     status: v.status, unread: v.unread.length, interrupted: v.interrupted,
     sendFailed: email.some((s) => s.state === "failed"), sendUnconfirmed: email.some((s) => s.state === "uncertain"),
     lastSuccessfulCheck: v.lastSuccessfulCheck,
+    headline: headlineEvent(v, events),
+    // Kept as it was for the assistants that already read it. The screens lead with `headline`.
     latestActivity, coverage: coverageOf(v, !!period, filing, watch) ?? {},
   };
 }
@@ -226,7 +265,7 @@ export function listWatches(root, who, { filter = "all", activity: enabled = reh
   const active = rows.filter((r) => r.state === "active");
   const pick = { all: active, unread: active.filter((r) => r.unread > 0), interrupted: active.filter((r) => r.interrupted), stopped: rows.filter((r) => r.state === "stopped") };
   const counts = Object.fromEntries(LIST_FILTERS.map((f) => [f, pick[f].length]));
-  return { counts, filter, items: pick[filter].sort((a, b) => b.unread - a.unread || (a.mark ?? "").localeCompare(b.mark ?? "") || a.number.localeCompare(b.number)) };
+  return { counts, filter, items: pick[filter].sort(rowOrder) };
 }
 
 /**
@@ -252,7 +291,7 @@ export function personSummary(root, email, mayReach, { activity: enabled = rehea
       if (filing) rows.push({ ...rowOf({ watch, filing }, sendResults(all, watch), period), account: watch.account, organisation: watch.organisation ?? null });
     }
   }
-  const pick = (f) => rows.filter(f);
+  const pick = (f) => rows.filter(f).sort(rowOrder);
   return { active: rows.length, unread: pick((r) => r.unread > 0), interrupted: pick((r) => r.interrupted), sendFailed: pick((r) => r.sendFailed),
     sendUnconfirmed: pick((r) => r.sendUnconfirmed) };
 }
@@ -309,7 +348,7 @@ export function personalWatchRecord(root, who, id, { sourceFor = () => null, tim
     previousStatus: change?.from ?? null, changedAt: change?.to?.date ?? null,
     source: { id: filing.source, label: source?.label ?? null, every: intervalOf(source?.checks), off: Boolean(source?.off),
       message: source?.off ? unavailableMessage(watch.office, who) : null },
-    started: { at: watch.startedAt ?? null, status: watch.startStatus ?? null },
+    started: { at: watch.startedAt ?? null, status: statusShown(watch.office, watch.startStatus ?? null) },
     history,
     details: { account: watch.account, organisation: watch.organisation, classes: filing.lastGood?.classes ?? [],
       notifications: { address: watch.email, delivering: Boolean(deliverySince(root)) && watch.emailVerified === true } },

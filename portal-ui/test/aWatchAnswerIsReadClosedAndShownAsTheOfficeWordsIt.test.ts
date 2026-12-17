@@ -9,7 +9,8 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { decodeWatchList, decodeWatchDetail, decodeFound, decodeStarted, decodeSummary, decodeWatchSettings, statusWords, tileLetter } from '../src/contract/watch.ts'
+import { decodeWatchList, decodeWatchDetail, decodeFound, decodeStarted, decodeSummary, decodeWatchSettings, statusWords, shortStatus, officeWords, EU_STATUSES } from '../src/contract/watch.ts'
+import { headlineWords, whenWords } from '../src/contract/watchLine.ts'
 
 test('a list the server sent with watching off, or with counts missing, reads closed', () => {
   assert.deepEqual(decodeWatchList({}), { watching: false })
@@ -49,9 +50,52 @@ test('a status is the office’s own words, put in sentence case when written in
   assert.equal(statusWords(null), null)
 })
 
-test('the tile carries the first letter of the mark, and a mark with none a neutral mark', () => {
-  assert.equal(tileLetter('vellunox'), 'V')
-  assert.equal(tileLetter(null), '·')
+test('a status is shown short: the office’s first sentence, never markup, and the code when no wording can be shown', () => {
+  const us = (text: string | null, code = '641') => shortStatus({ text, code, date: null })
+  assert.equal(us('A non-final action has been mailed. This is a letter from the examining attorney requesting additional information.'), 'A non-final action has been mailed')
+  assert.equal(us('Registered. The registration date is used to determine when post-registration maintenance documents are due.', '800'), 'Registered')
+  assert.equal(us('Sec. 8 (6-yr) accepted. The registration remains in force.', '700'), 'Sec. 8 (6-yr) accepted', 'an abbreviation is not the end of a sentence')
+  assert.equal(us('Published for opposition'), 'Published for opposition')
+  assert.equal(us('Registered. See <a href="https://example.invalid/x">the page</a>.', '800'), '800', 'wording that still holds markup is not shown as words')
+  assert.equal(us(null, '630'), '630')
+  assert.equal(shortStatus(null), null)
+  assert.equal(EU_STATUSES.length, 18)
+  for (const status of EU_STATUSES) {
+    const shown = shortStatus({ text: status, code: status, date: null })
+    assert.ok(shown && !shown.includes('_') && shown === shown.charAt(0).toUpperCase() + shown.slice(1).toLowerCase(), `${status} reads as ${shown}`)
+  }
+})
+
+test('office capitals become sentence case, and the offices’ own abbreviations keep their capitals', () => {
+  assert.equal(officeWords('TEAS CHANGE OF CORRESPONDENCE RECEIVED'), 'TEAS change of correspondence received')
+  assert.equal(officeWords('NOTICE OF ALLOWANCE - ISSUED'), 'Notice of allowance - issued')
+  assert.equal(officeWords('Teas change received'), 'Teas change received', 'wording the office wrote in mixed case is kept')
+})
+
+test('a row leads with its event: a batch names each kind of entry once, newest first, and counts the rest', () => {
+  const entry = (text: string, date: string, late = false) => ({ text, code: null, date, late })
+  const list = decodeWatchList({ watching: true, items: [{ id: 'a1', office: 'US', number: '00000103', mark: 'Vellunox', owners: ['Example Holdings GmbH', 7],
+    officeRecord: { href: 'javascript:alert(1)' },
+    headline: { seq: 4, kind: 'activity', detectedAt: '2026-12-16T22:00:00Z', read: false, date: '2026-12-14', more: 4, entry: entry('AMENDMENT AND RESPONSE ENTERED', '2026-12-14'),
+      entries: [entry('AMENDMENT AND RESPONSE ENTERED', '2026-12-14'), entry('TEAS VOLUNTARY AMENDMENT RECEIVED', '2026-12-12'),
+        entry("EXAMINER'S AMENDMENT ENTERED", '2026-12-09'), entry('LETTER OF PROTEST EVALUATED', '2026-11-30', true), entry('APPLICANT AMENDMENT ENTERED', '2026-11-28', true)] } }] })
+  assert.ok(list.watching)
+  if (!list.watching) return
+  const row = list.items[0]!
+  assert.deepEqual(row.owners, ['Example Holdings GmbH'], 'an owner that is not words is dropped')
+  assert.equal(row.officeRecord, null, 'only an https address is a link to the office')
+  assert.ok(row.headline)
+  if (!row.headline) return
+  assert.deepEqual(headlineWords(row.headline), { named: [{ words: 'Amendment and response entered', date: '2026-12-14' }, { words: 'Letter of protest evaluated', date: '2026-11-30' }], more: 3 })
+  assert.match(whenWords(row.headline) ?? '', /^first seen \d+ Dec 2026$/, 'different days stay with their entries; the batch has one day first seen')
+  const change = decodeWatchList({ watching: true, items: [{ id: 'a2', office: 'US', number: '00000101', unread: 1,
+    headline: { seq: 2, kind: 'change', read: false, date: '2026-12-15', to: { text: 'PUBLISHED FOR OPPOSITION', code: '686' }, from: { text: 'Approved for publication' } } }] })
+  assert.ok(change.watching)
+  if (!change.watching || !change.items[0]?.event) return
+  assert.deepEqual(headlineWords(change.items[0].headline), { named: [{ words: 'Published for opposition', date: '2026-12-15' }], more: 0 })
+  assert.equal(whenWords(change.items[0].headline), '15 Dec 2026')
+  const odd = decodeWatchList({ watching: true, items: [{ id: 'a3', office: 'US', number: '00000102', headline: { seq: 0, kind: 'change' } }] })
+  assert.ok(odd.watching && odd.items[0]?.headline === null, 'an event in a shape this screen does not know is no event')
 })
 
 test('a found filing carries what was read back unchanged, and a refusal is named by its kind and shows no filing', () => {

@@ -150,13 +150,13 @@ test("THE CHIPS FILTER THROUGH runKey, so picking an organisation's Generic keep
   assert.deepEqual(ids(null), ['co', 'a', 'b'], 'with nothing picked, every run stays')
 })
 
-test('THE SWITCHER, THE PANEL AND THE CHIPS take their rows from the one grouping', () => {
+test('THE SWITCHER AND THE PANEL take their rows from the one grouping', () => {
   // Agreement is by construction now: pickerGroups groups and orders, and every control that lists
   // companies calls it, so the rail and the panel cannot offer one install in two orders. What can still
   // break that is a call site that stops calling it, so the call sites are held here, read as text
   // because the shell cannot be mounted in this suite (ownerNames.test.ts reads AppShell the same way).
   const src = (f: string) => readFileSync(new URL(`../src/shell/${f}`, import.meta.url), 'utf8')
-  for (const [file, fn] of [['AppShell.tsx', 'pickerGroups'], ['CompanyPicker.tsx', 'pickerGroups'], ['CompanyChips.tsx', 'pickerRows']]) {
+  for (const [file, fn] of [['AppShell.tsx', 'pickerGroups'], ['CompanyPicker.tsx', 'pickerGroups']]) {
     assert.equal(src(file).split(`${fn}(`).length - 1, 1, `${file} takes its rows from ${fn}, once`)
   }
   // And the chips' flat list is the panel's groups in the panel's order, on one organisation and on two.

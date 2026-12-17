@@ -5949,6 +5949,12 @@
           "skips": 0,
           "todos": 0
         },
+        "home-and-the-watch-list-lead-with-the-same-event.test.mjs": {
+          "tests": 4,
+          "asserts": 26,
+          "skips": 0,
+          "todos": 0
+        },
         "home-link.test.mjs": {
           "tests": 3,
           "asserts": 9,
@@ -11114,8 +11120,8 @@
           "todos": 0
         },
         "aWatchAnswerIsReadClosedAndShownAsTheOfficeWordsIt.test.ts": {
-          "tests": 8,
-          "asserts": 34,
+          "tests": 10,
+          "asserts": 54,
           "skips": 0,
           "todos": 0
         },
@@ -11499,7 +11505,7 @@
         },
         "shell.test.ts": {
           "tests": 10,
-          "asserts": 36,
+          "asserts": 35,
           "skips": 0,
           "todos": 0
         },
