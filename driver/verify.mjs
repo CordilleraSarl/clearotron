@@ -2847,6 +2847,6 @@ function commonLawPagesArm(p, spec, ledgerRaw, half = null) {
   if (!half && existsSync(driverDir(dir, "grid-spec.half-a.json"))) return null;
   const unread = half
     ? seatPagesUnreadReason(dir, join(dir, `common-law-grid.half-${half}.json`), ledgerRaw, driverDir(dir, `grid-spec.half-${half}.json`))
-    : seatPagesUnreadReason(dir, join(dir, "common-law-grid.json"), ledgerRaw, driverDir(dir, "grid-spec.json"));
+    : seatPagesUnreadReason(dir, join(dir, "common-law-grid.json"), ledgerRaw, paths(dir).gridSpec);
   return unread ? fail(unread) : null;
 }
