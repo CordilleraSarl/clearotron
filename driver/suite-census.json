@@ -2061,6 +2061,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-permission-to-register-is-not-a-register-to-check.test.mjs": {
+          "tests": 5,
+          "asserts": 10,
+          "skips": 0,
+          "todos": 0
+        },
         "a-perplexity-key-given-in-setup-reaches-the-worker.test.mjs": {
           "tests": 13,
           "asserts": 56,
