@@ -62,8 +62,12 @@ export async function startWatch(root, who, { preview, read, now, intervalMs,
     if (existing?.state === "active") return { existing: shown(existing, ready) };
     if (existing?.state === "stopped") return { stopped: shown(existing, ready) };
     let filing = load(file) ?? newFiling({ office: k.office, number: k.number, source: read.source, at: iso(now) });
+    // A start reads the status and history, never the documents or the Board, so it never postpones the check the
+    // filing's other followers are already due: their read of every list stays at its time.
+    const due = Object.keys(filing.followers ?? {}).length ? filing.nextAttemptAt : null;
     const observed = ready ? read : { ...read, activity: null, activityExpected: [], activityWithheld: !active };
     ({ filing } = afterCheck(filing, observed, { now, intervalMs }));
+    if (due && filing.nextAttemptAt > due) filing.nextAttemptAt = due;
     ({ filing } = follow(filing, k.id, { now, home: { account: who.account, organisation: who.organisation ?? null } }));
     const watch = {
       version: WATCH_VERSION, id: k.id, account: who.account, organisation: who.organisation ?? null,
