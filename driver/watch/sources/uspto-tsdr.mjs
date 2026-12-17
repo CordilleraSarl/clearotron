@@ -31,8 +31,11 @@ const element = (name) => new RegExp(`<(?:[\\w.-]+:)?${name}(?:\\s[^>]*)?>([\\s\
 const blocks = (xml, name) => [...String(xml ?? "").matchAll(element(name))].map((m) => ({ inner: m[1], open: m[0].slice(0, m[0].indexOf(">") + 1) }));
 const inner = (xml, name) => blocks(xml, name)[0]?.inner ?? null;
 const value = (xml, name) => {
-  const v = inner(xml, name);
-  const t = v == null ? "" : decodeXml(v.replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
+  let v = inner(xml, name);
+  if (v == null) return null;
+  // Stripped until nothing changes, so a tag that a first pass reassembles cannot survive into the text.
+  for (let prev = null; prev !== v;) { prev = v; v = v.replace(/<[^>]*>/g, ""); }
+  const t = decodeXml(v).replace(/\s+/g, " ").trim();
   return t || null;
 };
 const without = (xml, name) => String(xml ?? "").replace(element(name), "");
