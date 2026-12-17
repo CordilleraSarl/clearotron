@@ -7,7 +7,7 @@
 // One of the portal service's route groups, moved out of its dispatcher unchanged; makePortalService says how it asks them.
 import { join } from "node:path";
 import { BRAND } from "../../shared/brand.mjs";
-import { planRefusal, planWallLine } from "../plan-allowance.mjs";   // the organisation's plan, counted as the wall counts it
+import { planRefusal } from "../plan-allowance.mjs";   // the organisation's plan, counted as the wall counts it
 import { gateResolvedRequest, resolveForDoor } from "../door-gates.mjs";
 import { validateJob } from "../enqueue-schema.mjs";
 import { assertPrincipal, mayReadRun, seesEverything } from "../portal-access.mjs";
@@ -141,16 +141,17 @@ export async function runRoutes({ poolRoot, workspaceRoot, secret, grants = null
     try { return quoteForJob({ job: asAdmitted, profile, searchPolicy: resolved }); } catch { return null; }
   };
 
-  // THE ORGANISATION'S PLAN, asked before the company's allowance and in the wall's terms (plan-allowance.mjs), so a
-  // person is answered here rather than at the claim. The allowance is answered in the screen's own words, as the
-  // company's is; the plan's own lines wait for the owner's approved words.
+  // THE ORGANISATION'S PLAN, asked before the company's allowance and counted as the wall counts it (plan-allowance.mjs),
+  // so a person is answered here rather than at the claim. Answered only in sentences this screen already ships: the
+  // allowance in the company allowance's own words, a search outside the plan as an unavailable search, by its name.
+  // The plan's own sentences wait for approved words; the wall's line names a setting and stays in the runner's log.
   const planPrecheck = (job, searches) => {
     let refused = null;
     try {
       const g = typeof grants === "function" ? grants() : grants;
       refused = planRefusal({ queueDirs: queueDirs(), grants: g, account: job.profileKey ?? null, tenant: job.tenant ?? null,
         person: principal.email, product: resolveFor(job).resolved?.product ?? null, searches, clientRun: !seesEverything(principal) });
-      if (refused?.why === "level") return { status: 422, json: { ok: false, errors: [planWallLine(refused, g)] } };
+      if (refused?.why === "level") return { status: 422, json: { ok: false, errors: [`${productRow(refused.product)?.name ?? "That search"} is unavailable.`] } };
     } catch { return null; }   // a plan we cannot read is not invented here; the wall still holds
     if (refused?.why !== "allowance") return null;
     return { status: 429, json: { ok: false, errors: [oneLeftRefusal(refused) ?? allowanceExhaustedLine(refused.limit, BRAND.name)] } };

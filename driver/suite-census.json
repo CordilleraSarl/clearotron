@@ -4060,8 +4060,8 @@
           "todos": 0
         },
         "an-organisations-plan-counts-each-person-across-its-companies.test.mjs": {
-          "tests": 6,
-          "asserts": 32,
+          "tests": 8,
+          "asserts": 44,
           "skips": 0,
           "todos": 0
         },
