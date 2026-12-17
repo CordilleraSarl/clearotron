@@ -827,6 +827,13 @@ export function writeCoverageLedger(dir, saveOnly) {
   return true;
 }
 
+// Invented condition steps that name a register. The first asks for a private permission to register the mark, which no
+// search can show; the second asks the reader to check the register itself, which the search covers.
+export const REGISTER_STEPS = Object.freeze({
+  "permission-to-register": "Confirm you hold written permission to use and register NOVAPULSE in Japan.",
+  "check-the-register": "Confirm the register shows no earlier NOVAPULSE filing.",
+});
+
 export function synthesisFindings(runDir = null, msg = "") {
   // Repair-first A4 knob: MOCK_BAD_FINDING — the finding object carries an invented key (a per-finding
   // strict-parse failure, finding_key_unknown), HEALED only when the message is the A4 single-artifact
@@ -1032,6 +1039,9 @@ function synthesisFindingsInner(runDir = null, badFinding = false, actionsAbsent
         : process.env.MOCK_ACTIONS === "two-conditions"
           ? [{ id: 1, kind: "consent", text: "Obtain consent from Mystery Owner LLC before filing in the US.", condition: "Consent from Mystery Owner LLC is not yet in hand.", ordinals: [1] },
               { id: 2, kind: "consent", text: "Obtain a letter of consent from Mystery Owner LLC before filing in the EU.", ordinals: [1] }]
+        // one condition step from REGISTER_STEPS: a private permission to register, or a register the search covers
+        : REGISTER_STEPS[process.env.MOCK_ACTIONS]
+          ? [{ id: 1, kind: "consent", text: REGISTER_STEPS[process.env.MOCK_ACTIONS], ordinals: [1] }]
           : [],
     }),
   });
