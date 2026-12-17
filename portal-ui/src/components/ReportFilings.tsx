@@ -39,8 +39,8 @@ export function ReportFilings({ runId, document, ctx }: { readonly runId: string
             <span className="watch-row-body">
               {f.mark ? <span className="watch-mark" data-anon="mark">{f.mark}</span> : null}
               <span className="report-filing-line">
-                <span data-anon="number">{f.office} {f.applicationNumber ?? f.registrationNumber ?? ''}</span>
-                {f.owner ? <> · <span data-anon="owner">{f.owner}</span></> : null}
+                <span data-anon="mark">{f.office} {f.applicationNumber ?? f.registrationNumber ?? ''}</span>
+                {f.owner ? <> · <span data-anon="mark">{f.owner}</span></> : null}
               </span>
               {f.status ? <span className="report-filing-status">{f.status}</span> : null}
               {!f.number ? <span className="report-filing-status">{f.applicationNumber

@@ -178,12 +178,12 @@ export function AddWatch({ account, usActivity, ctx, onCancel, onDone, onView = 
       <div className="notice prose watch-confirm">
         <h2 className="watch-empty-head">Watch this filing?</h2>
         <p className="watch-record-mark" data-anon="mark">{f.mark ?? `${f.office} ${f.number}`}</p>
-        <p className="watch-record-line"><span data-anon="number">{f.office} {f.number}</span>{f.owners.length ? <> · <span data-anon="owner">{f.owners.join(', ')}</span></> : null}</p>
+        <p className="watch-record-line"><span data-anon="mark">{f.office} {f.number}</span>{f.owners.length ? <> · <span data-anon="mark">{f.owners.join(', ')}</span></> : null}</p>
         <dl className="watch-facts">
-          <div><dt>Status</dt><dd>{shortStatus(f.status)}</dd></div>
+          <div><dt>Status</dt><dd data-anon="mark">{shortStatus(f.status)}</dd></div>
           <div><dt>Source</dt><dd>{[on.source.label, every].filter(Boolean).join(' · ')}</dd></div>
-          <div><dt>Workspace</dt><dd data-anon="company">{ctx.ownerName(account)}</dd></div>
-          {on.notifications.delivering && on.notifications.address ? <div><dt>Notifications</dt><dd data-anon="email">Email · {on.notifications.address}</dd></div> : null}
+          <div><dt>Workspace</dt><dd data-anon="mark">{ctx.ownerName(account)}</dd></div>
+          {on.notifications.delivering && on.notifications.address ? <div><dt>Notifications</dt><dd data-anon="mark">Email · {on.notifications.address}</dd></div> : null}
         </dl>
         <div className="watch-actions">
           <button type="button" className="btn-ghost btn-sm" onClick={onCancel}>Cancel</button>
@@ -313,7 +313,7 @@ function StartOfHistory({ started, skipHref }: { readonly started: WatchDetail['
   return (
     <details className="watch-start" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>Watch started</summary>
-      {started.status ? <p className="watch-muted">{shortStatus(started.status)}</p> : null}
+      {started.status ? <p className="watch-muted" data-anon="mark">{shortStatus(started.status)}</p> : null}
       {open ? started.entries.map((entry, i) => <Activity key={i} entry={entry} skipHref={skipHref} />) : null}
     </details>
   )
@@ -322,7 +322,7 @@ function StartOfHistory({ started, skipHref }: { readonly started: WatchDetail['
 /** The filing's history, newest first. When the office reports several entries together, they stay together. */
 function historyRows(w: WatchDetail, skipHref: string | null) {
   const events = [...w.history].reverse().flatMap((e) => {
-    const what = e.kind === 'change' ? shortStatus(e.to) : e.kind === 'interrupted' ? 'Checks interrupted'
+    const what = e.kind === 'change' ? <span data-anon="mark">{shortStatus(e.to)}</span> : e.kind === 'interrupted' ? 'Checks interrupted'
       : e.kind === 'recovered' ? 'Checks resumed' : e.kind === 'activity' ? e.entries.map((entry, i) => <Activity key={i} entry={entry} skipHref={skipHref} seenAt={e.at} />) : e.message
     // Activity keeps each office date. A resume sentence already includes the installation time.
     const when = e.kind === 'resumed' || e.kind === 'activity' ? null : shortDay(e.at)
@@ -330,7 +330,7 @@ function historyRows(w: WatchDetail, skipHref: string | null) {
   })
   const start = w.started.entries.length
     ? { what: <StartOfHistory started={w.started} skipHref={skipHref} />, send: null }
-    : { what: 'Watch started', send: shortStatus(w.started.status) }
+    : { what: 'Watch started', send: w.started.status ? <span data-anon="mark">{shortStatus(w.started.status)}</span> : null }
   return [...events, { key: 'started', ...start, when: shortDay(w.started.at) }]
 }
 
@@ -354,9 +354,9 @@ function News({ e, skipHref, headline }: { readonly e: WatchEvent; readonly skip
   const before = shortStatus(e.from)
   return (
     <>
-      {headline ? null : <p className="watch-now-status">{shortStatus(e.to)}</p>}
+      {headline ? null : <p className="watch-now-status" data-anon="mark">{shortStatus(e.to)}</p>}
       {headline || !e.to?.date ? null : <p className="watch-muted">Changed {officeDay(e.to.date)}</p>}
-      {before ? <p className="watch-muted">Previously “{before}”.</p> : null}
+      {before ? <p className="watch-muted">Previously “<span data-anon="mark">{before}</span>”.</p> : null}
     </>
   )
 }
@@ -428,7 +428,7 @@ function Record({ account, id, ctx, panelId, onChanged, onMarked, skipHref = nul
         </ol>
       ) : active && headlineSeq === null ? (
         <div className="watch-standing">
-          {skipHref ? null : <p className="watch-now-status">{shortStatus(w.status)}</p>}
+          {skipHref ? null : <p className="watch-now-status" data-anon="mark">{shortStatus(w.status)}</p>}
           {latestChange && w.changedAt ? <p className="watch-muted">Changed {officeDay(w.changedAt)}</p>
             : !partial ? <p className="watch-muted"><WatchLastChecked at={w.lastSuccessfulCheck} /></p> : null}
         </div>
@@ -468,7 +468,7 @@ function Record({ account, id, ctx, panelId, onChanged, onMarked, skipHref = nul
           </div>
         ) : null}
         <dl className="watch-facts">
-          <div><dt>Status</dt><dd>{shortStatus(w.status)}</dd></div>
+          <div><dt>Status</dt><dd data-anon="mark">{shortStatus(w.status)}</dd></div>
           <div><dt>Source</dt><dd>
             {[w.source.label, w.source.off ? null : every].filter(Boolean).join(' · ')}
             {w.coverage.map((source) => {
@@ -489,9 +489,9 @@ function Record({ account, id, ctx, panelId, onChanged, onMarked, skipHref = nul
           </dd></div>
           {active && partial ? <div><dt>Last successful check</dt><dd><WatchStatusTime at={w.lastSuccessfulCheck} /></dd></div>
             : !w.lastSuccessfulCheckMessage ? <div><dt>Last successful check</dt><dd>{checkTime(w.lastSuccessfulCheck)}</dd></div> : null}
-          <div><dt>Company or organisation</dt><dd data-anon="company">{ctx.ownerName(account)}</dd></div>
-          {w.owners.length ? <div><dt>Owner</dt><dd data-anon="owner">{w.owners.join(', ')}</dd></div> : null}
-          {w.notifications.delivering && w.notifications.address ? <div><dt>Notifications</dt><dd data-anon="email">Email · {w.notifications.address}</dd></div> : null}
+          <div><dt>Company or organisation</dt><dd data-anon="mark">{ctx.ownerName(account)}</dd></div>
+          {w.owners.length ? <div><dt>Owner</dt><dd data-anon="mark">{w.owners.join(', ')}</dd></div> : null}
+          {w.notifications.delivering && w.notifications.address ? <div><dt>Notifications</dt><dd data-anon="mark">Email · {w.notifications.address}</dd></div> : null}
         </dl>
         {active ? (
           stopping ? (

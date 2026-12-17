@@ -58,6 +58,16 @@ test('a status is shown short: the office’s first sentence, never markup, and 
   assert.equal(us('Published for opposition'), 'Published for opposition')
   assert.equal(us('Registered. See <a href="https://example.invalid/x">the page</a>.', '800'), '800', 'wording that still holds markup is not shown as words')
   assert.equal(us(null, '630'), '630')
+  // Wording in capitals: the sentence ends where the office's text ends it, before the case changes.
+  assert.equal(us('REGISTERED. SEE THE OFFICE RECORD FOR DETAILS.', '800'), 'Registered')
+  assert.equal(us('A NON-FINAL ACTION HAS BEEN MAILED. THIS IS A LETTER FROM THE EXAMINING ATTORNEY.'), 'A non-final action has been mailed')
+  assert.equal(us('SEC. 8 (6-YR) ACCEPTED. THE REGISTRATION REMAINS IN FORCE.', '700'), 'Sec. 8 (6-yr) accepted')
+  assert.equal(us('REGISTERED UNDER NO. 5 IN THE U.S. REGISTER. MAINTENANCE IS DUE LATER.', '800'), 'Registered under no. 5 in the U.S. register')
+  assert.equal(us('TEAS STATEMENT OF USE RECEIVED. SEE TSDR.', '688'), 'TEAS statement of use received')
+  assert.equal(us('Sec. 8 & 15 accepted and acknowledged. Inc. names are unchanged.', '702'), 'Sec. 8 & 15 accepted and acknowledged')
+  assert.equal(us('REGISTERED', '800'), 'Registered')
+  assert.equal(us('   ', '800'), '800', 'blank wording is no wording')
+  assert.equal(shortStatus({ text: null, code: null, date: null }), null)
   assert.equal(shortStatus(null), null)
   assert.equal(EU_STATUSES.length, 18)
   for (const status of EU_STATUSES) {
@@ -94,6 +104,17 @@ test('a row leads with its event: a batch names each kind of entry once, newest 
   if (!change.watching || !change.items[0]?.event) return
   assert.deepEqual(headlineWords(change.items[0].headline), { named: [{ words: 'Published for opposition', date: '2026-12-15' }], more: 0 })
   assert.equal(whenWords(change.items[0].headline), '15 Dec 2026')
+  // Only repeated paperwork is grouped: a request and its grant on one day are both named, as are an approval and the
+  // publication it led to.
+  const pair = decodeWatchList({ watching: true, items: [{ id: 'a4', office: 'US', number: '00000105', unread: 1,
+    headline: { seq: 3, kind: 'activity', read: false, date: '2026-12-15', entry: entry('EXTENSION OF TIME TO OPPOSE REQUESTED', '2026-12-15'),
+      entries: [entry('EXTENSION OF TIME TO OPPOSE REQUESTED', '2026-12-15'), entry('EXTENSION OF TIME TO OPPOSE GRANTED', '2026-12-15'),
+        entry('APPROVED FOR PUBLICATION', '2026-12-15'), entry('PUBLISHED FOR OPPOSITION', '2026-12-15')] } }] })
+  assert.ok(pair.watching && pair.items[0]?.headline)
+  if (!pair.watching || !pair.items[0]?.headline) return
+  assert.deepEqual(headlineWords(pair.items[0].headline), { named: [
+    { words: 'Extension of time to oppose requested', date: '2026-12-15' }, { words: 'Extension of time to oppose granted', date: '2026-12-15' },
+    { words: 'Approved for publication', date: '2026-12-15' }], more: 1 })
   const odd = decodeWatchList({ watching: true, items: [{ id: 'a3', office: 'US', number: '00000102', headline: { seq: 0, kind: 'change' } }] })
   assert.ok(odd.watching && odd.items[0]?.headline === null, 'an event in a shape this screen does not know is no event')
 })
