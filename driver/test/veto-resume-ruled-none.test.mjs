@@ -27,6 +27,7 @@
 // end-to-end behaviour.
 //
 // Mirrors pipeline-mock-harness.mjs (own process, own root); every run is billable-call-free.
+import "./mock-run-offline.mjs";   // a mock run never reaches a real service: no request leaves for another host
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, chmodSync, readFileSync } from "node:fs";

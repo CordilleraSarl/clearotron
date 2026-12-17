@@ -8,6 +8,7 @@
 // build resolve under `config.defaultAgent`, which reads CLEAROTRON_DEFAULT_AGENT. Until that ruling one
 // agent was named as a literal instead, so a fixture spelling that same word matched by coincidence and
 // nothing said which of the two decided — CLEAROTRON_AGENT is read by nothing in the shipped tree.
+import "./mock-run-offline.mjs";   // first: no request leaves this process for another host (see below)
 import { pinEnv, envFrom } from "../../shared/env-aliases.mjs";   // a fixture pins EVERY spelling; the default is taken only when NO spelling holds one
 import assert from "node:assert/strict";
 import { mkdtempSync, chmodSync, readFileSync, existsSync, readdirSync, writeFileSync, mkdirSync, cpSync } from "node:fs";
@@ -34,8 +35,12 @@ export function findFile(root, name) {
 }
 export const CLAUDE = join(HERE, "mock-claude.mjs");
 chmodSync(CLAUDE, 0o755);
-// doc-27 Item 2 preflight: dummy credential for the offline mock run (no /mark/ citations ⇒ no record fetch).
+// doc-27 Item 2 preflight: dummy credential for the offline mock run. It is not a key, and it must never be sent: a mock
+// run's report does cite register records, so the driver's own record fetch runs in this process (see below).
 process.env.CORSEARCH_SESSION_KEY ||= "test-offline";
+
+// A MOCK RUN NEVER REACHES A REAL SERVICE (mock-run-offline.mjs): installed on import, for every file that runs a mock.
+export { mockRunRefusedRequests } from "./mock-run-offline.mjs";
 // repair-first: the fan-in plan-direct-execute repair would otherwise call the REAL provider adapter
 // (network) when a mock run drops a dictated qid — off by default here; tests that exercise the repair
 // inject opts.planExecutor, which takes precedence over this gate.

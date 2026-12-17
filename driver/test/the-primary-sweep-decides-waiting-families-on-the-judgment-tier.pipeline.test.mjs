@@ -13,6 +13,7 @@
 // and `--experiment`. On Codex the judgment tier is the configured judgment model, so one tier moves both.
 //
 // Run:  node scripts/test-run.mjs node --test driver/test/the-primary-sweep-decides-waiting-families-on-the-judgment-tier.pipeline.test.mjs
+import "./mock-run-offline.mjs";   // a mock run never reaches a real service: no request leaves for another host
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, chmodSync, readFileSync, existsSync, writeFileSync } from "node:fs";
