@@ -25,6 +25,7 @@
 
 import { normaliseApplicationNumber, filingKey } from "./application-number.mjs";
 import { officeRecordLink } from "../publish/office-record-links.mjs";
+import { activityOf } from "./activity.mjs";
 
 export const READ_REFUSALS = Object.freeze([
   "invalid-number", "unsupported-office", "unavailable-source", "absent", "ambiguous", "mismatch", "incomplete", "denied", "temporary",
@@ -134,5 +135,10 @@ export function readOf(n, r, source, at) {
     officeRecord: link?.href ? { label: link.label, href: link.href } : null,
     history,
     limitations,
+    // The office's dated entries, one part per list (activity.mjs), and the parts this source supplies: a part it
+    // supplies and this read lacks is unverified, never "nothing new". Never status history.
+    activity: activityOf(r),
+    activityExpected: Array.isArray(source.activityParts) ? [...source.activityParts] : [],
+    ...(r.detailsReadAt ? { detailsReadAt: r.detailsReadAt } : {}),
   };
 }

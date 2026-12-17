@@ -17,7 +17,7 @@
 // tokens included, and nothing else about them.
 
 import { readFiling } from "./office-read.mjs";
-import { afterCheck, isDue } from "./filing-state.mjs";
+import { afterCheck, isDue, recordActivity } from "./filing-state.mjs";
 import { filingFiles, load, save, watchFile, withFilingLock, CouldNotLook } from "./store.mjs";
 import { stopWatch } from "./watches.mjs";
 import { retryAfterUntil } from "./limits.mjs";
@@ -34,11 +34,11 @@ export async function checkPass(root, { sourceFor, intervalFor, mayFollow, now =
   const sources = new Map();
   const sourceOf = (office) => { if (!sources.has(office)) sources.set(office, sourceFor(office)); return sources.get(office); };
   const throttled = new Set();
+  const pending = new Map();
   for (const file of filingFiles(root)) {
     let filing;
     try { filing = load(file); } catch (e) { if (e instanceof CouldNotLook) { done.couldNotLook.push(file); continue; } throw e; }
     if (!filing) continue;
-    const key = `${filing.office}:${filing.number}`;
 
     // Access first: a person who lost it is stopped, sent nothing more, and keeps their history.
     for (const id of Object.keys(filing.followers)) {
@@ -56,29 +56,100 @@ export async function checkPass(root, { sourceFor, intervalFor, mayFollow, now =
     // An office that said "too many" is not read again this pass, nor before its Retry-After: the filing stays due and
     // no attempt is counted, so nobody is told a check failed that was never made.
     const sid = source?.id ?? filing.office;
-    if (throttled.has(sid) || (holds?.get(sid) ?? 0) > now().getTime()) { done.held += 1; continue; }
-    if (pace) await pace(sid);
-    const before = filing.attempts;
-    const outcome = await readFiling({ office: filing.office, number: filing.number }, { source, now });
-    done.read += 1;
-    if (!outcome.ok && outcome.cause === "throttled") {
+    if (throttled.has(sid) || (holds?.get(sid) ?? 0) > now().getTime()) { await hold(filing, source); continue; }
+    if (!source?.batch || !source.available || source.office !== filing.office) {
+      await check([filing], source, sid);
+      continue;
+    }
+    const group = pending.get(source) ?? [];
+    group.push({ file, attempts: filing.attempts });
+    pending.set(source, group);
+    if (group.length === source.batch.window) await flush(source, group);
+  }
+  for (const [source, group] of pending) await flush(source, group);
+  for (const s of sources.values()) if (s?.id && typeof s.requestCount === "function") done.requests[s.id] = s.requestCount();
+  return done;
+
+  // A watch can stop, or another check can finish, while other filings join the group.
+  async function flush(source, group) {
+    pending.delete(source);
+    const due = [];
+    for (const { file, attempts } of group) {
+      let current;
+      try { current = load(file); } catch { done.couldNotLook.push(file); continue; }
+      if (current && current.attempts === attempts && isDue(current, now())) due.push(current);
+      else done.skipped += 1;
+    }
+    if (due.length) await check(due, source, source.id, source.batch);
+  }
+
+  // A hold on the status service leaves the filing due. The daily Board feed has its own allowance.
+  async function hold(filing, source) {
+    done.held += 1;
+    const part = await source?.batch?.readBoard?.(filing.number, now);
+    if (part) await record({ filing }, source, [part]);
+  }
+
+  // Pace each HTTP request once. All reads complete outside the filing locks.
+  async function check(group, source, sid, batch = null) {
+    const beforeRequest = async () => {
+      if (throttled.has(sid)) return false;
+      if (pace) await pace(sid);
+      return true;
+    };
+    const onReply = (outcome) => {
+      if (outcome.cause !== "throttled" || throttled.has(sid)) return;
       throttled.add(sid);
       const until = retryAfterUntil(outcome.retryAfter, now());
       if (until && holds) holds.set(sid, until);
+    };
+
+    const attempted = [];
+    const size = batch?.size ?? 1;
+    for (let i = 0; i < group.length; i += size) {
+      if (!await beforeRequest()) {
+        for (const filing of group.slice(i)) await hold(filing, source);
+        break;
+      }
+      const filings = group.slice(i, i + size);
+      const requests = filings.map(({ office, number }) => ({ office, number, kind: "application" }));
+      const outcomes = filings.length === 1 ? null : await batch.read(requests, now);
+      for (const filing of filings) {
+        const outcome = outcomes ? outcomes.get(filing.number) : await readFiling(requests[0], { source, now });
+        onReply(outcome);
+        attempted.push({ filing, outcome, at: now() });
+      }
     }
+    const parts = await batch?.readActivity(attempted.map((a) => a.filing.number), { beforeRequest, onReply, now });
+    for (const attempt of attempted) await record(attempt, source, parts?.get(attempt.filing.number) ?? []);
+  }
+
+  async function record({ filing, outcome, at }, source, parts) {
+    const key = `${filing.office}:${filing.number}`;
+    if (outcome) done.read += 1;
     const r = await withFilingLock(root, key, (f) => {
       const current = load(f);
-      if (!current || current.attempts !== before) return { skipped: true };
-      const { filing: next, newEvents } = afterCheck(current, outcome, { now: now(), intervalMs: intervalFor(source) });
-      save(f, next);
-      return { newEvents };
+      if (!current || current.attempts !== filing.attempts) return { skipped: true };
+      // Grouped replies cannot update the filing details verified on the last full read.
+      if (outcome?.keepDetails && current.lastGood) {
+        const { mark, owners, classes } = current.lastGood;
+        outcome = { ...outcome, mark, owners, classes, detailsReadAt: current.lastGood.detailsReadAt ?? current.lastGood.readAt };
+      }
+      const result = outcome ? afterCheck(current, outcome, { now: at, intervalMs: intervalFor(source) }) : { filing: current, newEvents: [] };
+      // One failed read leaves its own coverage unverified. Keep the others, with their own observation times.
+      if (outcome && !outcome.ok) for (const part of source?.activityParts ?? []) parts.unshift({ source: source.id, part, failed: true, at });
+      for (const part of parts) {
+        const activity = recordActivity(result.filing, part, { now: part.at });
+        result.filing = activity.filing;
+        result.newEvents.push(...activity.newEvents);
+      }
+      save(f, result.filing);
+      return result;
     });
-    if (r.busy || r.skipped) { done.skipped += 1; continue; }
-    done.recorded += 1;
+    if (r.busy || r.skipped) { done.skipped += 1; return; }
+    if (outcome) done.recorded += 1;
     done.events.push(...r.newEvents.map((e) => ({ filing: key, seq: e.seq, kind: e.kind, owed: e.owedTo.length })));
   }
-  for (const s of sources.values()) if (s?.id && typeof s.requestCount === "function") done.requests[s.id] = s.requestCount();
-  return done;
 }
 
 /** A follower's watch record. Followers are found through the record of the company each one belongs to. */

@@ -21,7 +21,14 @@
 //     where one appears no owner is read rather than a former one.
 //   - NO STATUS HISTORY. The reply's `MarkEvent`s are prosecution entries with their own codes, not status codes, so
 //     none is taken for a status a filing held; the read says `latest-status-only`.
+//   - THE PROSECUTION HISTORY AS ACTIVITY (activity.mjs), one part, `us-prosecution`: each `MarkEventBag/MarkEvent`,
+//     by ST.96 V2.0's element names (WIPO's `MarkEvent` and `NationalMarkEvent` pages): the code `MarkEventCode`, the
+//     wording `MarkEventDescriptionText`, the document `MarkEventDocumentIdentifier`, the category `MarkEventCategory`
+//     and the date `MarkEventDate`. A reply without a `MarkEventBag` has no list: the part is missing, so it is not
+//     read, never "no entries". `MarkEventEntryNumber` is not taken: whether it equals the grouped reply's entry number
+//     is not shown, and two numberings for one list would make one history look new. Entries are matched by content.
 
+import { tsdrBatch } from "./uspto-tsdr-batch.mjs";
 import { decodeXml } from "../../../providers/uspto-local/src/ingest.js";
 
 const DEFAULT_TIMEOUT_MS = 20_000;
@@ -38,6 +45,8 @@ const value = (xml, name) => {
   const t = decodeXml(v).replace(/\s+/g, " ").trim();
   return t || null;
 };
+/** The namespace-tolerant scan, for the other TSDR replies a watch reads (sources/uspto-tsdr-documents.mjs). */
+export { blocks as xmlBlocks, value as xmlValue };
 const without = (xml, name) => String(xml ?? "").replace(element(name), "");
 /** The element's own content with every `…Bag` inside it taken out: what belongs to it, not to what it lists. */
 const ownLevel = (xml) => {
@@ -81,6 +90,24 @@ function currentOwners(tm) {
   return names;
 }
 
+/** The filing's prosecution entries, as one activity part, or null when the reply carries no list of them. */
+function prosecutionPart(tm) {
+  const bag = blocks(tm, "MarkEventBag");
+  if (!bag.length) return null;
+  const entries = blocks(bag[0].inner, "MarkEvent").map(({ inner: ev }) => {
+    const national = inner(ev, "NationalMarkEvent") ?? "";
+    return {
+      ref: null,
+      code: value(national, "MarkEventCode"),
+      type: value(ev, "MarkEventCategory"),
+      text: value(national, "MarkEventDescriptionText"),
+      date: value(without(ev, "NationalMarkEvent"), "MarkEventDate"),
+      document: value(national, "MarkEventDocumentIdentifier"),
+    };
+  });
+  return { part: "us-prosecution", complete: bag.length === 1, entries };
+}
+
 /** The records a case-status reply holds, one per ST.96 `Trademark`. Null when it holds none. */
 export function tsdrRecordsOf(text) {
   if (typeof text !== "string") return null;
@@ -105,6 +132,7 @@ export function tsdrRecordsOf(text) {
       statusText: value(tm, "MarkCurrentStatusExternalDescriptionText"),
       statusDate: /^\d{4}-\d{2}-\d{2}/.test(date ?? "") ? date.slice(0, 10) : null,
       history: null,
+      activity: [prosecutionPart(tm)].filter(Boolean),
     };
   });
 }
@@ -117,31 +145,37 @@ export const TSDR_STATUS = Object.freeze({
 });
 
 /** The US source. `cfg` is `{ key }`, the installation's TSDR key; without it the source refuses before any request. */
-export function usptoTsdrWatchSource(cfg = {}, { send = globalThis.fetch, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+export function usptoTsdrWatchSource(cfg = {}, { send = globalThis.fetch, timeoutMs = DEFAULT_TIMEOUT_MS, batch = false, documentPartsOf, boardFor } = {}) {
   let requests = 0;   // every request sent, for the pass's count (limits.mjs)
+  async function get(path, headers = {}) {
+    if (!String(cfg.key ?? "").trim()) return { refused: { kind: "denied", reason: "no-credential" } };
+    const url = new URL(path, TSDR_STATUS.origin);
+    if (url.origin !== TSDR_STATUS.origin) return { refused: { kind: "unavailable-source", reason: "address" } };
+    requests += 1;
+    try {
+      const resp = await send(url.href, {
+        headers: { ...headers, [TSDR_STATUS.keyHeader]: String(cfg.key).trim() }, redirect: "manual", signal: AbortSignal.timeout(timeoutMs),
+      });
+      return { httpStatus: resp.status, body: await resp.text(), parseError: null, retryAfter: resp.headers?.get?.("retry-after") ?? null };
+    } catch (e) {
+      return { transport: e?.name === "TimeoutError" || e?.name === "AbortError" ? "timeout" : "network" };
+    }
+  }
   return {
     id: "uspto-tsdr",
     office: "US",
     available: true,
     unavailableReason: null,
+    ...(batch === true ? { batch: tsdrBatch(get, { documentPartsOf, boardFor }) } : {}),
     async fetchOne(n) {
-      if (!String(cfg.key ?? "").trim()) return { refused: { kind: "denied", reason: "no-credential" } };
       const serial = String(n.number ?? "");
       if (!/^\d{8}$/.test(serial)) return { refused: { kind: "invalid-number", reason: "not-a-serial" } };
-      const url = new URL(TSDR_STATUS.path(serial), TSDR_STATUS.origin);
-      if (url.origin !== TSDR_STATUS.origin) return { refused: { kind: "unavailable-source", reason: "address" } };
-      requests += 1;
-      try {
-        const resp = await send(url.href, {
-          headers: { [TSDR_STATUS.keyHeader]: String(cfg.key).trim() }, redirect: "manual", signal: AbortSignal.timeout(timeoutMs),
-        });
-        return { httpStatus: resp.status, body: await resp.text(), parseError: null, retryAfter: resp.headers?.get?.("retry-after") ?? null };
-      } catch (e) {
-        return { transport: e?.name === "TimeoutError" || e?.name === "AbortError" ? "timeout" : "network" };
-      }
+      return get(TSDR_STATUS.path(serial));
     },
     requestCount: () => requests,
     recordsOf: tsdrRecordsOf,
     // No `provesAbsence`: no answer of TSDR's for a missing filing has been seen, so a 404 from it proves nothing.
+    // The list this source's read carries; the document list is read on its own and recorded through recordActivity.
+    activityParts: ["us-prosecution"],
   };
 }
