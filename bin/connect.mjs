@@ -57,8 +57,8 @@ import { readLocalCredential, passphraseResetCommand, INSTALL_CREDENTIAL_FILE } 
 import { invocationPrefix } from "../shared/invocation.mjs";
 import { BRAND } from "../shared/brand.mjs";
 import { mintToken, tokenId, resolvePerson, loadGrants } from "../shared/scope.mjs";
+import { editGrantsFile } from "../driver/grants-file.mjs";   // one lock for every writer of the file
 import { envFrom } from "../shared/env-aliases.mjs";
-import { atomicWrite } from "../driver/run-record.mjs";
 // — F40. SERVER_INSTALL_SET is what `bin/start.mjs` re-exports as
 // BACKGROUND_UNITS; taken from shared/ so this verb does not reach into another bin/ entry point.
 import { SERVER_INSTALL_SET, unitHealthVerdict } from "../shared/server-units.mjs";
@@ -530,10 +530,8 @@ function enableTheDoor({ have, identity, client = null, dryRun, portFree, portOw
       if (!grantsPath) {
         throw new Error("CLEAROTRON_ACCESS_FILE is not set, so this install has no file to record it in");
       }
-      const g = loadGrants();
-      atomicWrite(grantsPath, JSON.stringify(
-        recordConnectKey(g ?? { tenants: {} }, { jti: id.jti, sub: identity, client, exp: id.exp }),
-        null, 2) + "\n");
+      // Under the one lock every writer of the file takes (driver/grants-file.mjs), read and written together.
+      editGrantsFile((g) => recordConnectKey(g, { jti: id.jti, sub: identity, client, exp: id.exp }), { path: grantsPath });
     } catch (e) {
       recordNote = `The key was issued but its id could not be recorded (${e.message}) — \`clearotron disconnect\` will not know about it; revoke it by adding jti ${id.jti} to the denylist by hand.`;
     }

@@ -36,6 +36,7 @@ the vendor flags approximate is UNKNOWN, never a number.
 | [`INTAKE.md`](INTAKE.md) | How a job reaches the runner — the headless queue contract |
 | [`DELIVERY.md`](DELIVERY.md) | What the engine emits when a run finishes, and who sends it |
 | [`PORTAL.md`](PORTAL.md) | The portal: what it serves, and who sees what |
+| [`ACCESS-REQUESTS.md`](ACCESS-REQUESTS.md) | Taking requests for access from a public form, and answering them from a waiting list |
 | [`CLIENT-MCP.md`](CLIENT-MCP.md) | Publishing a connector that each company's people sign in to, and how their access is scoped. To connect *your own* app to *your own* runs, use [`../mcp-server/CONNECT.md`](../mcp-server/CONNECT.md) instead |
 | [`E2E.md`](E2E.md) | Proving a deployment works end to end |
 | [`GLOSSARY.md`](GLOSSARY.md) | The words this codebase uses in a particular way — one line each, for a contributor meeting them for the first time |

@@ -288,7 +288,7 @@ export async function adminRoutes({ poolRoot, workspaceRoot, grants, localSignIn
       let next;
       try { next = withPerson(grantsHere, { email, points, switches: want, setSwitches }); }
       catch (e) { return { status: 400, json: { error: String(e?.message ?? e).slice(0, 300) } }; }
-      try { await writeGrants(next); }
+      try { await writeGrants(next, grantsHere); }
       catch (e) {
         audit({ event: "person-add", by: principal.email, person: email, ok: false, error: String(e?.message ?? e).slice(0, 200) });
         return { status: 500, json: { error: "The guest list could not be written, so nobody was added." } };
@@ -360,7 +360,7 @@ export async function adminRoutes({ poolRoot, workspaceRoot, grants, localSignIn
         next = drop.length ? withoutPerson(grantsHere, { email, points: drop }) : grantsHere;
         next = withPerson(next, { email, points: add, switches, setSwitches });
       } catch (e) { return { status: 400, json: { error: String(e?.message ?? e).slice(0, 300) } }; }
-      try { await writeGrants(next); }
+      try { await writeGrants(next, grantsHere); }
       catch (e) {
         audit({ event: "person-change", by: principal.email, person: email, ok: false, error: String(e?.message ?? e).slice(0, 200) });
         return { status: 500, json: { error: "The guest list could not be written, so nothing was changed." } };
@@ -420,7 +420,7 @@ export async function adminRoutes({ poolRoot, workspaceRoot, grants, localSignIn
         }
       }
 
-      try { await writeGrants(next); }
+      try { await writeGrants(next, grantsHere); }
       catch (e) {
         audit({ event: "person-remove", by: principal.email, person: email, ok: false, error: String(e?.message ?? e).slice(0, 200) });
         return { status: 500, json: { error: "The guest list could not be written, so nothing was changed." } };

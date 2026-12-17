@@ -113,7 +113,7 @@ test("start reads its first-start signal before it writes either file, and asks 
   const src = readFileSync(join(REPO, "bin", "start.mjs"), "utf8");
   const signal = src.indexOf(`const firstStartOfThisInstall = !existsSync(paths.grants) && !existsSync(join(paths.configStore, ".git"));`);
   assert.ok(signal > 0, "the first-start signal is gone");
-  for (const [what, at] of [["the grants write", src.indexOf("atomicWrite(paths.grants,")],
+  for (const [what, at] of [["the grants write", src.indexOf("writeGrantsOver(seeded.grants,")],
     ["the config store's git init", src.indexOf(`execFileSync("git", ["-C", paths.configStore, "init"`)]])
     assert.ok(at > signal, `${what} now comes before the signal, so a first start reads as a later one`);
   assert.equal(src.split("installCredential(").length - 1, 1, "one decision, made once");

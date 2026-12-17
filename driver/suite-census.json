@@ -3465,6 +3465,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-waiting-list-keeps-one-request-per-address-and-the-first-answer.test.mjs": {
+          "tests": 10,
+          "asserts": 60,
+          "skips": 0,
+          "todos": 0
+        },
         "a-waiting-search-says-how-many-searches-are-ahead-of-it.test.mjs": {
           "tests": 6,
           "asserts": 22,
@@ -3738,6 +3744,12 @@
         "a-written-row-stands-in-for-a-follow-up-only-on-its-recorded-search.test.mjs": {
           "tests": 5,
           "asserts": 16,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-yes-enrols-the-person-with-nobody-else-acting.test.mjs": {
+          "tests": 9,
+          "asserts": 52,
           "skips": 0,
           "todos": 0
         },
@@ -4625,7 +4637,7 @@
         },
         "connector-annotations-and-pack.test.mjs": {
           "tests": 7,
-          "asserts": 12,
+          "asserts": 14,
           "skips": 0,
           "todos": 0
         },
@@ -9525,6 +9537,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-request-endpoint-adds-a-request-and-nothing-else.test.mjs": {
+          "tests": 13,
+          "asserts": 43,
+          "skips": 0,
+          "todos": 0
+        },
         "the-research-tool-takes-each-route-it-is-told-and-no-other.test.mjs": {
           "tests": 3,
           "asserts": 15,
@@ -9792,6 +9810,12 @@
         "the-short-surfaces-quote-the-report.test.mjs": {
           "tests": 3,
           "asserts": 9,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-sign-in-door-admits-every-address-it-is-given.test.mjs": {
+          "tests": 4,
+          "asserts": 10,
           "skips": 0,
           "todos": 0
         },
@@ -11081,6 +11105,12 @@
         "the-preview-refuses-what-the-claim-refuses.test.mjs": {
           "tests": 2,
           "asserts": 6,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-waiting-list-is-answered-once-and-names-the-key-that-answered.test.mjs": {
+          "tests": 5,
+          "asserts": 21,
           "skips": 0,
           "todos": 0
         },

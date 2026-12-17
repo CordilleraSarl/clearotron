@@ -1612,8 +1612,9 @@ if (isMain) {
       if (!existing || seeded.changed.length) {
         // ATOMIC, because a --background refresh runs beside units that read this file per request, and a
         // reader catching half of it gets malformed JSON.
-        const { atomicWrite } = await import("../driver/progress.mjs");
-        try { atomicWrite(paths.grants, `${JSON.stringify(seeded.grants, null, 2)}\n`); }
+        // Under the one lock every writer of the file takes, and only over the file as it was read here.
+        const { writeGrantsOver } = await import("../driver/grants-file.mjs");
+        try { writeGrantsOver(seeded.grants, existing ?? null, { path: paths.grants }); }
         catch (e) { fatal(`could not write the grants file at ${paths.grants} (${String(e?.message ?? e)}).`); }
       }
       for (const line of grantsFileLines({ existed: Boolean(existing), changed: seeded.changed, path: paths.grants, user,

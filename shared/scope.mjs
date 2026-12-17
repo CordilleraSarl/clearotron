@@ -287,6 +287,15 @@ export const TOOL_SCOPES = {
   // The integrator delivery reads: cross-run discovery + the send payload (recipient routing + full
   // email body) — ops/internal only, never a client (user) token.
   list_outbox_events: { crossRun: true }, get_delivery_packet: {},
+  // THE WAITING LIST. Every tool is ops-only, and a verb-scoped key needs each one it calls among its verbs, the two
+  // reads included: the list holds the names and addresses of people who asked for access, so only a key trusted
+  // to answer them reads it. The two reads are declared read-only so a client does not ask before each call.
+  list_access_requests: { write: true, readOnly: true },
+  answer_access_request: { write: true },
+  enrol_access_request: { write: true },
+  claim_access_notice: { write: true },
+  mark_access_notice: { write: true },
+  trial_daily_summary: { write: true, readOnly: true },
 };
 
 // The ONLY artifact a user (report-link) token may read via read_artifact — THE report (one report;

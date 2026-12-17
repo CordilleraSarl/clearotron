@@ -2363,9 +2363,13 @@ const PORT = PORT_CHOICE.port;
   const grants = () => loadGrants({});
   // How the People page and company creation write the grants file: atomically, so the per-request
   // reader sees the old file or the new one and never half of either.
-  const writeGrants = async (g) => {
-    const { atomicWrite } = await import("./progress.mjs");
-    atomicWrite(envFrom(process.env, "CLEAROTRON_ACCESS_FILE"), `${JSON.stringify(g, null, 2)}\n`);
+  // ONE LOCK FOR EVERY WRITER OF THE FILE (grants-file.mjs). A page computes its change from the file as the request
+  // read it (`base`), and the write lands only if the file still holds that, so a change enrolment or the terminal
+  // made meanwhile is refused rather than overwritten.
+  const writeGrants = async (g, base = null) => {
+    const { writeGrantsOver, editGrantsFile } = await import("./grants-file.mjs");
+    const path = envFrom(process.env, "CLEAROTRON_ACCESS_FILE");
+    if (base) writeGrantsOver(g, base, { path }); else editGrantsFile(() => g, { path });
   };
 
   // Revoking a removed person's connector keys, from the same module `clearotron disconnect` revokes
@@ -2820,7 +2824,10 @@ const PORT = PORT_CHOICE.port;
         // A company created from the portal is filed under its organisation in the same breath, so the
         // person who made it can use it: access is decided by the grants file, and the create writes only
         // the company's own file, which decides nothing about who sees it.
-        fileCompany: async ({ tenant, account }) => writeGrants(withCompany(loadGrants({}), { tenant, account })),
+        fileCompany: async ({ tenant, account }) => {
+          const { editGrantsFile } = await import("./grants-file.mjs");
+          editGrantsFile((g) => withCompany(g, { tenant, account }), { path: envFrom(process.env, "CLEAROTRON_ACCESS_FILE") });
+        },
       });
     } catch (e) {
       // A settings surface that cannot start must not take the whole portal down — clearances and

@@ -136,7 +136,6 @@ export const RESULT_NOUN_FIELDS = Object.freeze([
   // compile set aside — `executed: false` because nothing ran, the same statement as the error reply.
   { file: "driver/engine/mcp/supplemental.mjs", noun: "executed", sites: 3, atWriteSite: 0, verdict: "out-of-scope" },
   { file: "driver/outbox-backoff.mjs", noun: "outcome", sites: 5, atWriteSite: 0, verdict: "out-of-scope" },
-  { file: "driver/portal-service.mjs", noun: "outcome", sites: 2, atWriteSite: 0, verdict: "out-of-scope" },
   { file: "driver/remedy-accounting.mjs", noun: "executed", sites: 1, atWriteSite: 0, verdict: "out-of-scope" },
   { file: "driver/runner.mjs", noun: "recovered", sites: 1, atWriteSite: 0, verdict: "out-of-scope" },
   { file: "driver/skills-store-provenance.mjs", noun: "outcome", sites: 6, atWriteSite: 0, verdict: "out-of-scope" },
@@ -154,7 +153,7 @@ export const RESULT_NOUN_FIELDS = Object.freeze([
   // reports happened to the send, written to the notice's receipt or the test's record under the workspace's watching
   // folder, never to a run's records.
   { file: "mcp-server/lib/ops.mjs", noun: "outcome", sites: 1, atWriteSite: 0, verdict: "out-of-scope" },
-  { file: "mcp-server/server.mjs", noun: "outcome", sites: 2, atWriteSite: 0, verdict: "out-of-scope" },
+  { file: "mcp-server/server.mjs", noun: "outcome", sites: 3, atWriteSite: 0, verdict: "out-of-scope" },
   { file: "scripts/backfill-started-at.mjs", noun: "outcome", sites: 5, atWriteSite: 0, verdict: "out-of-scope" },
   { file: "scripts/e2e.mjs", noun: "outcome", sites: 1, atWriteSite: 0, verdict: "out-of-scope" },
 ]);

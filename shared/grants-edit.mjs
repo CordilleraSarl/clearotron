@@ -155,14 +155,19 @@ export function withCompany(grants, { tenant, account }) {
   return g;
 }
 
+/** The key an organisation's name derives: lowercase, hyphenated. PURE. */
+export const organisationKeyFrom = (name) =>
+  String(name ?? "").trim().toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "organisation";
+
 /**
- * Add an organisation. Its key is derived from the name — lowercase, hyphenated — and must not collide
- * with one that exists. Returns `{ grants, key }`.
+ * Add an organisation. Its key is derived from the name, or is `key` when one is given (enrolment picks a free one), and
+ * must not collide with one that exists. Returns `{ grants, key }`.
  */
-export function withOrganisation(grants, { name }) {
+export function withOrganisation(grants, { name, key: asked = null }) {
   const n = String(name ?? "").trim();
   if (!n) throw new Error("an organisation needs a name");
-  const key = n.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "organisation";
+  const key = asked == null ? organisationKeyFrom(n) : String(asked);
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key)) throw new Error(`"${key}" is not an organisation key — lowercase letters, digits and hyphens`);
   const g = structuredClone(grants ?? { tenants: {} });
   g.tenants ??= {};
   if (g.tenants[key]) throw new Error(`there is already an organisation "${key}"`);

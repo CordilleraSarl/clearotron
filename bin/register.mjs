@@ -20,7 +20,7 @@
 import "../shared/env-local.mjs";
 import { readFileSync } from "node:fs";
 import { userInfo } from "node:os";
-import { atomicWrite } from "../driver/run-record.mjs";
+import { writeGrantsOver } from "../driver/grants-file.mjs";   // one lock for every writer of the file
 import { envFrom } from "../shared/env-aliases.mjs";
 import { loadGrants } from "../shared/scope.mjs";
 import { withOrganisationRegister } from "../shared/grants-edit.mjs";
@@ -85,7 +85,7 @@ async function main() {
     if (!ORGANISATION_REGISTERS.includes(value)) die(`--assign takes one of: ${ORGANISATION_REGISTERS.join(", ")}.`);
     let next;
     try { next = withOrganisationRegister(grants, { tenant: org, register: value }); } catch (e) { die(e.message); }
-    atomicWrite(FILE, `${JSON.stringify(next, null, 2)}\n`);
+    try { writeGrantsOver(next, grants, { path: FILE }); } catch (e) { die(e.message); }
     grants = next;
     say(`Assigned. ${line(org).trim()}`);
     process.exit(0);
