@@ -587,6 +587,20 @@ export const REPAIR_HINTS = [
       `the JSON (make the file a JSON array of stdout objects if it is not already), re-running ONLY the cells ` +
       `genuinely absent from the prior output; then make sure the Negative-results matrix matches`;
   } },
+  // WHAT THE REVIEW WAS SERVED (grid-pages.mjs). The grid is searched and saved: nothing is bought again. The
+  // review is told which parts it has not received, by number, and to read them through the tool, which is
+  // the one route the record credits.
+  { code: "grid_pages_unread", codes: ["grid_pages_unread"], hint(lastFail) {
+    const where = (lastFail.match(/grid_pages_unread:([^\s]+)/) || [])[1] || "all";
+    const [list, total] = where.split("/");
+    const parts = list === "all" || !total
+      ? `the grid's candidates from part 1 through its last part`
+      : `part${list.includes(",") ? "s" : ""} ${list.split(",").join(", ")} of ${total}`;
+    // Wording approved 2026-12-17; the closing full stop is the frame's ("Fix exactly this: ensure …").
+    return `You have not received ${parts}. The grid is already searched and saved, so nothing is searched again. ` +
+      `Call perplexity_research with the same grid_spec_path and each missing "part" number, and judge every cell on those ` +
+      `parts as your manual says. Printing or opening the saved ledger file does not count as receiving a part`;
+  } },
   { code: "platforms_missing", codes: ["platforms_missing"], hint(lastFail, { gridLedgerName }) {
     // capture to end-of-string: real manifest variants are multi-word, a [^\s]+ capture would chop
     // "PROJECT NOVA PULSE:itch.io+…" at the first space and dictate a garbage cell list.

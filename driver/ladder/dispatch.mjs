@@ -13,6 +13,9 @@ import { frozenSnapshot, describeDrift } from "../run-integrity.mjs";   // — t
 // re-derived from CLEAROTRON_CUSTOMERS_DIR here. Acyclic: profiles.mjs imports node builtins + config.
 import { profilesStoreDir } from "../profiles.mjs";
 import { recordDispatch, streamFilePath } from "../dispatch-record.mjs";
+import { handedResearchOnRecord } from "../research-answers.mjs";   // which answers a turn is handed, recorded at the hand-off
+import { beginConversation, markReceivedPages } from "../grid-pages.mjs";   // which conversation a web review's pages are credited to, and what it received
+import { streamLines } from "../engine/session-record.mjs";
 import { witnessStageMethodology, describeMethodologyDrift } from "../methodology-witness.mjs";
 import { inlineManuals } from "../manuals-inline.mjs";
 import { builtinToolsFor } from "../engine/mcp/gather-config.mjs";
@@ -120,9 +123,16 @@ export async function dispatchTurn(stage, { attempt, warm, timeoutWarm, vetoedRe
       grant: gatherAllowedTools,
     })
     : null;
+  // WHICH ANSWERS THIS TURN IS HANDED, by key, beside its kept message (research-answers.mjs handedResearchOnRecord), so an
+  // arm reproducing this pass can hand exactly them. Recording only: the message and the files are unchanged.
+  // NEVER-FAIL, as the dispatch record it rides on: a record that cannot be taken is left out, and the turn goes on.
+  if (dispatch?.present) { try { const handed = handedResearchOnRecord(runDir, effMessage); if (handed) dispatch.handed = handed; } catch { /* no record */ } }
   // The start of this attempt's window in the per-run refusal journals. Taken before the witness and
   // the snapshot, which only widens the window by their own time: an earlier attempt's refusals all
   // precede its own settle, so they stay outside it.
+  // WHICH CONVERSATION THIS TURN IS, for a common-law seat (grid-pages.mjs): the pages the research tool serves it are
+  // credited to it, and a fresh attempt never inherits the pages an earlier conversation was shown.
+  beginConversation(files, { resumed: Boolean(warm), followup: Boolean(followup), attempt, key });
   const dispatchedAt = Date.now();
   const mcpConfig = turnConfig(effTimeout);   // this turn's copy, with its time to stop sending
   const witnessed = witnessStageMethodology(runDir, name, effMessage, engineResolveSkill);
@@ -141,6 +151,9 @@ export async function dispatchTurn(stage, { attempt, warm, timeoutWarm, vetoedRe
     // keep it while the disk has room and say on the tuple's `stream` what landed.
     streamFile: streamFilePath(runDir, name, attempt) });
   const settledAt = Date.now();   //: zero point of the wall-rescue quiescence clock, read before anything else
+  // WHAT THIS TURN'S SESSION RECORD SHOWS IT RECEIVED of the web pages served to it, marked before the turn is judged
+  // (grid-pages.mjs): a page a readable record shows never arrived earns no credit. Carried to the attempt row.
+  if (turn) turn.gridPages = markReceivedPages(files, turn?.stream, { since: new Date(dispatchedAt).toISOString(), lines: streamLines });
   if (turnAnswered(turn)) recordEngineAnswered(engine.name);
   // LOG-ONLY. Nothing here can fail a turn: the claim that the frozen set does not change across a seat
   // turn is READ from the writers' call sites and not yet MEASURED on a running system, and arming an

@@ -176,6 +176,8 @@ export const COUNTED_EVENTS = {
   "synthesis-call-normalised": { kind: REPAIR, when: (e) => e.accepted === true
     && ((Array.isArray(e.decoded) && e.decoded.length > 0) || Number(e.lifted) > 0) },
   "common-law-half-quarantined": QUARANTINE, "coverage-ledger-quarantined": QUARANTINE,
+  // a web seat kept as it stood after its attempts, with the cells it was never served recorded as not reviewed
+  "common-law-pages-unreviewed": { kind: QUARANTINE, when: (e) => e.accepted === true },
   "findings-actions-quarantined": QUARANTINE, "named-band-state-quarantined": QUARANTINE, "quarantine": QUARANTINE,
   "taint-quarantine": QUARANTINE,
   "ask-closure-unverified": REFUSED, "doubt-closure-unverified": REFUSED, "frame-reopen-fold-refused": REFUSED,
@@ -196,7 +198,7 @@ export const NOT_COUNTED_EVENTS = {
   "what the run does whatever the first answer was: telemetry, receipts, derivations, plans and designed skips": [
     "answer-memory", "asks", "audit", "axes", "axis-from-plan", "band-borderline", "band-shape-derived", "basis-derivation",
     "blind-frame-skipped", "case-law-decision", "case-law-trigger", "channel-coverage", "closure-partition",
-    "common-law-candidates", "common-law-merged", "common-law-path", "common-law-supp-folded", 
+    "common-law-candidates", "common-law-merged", "common-law-path", "common-law-supp-folded", "web-review-coverage", 
     "commonlaw-channels-added", "connotation-receipts", 
     "corrective-worklist-source", "coverage-form-written", "coverage-judgment", "coverage-judgment-rows",
     "coverage-ledger-derived", "coverage-ledger-dropped", "coverage-ledger-rendered", "coverage-rows-pass", "crowd-context", "crowd-context-skips",
@@ -204,7 +206,7 @@ export const NOT_COUNTED_EVENTS = {
     "digest-coverage-form-brief", "digest-flush", "digest-queue-noop", "digest-queued", "digest-rulings-tail",
     "doctrine-write", "document-coverage-rendered", "document-growth-trip", "doubt-selection", "doubts", "draft-carry",
     "economics", "engine-build", "envelope-closed", "envelope-decision", "envelope-decision-early",
-    "escalation-skipped", "experiment", "experiment-refused", "four-answers-handed", "goods-held-whole-handed", "logos", "web-pictures", 
+    "escalation-skipped", "experiment", "experiment-refused", "experiment-review-research", "four-answers-handed", "goods-held-whole-handed", "logos", "web-pictures", 
     "form-neighbourhood-derived", "frame-diff", 
     "frame-diff-covered-by-order-job", "frame-diff-source-directives-dropped", "frame-reopen-reconcile-not-needed", "frame-reopen-skipped", "frame-web-grid",
     "framework", "goods-evidence", "grid-ledger-saved", "grid-spec", "grid-split", "hit-list-minted",

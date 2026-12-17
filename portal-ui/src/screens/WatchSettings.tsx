@@ -90,7 +90,7 @@ export function WatchSettings({ owner }: { readonly owner: string | null }) {
             ) : null}
             {v.testAction ? (
               <div className="cfg-act">
-                <button type="button" className="btn-secondary btn-sm" disabled={sending || loading} onClick={() => void send()}>{v.testAction}</button>
+                <button type="button" className="btn-primary btn-sm" disabled={sending || loading} onClick={() => void send()}>{v.testAction}</button>
               </div>
             ) : null}
           </div>

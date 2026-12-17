@@ -345,7 +345,7 @@ export function writerExclusionBlock(P, { review = "full", named = [] } = {}) { 
     reference: reference.map(writerExclusionLine), research, answered, changedOnly, web: web.map(webPositionLine) };
 }
 /** A session of the review itself, under its stage key, a retry of it, or an experiment arm's key for it. PURE. */
-const reviewSession = (s) => /-narrative-refutation(?=$|-)/.test(String(s ?? ""));
+export const reviewSession = (s) => /-narrative-refutation(?=$|-)/.test(String(s ?? ""));
 /** An owner's name as two records of it are compared: trimmed, spaced once, in any case. PURE. */
 const ownerKey = (o) => String(o ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 /** The ordinals of the findings that changed between two readings, in the writer's numbering: added, removed or

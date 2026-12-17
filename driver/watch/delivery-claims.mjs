@@ -14,6 +14,7 @@ import { outboxName } from "./packet-names.mjs";
 const digest = (id, { sub, jti, courier, claimToken }) =>
   createHash("sha256").update(JSON.stringify([id, sub ?? null, jti ?? null, courier, claimToken])).digest("hex");
 const nameOf = (record) => outboxName({ id: record.id, kind: record.kind ?? "watch-delivery-test" });
+export const activityDigest = (activity) => createHash("sha256").update(JSON.stringify(activity)).digest("hex");
 
 /** A claim is a single attempt. A timeout is never permission to try again, even if the packet is still there. */
 export function claimExpired(record, now) {
@@ -51,7 +52,7 @@ export function expireTestClaim(root, now, removePacket) {
 
 const currentAccess = (recipient) => followerAccess(grantsForPass())(recipient);
 
-export function claimDelivery(root, id, { test, caller, now, outboxHas, removePacket, maySend = currentAccess }) {
+export function claimDelivery(root, id, { test, caller, now, outboxHas, removePacket, maySend = currentAccess, activityDeliveryId }) {
   const file = test ? deliveryTestFile(root) : receiptFile(root, id);
   const lost = { ok: true, deliveryId: id, claimed: false };
   return withLockSync(file, () => {
@@ -61,7 +62,13 @@ export function claimDelivery(root, id, { test, caller, now, outboxHas, removePa
     if (expireClaim(file, record, at, removePacket)) return lost;
     const rejected = test ? record.state === "unverified" && record.settled?.outcome === "failed" : record.state === "failed";
     if (!rejected && (record.state !== "pending" || record.claim)) return lost;
-    if (!record.handedOffAt || !outboxHas(nameOf(record), record)) return lost;
+    // A standalone activity packet requires an explicit opt-in to that very packet.
+    // A mixed status can still travel alone, or with its separately identified section.
+    if (!test && record.kind === "watch-activity") {
+      if (activityDeliveryId !== id || !record.activityDigest) return lost;
+    } else if (activityDeliveryId != null && (test || record.kind !== "watch-status-changed" ||
+        !record.activity?.digest || record.activity.disabled || activityDeliveryId !== record.activity.id)) return lost;
+    if (!record.handedOffAt || !outboxHas(nameOf(record), record, activityDeliveryId)) return lost;
     if (!test) {
       // The worker may have queued this notice before the person lost access. Look again
       // under the claim lock, even on a retry. Unknown permissions leave the packet untouched.
@@ -79,12 +86,13 @@ export function claimDelivery(root, id, { test, caller, now, outboxHas, removePa
     const claimToken = randomBytes(32).toString("base64url");
     const expiresAt = new Date(new Date(at).getTime() + HOLD_MS).toISOString();
     record.claim = { claimedBy: caller.courier, claimedAt: new Date(at).toISOString(), expiresAt,
+      ...(activityDeliveryId ? { activityDeliveryId } : {}),
       digest: digest(id, { ...caller, claimToken }) };
     record.state = "pending";
     if (test) record.settled = null;
     else record.updatedAt = record.claim.claimedAt;
     save(file, record);
-    return { ok: true, deliveryId: id, claimed: true, claimToken, expiresAt };
+    return { ok: true, deliveryId: id, claimed: true, claimToken, expiresAt, ...(activityDeliveryId ? { activityDeliveryId } : {}) };
   });
 }
 

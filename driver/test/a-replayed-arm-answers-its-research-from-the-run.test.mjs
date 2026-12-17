@@ -105,15 +105,17 @@ test("THE CONTROL: without the replay marker the same question goes the live way
   assert.match(await callResearch(d, { task: ask("Example Holdings") }), /PERPLEXITY_API_KEY not set/);
 });
 
-test("a first attempt's sandbox carries none of the run's answers; one reproducing a later attempt carries them for its hand-off", async () => {
+test("no arm's sandbox carries the run's whole answers file, a first attempt's or a later one's", async () => {
   const SC = await import("../stage-context.mjs");
   const ST = await import("../stages.mjs");
   const P = ST.paths("/run");
   const answers = driverDir("/run", "research-answers.jsonl");
   for (const stage of ["synthesis", "common-law", "narrative-refutation"])
     assert.ok(!SC.sandboxManifest(stage, P).map((e) => e.path).includes(answers), `a first attempt's ${stage} sandbox carries the run's research answers`);
-  assert.ok(SC.sandboxManifest("synthesis", P, { researchHandOff: true }).map((e) => e.path).includes(answers),
-    "a synthesis arm reproducing a later attempt does not carry the answers that attempt is handed");
+  // Nor one reproducing a later attempt: the run's whole file holds answers it got after that attempt. The experiment writes
+  // instead exactly the answers that attempt's dispatch recorded at the hand-off (research-answers.mjs keepAnswersThePassHeld).
+  assert.ok(!SC.sandboxManifest("synthesis", P, { researchHandOff: true }).map((e) => e.path).includes(answers),
+    "a synthesis arm reproducing a later attempt carries every answer the run kept");
 });
 
 // Every file under `dir`, read as text.

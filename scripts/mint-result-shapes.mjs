@@ -214,7 +214,8 @@ const shapes = {
   feed_context: { all: either(feedContext) },
   claim_delivery: { all: either(
     closed(["outcome", "ok", "deliveryId", "claimed", "claimToken", "expiresAt"], {
-      outcome: { const: "claimed" }, ok: { const: true }, deliveryId: S, claimed: { const: true }, claimToken: S, expiresAt: S }),
+      outcome: { const: "claimed" }, ok: { const: true }, deliveryId: S, claimed: { const: true }, claimToken: S, expiresAt: S,
+      activityDeliveryId: { type: "string", pattern: "^[0-9a-f]{24}$" } }),
     closed(["outcome", "ok", "deliveryId", "claimed"], {
       outcome: { const: "not-claimed" }, ok: { const: true }, deliveryId: S, claimed: { const: false } })) },
   mark_sent: { all: either(markSent, markWatchNotice) },

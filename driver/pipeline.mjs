@@ -29,7 +29,7 @@ import { resultsPerCellOf } from "./provider-calls.mjs";
 import { digestDispatchExtra, extractRulingsTail, loadCoverageLedger, readOwnerScreen, recallFollowupMaxFor, relabelCoverageRows, runDigest, writeRegisterDigestFacts } from "./register-digest-run.mjs";
 import { deriveRecordCarry, recordSynthesisSeam } from "./record-carry-trace.mjs";
 import { inScopeClassList, registerJurisdictions } from "./run-scope.mjs";
-import { changedFindingOrdinals, changedFindingOwners, floorDutyOwedNow, foreignRecordLinksBlanked, goodsEvidenceForTheWriter, keepGoodsEvidenceAsWritten, messageCtxFor, NARROW_REPAIR_TRIGGERS, outputStands, recoverWinningAttempt, reviewExclusionsPaths, revisedCitesNote, safeReadJson, stage, stageCharter, stageSessionKey, withdrawnExclusionLine, writerExclusionBlock, writerExclusionLine, writerExclusions } from "./stage-dispatch.mjs";
+import { changedFindingOrdinals, changedFindingOwners, floorDutyOwedNow, foreignRecordLinksBlanked, goodsEvidenceForTheWriter, keepGoodsEvidenceAsWritten, messageCtxFor, NARROW_REPAIR_TRIGGERS, outputStands, recoverWinningAttempt, reviewExclusionsPaths, reviewSession, revisedCitesNote, safeReadJson, stage, stageCharter, stageSessionKey, withdrawnExclusionLine, writerExclusionBlock, writerExclusionLine, writerExclusions } from "./stage-dispatch.mjs";
 import { runDelivery } from "./steps/delivery.mjs";
 import { runOverviewAndCards } from "./steps/overview-and-cards.mjs";
 import { runVerdictGate } from "./steps/verdict-gate.mjs";
@@ -59,7 +59,7 @@ import { codexSandboxBypassed } from "./engine/openai-agent.mjs";        // — 
 import { buildRunContext, deriveSlug, kebab } from "./phase0.mjs";
 import { crossBuildResumeRefusal } from "./one-build-per-run.mjs";   // a run is finished on the build it started on (owner, 2026-11-09)
 import { paths, STAGES, axisTier, decideAxes, whatsappRouting, stageOrdinal, stageInputs, dependencyOrder, REGISTER_AXES } from "./stages.mjs";
-import { RESEARCH_ANSWERS_FILE, RESEARCH_REPLAY_FILE, replayAnswersFile, savedResearchCount } from "./research-answers.mjs";   // the research a stage's earlier attempts got, handed to a later one; a replay of it
+import { RESEARCH_ANSWERS_FILE, RESEARCH_REPLAY_FILE, keepAnswersTheFullReviewHeld, keepAnswersThePassHeld, replayAnswersFile, savedResearchCount } from "./research-answers.mjs";   // the research a stage's earlier attempts got, handed to a later one; a replay of it
 import { readPartNotCompleted } from "./parts-not-completed.mjs";
 import { CONTEXT_DERIVATIONS, DISPATCH_EXTRAS, INLINE_CONTEXT, sandboxManifest, sandboxGaps, derivationsFor, copySandbox } from "./stage-context.mjs";   // — what a stage is actually handed
 import { derivedStateOf, recordedDerivedState, replayOfDerivation } from "./derived-state.mjs";   // the register picture a dispatch was handed, so a replay can be checked against it
@@ -1463,6 +1463,29 @@ async function runExperimentInner(job, opts) {
   // either, and a write there unpacks the sandbox's copy, never the run's. What the canonical run does not hold is not
   // copied, and step 3 decides whether that is honest.
   copySandbox(manifest, ctx.paths.runDir, shadowDir);
+  // A FULL REVIEW'S ARM IS HANDED THE WRITER'S RESEARCH THE FULL REVIEW HELD, and none the run got after it
+  // (research-answers.mjs keepAnswersTheFullReviewHeld), so its message names the file production's did.
+  // Only what the run's own record shows the full review was sent: a review composed before the hand-off is reproduced
+  // with none, and one whose input cannot be shown is reproduced with none and said so, on the arm's receipt.
+  // EVERY REVIEW ARM, WHATEVER ITS TRIGGER: the arm's message is always composed as the full review's (messageCtxFor), so
+  // it is handed what the full review was, never every answer the run kept, which would include research from after it.
+  // A later review is not reproduced here; the receipt says which review the arm composed.
+  let armResearch = null;
+  // AN ARM THAT REPRODUCES A LATER WRITER ATTEMPT is handed exactly the answers that pass's own dispatch recorded at the
+  // hand-off, as many as its kept message named, or none and "not reconstructable" (research-answers.mjs).
+  if (name === "synthesis" && shadowCtx.researchHandOff) {
+    armResearch = { ...keepAnswersThePassHeld(ctx.paths.runDir, shadowDir, { label: name + (axis ? `:${axis}` : ""), passTrigger: opts.dispatchTrigger }), composes: `the ${opts.dispatchTrigger} pass` };
+    runLog(ctx.paths.runDir, { event: "experiment-review-research", stage: name, ...armResearch });
+    if (armResearch.state === "not reconstructable")
+      note(`--experiment ${name}: the research the ${opts.dispatchTrigger} pass was handed cannot be reconstructed (${armResearch.why}) — the arm is handed none, and its receipt says so`);
+  }
+  if (name === "narrative-refutation") {
+    const full = safeReadJson(reviewExclusionsPaths(ctx.paths).full);
+    armResearch = { ...keepAnswersTheFullReviewHeld(ctx.paths.runDir, shadowDir, full, { except: reviewSession }), composes: "the full review" };
+    runLog(ctx.paths.runDir, { event: "experiment-review-research", stage: name, ...armResearch });
+    if (armResearch.state === "not reconstructable")
+      note(`--experiment ${name}: the research the full review was handed cannot be reconstructed (${armResearch.why}) — the arm is handed none, and its receipt says so`);
+  }
   // ── 2. DERIVE — inside the sandbox, through the pipeline's own functions ──────────────────────────
   //
   // Copying a derived artifact would replay it; running the derivation re-executes its seams. That is
@@ -1629,6 +1652,10 @@ async function runExperimentInner(job, opts) {
     research: opts.research === "replay" ? { mode: "replay", answers: replayedAnswers } : { mode: "live" },
     // Whether the arm's message hands on an earlier attempt's research, as a retry's does: never on a `fresh` arm.
     researchHandOff: shadowCtx.researchHandOff,
+    // A review arm, or a writer arm reproducing a later pass: the research it was handed, whether that is what the pass it
+    // composes was sent (`handed`, `handed none`, or `not reconstructable`, when it is not shown to be and the arm was
+    // handed none), and which pass that is.
+    ...(armResearch ? { armResearch } : {}),
     // — WHICH PASS THIS ARM REPRODUCED, in a word. null on a non-corrective arm;
     // never "dispatched-warm", which is production's alone.
     correctivePass: whichPass,

@@ -9,6 +9,7 @@
 import { driverDir } from "../shared/driver-dir.mjs";
 import { floorMarkKey, floorTierByMark } from "./band-shape.mjs";
 import { CL_STAGES, commonLawCarryEvent, traceCommonLawCarry } from "./commonlaw-carry.mjs";
+import { seatPageCounts, unreviewedCellKeys, webReviewCounts } from "./grid-pages.mjs";   // cells a review was never served, kept as they stand
 import { readCoverageForm } from "./coverage-form-io.mjs";
 import { isLayerRow, nationalRegistersNote, nationalRegistersNotSearched, orderFormName, rowIsSettled, unitLabel } from "./coverage-form.mjs";
 import { parkedCoverageRows } from "./coverage-union.mjs";
@@ -31,7 +32,8 @@ import { instructedOrder } from "./record-goods.mjs";
 import { plannedChannelsFor, readPlanExecution } from "./register-band-run.mjs";
 import { loadCoverageLedger } from "./register-digest-run.mjs";
 import { NOT_COVERED_REASON, registerReach } from "./register-reach.mjs";
-import { atomicWrite } from "./run-record.mjs";
+import { atomicWrite, readJson } from "./run-record.mjs";
+import { REPORT_PAGE as REPORT_PAGE_STRINGS } from "./publish/strings.mjs";   // the web review row's approved words
 import { writeFindings } from "./stage-freshness.mjs";
 import { paths } from "./stages.mjs";
 import { writeUpForm } from "./write-up-form.mjs";
@@ -81,6 +83,9 @@ export function deriveCommonLawCarry(ctx, trigger, { slice = "common-law", gridP
       // stage-incomplete — a loud wrong answer on the common path.
       outcomes: parseStageOutcomes(safeReadText(paths(P.runDir).run), CL_STAGES),
       consumed, slice,
+      // Cells the sweep kept as never served to their review: unexplained whatever row they carry (grid-pages.mjs).
+      unreviewed: slice === "common-law" ? unreviewedCellKeys(P.runDir) : null,
+      pages: slice === "common-law" ? seatPageCounts(P.runDir, readFileSync(grid, "utf8")) : null,
     });
     write(artifact);
     runLog(P.runDir, commonLawCarryEvent({ trigger, artifact, slice }));
@@ -876,6 +881,43 @@ export function injectSearchesOpenCoverage(P, runDir, note) {   // @internal —
   } catch (e) {
     note(`[register] searches-open coverage skipped: ${String(e?.message || e).replace(/\s+/g, " ").slice(0, 100)}`);
     coverageRowNotAdded(runDir, "searches-open", e);
+  }
+}
+
+/**
+ * THE WEB RESULTS REVIEW ROW (owner, 2026-12-17, word for word): where the run's record of the pages its web review was
+ * served proves that results from some searches were not reviewed, the report's coverage says how many, of the searches
+ * that returned results. A run whose record proves nothing (none kept, or one that cannot be read) gets no row: the
+ * absence of a record is never read as a review that was complete. The row is the injector's own: one row, replaced on
+ * every pass with the counts as they stand, and removed when none is left unreviewed. The line for searches that did not
+ * run is another row and is not touched. @internal — exported so the row is testable without a run.
+ */
+export function injectWebReviewCoverage(P, runDir, note) {
+  try {
+    if (!existsSync(P.commonLawGrid) || !existsSync(P.findings)) return;
+    let spec = null;
+    try { spec = readJson(P.gridSpec); } catch { /* no spec: nothing asked of the review */ }
+    if (spec?.pages_required !== true) return;
+    const counts = webReviewCounts(runDir, readFileSync(P.commonLawGrid, "utf8"));
+    if (!counts) { runLog(runDir, { event: "web-review-coverage", proved: false }); return; }
+    const doc = JSON.parse(readFileSync(P.findings, "utf8"));
+    if (!Array.isArray(doc.coverage)) doc.coverage = [];
+    const head = REPORT_PAGE_STRINGS.webReviewHead;
+    const before = JSON.stringify(doc.coverage);
+    doc.coverage = doc.coverage.filter((c) => c?.area !== head);
+    // Some searches' results reviewed: partly covered. None reviewed: nothing of the review is covered, so the row is an
+    // open item, the label the report already gives work not completed this run (decided 2026-12-17).
+    if (counts.notReviewed > 0)
+      doc.coverage.push({ area: head, state: counts.notReviewed === counts.withResults ? "open" : "coverage-limited",
+        note: REPORT_PAGE_STRINGS.webReviewNotReviewed(counts.notReviewed, counts.withResults) });
+    runLog(runDir, { event: "web-review-coverage", proved: true, notReviewed: counts.notReviewed, withResults: counts.withResults });
+    if (JSON.stringify(doc.coverage) === before) return;
+    parseFindingsJson(JSON.stringify(doc));                    // re-validate the shape (throws → catch keeps original)
+    writeFindings(runDir, doc, { why: "web-review-coverage-row", settles: [] });
+    if (counts.notReviewed > 0) note(`[common-law] results from ${counts.notReviewed} of ${counts.withResults} web searches were not reviewed — the report's coverage says so`);
+  } catch (e) {
+    note(`[common-law] web-review coverage skipped: ${String(e?.message || e).replace(/\s+/g, " ").slice(0, 100)}`);
+    coverageRowNotAdded(runDir, "web-review", e);
   }
 }
 

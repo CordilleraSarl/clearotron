@@ -6,7 +6,8 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { WATCHING_DIR, load, save, withLockSync } from "./store.mjs";
 
-export const NOTICE_KINDS = Object.freeze({ change: "watch-status-changed", interrupted: "watch-checks-interrupted", recovered: "watch-checks-resumed" });
+export const NOTICE_KINDS = Object.freeze({ change: "watch-status-changed", activity: "watch-activity",
+  interrupted: "watch-checks-interrupted", recovered: "watch-checks-resumed" });
 export const HOLD_MS = 65 * 60_000;   // one hourly interval and one pass
 
 export function completeEvents(group, tried = [], nowMs, holdMs = HOLD_MS) {

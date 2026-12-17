@@ -44,6 +44,7 @@ import { fixtureRecordsDir } from "../register-fixture-marker.mjs";
 import { fixtureFileName } from "../register-records.mjs";
 import { realShapedFilings } from "./snapshot/real-shaped.mjs";   // the filings of a real run's size, every name invented
 import { mintSupplementalEntries } from "../engine/mcp/supplemental.mjs";
+import { recordServedPage } from "../grid-pages.mjs";   // the pages the grid tool served, recorded as the real tool records them
 import { recordSkeptic } from "../skeptic-record.mjs";   //, same rule: called, not copied
 import { recordSynthesis, uncarriedCoverageLimits, lastAcceptedCall, synthesisCallPaths } from "../synthesis-record.mjs";
 import { correctionPositionsFrom, CORRECTION_POSITIONS_ENV } from "../engine/mcp/correction-positions.mjs";
@@ -100,6 +101,20 @@ function goodsClaimCorrected(runDir) {
 // whose calls left no wire record would drive the call audit into its blind branch on runs that are
 // modelling perfectly healthy transports.
 let MOCK_CALL_SEQ = 0;
+// The grid tool's reply as the engine's session record carries it, printed into this mock's own stream (the fixtures run
+// inside the mock engine's process): a Claude `user` event with the tool result, or a Codex `mcp_tool_call` item. The
+// driver reads it after the turn to tell a page received from one sent and never received (grid-pages.mjs).
+function mockGridResultInStream(part, total, cells) {
+  const text = total > 1
+    ? `[perplexity_research part ${part}/${total}]\nCandidates from ${cells} cells on this page\n[end of part ${part}/${total}]`
+    : `Candidates from ${cells} cells, the whole result:\n[]`;
+  const id = `mock_grid_${part}_${Math.random().toString(36).slice(2, 8)}`;
+  const codex = /mock-codex/.test(String(process.argv[1] ?? ""));
+  process.stdout.write(JSON.stringify(codex
+    ? { type: "item.completed", item: { id, type: "mcp_tool_call", server: "perplexity", tool: "perplexity_research", status: "completed", result: { content: [{ type: "text", text }] } } }
+    : { type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: id, content: [{ type: "text", text }] }] } }) + "\n");
+}
+
 export function recordMockToolCall(runDir, tool, server = "perplexity") {
   try {
     const p = driverDir(runDir, "tool-calls.jsonl");
@@ -718,8 +733,13 @@ export function gridLedger(msg, dir = null) {
   const gapErr = gapsMode === "exempt" ? "TimeoutError('store cell')" : "skipped — batch budget reached";
   const gapStore = PLATFORMS[0];
   const isGap = (t, pl) => gapsActive && t === gapVariant && (pl === gapStore || pl === "web");
+  // MOCK_GRID_PAGES gives every cell two invented candidates, so the review is owed pages (grid-pages.mjs);
+  // which pages the mock tool serves is decided where the findings are written, below.
+  const withCands = Boolean(process.env.MOCK_GRID_PAGES);
   const cells = variants.flatMap((t) => PLATFORMS.filter((pl) => !isGap(t, pl))
-    .map((pl) => ({ term: t, platform: pl, status: "no_hit", results: [] })));
+    .map((pl) => (withCands
+      ? { term: t, platform: pl, status: "hit", candidates: [1, 2].map((i) => ({ title: `${t} listing ${i}`, url: `https://${pl === "web" ? "pages.example.com" : pl}/${encodeURIComponent(t)}/${i}` })) }
+      : { term: t, platform: pl, status: "no_hit", results: [] })));
   const gaps = variants.flatMap((t) => PLATFORMS.filter((pl) => isGap(t, pl)).map((pl) => `${t} | ${pl} | ${gapErr}`));
   // The real plugin records every DICTATED connotation query verbatim into extras.pr_risk[] (the
   // ZOLEMA receipt) — mirror that: echo the message's spec queries (full spec on the single member, the
@@ -3123,6 +3143,21 @@ export function applyStageWrites(msg, argv) {
         // started) rather than as its blind partial floor. The seat-facing form write that lived here
         // died with the form path: no tool writes that file any more.
         recordMockToolCall(dirname(out), "perplexity_research");
+      }
+      // The pages the mock tool serves, recorded as the real tool records them. The grid is cut in two parts.
+      // "partial": part 1 on a first sweep, part 2 once a repair names it. "never": part 1 only, whatever it is told.
+      const pagesMode = process.env.MOCK_GRID_PAGES;
+      if (pagesMode && existsSync(mainLedger)) {
+        const owed = (() => { try { return JSON.parse(readFileSync(mainLedger, "utf8")).cells.filter((c) => c.candidates?.length); } catch { return []; } })();
+        if (owed.length) {
+          const cut = Math.ceil(owed.length / 2);
+          const layout = owed.length > 1 ? [owed.slice(0, cut), owed.slice(cut)] : [owed];
+          const served = pagesMode === "partial" && /you have not received/i.test(msg) ? layout.map((_, i) => i + 1) : [1];
+          for (const part of served) {
+            recordServedPage({ ledgerPath: mainLedger, part, total: layout.length, cells: layout[part - 1], layout, session: "mock" });
+            mockGridResultInStream(part, layout.length, layout[part - 1].length);
+          }
+        }
       }
     }
     let content = /[\\/]report-cards[\\/]/.test(out) ? reportCardFixture(out) : fixture(basename(out), msg, dirname(out));

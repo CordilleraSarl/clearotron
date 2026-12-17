@@ -31,7 +31,7 @@ import { stopReason } from "../../shared/stop-reason.mjs";   //
 import { envFrom } from "../../shared/env-aliases.mjs";   // — resolves EITHER spelling; names the retired one because that is the live-writable half
 import { driverDir, paths, readJson } from "../../driver/run-record.mjs";   // — one definition of where `_driver/` is
 import { owedPacket, sendSettled, clearSendMarkers, settleSend } from "../../driver/send-settle.mjs";
-import { claimDelivery as acquireDelivery, claimExpired } from "../../driver/watch/delivery-claims.mjs";
+import { activityDigest, claimDelivery as acquireDelivery, claimExpired } from "../../driver/watch/delivery-claims.mjs";
 import { followerAccess, grantsForPass } from "../../driver/watch/access.mjs";
 import { stopForLostAccess } from "../../driver/watch/watches.mjs";
 import { settleNotice, receiptFile, recipientKey } from "../../driver/watch/notices.mjs";   // a watch notice's receipt, settled by mark_sent
@@ -637,6 +637,7 @@ export function listOutboxEvents() {
             if (maySend(record.recipient) !== true) return null;
           }
         }
+        if (packet.activity && !matchesActivity(packet, record)) delete packet.activity;
         return { ...packet, file };
       } catch { return null; }
     }
@@ -827,10 +828,18 @@ const pendingPacket = (name) => join(config.outboxDir, `${name}.pending`);
 const removePacket = (name) => rmSync(pendingPacket(name), { force: true });
 
 // A receipt can outlive a withdrawal or a move to quarantine. Require the current, matching packet as well.
-function outboxHas(name, record) {
+function outboxHas(name, record, activityDeliveryId) {
   let packet;
   try { packet = readJson(pendingPacket(name)); } catch { return false; }
-  return packetMatches(packet, record);
+  return packetMatches(packet, record) && (activityDeliveryId == null ||
+    (record.kind === "watch-activity" ? activityDeliveryId === record.id : matchesActivity(packet, record)));
+}
+
+// Activity is optional. A missing, disabled or changed section must never be
+// acknowledged by a status-only claim or prevent delivery of that status.
+function matchesActivity(packet, record) {
+  return record.kind === "watch-status-changed" && !!record.activity?.id && !record.activity.disabled &&
+    packet.activity?.deliveryId === record.activity.id && activityDigest(packet.activity) === record.activity.digest;
 }
 
 function packetMatches(packet, record) {
@@ -838,6 +847,10 @@ function packetMatches(packet, record) {
   if (packet?.deliveryId !== record.id || packet.kind !== (record.kind ?? "watch-delivery-test")
       || packet.audience === "operator" || packet.account !== route.account
       || (packet.organisation ?? null) !== (route.organisation ?? null)) return false;
+  if (record.kind === "watch-activity" && (typeof packet.title !== "string" || !packet.title.trim() ||
+      !Array.isArray(packet.filings) || !packet.filings.length ||
+      !packet.filings.every((f) => Array.isArray(f?.lines) && f.lines.length && Array.isArray(f.coverage)) ||
+      activityDigest({ title: packet.title, filings: packet.filings }) !== record.activityDigest)) return false;
   if (!record.recipient) return packet.to === route.to && packet.recipient == null;
   return packet.recipient?.email === route.email && packet.to == null && packet.recipient.account === route.account
     && (packet.recipient.organisation ?? null) === (route.organisation ?? null);
@@ -845,7 +858,7 @@ function packetMatches(packet, record) {
 
 export function claimDelivery(args = {}, { scope } = {}) {
   const { root, id, caller, test, notFound } = watchDelivery("claim_delivery", args, scope);
-  const result = acquireDelivery(root, id, { test, caller, outboxHas, removePacket });
+  const result = acquireDelivery(root, id, { test, caller, outboxHas, removePacket, activityDeliveryId: args.activityDeliveryId });
   if (result.withdrawn) {
     // Stop the same person's other watches in this company too, as the worker does on access loss.
     const now = new Date();

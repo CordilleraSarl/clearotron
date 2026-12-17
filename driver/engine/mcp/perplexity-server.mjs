@@ -10,7 +10,7 @@ import { dirname, basename } from "node:path";
 import { driverDir, paths, readJson } from "../../run-record.mjs";   //
 import { underStudioSegment } from "../../../shared/path-seps.mjs";   // Windows builds the path with "\"
 import { serve } from "./stdio-server.mjs";
-import { answerBudget } from "../../../shared/answer-parts.mjs";
+import { answerBudget, quotedBytes } from "../../../shared/answer-parts.mjs";
 import {
   isKnownPreset, questionPresetFor, buildRequestBody, callAgentAPI, formatResponse, formatSandboxResponse,
   validateGridSpec, buildGridProgramTask, captureGridFromResponse, requiredLedgerRefusal,
@@ -28,7 +28,8 @@ import { parsePrRiskResults, connotationObligations, renderConnotationObligation
 // key granted to the common-law lane alone; that file carries the whole argument.
 // What stays is the GRID path's own need — the obligations sidecar written beside the grid's ledger.
 import { obligationsSidecarPath } from "../../disposition-tool.mjs";
-import { writeGridProvenance } from "./grid-provenance.mjs";   // — what served the grid, beside the ledger
+import { writeGridProvenance } from "./grid-provenance.mjs";
+import { recordServedPage } from "../../grid-pages.mjs";   // — which candidates this tool handed the reviewer, page by page   // — what served the grid, beside the ledger
 import { ownSearchOn } from "./own-search-setting.mjs";   // a run whose dictated searches are its own AI program's
 import { askTheDriver } from "./own-question-channel.mjs";   // — and whose questions the driver answers with its own engine
 import { insideRun } from "../../../shared/inside-run.mjs";   // a path a tool is handed is served only inside this run
@@ -211,12 +212,18 @@ const GRID_PART_CHARS = answerBudget() ? Math.min(70000, Math.floor(answerBudget
 const LEDGER_HOLDS_EVERY_CELL = "The ledger records each requested cell as a result or a gap. Read it for completed searches with no hits "
   + "and for gaps. The list below contains only cells with candidates.";
 
-function judgeBlock(cands, part, gridSpecPath, reserve = 0) {
+// EVERY PAGE RETURNED IS RECORDED, cell by cell, as it is returned (grid-pages.mjs): the record is what the
+// validator credits, because nothing else shows which candidates reached the reviewer. `ledgerPath` is the
+// spec's output_path, beside which the run keeps the record.
+// `page`, when given, is filled with the page this reply carries, for `served` to record once the whole reply is built.
+function judgeBlock(cands, part, gridSpecPath, reserve = 0, page = null) {
   if (!cands.length) return "\n\nNo candidates to review.";
   const parts = candidateParts(cands, GRID_PART_CHARS, Math.max(GRID_PART_CHARS - reserve, 10000));
-  if (parts.length === 1) return `\n\nCandidates from ${cands.length} cells, the whole result:\n` + JSON.stringify(cands, null, 2);
+  const hold = (p) => { if (page) Object.assign(page, { part: p, total: parts.length, cells: parts[p - 1], layout: parts }); };
+  if (parts.length === 1) { hold(1); return `\n\nCandidates from ${cands.length} cells, the whole result:\n` + JSON.stringify(cands, null, 2); }
   const total = parts.length;
   const p = Math.min(Math.max(1, Math.floor(Number(part)) || 1), total);
+  hold(p);
   const head = `[perplexity_research part ${p}/${total} — these candidates exceed one tool response, so they are served in ${total} parts`
     + ` split between cells (every cell is intact). The candidates are COMPLETE only once ALL ${total} parts are read — never judge from a partial list.]`;
   const tail = p < total
@@ -224,6 +231,14 @@ function judgeBlock(cands, part, gridSpecPath, reserve = 0) {
     : `[end of part ${total}/${total} — the candidates are complete once parts 1..${total} are all read]`;
   return `\n\n${head}\nCandidates from ${parts[p - 1].length} cells on this page, of ${cands.length} cells in the whole result:\n`
     + JSON.stringify(parts[p - 1], null, 2) + `\n${tail}`;
+}
+
+// The page a reply carries, recorded with the whole reply's size against the answer size this server was given (none on
+// an engine that is given none), and the reply returned unchanged.
+function served(ledgerPath, page, reply) {
+  if (page?.part) recordServedPage({ ledgerPath, ...page, session: SESSION || null, agent: AGENT || null,
+    bytes: quotedBytes(reply), cut: answerBudget() || null });
+  return reply;
 }
 
 async function research(params, { preparing = false } = {}) {
@@ -271,16 +286,20 @@ async function research(params, { preparing = false } = {}) {
       const cands = candidatesForJudgment(already.ledger);
       // A later part is part 1's answer read on: the obligations and the provenance record stay with
       // part 1, and the split reserves the same room for them, so every call cuts the same parts.
-      if (Number(part) > 1) return judgeBlock(cands, part, grid_spec_path, obligationsReserve(spec, ledgerJson)).trimStart();
+      if (Number(part) > 1) {
+        const page = {};
+        return served(spec.output_path, page, judgeBlock(cands, part, grid_spec_path, obligationsReserve(spec, ledgerJson), page).trimStart());
+      }
       let owed = "";
       try { owed = tellObligations(spec, ledgerJson); } catch { /* best-effort — see tellObligations */ }
       // A grid this run's own program searched keeps the record its search wrote beside it: this service bought
       // nothing for it, and a record naming this service would say a search ran somewhere it never did.
       if (!ownSearch) writeGridProvenance(spec, { ran: false, present: already.present, requested: already.requested, model: modelOverride });
-      return `Grid ALREADY RECORDED for this spec (${already.present}/${already.requested} cells present) at ${spec.output_path} — every dictated cell is accounted and every dictated meaning query carries a receipt, so it was NOT run again. The sweep is a fact of this run, not of this attempt.\n` +
+      const page = {};
+      return served(spec.output_path, page, `Grid ALREADY RECORDED for this spec (${already.present}/${already.requested} cells present) at ${spec.output_path} — every dictated cell is accounted and every dictated meaning query carries a receipt, so it was NOT run again. The sweep is a fact of this run, not of this attempt.\n` +
         `Do NOT write the grid ledger yourself — it is already saved. ${LEDGER_HOLDS_EVERY_CELL}` +
-        judgeBlock(cands, 1, grid_spec_path, owed ? owed.length + 2 : 0) +
-        (owed ? `\n\n${owed}` : "");
+        judgeBlock(cands, 1, grid_spec_path, owed ? owed.length + 2 : 0, page) +
+        (owed ? `\n\n${owed}` : ""));
     }
     // A LATER PAGE ONLY READS THE SAVED RESULT. With none saved there is no page to serve, and the request never
     // becomes a new search: that is the first page's call, made with the path alone.
@@ -305,7 +324,8 @@ async function research(params, { preparing = false } = {}) {
       writeFileSync(spec.output_path, cap.ledgerJson + "\n");
       writeGridProvenance(spec, { ran: true, present: cap.present, requested: cap.requested, model: modelOverride });
       const note = cap.missing.length ? ` ${cap.missing.length} cell(s) the program did not return were recorded as honest gaps (coverage-limited).` : "";
-      const judge = judgeBlock(cap.candidates, 1, grid_spec_path, obligationsReserve(spec, cap.ledgerJson));
+      const page = {};
+      const judge = judgeBlock(cap.candidates, 1, grid_spec_path, obligationsReserve(spec, cap.ledgerJson), page);
       // The meaning-receipt obligations, from the ledger THIS call just wrote. Empty string when the seat
       // owns no meaning queries (half a always) — nothing is appended then.
       //
@@ -321,9 +341,9 @@ async function research(params, { preparing = false } = {}) {
       // Written beside the ledger it was computed from, so no run-dir layout is inferred.
       let owed = "";
       try { owed = tellObligations(spec, cap.ledgerJson); } catch { /* best-effort, all of them: never cost a completed grid */ }
-      return `Grid complete. The tool wrote the verbatim grid ledger (${cap.present}/${cap.requested} cells present) to ${spec.output_path}.${note}\n` +
+      return served(spec.output_path, page, `Grid complete. The tool wrote the verbatim grid ledger (${cap.present}/${cap.requested} cells present) to ${spec.output_path}.${note}\n` +
         `Do NOT write the grid ledger yourself — it is already saved. ${LEDGER_HOLDS_EVERY_CELL}` +
-        judge + (owed ? `\n\n${owed}` : "");
+        judge + (owed ? `\n\n${owed}` : ""));
     } catch (err) { return requiredLedgerRefusal(`ERROR: grid research failed — ${err.message}${err?.cause ? ` (${err.cause.code || err.cause.name || err.cause})` : ""}`, { spec, gridSpecPath: grid_spec_path }); }
   }
 

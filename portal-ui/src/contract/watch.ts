@@ -27,6 +27,42 @@ export function watchPath(id: string | null, filter: WatchFilter): string {
 /** A status as the office recorded it: its own wording where it gives one, its own code, its own date. */
 export type OfficeStatus = { readonly text: string | null; readonly code: string | null; readonly date: string | null }
 
+/** An office entry can have more than one source. A date it specifies is separate from the entry's own date. */
+export type WatchActivity = {
+  readonly message?: string
+  readonly part: string | null
+  readonly board: string | null
+  readonly type: string | null
+  readonly text: string | null
+  readonly code: string | null
+  readonly ref: string | null
+  readonly document: string | null
+  readonly late: boolean
+  readonly correction: boolean
+  readonly publishedOn: string | null
+  readonly publishedLate: boolean
+  readonly beforeStart: boolean
+  readonly onStartDay: boolean
+  readonly background: boolean
+  readonly date: string | null
+  readonly proceeding: string | null
+  readonly dates: readonly { readonly label: string | null; readonly date: string }[]
+  readonly links: readonly { readonly label: string | null; readonly href: string }[]
+}
+
+type Coverage = {
+  readonly part: string
+  readonly complete: boolean
+  readonly warning: string | null
+  readonly failedSince: string | null
+  readonly lastCompleteAt: string | null
+  readonly unverifiedSince: string | null
+  readonly through: string | null
+  readonly from: string | null
+  readonly missing: readonly { readonly from: string; readonly to: string }[]
+  readonly message: string | null
+}
+
 export type WatchRow = {
   readonly id: string
   readonly office: string
@@ -39,11 +75,13 @@ export type WatchRow = {
   readonly sendFailed: boolean
   readonly sendUnconfirmed: boolean
   readonly lastSuccessfulCheck: string | null
+  readonly latestActivity: WatchActivity | null
+  readonly coverage: readonly Coverage[]
 }
 
 export type WatchList =
   | { readonly watching: false }
-  | { readonly watching: true; readonly counts: Readonly<Record<WatchFilter, number>>; readonly items: readonly WatchRow[] }
+  | { readonly watching: true; readonly usActivity?: boolean; readonly counts: Readonly<Record<WatchFilter, number>>; readonly items: readonly WatchRow[] }
 
 export type SendResult = {
   readonly state: 'saved' | 'pending' | 'sent' | 'failed' | 'uncertain'
@@ -55,12 +93,13 @@ export type SendResult = {
 export type WatchEvent = {
   readonly seq: number
   readonly at: string | null
-  readonly kind: 'change' | 'interrupted' | 'recovered' | 'resumed' | 'source-changed' | 'gap'
+  readonly kind: 'change' | 'activity' | 'interrupted' | 'recovered' | 'resumed' | 'source-changed' | 'gap'
   readonly message: string | null
   readonly from: OfficeStatus | null
   readonly to: OfficeStatus | null
   readonly read: boolean
   readonly send: SendResult | null
+  readonly entries: readonly WatchActivity[]
 }
 
 export type WatchDetail = {
@@ -80,8 +119,15 @@ export type WatchDetail = {
   readonly unread: readonly number[]
   readonly source: { readonly off: boolean; readonly message: string | null; readonly label: string | null; readonly every: 'hourly' | 'daily' | null }
   /** When this person started watching, and the status then: the first line of their history. */
-  readonly started: { readonly at: string | null; readonly status: OfficeStatus | null }
+  readonly started: { readonly at: string | null; readonly status: OfficeStatus | null; readonly entries: readonly WatchActivity[] }
+  readonly firstReadActivity: {
+    readonly at: string
+    readonly parts: readonly { readonly part: string; readonly at: string; readonly entries?: readonly WatchActivity[] }[]
+  } | null
   readonly history: readonly WatchEvent[]
+  readonly backgroundActivity: readonly WatchActivity[]
+  readonly detailsReadAt: string | null
+  readonly coverage: readonly Coverage[]
   readonly notifications: { readonly address: string | null; readonly delivering: boolean }
 }
 
@@ -91,12 +137,87 @@ const arr = (v: unknown): readonly unknown[] => (Array.isArray(v) ? v : [])
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
 const HOUR_MS = 3_600_000
 const SEND_STATES = new Set(['saved', 'pending', 'sent', 'failed', 'uncertain'])
-const EVENT_KINDS = new Set(['change', 'interrupted', 'recovered', 'resumed', 'source-changed', 'gap'])
+const EVENT_KINDS = new Set(['change', 'activity', 'interrupted', 'recovered', 'resumed', 'source-changed', 'gap'])
+
+/** Office dates are calendar days. Never turn an invalid day into another day or substitute the check time. */
+function officeDate(v: unknown): string | null {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null
+  const date = new Date(v)
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === v ? v : null
+}
+
+function sourceHref(v: unknown): string | null {
+  if (typeof v !== 'string' || !/^https:\/\/[^/]/.test(v) || /[\s\\]/.test(v)) return null
+  try {
+    const url = new URL(v)
+    return url.username || url.password ? null : v
+  } catch { return null }
+}
+
+function decodeActivity(v: unknown): WatchActivity | null {
+  const entry = rec(v)
+  const text = str(entry['text'])?.trim() || null
+  const code = str(entry['code'])?.trim() || null
+  const date = officeDate(entry['date'])
+  if (!text && !code && !date) return null
+  const dates = arr(entry['dates']).flatMap((value) => {
+    const item = rec(value)
+    const label = str(item['label'])?.trim()
+    const date = officeDate(item['date'])
+    return date ? [{ label: label || null, date }] : []
+  })
+  const links = (arr(entry['displayLinks']).length ? arr(entry['displayLinks']) : arr(entry['links'])).flatMap((value) => {
+    const item = rec(value)
+    const href = sourceHref(item['href'])
+    return href ? [{ label: str(item['label']), href }] : []
+  })
+  return { ...(str(entry['message']) ? { message: String(entry['message']) } : {}), part: str(entry['part']), board: str(entry['board']), type: str(entry['type']),
+    text, code, date, proceeding: str(entry['proceeding']), ref: str(entry['ref']), document: str(entry['document']),
+    late: entry['late'] === true, correction: entry['correction'] === true, dates, links,
+    beforeStart: entry['beforeStart'] === true, onStartDay: entry['onStartDay'] === true, background: entry['background'] === true,
+    publishedOn: officeDate(entry['publishedOn']), publishedLate: entry['publishedLate'] === true }
+}
+
+// Never infer a starting record from an entry's date. An older item can first arrive years later.
+function startedEntries(snapshot: unknown): WatchActivity[] {
+  const parts = rec(rec(snapshot)['parts'])
+  return Object.values(parts).flatMap((part) => arr(rec(part)['entries']).flatMap((entry) => decodeActivity(entry) ?? []))
+}
+
+function firstReadTimes(snapshot: unknown): WatchDetail['firstReadActivity'] {
+  const parts = Object.entries(rec(rec(snapshot)['parts'])).flatMap(([part, record]) => {
+    const item = rec(record)
+    const at = str(item['at'])
+    if (item['complete'] === false || !at || !Number.isFinite(Date.parse(at))) return []
+    const entries = arr(item['entries']).flatMap((entry) => decodeActivity(entry) ?? [])
+    return [{ part, at, ...(entries.length ? { entries } : {}) }]
+  }).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  return parts[0] ? { at: parts[0].at, parts } : null
+}
+
+const coverage = (v: unknown): Coverage[] => Object.entries(rec(v)).map(([part, record]) => {
+  const item = rec(record)
+  const gaps = arr(item['missing'])
+  const missing = gaps.flatMap((gap) => {
+    const from = officeDate(rec(gap)['from'])
+    const to = officeDate(rec(gap)['to'] ?? from)
+    return from && to && from <= to ? [{ from, to }] : []
+  })
+  const warning = str(item['warning'])
+  const failedSince = str(item['failedSince'])
+  const unverifiedSince = str(item['unverifiedSince'])
+  const complete = item['complete'] === true && !warning && !failedSince && !unverifiedSince && !gaps.length && !item['from']
+  return { part, complete, warning, failedSince, unverifiedSince, lastCompleteAt: str(item['lastCompleteAt']),
+    from: officeDate(item['from']), through: officeDate(item['through']), missing, message: str(item['message']) }
+})
+
+// The status timestamp cannot describe the entire check if a part was unread or only read from a given day.
+export const partialCoverage = (watch: { readonly coverage: readonly Coverage[] }) => watch.coverage.some(c => !c.complete)
 
 export function decodeStatus(v: unknown): OfficeStatus | null {
   if (!v || typeof v !== 'object') return null
   const r = rec(v)
-  const s = { text: str(r['text']), code: str(r['code']) ?? str(r['key']), date: str(r['date']) }
+  const s = { text: str(r['text']), code: str(r['code']) ?? str(r['key']), date: officeDate(r['date']) }
   return s.text || s.code ? s : null
 }
 
@@ -110,6 +231,7 @@ function decodeRow(v: unknown): WatchRow | null {
     id, office, number, mark: str(r['mark']), state: r['state'] === 'stopped' ? 'stopped' : 'active',
     status: decodeStatus(r['status']), unread: num(r['unread']) ?? 0, interrupted: r['interrupted'] === true,
     sendFailed: r['sendFailed'] === true, sendUnconfirmed: r['sendUnconfirmed'] === true, lastSuccessfulCheck: str(r['lastSuccessfulCheck']),
+    latestActivity: decodeActivity(r['latestActivity']), coverage: coverage(r['coverage']),
   }
 }
 
@@ -117,7 +239,7 @@ export function decodeWatchList(b: Record<string, unknown>): WatchList {
   if (b['watching'] !== true) return { watching: false }
   const c = rec(b['counts'])
   const counts = Object.fromEntries(WATCH_FILTERS.map((f) => [f, num(c[f]) ?? 0])) as Record<WatchFilter, number>
-  return { watching: true, counts, items: arr(b['items']).flatMap((v) => { const row = decodeRow(v); return row ? [row] : [] }) }
+  return { watching: true, ...(b['usActivity'] === true ? { usActivity: true } : {}), counts, items: arr(b['items']).flatMap((v) => { const row = decodeRow(v); return row ? [row] : [] }) }
 }
 
 function decodeSend(v: unknown): SendResult | null {
@@ -133,7 +255,9 @@ function decodeEvent(v: unknown): WatchEvent | null {
   const seq = num(r['seq'])
   const kind = str(r['kind'])
   if (seq === null || !kind || !EVENT_KINDS.has(kind)) return null
-  return { seq, at: str(r['at']), kind: kind as WatchEvent['kind'], message: str(r['message']),
+  const entries = kind === 'activity' ? arr(r['entries']).flatMap((v) => decodeActivity(v) ?? []) : []
+  if (kind === 'activity' && (!Number.isSafeInteger(seq) || seq < 1 || !entries.length)) return null
+  return { seq, at: str(r['at']), kind: kind as WatchEvent['kind'], message: str(r['message']), entries,
     from: decodeStatus(r['from']), to: decodeStatus(r['to']), read: r['read'] === true, send: decodeSend(r['send']) }
 }
 
@@ -145,23 +269,33 @@ export function decodeWatchDetail(b: Record<string, unknown>): WatchDetail | nul
   const number = str(w['number'])
   if (!id || !office || !number) return null
   const record = rec(w['officeRecord'])
-  const href = str(record['href'])
+  const href = sourceHref(record['href'])
   const source = rec(w['source'])
   const every = num(source['every'])
   const notifications = rec(rec(w['details'])['notifications'])
+  const startedAt = str(rec(w['started'])['at'])
+  const snapshot = rec(w['startedActivity'])
+  const original = startedAt && snapshot['at'] === startedAt && !snapshot['fromFirstRead']
   return {
     id, office, number, state: w['state'] === 'stopped' ? 'stopped' : 'active', mark: str(w['mark']),
     owners: arr(w['owners']).filter((o): o is string => typeof o === 'string' && o.length > 0),
-    status: decodeStatus(w['status']), previousStatus: decodeStatus(w['previousStatus']), changedAt: str(w['changedAt']),
+    status: decodeStatus(w['status']), previousStatus: decodeStatus(w['previousStatus']), changedAt: officeDate(w['changedAt']),
     // Only an https address is offered as the office record: anything else is not a link to the office.
-    officeRecord: href && href.startsWith('https://') ? { label: str(record['label']), href } : null,
+    officeRecord: href ? { label: str(record['label']), href } : null,
     lastSuccessfulCheck: str(w['lastSuccessfulCheck']), lastSuccessfulCheckMessage: str(w['lastSuccessfulCheckMessage']),
     interrupted: w['interrupted'] === true,
     unread: arr(w['unread']).filter((s): s is number => typeof s === 'number'),
     source: { off: source['off'] === true, message: str(source['message']), label: str(source['label']),
       every: every === HOUR_MS ? 'hourly' : every === 24 * HOUR_MS ? 'daily' : null },
-    started: { at: str(rec(w['started'])['at']), status: decodeStatus(rec(w['started'])['status']) },
+    started: { at: startedAt, status: decodeStatus(rec(w['started'])['status']),
+      entries: original ? startedEntries(snapshot) : [] },
+    firstReadActivity: firstReadTimes(w['firstReadActivity'] ?? (original ? null : w['startedActivity'])),
     history: arr(w['history']).flatMap((v) => { const e = decodeEvent(v); return e ? [e] : [] }),
+    backgroundActivity: arr(w['earlier']).flatMap((v) => {
+      const entry = decodeActivity(v)
+      return entry && (entry.background || (entry.date && entry.beforeStart)) ? [entry] : []
+    }),
+    coverage: coverage(w['coverage']), detailsReadAt: str(w['detailsReadAt']),
     notifications: { address: str(notifications['address']), delivering: notifications['delivering'] === true },
   }
 }
@@ -340,7 +474,7 @@ export type ReportFiling = {
 }
 export type ReportFilings =
   | { readonly watching: false }
-  | { readonly watching: true; readonly account: string | null; readonly statusesAt: string | null; readonly filings: readonly ReportFiling[] }
+  | { readonly watching: true; readonly usActivity?: boolean; readonly account: string | null; readonly statusesAt: string | null; readonly filings: readonly ReportFiling[] }
 
 /**
  * Filings in this report, read closed: a row from another office is dropped, a watch in a state this screen does not
@@ -360,6 +494,6 @@ export function decodeReportFilings(b: Record<string, unknown>): ReportFilings {
   const at = str(b['statusesAt'])
   const company = rec(b['company'])
   const account = str(company['account'])
-  return { watching: true, account: account ? runKey({ account, organisation: str(company['organisation']) }) : null,
+  return { watching: true, ...(b['usActivity'] === true ? { usActivity: true } : {}), account: account ? runKey({ account, organisation: str(company['organisation']) }) : null,
     statusesAt: at && !Number.isNaN(Date.parse(at)) ? at : null, filings }
 }

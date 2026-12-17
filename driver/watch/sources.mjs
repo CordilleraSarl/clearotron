@@ -25,5 +25,12 @@ export function watchSourceFor(office, { settings = {}, transport = {} } = {}) {
   // a pass skips a filing already watched there until it is switched on again.
   if (state.off) return { ...meta, configured: false, fetchOne: async () => ({ refused: { kind: "unavailable-source", reason: "off" } }), recordsOf: () => [] };
   const source = MAKERS[state.id](settings[state.id] ?? {}, transport);
+  // Without the activity switch, skip parsing the lists entirely. An unreadable history must
+  // never stand between a status-only check and the filing's current status.
+  if (settings.activity !== true) {
+    const { batch: _b, ...plain } = source;
+    return { ...plain, ...meta, configured: state.configured, activityParts: [],
+      recordsOf: (body) => source.recordsOf(body, { activity: false }) };
+  }
   return { ...source, ...meta, configured: state.configured };
 }

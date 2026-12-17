@@ -53,9 +53,9 @@
 // arrive and contradict. That `quote_required` was exactly this: a flag on a form, met later by
 // candidates that had been rebuilt textless.
 //
-// ── THE RULING, ALL THIRTY-FIVE AS CLASSIFIED — THIRTY-FOUR IN THE SWEEP TODAY, SEE THE CURE BELOW ──
+// ── THE RULINGS FOR STORED FLAGS ────────────────────────────────────────────────────────────────────
 //
-//  AGREE (33) — the flag and the data it summarises are written into ONE structure in ONE expression, or
+//  AGREE — the flag and the data it summarises are written into ONE structure in ONE expression, or
 //  consumed inside the pass that computed them, so a reader cannot get one without the other:
 //   · deriveRegisterPositions() in band-shape.mjs  `live` is minted in the same object literal as `records`, off the same
 //                               `rs`. A reader holding the position holds both.
@@ -134,7 +134,10 @@
 //                               watch-list row they summarise, from the receipts that one call read, and nothing keeps
 //                               them: the list is read afresh on every request. Settling a send reads the receipt FILE,
 //                               never this row. (CITED BY SYMBOL AND NO LINE, per CONTRIBUTING.md.)
-//                               (CITED BY SYMBOL AND NO LINE, per CONTRIBUTING.md.)
+//   · `complete` in watch/service.mjs's `coverageOf` agrees with the warning and evidence returned for that same
+//                               list and person. Only a whole list with no failure, missing day, uncertainty or
+//                               forward-only span has no warning. The portal checks those fields on that row too.
+//                               No office read uses this display flag to skip a source or establish a baseline.
 //   · `localLanguageDepth` declared in search-depth.mjs mints `state` in the SAME object literal as
 //                               the `lanes` map it summarises, off the one `verdicts` argument, so there
 //                               is no second derivation for later data to contradict. The summary is
@@ -205,6 +208,10 @@
 //                               ended entry, `mark_only.line` on an open one. A reader holding the flag holds the line it
 //                               summarises; the doubt minted from the row is decided against the delivered text again, never
 //                               from the flag. (CITED BY SYMBOL AND NO LINE, per CONTRIBUTING.md.)
+//   · `boardEvidenceFor` in watch/sources/uspto-ttab.mjs derives `subject` and `side` together from the roles
+//                               of this serial in one proceeding, including the serial on an extension request.
+//                               `boardEntriesOf` and `malformedIn` use the flag on that proceeding's own entries.
+//                               The saved daily summary keeps the parties. Each pass computes the flag afresh.
 //
 //  DISAGREE (1), fixed here:
 //   · the stage ladder (ladder/attempt-record.mjs, ladder/form-repair.mjs)   TWO PRODUCERS OF ONE FIELD, TWO UNITS FOR THE EMPTY CASE. The attempt row
@@ -239,6 +246,12 @@
 //                        red when the cure landed — a file leaving one ruling and keeping another is not
 //                        a state the two-directional arm can see, and this paragraph is what a reader
 //                        gets instead.
+//
+//  UNGUARDED, FIXED IN THE READER:
+//   · `boardPartFromDays` in watch/sources/uspto-ttab.mjs accepted a caller's claim of a complete inventory
+//                        without checking when it ended. There could be a gap before the first daily file.
+//                        The reader now reports which days it read and leaves `complete` false. Daily files
+//                        contain only proceedings that changed, so they cannot prove full historical coverage.
 //
 // ── WHAT THIS DOES NOT COVER, so a green run is not misread ──────────────────────────────────────────
 //
@@ -298,7 +311,8 @@ const RULED = new Map([
   ["how-it-runs.mjs", 1],
   ["synthesis-record.mjs", 1],
   ["placement-carry.mjs", 1],
-  ["watch/service.mjs", 2],
+  ["watch/service.mjs", 3],
+  ["watch/sources/uspto-ttab.mjs", 1],
 ]);
 
 const shortName = (f) => f.replace(/^driver\//, "");

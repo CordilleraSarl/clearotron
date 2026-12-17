@@ -48,6 +48,27 @@ Use `watch_list` for their watches in one company and `watch_get` for a watch's 
 Use `watch_mark_read`, `watch_stop` or `watch_resume` only for the change or watch the person requests.
 Reading a watch leaves changes unread. A stop keeps its history.
 
+Keep three kinds of evidence separate in `watch_get`.
+
+- `events` records what this person's watch reported. Check the receipt in `history` before saying a notice was sent.
+- `startedActivity` holds the record when the watch began. If activity checks began later,
+  `firstReadActivity.parts` gives each source's first complete reading time and the record then.
+  Show those entries under that source's coverage line, separate from the start and from new activity.
+- `earlier`, when supplied, holds older entries found later. Never put them in the starting record
+  or reconstruct a withheld list. An omitted list tells you nothing about its contents.
+
+Use the supplied `message` for each entry, with its `displayLinks`. A Board entry found later
+keeps its own office date and its supplied first-seen date. Earlier entries require no action.
+Give each entry's exact office wording and date. Leave an unknown date out. A file's publication day
+cannot supply it. Keep a request distinct from an order, and an extension distinct from an opposition.
+Never calculate an end date.
+
+Show `lastSuccessfulCheck` under **Status**. Check each part of `coverage` separately and copy its
+`message` verbatim. For incomplete coverage, say what could not be fully checked.
+Give the `missing` days or the date in `unverifiedSince` where supplied. The Board's date range
+(`from` and `through`) leaves earlier history unverified. Never claim there was no activity when any part
+is missing or incomplete. A successful status check alone tells you nothing about new documents.
+
 If the connector returns the following withdrawal message, relay it verbatim. Do not infer withdrawal
 from a transport error or say that a refused action succeeded.
 

@@ -35,16 +35,23 @@ import { statusClassOf } from "./index-store.js";
 /** Only these five are legal in XML content, and USPTO emits the named forms. */
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 
+// XML 1.0 Char. Keep invalid references verbatim, including isolated surrogates and
+// values beyond Unicode's range. An unreadable character must never abort a file.
+function xmlCharacter(n) {
+  const cp = /^x[\da-f]+$/i.test(n) ? Number.parseInt(n.slice(1), 16) : /^\d+$/.test(n) ? Number(n) : NaN;
+  return cp === 9 || cp === 10 || cp === 13 || (cp >= 0x20 && cp <= 0xd7ff) ||
+    (cp >= 0xe000 && cp <= 0xfffd) || (cp >= 0x10000 && cp <= 0x10ffff) ? String.fromCodePoint(cp) : null;
+}
+
+/** Callers using a field as evidence can withhold an unreadable entry until a later reply. */
+export function hasInvalidXmlReference(xml) {
+  for (const [, n] of xml.matchAll(/&#([^;<&\s]*);/g)) if (xmlCharacter(n) === null) return true;
+  return false;
+}
+
 export function decodeXml(s) {
-  return String(s ?? "").replace(/&(#x?[0-9a-fA-F]+|amp|lt|gt|quot|apos);/g, (m, ref) => {
-    if (ref[0] === "#") {
-      const cp = ref[1] === "x" || ref[1] === "X"
-        ? Number.parseInt(ref.slice(2), 16)
-        : Number.parseInt(ref.slice(1), 10);
-      return Number.isFinite(cp) && cp > 0 ? String.fromCodePoint(cp) : m;
-    }
-    return ENTITIES[ref] ?? m;
-  });
+  return String(s ?? "").replace(/&(#(?:[xX][\da-fA-F]+|\d+)|amp|lt|gt|quot|apos);/g,
+    (m, ref) => ref[0] === "#" ? xmlCharacter(ref.slice(1)) ?? m : ENTITIES[ref]);
 }
 
 /**

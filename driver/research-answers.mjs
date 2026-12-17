@@ -159,6 +159,176 @@ export function runResearchAnswers(runDir, { except = () => false } = {}) {
   return [...byTask.values()].sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0));
 }
 
+/**
+ * WHAT THE RUN'S FULL REVIEW WAS ACTUALLY SENT, read from the run's own record of its dispatch. The review's attempt rows
+ * (`_driver/narrative-refutation.jsonl`) name each message file and its sha; a message is kept under that name, or as
+ * `<name>.prev-<sha>` once a later dispatch replaced it. The attempt read is the one whose output the run kept: the last
+ * full-review attempt that did not fail (never a later review's follow-up), or, when that was a resumed turn, which
+ * composes no list, the full-review dispatch it resumed.
+ *
+ * Returns `{ state, count, why }`: `handed` with the count its research line named; `handed none` when its message named
+ * no research file (a review composed before the hand-off); `not reconstructable` when there is no kept attempt, or its
+ * message is not kept, so what it was sent cannot be shown. Read only from the record: never inferred by time. PURE but
+ * for reads.
+ */
+export function fullReviewHandOffOnRecord(runDir) {
+  const composing = new Set(["fresh", "corrective", "fresh-escalation", "fresh-total-defect"]);
+  const own = rows(driverDir(runDir, "narrative-refutation.jsonl")).filter((r) => r?.dispatch?.kind && r.dispatch.kind !== "followup");
+  const keptAt = own.findLastIndex((r) => !r.fail);
+  if (keptAt < 0) return { state: "not reconstructable", count: null, why: "the run keeps no full-review attempt whose output it kept" };
+  const row = own.slice(0, keptAt + 1).findLast((r) => composing.has(r.dispatch.kind) && r.dispatch.sha && r.dispatch.file);
+  if (!row) return { state: "not reconstructable", count: null, why: "the run keeps no record of the dispatch that composed the kept full review" };
+  const kept = join(runDir, row.dispatch.file);
+  const sha = (buf) => createHash("sha256").update(buf).digest("hex").slice(0, 12);
+  let text = null;
+  for (const f of [kept, `${kept}.prev-${row.dispatch.sha}`]) {
+    try { const buf = readFileSync(f); if (sha(buf) === row.dispatch.sha) { text = buf.toString("utf8"); break; } } catch { /* not kept under this name */ }
+  }
+  if (text == null) return { state: "not reconstructable", count: null, why: `the full review's message (${row.dispatch.file}, sha ${row.dispatch.sha}) is not kept` };
+  const m = text.match(/THE WRITER'S RESEARCH: this run holds the answers? to (\d+) research questions? asked before this review/);
+  // The keys this dispatch recorded at the hand-off, on a run from the build that records them (handedResearchOnRecord).
+  const recorded = row.dispatch.handed?.[RESEARCH_ANSWERS_MD] ?? null;
+  if (m) return { state: "handed", count: Number(m[1]), why: `the full review's message named ${m[1]} answer(s)`, recorded };
+  // NONE ONLY WHEN THE MESSAGE NAMES NO RESEARCH FILE AT ALL: a message that names the file in a line this does not read
+  // (a later wording) is not a message that handed none.
+  if (text.includes(RESEARCH_ANSWERS_MD)) return { state: "not reconstructable", count: null, why: `the full review's message names ${RESEARCH_ANSWERS_MD} in a line whose count cannot be read` };
+  return { state: "handed none", count: 0, why: "the full review's message named no research file" };
+}
+
+/**
+ * AN ARM THAT REPRODUCES THE FULL REVIEW IS HANDED WHAT THE FULL REVIEW WAS HANDED, AND ONLY WHAT CAN BE SHOWN. Every review
+ * since the writer's research was handed to reviews gets the answers the run held when its message was built
+ * (stage-dispatch.mjs writerExclusionBlock); a review composed before that got none, although its record of the full
+ * review still lists the answers the run held, for the reviews after it. So the record is never the evidence:
+ *   - what the full review was sent is read from its own kept message (fullReviewHandOffOnRecord);
+ *   - when it was sent answers, the arm is handed the answers the run's record of that review lists
+ *     (`review-exclusions-full.json`, `research`), and only when they are exactly as many as the message named;
+ *   - when it was sent none, the arm is handed none;
+ *   - when that cannot be shown (no kept message, a record without the list, a count that does not match), the arm is
+ *     handed none and the result says the input is not reconstructable, so a comparison never gains research its control
+ *     did not have. Nothing is inferred by time.
+ * Returns `{ answers, state, why }`; `state` is `handed`, `handed none` or `not reconstructable`. IMPURE: writes the arm's
+ * `_driver/research-answers.jsonl` only when it hands answers.
+ */
+export function keepAnswersTheFullReviewHeld(runDir, armDir, full, { except = () => false } = {}) {
+  const sent = fullReviewHandOffOnRecord(runDir);
+  if (sent.state !== "handed") return { answers: 0, state: sent.state, why: sent.why };
+  // THE KEYS RECORDED AT THE HAND-OFF FIRST, on a run from the build that records them; the record of the full review
+  // only where they were not recorded, under the same count gate below.
+  const rec = sent.recorded;
+  if (rec && (rec.unmatched || !Array.isArray(rec.keys) || rec.keys.length !== sent.count))
+    return { answers: 0, state: "not reconstructable", why: `${sent.why}; its dispatch recorded ${Array.isArray(rec.keys) ? rec.keys.length : 0} of them${rec.unmatched ? `, ${rec.unmatched} unmatched` : ""}` };
+  if (!rec && !Array.isArray(full?.research)) return { answers: 0, state: "not reconstructable", why: `${sent.why}, and the run's record of the full review lists no answers to say which` };
+  const had = new Set(rec ? rec.keys : full.research);
+  const kept = rows(driverDir(runDir, RESEARCH_ANSWERS_FILE)).filter((row) => had.has(researchAnswerKey(row)));
+  const p = driverDir(armDir, RESEARCH_ANSWERS_FILE);
+  if (kept.length) {
+    mkdirSync(dirname(p), { recursive: true });
+    writeFileSync(`${p}.tmp`, kept.map((row) => JSON.stringify(row)).join("\n") + "\n");
+    renameSync(`${p}.tmp`, p);
+  }
+  const n = kept.length ? runResearchAnswers(armDir, { except }).length : 0;
+  if (n !== sent.count) {
+    rmSync(p, { force: true });
+    return { answers: 0, state: "not reconstructable", why: `${sent.why}; the run's record yields ${n}` };
+  }
+  return { answers: n, state: "handed", why: sent.why };
+}
+
+// ── WHICH ANSWERS A TURN WAS HANDED, RECORDED AT THE HAND-OFF ───────────────────────────────────────────────────────
+//
+// A turn is handed the run's research as a file in the run folder (`research-answers.md`, and for a later review
+// `research-after-review.md`), rewritten by every pass, and its message names only how many. So nothing kept said which
+// answers a pass was handed, and an arm reproducing it could only guess, by time. Each dispatch now records, beside its
+// kept message, the keys of the answers in each file its message names: read from the file as the turn is about to read
+// it, each line matched to the answer it was written from. Recording only: the message and the file are unchanged.
+
+const HANDED_FILES = () => [RESEARCH_ANSWERS_MD, RESEARCH_AFTER_REVIEW_MD];
+
+/**
+ * `{ [file]: { count, keys, unmatched } }` for each research file `message` names that is in the run folder, or null when it
+ * names none. `keys` are the answers' `researchAnswerKey`s in the file's order; `unmatched` counts lines no kept answer
+ * writes (a file the record cannot vouch for). IMPURE (reads).
+ */
+export function handedResearchOnRecord(runDir, message) {
+  const text = String(message ?? "");
+  const named = HANDED_FILES().filter((f) => text.includes(f));
+  if (!runDir || !named.length) return null;
+  const kept = rows(driverDir(runDir, RESEARCH_ANSWERS_FILE)).filter((r) => typeof r?.task === "string" && isResearchAnswer(r.text));
+  const out = {};
+  for (const f of named) {
+    let lines;
+    try { lines = readFileSync(join(runDir, f), "utf8").split("\n").filter((l) => l.trim()); } catch { continue; }
+    const keys = [];
+    let unmatched = 0;
+    lines.forEach((line, i) => {
+      const hit = kept.findLast((r) => researchAnswerLine(i + 1, r) === line);
+      if (hit) keys.push(researchAnswerKey(hit)); else unmatched++;
+    });
+    out[f] = { count: lines.length, keys, unmatched };
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/**
+ * AN ARM THAT REPRODUCES A LATER WRITER ATTEMPT IS HANDED WHAT THAT PASS WAS HANDED, AND ONLY WHAT CAN BE SHOWN.
+ *   - The pass: the run log's last kept stage event for `label` under `trigger`, and its attempt row by the dispatch sha
+ *     (or, for a kept resumed turn, the dispatch it resumed). Never the latest file of that name.
+ *   - What it was sent: that dispatch's kept message (by its sha, or its `.prev-<sha>` copy). Its research line names
+ *     the count; with no line, it was handed none.
+ *   - Which answers: only the keys that dispatch recorded at the hand-off (handedResearchOnRecord), and only when they are
+ *     exactly as many as the message named and every line matched. Never by time.
+ *   - Otherwise none, and `not reconstructable`.
+ * Returns `{ answers, state, why }` with the 1679 names (`handed`, `handed none`, `not reconstructable`). IMPURE: writes the
+ * arm's `_driver/research-answers.jsonl` only when it hands answers.
+ */
+export function keepAnswersThePassHeld(runDir, armDir, { label, passTrigger = "fresh" } = {}) {
+  const nr = (why) => ({ answers: 0, state: "not reconstructable", why });
+  let ev = null;
+  try {
+    for (const line of readFileSync(paths(runDir).run, "utf8").split("\n")) {
+      if (!line.includes('"dispatchSha"')) continue;
+      try { const r = JSON.parse(line); if (r?.event === "stage" && r.stage === label && (r.trigger ?? "fresh") === passTrigger && r.ok === true && r.dispatchSha) ev = r; } catch { /* torn */ }
+    }
+  } catch { /* no run log */ }
+  if (!ev) return nr(`the run keeps no ${label} pass under "${passTrigger}" whose output it kept`);
+  const attempts = rows(driverDir(runDir, `${label}.jsonl`));
+  const at = attempts.findLastIndex((r) => r?.dispatch?.sha === ev.dispatchSha);
+  if (at < 0) return nr(`no ${label} attempt row names the kept pass's dispatch (sha ${ev.dispatchSha})`);
+  const row = attempts.slice(0, at + 1).findLast((r) => r?.dispatch?.kind && !/^warm/.test(r.dispatch.kind) && r.dispatch.sha && r.dispatch.file);
+  if (!row) return nr("the run keeps no record of the dispatch that composed the kept pass");
+  const kept = join(runDir, row.dispatch.file);
+  const sha = (buf) => createHash("sha256").update(buf).digest("hex").slice(0, 12);
+  let text = null;
+  for (const f of [kept, `${kept}.prev-${row.dispatch.sha}`]) {
+    try { const buf = readFileSync(f); if (sha(buf) === row.dispatch.sha) { text = buf.toString("utf8"); break; } } catch { /* not kept under this name */ }
+  }
+  if (text == null) return nr(`the pass's message (${row.dispatch.file}, sha ${row.dispatch.sha}) is not kept`);
+  const m = text.match(/RESEARCH THIS RUN HAS ALREADY ANSWERED: earlier stages or attempts of this run asked (?:(1) question|(\d+) questions)/);
+  // None only when the message names no research file at all: one named in a line this does not read is not none.
+  if (!m && text.includes(RESEARCH_ANSWERS_MD)) return nr(`the pass's message names ${RESEARCH_ANSWERS_MD} in a line whose count cannot be read`);
+  if (!m) return { answers: 0, state: "handed none", why: "the pass's message named no research file" };
+  const named = Number(m[1] ?? m[2]);
+  const rec = row.dispatch.handed?.[RESEARCH_ANSWERS_MD];
+  if (!rec || !Array.isArray(rec.keys)) return nr(`the pass's message named ${named} answer(s), and its dispatch recorded none of their keys`);
+  if (rec.unmatched || rec.keys.length !== named) return nr(`the pass's message named ${named} answer(s); its dispatch recorded ${rec.keys.length} of them${rec.unmatched ? `, ${rec.unmatched} unmatched` : ""}`);
+  const want = new Set(rec.keys);
+  const chosen = rows(driverDir(runDir, RESEARCH_ANSWERS_FILE)).filter((r) => want.has(researchAnswerKey(r)));
+  const p = driverDir(armDir, RESEARCH_ANSWERS_FILE);
+  if (chosen.length) {
+    mkdirSync(dirname(p), { recursive: true });
+    writeFileSync(`${p}.tmp`, chosen.map((r) => JSON.stringify(r)).join("\n") + "\n");
+    renameSync(`${p}.tmp`, p);
+  }
+  // The arm hands on what the writer's own selection makes of them: it must be the same answers, as many.
+  const handed = researchAnswersFor(armDir, "arm", { ofRun: true }).map(researchAnswerKey);
+  if (handed.length !== named || handed.some((k) => !want.has(k))) {
+    rmSync(p, { force: true });
+    return nr(`the pass's message named ${named} answer(s); the run's record yields ${handed.length}`);
+  }
+  return { answers: named, state: "handed", why: `the pass's message named ${named} answer(s), each recorded at the hand-off` };
+}
+
 /** One answer as two readings of the run compare it: its question and its text, so the same answer asked again is
  *  not a change. PURE. */
 export const researchAnswerKey = ({ task, text }) => createHash("sha256").update(`${String(task ?? "").trim()}\u0000${String(text ?? "")}`).digest("hex").slice(0, 16);

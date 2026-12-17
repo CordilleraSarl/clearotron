@@ -12,22 +12,18 @@
 // is fetched. On a phone one record shows at a time, and Back returns to the list and its filter.
 import { useId, useState } from 'react'
 import { api, companyRead, mustPickCompany } from '../contract/api.ts'
-import { WATCH_FILTERS, watchPath, watchRoute, statusWords, tileLetter, type Found, type FoundFiling, type WatchDetail, type WatchEvent, type WatchFilter, type WatchRow } from '../contract/watch.ts'
+import { WATCH_FILTERS, watchPath, watchRoute, statusWords, tileLetter, partialCoverage, type Found, type FoundFiling, type WatchActivity, type WatchDetail, type WatchEvent, type WatchFilter, type WatchRow } from '../contract/watch.ts'
 import { useLoad } from '../state/useApi.ts'
 import type { ShellContext } from '../shell/AppShell.tsx'
 import { CompanyGate } from '../shell/CompanyPicker.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { Icon } from '../components/Icon.tsx'
+import { checkTime, shortDay, WatchLastChecked, WatchStatusTime } from '../components/WatchStatusTime.tsx'
 
 const FILTER_LABEL: Readonly<Record<WatchFilter, string>> = { all: 'All', unread: 'Unread', interrupted: 'Interrupted', stopped: 'Stopped' }
 
-// An office's date is a calendar day, so it is shown as that day wherever the reader is. A check happened at an
-// instant, shown in the reader's own time.
+// An office's date is a calendar day, so it is shown as that day wherever the reader is.
 const officeDay = (iso: string | null) => (iso ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(iso)) : null)
-const shortDay = (iso: string | null) => (iso ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(iso)) : null)
-const checkTime = (iso: string | null) => (iso
-  ? `${shortDay(iso)} · ${new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))}`
-  : null)
 
 export function WatchList({ ctx }: { readonly ctx: ShellContext }) {
   const account = ctx.owner
@@ -60,7 +56,7 @@ export function WatchList({ ctx }: { readonly ctx: ShellContext }) {
     <div className="screen">
       <PageHeader title="Watch list" actions={adding ? null : add} />
       {adding ? (
-        <AddWatch key={account} account={account ?? ''} ctx={ctx} onCancel={() => setAdding(false)}
+        <AddWatch key={account} usActivity={list.usActivity === true} account={account ?? ''} ctx={ctx} onCancel={() => setAdding(false)}
           onDone={(watchId) => { setAdding(false); reload(); open(watchId, 'all') }} />
       ) : null}
       {none ? (
@@ -101,8 +97,9 @@ export function WatchList({ ctx }: { readonly ctx: ShellContext }) {
  * A filing already watched offers View watch, and a stopped one Resume watching, never a silent restart.
  * The server checks again at confirmation in case another tab started the watch in the meantime.
  */
-export function AddWatch({ account, ctx, onCancel, onDone, onView = onDone, initial }: {
+export function AddWatch({ account, usActivity, ctx, onCancel, onDone, onView = onDone, initial }: {
   readonly account: string
+  readonly usActivity: boolean
   readonly ctx: ShellContext
   readonly onCancel: () => void
   readonly onDone: (id: string) => void
@@ -181,7 +178,11 @@ export function AddWatch({ account, ctx, onCancel, onDone, onView = onDone, init
   return (
     <form className="notice prose watch-add" onSubmit={(e) => { e.preventDefault(); void find() }}>
       <h2 className="watch-empty-head">Watch a filing</h2>
-      <p style={{ margin: '6px 0 12px' }}>Follow changes to a filing’s status. A new document alone won’t trigger an alert.</p>
+      {usActivity && office === 'US' ? (
+        <p style={{ margin: '6px 0 12px' }}>Follow changes to a filing’s status, office history, documents and Board entries.</p>
+      ) : (
+        <p style={{ margin: '6px 0 12px' }}>Follow changes to a filing’s status. A new document alone won’t trigger an alert.</p>
+      )}
       <label className="watch-field">
         <span className="field-label">Office</span>
         <select className="ctx-select" value={office} disabled={busy} onChange={(e) => { setOffice(e.target.value === 'EU' ? 'EU' : 'US'); setFound(null); setRefusal(null) }}>
@@ -217,6 +218,7 @@ function Row({ row, selected, onOpen }: { readonly row: WatchRow; readonly selec
             {row.unread > 0 ? <span className="dot dot-on" aria-label="Unread" /> : null}
           </span>
           <span className="watch-status">{statusWords(row.status)}</span>
+          {row.latestActivity ? <span className="watch-activity" data-anon="mark">{row.latestActivity.message ?? [officeDay(row.latestActivity.date), row.latestActivity.text ?? row.latestActivity.code].filter(Boolean).join(' · ')}</span> : null}
           <span className="watch-row-foot">
             <span data-anon="number">{row.office} {row.number}</span>
             {row.interrupted ? <span className="watch-flag">Check interrupted</span> : null}
@@ -241,15 +243,48 @@ function sendWords(e: WatchEvent): string | null {
   return null
 }
 
-/** The history, newest first: each change, interruption and recovery, then the start of the watch. */
-function historyRows(w: WatchDetail): readonly { readonly key: string; readonly what: string | null; readonly send: string | null; readonly when: string | null }[] {
+/** Render the office's own account. A proceeding number by itself says nothing about an outcome. */
+function Activity({ entry }: { readonly entry: WatchActivity }) {
+  return (
+    <div className="watch-activity">
+      {entry.message ? <span data-anon="mark">{entry.message}</span>
+        : entry.text || entry.code ? <strong data-anon="mark">{entry.text ?? entry.code}</strong> : null}
+      <div className="watch-row-foot">
+        {!entry.message && entry.date ? <time dateTime={entry.date}>{officeDay(entry.date)}</time> : null}
+        {!entry.message && entry.dates.map((item, i) => <time key={i} dateTime={item.date}>{officeDay(item.date)}</time>)}
+        {!entry.message && entry.proceeding ? <span data-anon="number">{entry.proceeding}</span> : null}
+        {!entry.message && entry.document ? <span data-anon="number">{entry.document}</span> : null}
+        {entry.links.map((link) => <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer">{link.label === 'Board record' ? 'Board record' : 'Office record'}</a>)}
+      </div>
+    </div>
+  )
+}
+
+function StartOfHistory({ started }: { readonly started: WatchDetail['started'] }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <details className="watch-start" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>Watch started</summary>
+      {started.status ? <p className="watch-muted">{statusWords(started.status)}</p> : null}
+      {open ? started.entries.map((entry, i) => <Activity key={i} entry={entry} />) : null}
+    </details>
+  )
+}
+
+/** When the office reports several entries together, keep their one receipt and read marker together too. */
+function historyRows(w: WatchDetail) {
   const events = [...w.history].reverse().flatMap((e) => {
     const what = e.kind === 'change' ? statusWords(e.to) : e.kind === 'interrupted' ? 'Checks interrupted'
-      : e.kind === 'resumed' ? e.message : e.kind === 'recovered' ? 'Checks resumed' : null
-    // The resume sentence already includes the date in the installation's zone.
-    return what ? [{ key: String(e.seq), what, send: sendWords(e), when: e.kind === 'resumed' ? null : shortDay(e.at) }] : []
+      : e.kind === 'recovered' ? 'Checks resumed' : e.kind === 'activity' ? e.entries.map((entry, i) => <Activity key={i} entry={entry} />) : e.message
+    // Activity keeps each office date. A resume sentence already includes the installation time.
+    const when = e.kind === 'resumed' || e.kind === 'activity' ? null : shortDay(e.at)
+    const unread = e.kind === 'activity' && !e.read && w.unread.includes(e.seq) ? e.seq : undefined
+    return what ? [{ key: String(e.seq), what, send: sendWords(e), when, unread }] : []
   })
-  return [...events, { key: 'started', what: 'Watch started', send: statusWords(w.started.status), when: shortDay(w.started.at) }]
+  const start = w.started.entries.length
+    ? { what: <StartOfHistory started={w.started} />, send: null }
+    : { what: 'Watch started', send: statusWords(w.started.status) }
+  return [...events, { key: 'started', ...start, when: shortDay(w.started.at), unread: undefined }]
 }
 
 function Record({ account, id, ctx, onBack, onChanged }: {
@@ -282,6 +317,7 @@ function Record({ account, id, ctx, onBack, onChanged }: {
   const failedEmail = latestChange?.send?.state === 'failed' && (latestChange.send.via === null || latestChange.send.via === 'email')
   const uncertain = w.history.find((e) => e.send?.state === 'uncertain' && e.send.message)?.send?.message
   const active = w.state === 'active'
+  const partial = partialCoverage(w)
   const every = w.source.every === 'hourly' ? 'Hourly' : w.source.every === 'daily' ? 'Daily' : null
 
   return (
@@ -293,7 +329,7 @@ function Record({ account, id, ctx, onBack, onChanged }: {
           <h2 className="watch-record-mark" data-anon="mark">{name}</h2>
           <p className="watch-record-line"><span data-anon="number">{w.office} {w.number}</span>{w.owners.length ? <> · <span data-anon="owner">{w.owners.join(', ')}</span></> : null}</p>
         </div>
-        <span className="chip">{!active ? 'Stopped' : w.interrupted ? 'Check interrupted' : unreadChange ? 'Unread' : 'Watching'}</span>
+        <span className="chip">{!active ? 'Stopped' : w.interrupted ? 'Check interrupted' : w.unread.length ? 'Unread' : 'Watching'}</span>
       </div>
 
       <div className="watch-now">
@@ -301,7 +337,7 @@ function Record({ account, id, ctx, onBack, onChanged }: {
           <>
             <p className="watch-muted">{w.source.off ? w.source.message : 'This filing could not be read. This is the last known status.'}</p>
             <p className="watch-now-status">{statusWords(w.status)}</p>
-            {w.lastSuccessfulCheckMessage ? <p className="watch-muted">{w.lastSuccessfulCheckMessage}</p> : null}
+            {!partial && w.lastSuccessfulCheckMessage ? <p className="watch-muted">{w.lastSuccessfulCheckMessage}</p> : null}
             <p className="watch-muted">Changes during the interruption may be missing.</p>
           </>
         ) : active && latestChange ? (
@@ -312,11 +348,12 @@ function Record({ account, id, ctx, onBack, onChanged }: {
           </>
         ) : active ? (
           <>
-            <p className="watch-muted">Last checked {checkTime(w.lastSuccessfulCheck)}</p>
+            {!partial ? <p className="watch-muted"><WatchLastChecked at={w.lastSuccessfulCheck} /></p> : null}
             <p className="watch-now-status">{statusWords(w.status)}</p>
             <p className="watch-muted">This is the most recent status we could verify.</p>
           </>
         ) : null}
+        {active && partial ? <p className="watch-muted"><WatchStatusTime at={w.lastSuccessfulCheck} /></p> : null}
         {failedEmail ? <p className="watch-alert" role="status">The email failed. The change is saved and delivery is still pending.</p> : null}
         {uncertain ? <p className="watch-alert" role="status">{uncertain}</p> : null}
         <div className="watch-actions">
@@ -327,9 +364,26 @@ function Record({ account, id, ctx, onBack, onChanged }: {
       </div>
 
       <dl className="watch-facts">
-        <div><dt>Source</dt><dd>{[w.source.label, w.source.off ? null : every].filter(Boolean).join(' · ')}</dd></div>
+        <div><dt>Source</dt><dd>
+          {[w.source.label, w.source.off ? null : every].filter(Boolean).join(' · ')}
+          {w.coverage.map((source) => {
+            if (!source.message) return null
+            const entries = source.complete ? w.firstReadActivity?.parts.find((p) => p.part === source.part)?.entries : null
+            const warning = !source.complete && source.warning !== 'limited'
+            return (
+              <div className="watch-coverage" key={source.part}>
+                {entries?.length ? (
+                  <details>
+                    <summary>{source.message}</summary>
+                    {entries.map((entry, i) => <Activity key={i} entry={entry} />)}
+                  </details>
+                ) : <span className={warning ? 'watch-alert' : ''}>{source.message}</span>}
+              </div>
+            )
+          })}
+        </dd></div>
         {/* During an interruption the sentence above already names this instant in the installation's zone. */}
-        {!w.lastSuccessfulCheckMessage ? <div><dt>Last successful check</dt><dd>{checkTime(w.lastSuccessfulCheck)}</dd></div> : null}
+        {!partial && !w.lastSuccessfulCheckMessage ? <div><dt>Last successful check</dt><dd>{checkTime(w.lastSuccessfulCheck)}</dd></div> : null}
       </dl>
 
       <div className="clr-tabs">
@@ -337,15 +391,25 @@ function Record({ account, id, ctx, onBack, onChanged }: {
         <button type="button" aria-pressed={tab === 'details'} className="clr-tab" onClick={() => setTab('details')}>Details</button>
       </div>
       {tab === 'history' ? (
-        <ol className="watch-history">
-          {historyRows(w).map((r) => (
-            <li key={r.key}>
-              <span className="watch-history-what">{r.what}</span>
-              <span className="watch-muted">{r.send}</span>
-              <span className="watch-muted">{r.when}</span>
-            </li>
-          ))}
-        </ol>
+        <>
+          <ol className="watch-history">
+            {historyRows(w).map((r) => (
+              <li key={r.key}>
+                <div className="watch-history-what">
+                  {r.what}
+                  {active && r.unread !== undefined ? <button className="btn-ghost btn-sm" type="button" disabled={busy} onClick={() => void act('read', r.unread)}>Mark as read</button> : null}
+                </div>
+                <span className="watch-muted">{r.send}</span>
+                <span className="watch-muted">{r.when}</span>
+              </li>
+            ))}
+          </ol>
+          {w.backgroundActivity.length ? (
+            <div className="watch-background">
+              {w.backgroundActivity.map((entry, i) => <Activity key={i} entry={entry} />)}
+            </div>
+          ) : null}
+        </>
       ) : (
         <dl className="watch-facts">
           <div><dt>Company or organisation</dt><dd data-anon="company">{ctx.ownerName(account)}</dd></div>
