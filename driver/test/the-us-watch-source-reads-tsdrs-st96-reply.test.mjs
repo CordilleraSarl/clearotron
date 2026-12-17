@@ -96,7 +96,7 @@ test("the owner is the one recorded at the latest stage, once; an owner recorded
     "a later owner's role is not yet seen live, so no former owner is offered as the current one");
 });
 
-test("a company named only in its contact's organisation name is the owner, written either way; a nameless contact names no one", () => {
+test("a company named only in its contact's organisation name is the owner, written either way; a nameless current owner leaves it unknown", () => {
   const ownersOf = (owners, extra = "") => tsdrRecordsOf(reply(trademark({ owners }).replace("</ns2:ApplicantBag>", `</ns2:ApplicantBag>${extra}`)))[0].owners;
   for (const organisation of ["standard", "wrapped"]) {
     assert.deepEqual(ownersOf([{ name: "Example Works", organisation }]), ["Example Works"], organisation);
@@ -104,6 +104,13 @@ test("a company named only in its contact's organisation name is the owner, writ
   // Only the latest stage, whichever way each is named; an earlier applicant is never the current owner.
   assert.deepEqual(ownersOf([{ name: "Example Works", organisation: "standard" }, { name: "Example Holdings", role: "OWNER AT PUBLICATION", organisation: "wrapped" },
     { name: "Ada Example", role: "OWNER AT PUBLICATION", person: true }]), ["Example Holdings", "Ada Example"]);
+  // A later owner whose name cannot be read leaves the owner unknown: the earlier applicant is never offered instead.
+  assert.deepEqual(ownersOf([{ name: "Example Works" }, { name: "Example Holdings", role: "OWNER AT PUBLICATION", organisation: "none" }]), []);
+  assert.deepEqual(ownersOf([{ name: "Example Works", role: "ORIGINAL REGISTRANT" },
+    { name: "Example Holdings", role: "1ST NEW OWNER ENTERED AFTER REGISTRATION", organisation: "none" }]), []);
+  // A nameless entry at an earlier stage takes nothing from the owner at the latest one.
+  assert.deepEqual(ownersOf([{ name: "Example Works", organisation: "none" }, { name: "Example Holdings", role: "OWNER AT PUBLICATION", organisation: "wrapped" }]),
+    ["Example Holdings"]);
   // A representative's or a correspondent's organisation is never read as the owner, and a nameless applicant names no one.
   const representative = `<ns2:NationalRepresentative><ns1:Contact><ns1:Name><ns1:OrganizationStandardName>Example Counsel</ns1:OrganizationStandardName></ns1:Name></ns1:Contact></ns2:NationalRepresentative>`;
   assert.deepEqual(ownersOf([{ name: "Example Works", organisation: "none" }], representative), []);
