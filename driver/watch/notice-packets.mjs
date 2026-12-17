@@ -9,6 +9,7 @@
 // Dates are the office's own, shown as the design shows them ("8 Dec 2026"). Check times are shown in `timeZone`.
 
 import { sentenceCase } from "./office-read.mjs";
+import { activityWords, coverageLines, ACTIVITY_TITLE } from "./activity-words.mjs";
 
 const day = (iso, timeZone, month = "short") => new Intl.DateTimeFormat("en-GB", { day: "numeric", month, ...(month === "short" ? { year: "numeric" } : {}), timeZone }).format(new Date(iso));
 const clock = (iso, timeZone) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZoneName: "short", timeZone }).format(new Date(iso));
@@ -62,6 +63,19 @@ export function sourceLink(link) {
   return { href: url.href, label: link.label ?? null };
 }
 
+/** The not-checked lines for the sources this notice carries, for this person's coverage since their start. */
+function noticeCoverage(filing, parts, startDay, timeZone) {
+  const out = [];
+  for (const part of ["us-prosecution", "us-documents", "us-board"]) {
+    const a = filing.activity?.[part];
+    if (!parts.has(part) || !a) continue;
+    const missing = (a.missing ?? []).filter((g) => !startDay || g.to >= startDay).map((g) => (startDay && g.from < startDay ? { ...g, from: startDay } : g));
+    out.push(...coverageLines(part, part === "us-board" ? { from: a.span?.from ?? null, failedSince: a.failedSince ?? null, missing }
+      : { lastCompleteAt: a.lastCompleteAt ?? null, unverifiedSince: a.unverifiedSince ?? null }, { timeZone, warningsOnly: true }));
+  }
+  return out;
+}
+
 function activityLine(row, event, filing, startDay) {
   const late = event.late?.includes(row.key) ?? false;
   const twin = row.tiedTo && filing.activity[row.tiedTo.part]?.entries.find((r) => r.key === row.tiedTo.key);
@@ -79,6 +93,7 @@ function activityLine(row, event, filing, startDay) {
     proceeding: row.proceeding ?? null, document: row.document ?? null, board: row.board ?? null,
     late, correction: row.correction === true, link: sourceLink(row.link),
     sources: sources.map(({ part, source, ref, link }) => ({ part, source, ref: ref ?? null, link: sourceLink(link) })),
+    words: activityWords({ ...row, part: useBoard ? "us-board" : event.part, link: sourceLink(row.link), sources: [] }, { serial: filing.number }),
   };
 }
 
@@ -94,7 +109,7 @@ export function activityPacket({ notice, items, company, timeZone = "UTC" }) {
         line: [company, `${filing.office} ${filing.number}`, owner].filter(Boolean).join(" · "),
         links: { openWatch, officeRecord: filing.lastGood?.officeRecord?.href ?? null },
         displayLinks: displayLinks(openWatch, filing.lastGood?.officeRecord?.href), changes: [], entries: [],
-      } });
+      }, filing, startDay, parts: new Set() });
     }
     const { data, seen } = grouped.get(key);
     if (entry.kind === "change") {
@@ -108,15 +123,39 @@ export function activityPacket({ notice, items, company, timeZone = "UTC" }) {
       if (seen.has(id)) continue;
       const row = rows.get(id);
       if (!row || !(row.firstSeq > 0)) throw new Error("Missing activity evidence");
-      data.entries.push(activityLine(row, entry, filing, startDay));
+      const line = activityLine(row, entry, filing, startDay);
+      data.entries.push(line);
+      grouped.get(key).parts.add(line.part);
       seen.add(id);
     }
   }
+  for (const g of grouped.values()) {
+    const { data } = g;
+    // Late entries can arrive after newer ones. Sort only the display lines,
+    // with undated entries last. Keep the underlying evidence in event order.
+    const ordered = [...data.entries].sort((a, b) => {
+      if (a.date === b.date) return 0;
+      if (!a.date) return 1;
+      if (!b.date) return -1;
+      return a.date.localeCompare(b.date);
+    });
+    data.lines = ordered.map((e) => ({ text: e.words.message, ...(e.part === "us-documents" && e.link?.href ? { href: e.link.href } : {}) }));
+    data.coverage = noticeCoverage(g.filing, g.parts, g.startDay, timeZone);
+    // Board record is the Board's own page for the proceeding, never another source's link.
+    const board = data.entries.flatMap((e) => e.words.displayLinks).find((l) => l.label === "Board record");
+    if (board) data.displayLinks = [...data.displayLinks, board];
+    for (const e of data.entries) delete e.words;
+  }
   const filings = [...grouped.values()].map(({ data }) => data);
   if (!filings.length || filings.some((f) => !f.entries.length)) throw new Error("No activity evidence");
-  // The changes are in event order. Only the filing's own latest status can supply its subject.
-  const title = filings.length === 1 ? filings[0].changes.at(-1)?.title : null;
-  return { kind: notice.kind, deliveryId: notice.id, recipient: notice.recipient, company, ...(title ? { title } : {}), filings, timeZone };
+  // The changes are in event order. A status change gives the filing's own latest status as the subject; activity
+  // alone is `‹mark› · New activity`, or `‹N› filings · New activity` for several filings.
+  const unworded = [];
+  let title = filings.length === 1 ? filings[0].changes.at(-1)?.title ?? null : null;
+  if (!title && filings.length > 1) title = `${filings.length} filings · ${ACTIVITY_TITLE}`;
+  if (!title && filings.length === 1 && !filings[0].changes.length) title = filings[0].mark ? `${filings[0].mark} · ${ACTIVITY_TITLE}` : null;
+  if (!title) unworded.push("title");
+  return { kind: notice.kind, deliveryId: notice.id, recipient: notice.recipient, company, ...(title ? { title } : {}), filings, unworded, timeZone };
 }
 
 /** An interruption or a recovery: every filing one pass touched, for one person and company. */

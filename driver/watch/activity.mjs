@@ -77,6 +77,7 @@ export function activityEntry(e) {
     document: text(e.document),
     stamp: text(e.stamp),
     board: BOARD_KINDS.includes(e.board) ? e.board : null,
+    ...(e.proceedingCode ? { proceedingCode: text(e.proceedingCode) } : {}),
     correction: e.correction === true,
     scope: text(e.scope),
     publishedOn: day(e.publishedOn),
@@ -92,10 +93,11 @@ export function activityEntry(e) {
   if (e.dates != null) {
     if (!Array.isArray(e.dates)) return null;
     for (const d of e.dates) {
-      // A date the office states is kept with the office's own label, or none: never a field name shown as a word.
-      const label = text(d?.label), date = day(d?.date);
+      // A date the office states is kept with the office's own label, or none: never a field name shown as a word. Its
+      // provenance (`field`, such as the Board's `due-date`) is kept, so only a due date is ever called Due.
+      const label = text(d?.label), date = day(d?.date), field = text(d?.field);
       if (!date) return null;
-      out.dates.push({ label, date });
+      out.dates.push({ label, date, ...(field === "due-date" ? { field } : {}) });
     }
   }
   if (e.link != null) {
@@ -315,8 +317,8 @@ export function unreadPart(saved, { at }) {
   return s;
 }
 
-const FIELDS = ({ key, ref, code, type, text, date, dates, proceeding, document, stamp, board, correction, publishedOn, publishedLate, background, link, sources }) =>
-  ({ key, ref, code, type, text, date, dates, proceeding, document, stamp, board, correction, publishedOn: publishedOn ?? null, publishedLate: publishedLate === true, background: background === true,
+const FIELDS = ({ key, ref, proceedingCode, code, type, text, date, dates, proceeding, document, stamp, board, correction, publishedOn, publishedLate, background, link, sources }) =>
+  ({ key, ref, ...(proceedingCode ? { proceedingCode } : {}), code, type, text, date, dates, proceeding, document, stamp, board, correction, publishedOn: publishedOn ?? null, publishedLate: publishedLate === true, background: background === true,
     link, sources: sources.map((s) => ({ ...s })) });
 
 /**

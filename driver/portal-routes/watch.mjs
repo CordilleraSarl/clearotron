@@ -22,6 +22,7 @@
 // With watching off every route answers `{ watching: false }`, which the screens explain.
 import { assertPrincipal, seesEverything, genericOrgOf, mayReadRun } from "../portal-access.mjs";
 import { config } from "../driver.config.mjs";
+import { rehearsalActivityOn } from "../watch/source-catalogue.mjs";
 import { watchSourceFor } from "../watch/sources.mjs";
 import { settingsFromEnv } from "../watch/schedule.mjs";
 import { listWatches, watchSummary, personSummary, watchDetail, previewFor, startFor, stopFor, resumeFor, markWatchRead, reportFilings } from "../watch/service.mjs";
@@ -33,6 +34,8 @@ import { writeOutboxPacket } from "../outbox.mjs";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 
+// Both places that open the form get their US capability from this installation alone.
+const watchForm = () => (rehearsalActivityOn() ? { usActivity: true } : {});
 const NOT_FOUND = { status: 404, json: { error: "not_found" } };
 
 // A direct request must include the same successful office read as the confirmation screen.
@@ -98,7 +101,7 @@ export async function watchRoutes(svc, { method, parts, principal, grantsHere, b
     if (!list) return { status: 200, json: { watching: true, filings: null } };
     // A watch started from a row belongs to the report's company.
     const reportWho = { account: owner, organisation: owner === "generic" ? organisation : null, email: principal.email };
-    return { status: 200, json: { watching: true, company: { account: owner, organisation: reportWho.organisation },
+    return { status: 200, json: { watching: true, ...watchForm(), company: { account: owner, organisation: reportWho.organisation },
       statusesAt: list.issuedAt ?? null, filings: reportFilings(svc.workspaceRoot, reportWho, list) } };
   }
   const account = assertPrincipal(principal, { account: params.account ?? null, tenant: params.tenant ?? null, run: true });
@@ -114,7 +117,7 @@ export async function watchRoutes(svc, { method, parts, principal, grantsHere, b
   const sourceFor = svc.watchSourceFor ?? ((office) => watchSourceFor(office, { settings: settingsFromEnv(process.env) }));
   const [, , , id, action] = parts;
 
-  if (method === "GET" && parts.length === 3) return { status: 200, json: { watching: true, ...listWatches(root, who, { filter: String(params.filter ?? "all") }) } };
+  if (method === "GET" && parts.length === 3) return { status: 200, json: { watching: true, ...watchForm(), ...listWatches(root, who, { filter: String(params.filter ?? "all") }) } };
   if (method === "GET" && id === "summary" && parts.length === 4) return { status: 200, json: { watching: true, ...watchSummary(root, who) } };
   if (method === "GET" && parts.length === 4) {
     const detail = watchDetail(root, who, id, { sourceFor });

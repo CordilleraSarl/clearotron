@@ -183,15 +183,14 @@ function entriesOf(filing, e, startDay) {
  */
 /**
  * Each list whose first complete read came after this person's start (one the start did not hold whole, or one begun
- * afresh when activity was switched on again): what it held at that read, dated at that read and never dated back to
- * the start; for a watch from before the lists were read, every list. Kept out of
- * `viewOf` on purpose: no screen or message shows it until its words are approved.
+ * afresh when activity was switched on again): what it held at that read, dated at that read.
+ * This is distinct from the original watch start.
  */
 export function firstReadActivityOf(filing, w, { activity = true } = {}) {
   if (!activity || filing.activityOff || w.state !== "active") return null;
   // A list whose first complete read came after this person's start: one their start did not hold whole, or one that
   // started afresh when activity was switched on again. A list their start already held, unchanged since, is theirs.
-  return firstReadOf(filing, w.startedActivity ? { after: w.startedActivity.at } : {});
+  return firstReadOf(filing, { after: w.startedActivity?.at ?? w.startedAt });
 }
 
 function firstReadOf(filing, { after = null } = {}) {
@@ -207,8 +206,9 @@ function firstReadOf(filing, { after = null } = {}) {
     parts[part] = {
       at: first,
       complete: true,
-      entries: a.entries.filter((x) => x.firstSeenAt <= first && x.firstSeq === 0 && !x.background && !(x.tiedTo?.part === "us-board" && part !== "us-board"))
-        .map((x) => ({ part, ...activityLine(filing.activity, x) })),
+      // Never replace an entry as first read with a later Board match, link or reference.
+      entries: a.entries.filter((x) => x.firstSeenAt <= first && x.firstSeq === 0 && !x.background)
+        .map((x) => ({ part, ...activityLine({}, { ...x, ref: x.sources?.[0]?.ref ?? null, sources: x.sources?.slice(0, 1) ?? [] }) })),
     };
   }
   return at ? { at, parts } : null;

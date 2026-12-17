@@ -469,3 +469,37 @@ test("A mixed notice always offers the ordinary status. Proof covers activity on
     assert.equal(receipts(ROOT).filter((r) => r.watches.includes(started.id)).length, 2);
   }
 });
+
+test("Only a matching activity claim may send a standalone notice, with the supplied rows and gaps unchanged", async () => {
+  const { recordNotices } = await import("../../driver/watch/notices.mjs");
+  const deliveryId = "facade".repeat(4), kind = "watch-activity", account = "example-studio";
+  const recipient = { account, organisation: null, email: "anna@example.invalid" };
+  const notice = { id: deliveryId, kind, recipient, watches: [], events: [], deliverable: true };
+  const packet = { deliveryId, kind, account, recipient, title: "Example · New activity", filings: [{
+    line: "Example · US 00000011", lines: [{ text: "2 Dec 2032 · Amendment" }], coverage: [], displayLinks: [],
+  }] };
+  const handOff = (id, value) => writeOutboxPacket("watch-" + id + ".activity", value);
+  recordNotices(ROOT, [notice], { now: new Date(), packetOf: () => packet, handOff });
+  const ops = { scope: MINE }, courier = "example-courier", alone = { deliveryId, courier };
+  const both = { ...alone, activityDeliveryId: deliveryId };
+  const offered = () => listOutboxEvents().events.find((p) => p.deliveryId === deliveryId);
+  assert.equal(offered().title, packet.title);
+  assert.equal(claimDelivery(alone, ops).claimed, false);
+  assert.equal(claimDelivery({ ...alone, activityDeliveryId: "a".repeat(24) }, ops).claimed, false);
+  assert.throws(() => claimDelivery(both, { scope: THEIRS }), /no watch notice/);
+  const tampered = structuredClone(packet);
+  tampered.filings[0].coverage.push("Board entries not checked for 1 Dec 2032.");
+  handOff(deliveryId, tampered);
+  assert.equal(offered(), undefined);
+  assert.equal(claimDelivery(both, ops).claimed, false);
+  handOff(deliveryId, packet);
+  const win = claimDelivery(both, ops);
+  assert.equal(win.claimed, true);
+  assert.equal(win.activityDeliveryId, deliveryId);
+  assert.equal(claimDelivery(both, ops).claimed, false);
+  assert.deepEqual(offered().filings, packet.filings);
+  const proof = { ...alone, via: "email", claimToken: win.claimToken, messageId: "example-proof", outcome: "sent" };
+  assert.equal(markSent(proof, ops).state, "sent");
+  assert.equal(markSent(proof, ops).alreadySent, true);
+  assert.equal(offered(), undefined);
+});

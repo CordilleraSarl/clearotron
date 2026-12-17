@@ -3,6 +3,7 @@
 // In-memory courier for driver tests with a simulated outbox. Obtain the same claim a sender needs in production.
 // Keep the grant for confirmation retries, and discard it after a proved rejection.
 import { claimDelivery } from "../watch/delivery-claims.mjs";
+import { load, receiptFile } from "../watch/store.mjs";
 import { settleNotice as confirmNotice } from "../watch/notices.mjs";
 import { settleDeliveryTest as confirmTest } from "../watch/delivery-test.mjs";
 
@@ -11,12 +12,13 @@ function settle(root, id, options, test) {
   const key = JSON.stringify([root, id, test]);
   const caller = { courier: "example-courier" };
   if (!grants.has(key)) {
-    const result = claimDelivery(root, id, { test, caller, activityDeliveryId: options.activityDeliveryId,
+    const activityDeliveryId = !test && load(receiptFile(root, id))?.kind === "watch-activity" ? id : options.activityDeliveryId;
+    const result = claimDelivery(root, id, { test, caller, activityDeliveryId,
       now: options.now, outboxHas: () => true, maySend: () => true, removePacket: () => {} });
     if (result.busy) return { busy: id };
     if (result.unknown) return result;
     if (!result.claimed) throw new Error("the example courier could not claim the packet");
-    if (result.activityDeliveryId !== options.activityDeliveryId) throw new Error("the grant covers different events");
+    if (result.activityDeliveryId !== activityDeliveryId) throw new Error("the grant covers different events");
     grants.set(key, result.claimToken);
   }
   caller.claimToken = grants.get(key);

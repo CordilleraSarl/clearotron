@@ -73,7 +73,7 @@ test("A silent starting history, one notice across parts and filings, one person
   assert.equal(inbox.size, 1);
   const [[name, p]] = inbox;
   assert.equal(watchPacket(name + ".pending").notice, "watch-activity");
-  assert.equal(p.title, undefined);
+  assert.equal(p.title, "2 filings · New activity");
   assert.deepEqual(p.filings.map((f) => f.links.openWatch), [b, a].map((w) => "https://example.invalid/watch/" + w.id));
   for (const f of p.filings) {
     assert.deepEqual(f.displayLinks, [
@@ -85,6 +85,12 @@ test("A silent starting history, one notice across parts and filings, one person
   assert.equal(doc.entries[0].document, "example-document");
   assert.equal(doc.entries[0].link, null);
   assert.deepEqual(main.entries.map((e) => e.date), ["2026-10-10", null, "2026-10-08", "2026-10-12"]);
+  assert.deepEqual(main.lines.map((l) => l.text), [
+    "8 Oct 2026 · Filing amended",
+    "10 Oct 2026 · Filing amended",
+    "12 Oct 2026 · Board · Extension of time to oppose · Extension requested · first seen 13 Oct 2026",
+    "Filing amended",
+  ]);
   assert.equal(main.entries[3].publishedOn, "2026-10-13");
   assert.equal(main.entries[3].publishedLate, true);
   assert.equal(main.entries[3].onStartDay, true);
@@ -151,8 +157,8 @@ test("Each changed filing keeps its own subject and activity. Only activity with
     assert.equal(receipts(root).find((r) => r.id === p.deliveryId).events.length, 1);
     assert.equal(receipts(root).find((r) => r.id === p.activity.deliveryId).events.length, 2);
   }
-  const only = packets.find((p) => !p.title);
-  assert.equal(only.title, undefined);
+  const only = packets.find((p) => p.kind === "watch-activity");
+  assert.equal(only.title, "2 filings · New activity");
   assert.deepEqual(only.filings.map((f) => f.applicationNumber).sort(), watches.slice(2).map((w) => w.number).sort());
   assert.ok(only.filings.every((f) => f.changes.length === 0));
 });
@@ -285,7 +291,7 @@ test("A failed write survives a restart. A failed send is retried under the same
   assert.equal(pass({ activityNotices: false }).handedOver, 0);
   assert.equal(pass().handedOver, 1);
   const caller = { courier: "example-courier" };
-  const claim = (hour) => claimDelivery(root, id, { test: false, caller, now: at(hour),
+  const claim = (hour) => claimDelivery(root, id, { test: false, caller, activityDeliveryId: id, now: at(hour),
     outboxHas: (name) => inbox.has(name), removePacket: (name) => inbox.delete(name), maySend: () => true });
   const firstClaim = claim(9);
   assert.ok(firstClaim.claimed);

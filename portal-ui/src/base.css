@@ -3846,6 +3846,10 @@ ol.steps > li::before {
 .watch-facts > div { display: grid; grid-template-columns: minmax(140px, 200px) 1fr; gap: 12px; }
 .watch-facts dt { color: var(--text-muted); }
 .watch-facts dd { margin: 0; overflow-wrap: anywhere; }
+.watch-coverage { margin-top: 6px; white-space: pre-line; }
+.watch-coverage summary { cursor: pointer; }
+.watch-coverage .watch-activity { margin-top: 8px; padding-left: 12px; }
+.watch-background { margin-block: 12px; padding: 12px; border-left: 2px solid var(--border-hairline); color: var(--text-muted); }
 .watch-history { container-type: inline-size; list-style: none; margin: 8px 0 16px; padding: 0; }
 .watch-history li { display: grid; grid-template-columns: minmax(120px, 1fr) auto max-content; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border-hairline); overflow-wrap: anywhere; }
 /* The record can be narrow beside the list too. Keep the date next to the event and put its detail below. */
