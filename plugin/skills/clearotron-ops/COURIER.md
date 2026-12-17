@@ -89,6 +89,14 @@ unverified, **send nothing**, leave the Watch event pending and tell the operato
 
    - For a change, send `title`, `line`, `sentence`, and `links`. If `sentence` is null and `unworded` names the
      reason, use the supplied `values` in its place and write no sentence of your own.
+     A status-only courier ignores the optional `activity` section. Omit `activityDeliveryId` from
+     `claim_delivery` and send the status alone. The activity stays saved.
+   - Only a receiver configured to include the entire matching section in the same email may add
+     `activity.deliveryId` as `activityDeliveryId` to the claim below. Keep the top-level `deliveryId`.
+     Require the winning claim to echo the same `activityDeliveryId` and the second read to include the
+     unchanged section. Otherwise send nothing. Send the status first, then the entries and the links
+     once. Call `mark_sent` only for the top-level `deliveryId` with that claim's token. Never claim or
+     confirm the section separately.
    - For an interruption or recovery, send the top-level `title`, then `company`, then each entry in `filings`
      in order with its `title`, `sentence`, and `officeRecord`. For one filing, omit the repeated title if it
      matches the heading. If an older packet has no group title, omit it and keep every filing's details.

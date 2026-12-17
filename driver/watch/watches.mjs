@@ -52,13 +52,16 @@ export async function startWatch(root, who, { preview, read, now, intervalMs,
   return withFilingLock(root, k.filingKey, (file) => {
     // The period may have changed while confirmation waited for this filing.
     // A pending reset permits a status read only, including for a new follower.
-    const ready = readyForActivity(root, k.filingKey, activity);
+    // The worker's period controls resets. A disabled portal or connector
+    // withholds lists from its own user without resetting an active filing.
+    const active = readyForActivity(root, k.filingKey, true);
+    const ready = activity === true && active;
     const shell = { id: k.id, account: who.account, organisation: who.organisation ?? null };
     const existing = load(watchFile(root, shell));
     if (existing?.state === "active") return { existing: shown(existing, ready) };
     if (existing?.state === "stopped") return { stopped: shown(existing, ready) };
     let filing = load(file) ?? newFiling({ office: k.office, number: k.number, source: read.source, at: iso(now) });
-    const observed = ready ? read : { ...read, activity: null, activityExpected: [] };
+    const observed = ready ? read : { ...read, activity: null, activityExpected: [], activityWithheld: !active };
     ({ filing } = afterCheck(filing, observed, { now, intervalMs }));
     ({ filing } = follow(filing, k.id, { now, home: { account: who.account, organisation: who.organisation ?? null } }));
     const watch = {

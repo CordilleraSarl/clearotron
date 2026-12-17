@@ -138,7 +138,7 @@ export function withholding(source, isPending) {
     recordsOf: (body) => { const r = source.recordsOf(body); return Array.isArray(r) ? r.map((x) => (held(x.applicationNumber) ? { ...x, activity: null, activityOff: true } : x)) : r; } };
   if (source.batch) {
     out.batch = { ...source.batch,
-      read: async (...a) => { const m = await source.batch.read(...a); for (const [n, o] of m) if (held(n) && o?.ok) m.set(n, { ...o, activity: null, activityExpected: [] }); return m; },
+      read: async (...a) => { const m = await source.batch.read(...a); for (const [n, o] of m) if (held(n) && o?.ok) m.set(n, { ...o, activity: null, activityExpected: [], activityWithheld: true }); return m; },
       // A pending filing's documents and Board days are not asked for, nor recorded, whichever way the pass reaches them.
       readActivity: async (numbers, ...a) => {
         const m = await source.batch.readActivity(numbers.filter((n) => !held(n)), ...a);
@@ -196,13 +196,16 @@ export function startWatchChecks({ root, env = process.env, every = PASS_EVERY_M
     const feed = boardFeedFor({ env, send: boardTransportFor({ send: transport.send ?? globalThis.fetch, pace, holds, now, requests }) });
     // The day Board checks began is recorded only by a pass that can read the Board, its key set; old day summaries
     // are let go.
-    const startDay = feed && String(env[ODP_KEY_SETTING] ?? "").trim() ? boardStartDay(root, now()) : null;
-    if (feed) pruneBoardDays(join(root, WATCHING_DIR, "board-days"), now());
+    // The status groups and the shared Board request must agree on which US filings are due,
+    // even if another filing becomes due while earlier replies are still arriving.
+    const dueAt = new Date(now());
+    const startDay = feed && String(env[ODP_KEY_SETTING] ?? "").trim() ? boardStartDay(root, dueAt) : null;
+    if (feed) pruneBoardDays(join(root, WATCHING_DIR, "board-days"), dueAt);
     const usDue = () => filingFiles(root).map((file) => { try { return load(file); } catch { return null; } })
-      .filter((f) => f?.office === "US" && isDue(f, now()) && !pending(`US:${f.number}`));
-    const boardFor = boardForPass({ feed, filings: usDue, filingOf: (serial) => load(filingFile(root, `US:${serial}`)), startDay, now });
+      .filter((f) => f?.office === "US" && isDue(f, dueAt) && !pending(`US:${f.number}`));
+    const boardFor = boardForPass({ feed, filings: usDue, filingOf: (serial) => load(filingFile(root, `US:${serial}`)), startDay, now: () => dueAt });
     const activitySettings = { ...settings, activity: true };
-    return { on, feed, sources: (office) => withholding(watchSourceFor(office, { settings: activitySettings,
+    return { on, feed, dueAt, sources: (office) => withholding(watchSourceFor(office, { settings: activitySettings,
       transport: office === "US" ? { ...transport, batch: true, documentPartsOf, boardFor } : transport }), pending) };
   };
   const tick = async () => {
@@ -213,7 +216,7 @@ export function startWatchChecks({ root, env = process.env, every = PASS_EVERY_M
       const requests = {};
       const pass = await sourcesForPass(requests);
       if (!pass.on && !sourceFor) await closeActivityPeriod(root, now(), resetWaitMs);
-      const done = await checkPass(root, { sourceFor: pass.sources, intervalFor: intervalOf, mayFollow, now, pace, holds });
+      const done = await checkPass(root, { sourceFor: pass.sources, intervalFor: intervalOf, mayFollow, now, pace, holds, dueAt: pass.dueAt });
       Object.assign(done.requests, requests);
       // Office reads can take long enough for access to change. Re-read for the waiting packets and
       // names, then check each recipient again immediately before writing their packet.

@@ -3825,6 +3825,7 @@ ol.steps > li::before {
 .watch-record-mark { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
 .watch-record-line { margin: 2px 0 0; color: var(--text-muted); overflow-wrap: anywhere; }
 .watch-now { margin: 16px 0; padding: 14px 16px; border: 1px solid var(--border-hairline); border-radius: 10px; background: var(--surface-raised); }
+.watch-status-time { display: inline-flex; gap: 2px 10px; align-items: baseline; flex-wrap: wrap; }
 .watch-now p { margin: 0 0 4px; }
 .watch-now-status { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
 .watch-muted { color: var(--text-muted); }

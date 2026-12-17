@@ -18,16 +18,12 @@ import type { ShellContext } from '../shell/AppShell.tsx'
 import { CompanyGate } from '../shell/CompanyPicker.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { Icon } from '../components/Icon.tsx'
+import { checkTime, shortDay, WatchLastChecked, WatchStatusTime } from '../components/WatchStatusTime.tsx'
 
 const FILTER_LABEL: Readonly<Record<WatchFilter, string>> = { all: 'All', unread: 'Unread', interrupted: 'Interrupted', stopped: 'Stopped' }
 
-// An office's date is a calendar day, so it is shown as that day wherever the reader is. A check happened at an
-// instant, shown in the reader's own time.
+// An office's date is a calendar day, so it is shown as that day wherever the reader is.
 const officeDay = (iso: string | null) => (iso ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(iso)) : null)
-const shortDay = (iso: string | null) => (iso ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(iso)) : null)
-const checkTime = (iso: string | null) => (iso
-  ? `${shortDay(iso)} · ${new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))}`
-  : null)
 
 export function WatchList({ ctx }: { readonly ctx: ShellContext }) {
   const account = ctx.owner
@@ -347,11 +343,12 @@ function Record({ account, id, ctx, onBack, onChanged }: {
           </>
         ) : active ? (
           <>
-            {!partial ? <p className="watch-muted">Last checked {checkTime(w.lastSuccessfulCheck)}</p> : null}
+            {!partial ? <p className="watch-muted"><WatchLastChecked at={w.lastSuccessfulCheck} /></p> : null}
             <p className="watch-now-status">{statusWords(w.status)}</p>
             <p className="watch-muted">This is the most recent status we could verify.</p>
           </>
         ) : null}
+        {active && partial ? <p className="watch-muted"><WatchStatusTime at={w.lastSuccessfulCheck} /></p> : null}
         {w.coverage.map((c) => !c.complete && c.message ? <p className="watch-alert" key={c.part}>{c.message}</p> : null)}
         {failedEmail ? <p className="watch-alert" role="status">The email failed. The change is saved and delivery is still pending.</p> : null}
         {uncertain ? <p className="watch-alert" role="status">{uncertain}</p> : null}

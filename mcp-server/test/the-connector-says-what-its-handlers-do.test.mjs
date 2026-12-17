@@ -116,6 +116,20 @@ test("both Watch delivery tools require a new outbox read before mailing the exa
   }
 });
 
+test("the courier can deliver a status alone without confirming the saved activity", () => {
+  const claim = as("claim_delivery", "ops");
+  assert.ok(!claim.inputSchema.required.includes("activityDeliveryId"));
+  assert.match(claim.inputSchema.properties.activityDeliveryId.description, /activity\.deliveryId.*whole activity section.*Omit for status alone/);
+  for (const instructions of [claim.description, as("list_outbox_events", "ops").description]) {
+    assert.match(instructions, /omit activityDeliveryId.*only the status.*saved/);
+    assert.match(instructions, /activity\.deliveryId as activityDeliveryId.*echo that ID.*unchanged section/);
+  }
+  assert.match(as("mark_sent", "ops").description, /confirm only the top-level deliveryId/);
+  const guide = pack("clearotron-ops", "COURIER.md");
+  assert.match(guide, /status-only courier.*Omit `activityDeliveryId`.*send the status alone/);
+  assert.match(guide, /`activity\.deliveryId` as `activityDeliveryId`.*echo.*unchanged section.*`mark_sent` only for the top-level `deliveryId`/);
+});
+
 test("feed_context is described as taking what its handler takes", () => {
   assert.throws(() => feedContext({ runId: "quillmere-run", instructions: "search the EU only" }), /instructions is not accepted/);
   assert.doesNotMatch(pack("clearotron-ops"), /feed_context`, whose field is `instructions`/, "the ops briefing still sends guidance through a refused field");

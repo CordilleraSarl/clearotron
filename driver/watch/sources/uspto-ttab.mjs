@@ -168,7 +168,15 @@ function partiesOf(info) {
   }));
 }
 
+// The fields this reader never reads. A bad reference inside one of them changes nothing it reports.
+const UNREAD_FIELDS = Object.freeze(["name", "orgname", "address-information", "mark-text", "interlocutory-attorney-name",
+  "charge-to-employee-name", "employee-number", "location-code", "day-in-location", "charge-to-location-code", "tma-proceeding"]);
+
 function proceedingOf(entry) {
+  // A bad reference in a field that says whom the proceeding concerns, or what it is, leaves it unplaceable.
+  if (entry.includes("&#") && hasInvalidXmlReference(without(without(entry, "prosecution-history"), ...UNREAD_FIELDS))) {
+    return { number: null, problem: "unreadable-identity", parties: [], entries: [] };
+  }
   const own = without(entry, "party-information", "prosecution-history");
   const typeCode = text(own, "type-code");
   const statusCode = text(own, "status-code");
@@ -196,8 +204,6 @@ export function ttabFileOf(xml) {
 
 function readFile(xml) {
   if (typeof xml !== "string") return { ok: false, reason: "malformed" };
-  // Outside the entries a bad reference can obscure the filing a proceeding names.
-  if (xml.includes("&#") && hasInvalidXmlReference(without(xml, "prosecution-entry"))) return { ok: false, reason: "malformed" };
   const docs = all(xml, "ttab-proceedings");
   if (docs.length !== 1) return { ok: false, reason: "malformed" };
   const doc = docs[0];
@@ -211,8 +217,11 @@ function readFile(xml) {
   if (!day || !["DA", "AN"].includes(extract) || info == null) return { ok: false, reason: "malformed" };
   if (first(info, "data-available-code") != null) return { ok: false, reason: "no-data" };
   const proceedings = all(info, "proceeding-entry").map(proceedingOf);
-  if (proceedings.some((p) => !p.number)) return { ok: false, reason: "malformed" };
-  return { ok: true, extract, day, proceedings };
+  if (proceedings.some((p) => !p.number && !p.problem)) return { ok: false, reason: "malformed" };
+  // A proceeding whose identifying fields carry a bad reference cannot be placed: nobody can be shown to be outside it.
+  // It is set aside, and the file says so, so the day proves nothing for any filing; the rest of the file is still read.
+  const unplaced = proceedings.filter((p) => p.problem === "unreadable-identity").length;
+  return { ok: true, extract, day, proceedings: proceedings.filter((p) => !p.problem), ...(unplaced ? { unplaced } : {}) };
 }
 
 /** An entry's identity: its proceeding and the Board's identifier, or, without one, its own content. */
@@ -241,21 +250,27 @@ export function boardEvidenceFor(serial, file, { day = file?.day ?? null } = {})
       typeText: p.typeText ?? null, statusText: p.statusText ?? null,
     };
     const before = found.get(p.number);
-    if (before && Object.keys(head).some((k) => before[k] !== head[k])) return { read: false, day, reason: "contradictory" };
-    const into = before ?? { ...head, sides: new Set(), link: p.typeCode === "EXT" ? serialLink(serial) : proceedingLink(p.number), entries: [] };
+    const into = before ?? { ...head, sides: new Set(), link: p.typeCode === "EXT" ? serialLink(serial) : proceedingLink(p.number), entries: [],
+      clash: new Set(), headClash: false };
+    // The same proceeding given twice with different facts: that proceeding is withheld, and only that one.
+    if (before && Object.keys(head).some((k) => before[k] !== head[k])) { into.headClash = true; into.problem = "contradictory"; }
     for (const s of sides) into.sides.add(s);
     for (const e of p.entries) {
       const k = entryKey(p.number, e);
       const prior = entries.get(k);
-      if (prior && !sameEntry(prior, e)) return { read: false, day, reason: "contradictory" };
+      // One entry given twice with different content: that entry is withheld, both versions, and its day is not proved.
+      if (prior && !sameEntry(prior, e)) { into.clash.add(k); into.problem = "contradictory"; continue; }
       if (!prior) { entries.set(k, e); into.entries.push(e); }
     }
     found.set(p.number, into);
   }
-  const proceedings = [...found.values()].map(({ sides, ...p }) => ({
-    ...p, side: sides.size > 1 ? "both" : [...sides][0], subject: [...sides].some((r) => SUBJECT_ROLES.has(r)),
+  const proceedings = [...found.values()].map(({ sides, clash, headClash, ...p }) => ({
+    ...p,
+    // A proceeding whose head disagrees with itself keeps no entry; one with a clashing entry loses that entry alone.
+    entries: headClash ? [] : p.entries.filter((e) => !clash.has(entryKey(p.number, e))),
+    side: sides.size > 1 ? "both" : [...sides][0], subject: [...sides].some((r) => SUBJECT_ROLES.has(r)),
   }));
-  return { read: true, day, proceedings };
+  return { read: true, day, proceedings, ...(file.unplaced ? { unplaced: file.unplaced } : {}) };
 }
 
 /** Each data day from `from` to `to`, inclusive. */
@@ -305,8 +320,8 @@ export function compareBoardActivity(serial, files, seen = {}) {
   for (const file of [...files].sort((a, b) => String(a.day).localeCompare(String(b.day)))) {
     const ev = boardEvidenceFor(serial, file);
     if (!ev.read) { unreadDays.push({ day: ev.day, reason: ev.reason }); continue; }
-    const invalid = malformedIn(ev.proceedings);
-    if (invalid) unreadDays.push({ day: ev.day, reason: "invalid-entry" });
+    const invalid = gapOf(ev);
+    if (invalid) unreadDays.push({ day: ev.day, reason: invalid });
     for (const p of ev.proceedings) {
       proceedings.set(p.number, p);
       const present = new Set();
@@ -431,12 +446,24 @@ const unreadable = (e) => e.problem != null || (!e.code && !e.text && !e.date);
 const malformedIn = (proceedings) => proceedings.some((p) => p.subject && p.entries.some(unreadable));
 
 /**
+ * Why a read day is still a gap for one serial, or null when it proves the day: a proceeding nobody can be placed
+ * outside (`malformed`), a proceeding about the filing that contradicts itself (`contradictory`), or an entry about the
+ * filing that could not be kept (`invalid-entry`). Valid entries are kept in every case.
+ */
+export function gapOf(ev) {
+  if (!ev?.read) return ev?.reason ?? "malformed";
+  if (ev.unplaced) return "malformed";
+  for (const p of ev.proceedings) if (p.subject && p.problem === "contradictory") return "contradictory";
+  return malformedIn(ev.proceedings) ? "invalid-entry" : null;
+}
+
+/**
  * Whether one read file proves its day for one serial: read, without contradiction, and with every entry about the
  * filing kept. A day that is not proved is read again next time, never answered from what was saved of it.
  */
 export function provedDay(serial, file) {
   const ev = boardEvidenceFor(serial, file);
-  return ev.read === true && !malformedIn(ev.proceedings);
+  return ev.read === true && gapOf(ev) === null;
 }
 
 /**
@@ -459,10 +486,10 @@ export function boardPartFromDays(serial, files) {
   const days = [...byDay.keys()].sort();
   const reads = daysOf({ from: days[0], to: days.at(-1) })
     .map((day) => boardEvidenceFor(serial, byDay.get(day) ?? { ok: false, day, reason: "missing-day" }));
-  // A day whose file was read but carried an entry for this filing that could not be kept is not proved: its valid
-  // entries stay, and the day is listed unread, so nothing is concluded from what the dropped entry might have said.
-  const invalid = new Set();
-  for (const r of reads) if (r.read && malformedIn(r.proceedings)) invalid.add(r.day);
+  // A day whose file was read but is still a gap for this filing (gapOf) is not proved: its valid entries stay, and the
+  // day is listed unread with its reason, so nothing is concluded from what was set aside.
+  const invalid = new Map();
+  for (const r of reads) if (r.read && gapOf(r)) invalid.set(r.day, gapOf(r));
   const read = reads.filter((r) => r.read);
   const proved = read.filter((r) => !invalid.has(r.day));
   const entries = new Map();
@@ -487,7 +514,7 @@ export function boardPartFromDays(serial, files) {
     // Which days were read, as evidence of its own: an unread day stays unread whatever a later day's file shows.
     days: {
       read: proved.map((r) => r.day),
-      unread: reads.filter((r) => !readDays.has(r.day)).map((r) => ({ day: r.day, reason: r.read ? "invalid-entry" : r.reason })),
+      unread: reads.filter((r) => !readDays.has(r.day)).map((r) => ({ day: r.day, reason: r.read ? invalid.get(r.day) : r.reason })),
       unbrokenThrough,
     },
     entries: [...entries.values()],
@@ -529,7 +556,7 @@ export function boardPartFromTsdr(serial, trademark) {
   if (!got.ok) return null;
   const ev = boardEvidenceFor(serial, { ok: true, day: null, proceedings: got.proceedings });
   if (!ev.read) return null;
-  return { part: BOARD_PART, complete: !malformedIn(ev.proceedings), through: null, entries: boardEntriesOf(serial, ev.proceedings) };
+  return { part: BOARD_PART, complete: gapOf(ev) === null, through: null, entries: boardEntriesOf(serial, ev.proceedings) };
 }
 
 // ── WHICH DAYS USPTO HAS PUBLISHED ─────────────────────────────────────────────────────────────────────────────────
@@ -546,7 +573,8 @@ export function dailyFilesOf(fileDataBag) {
     const m = /^tt(\d{2})(\d{2})(\d{2})\.zip$/.exec(String(f?.fileName ?? ""));
     const day = String(f?.fileDataFromDate ?? "").slice(0, 10);
     if (!m || f?.fileTypeText !== "Data" || day !== `20${m[1]}-${m[2]}-${m[3]}` || String(f?.fileDataToDate ?? "").slice(0, 10) !== day) continue;
-    out.set(day, { day, name: f.fileName, url: f.fileDownloadURI ?? null, size: Number(f.fileSize) || null });
+    out.set(day, { day, name: f.fileName, url: f.fileDownloadURI ?? null, size: Number(f.fileSize) || null,
+      released: String(f.fileLastModifiedDateTime ?? f.fileReleaseDate ?? "") || null });
   }
   return out;
 }

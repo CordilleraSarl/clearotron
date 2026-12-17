@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import {
   ttabFileOf, boardEvidenceFor, compareBoardActivity, readBoardDays, boardDate, entryKey, usptoTtabWatchSource,
   EXTENSION_ENTRY_KINDS, BOARD_REFUSALS, tsdrProceedingsOf, boardEntriesOf, boardPartFromDays, boardPartFromTsdr,
-  dailyFilesOf, fetchDayFromListing, dailyXmlFromZip, boardReaderFor, boardTiming,
+  dailyFilesOf, fetchDayFromListing, dailyXmlFromZip, boardReaderFor, boardTiming, gapOf,
 } from "../watch/sources/uspto-ttab.mjs";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -165,10 +165,18 @@ test("the same entry twice in one file is one; the same entry with different con
   assert.equal(boardEvidenceFor(WATCHED, twice).proceedings[0].entries.length, 1);
   const split = ttabFileOf(file({ body: extension([EXT_REQUEST]) + extension([EXT_GRANTED]) }));
   assert.deepEqual(boardEvidenceFor(WATCHED, split).proceedings[0].entries.map((e) => e.code), ["1000", "1011"]);
-  const clash = ttabFileOf(file({ body: extension([EXT_REQUEST, { ...EXT_REQUEST, date: "20261202" }]) }));
-  assert.deepEqual(boardEvidenceFor(WATCHED, clash), { read: false, day: "2026-12-01", reason: "contradictory" });
-  const statusClash = ttabFileOf(file({ body: opposition([]) + opposition([], { status: "9" }) }));
-  assert.equal(boardEvidenceFor(WATCHED, statusClash).reason, "contradictory");
+  // An entry given twice with different content is withheld, both versions; the rest of its proceeding stays.
+  const clash = ttabFileOf(file({ body: extension([EXT_REQUEST, EXT_GRANTED, { ...EXT_REQUEST, date: "20261202" }]) }));
+  const ev = boardEvidenceFor(WATCHED, clash);
+  assert.deepEqual(ev.proceedings[0].entries.map((e) => e.code), ["1011"]);
+  assert.equal(gapOf(ev), "contradictory");
+  // A proceeding given twice with different facts is withheld whole; a good proceeding beside it is kept.
+  const statusClash = ttabFileOf(file({ body: opposition([{ id: 1, code: "128", date: "20261201", text: "PENDING, INSTITUTED" }])
+    + opposition([], { status: "9" }) + extension([EXT_REQUEST]) }));
+  const ev2 = boardEvidenceFor(WATCHED, statusClash);
+  assert.deepEqual(ev2.proceedings.map((p) => [p.number, p.problem ?? null, p.entries.map((e) => e.code)]),
+    [["91999901", "contradictory", []], [WATCHED, null, ["1000"]]]);
+  assert.equal(gapOf(ev2), "contradictory");
 });
 
 // The transport: each day's reply, as a test sets it. A day it lacks gets no reply at all.

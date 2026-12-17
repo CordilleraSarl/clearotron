@@ -19,8 +19,9 @@
 //   - NOTHING ELSE IS KEPT. The archive and its XML are deleted once read. What stays, per day, is a summary of the
 //     proceedings that name a followed serial, with only those serials, and the set of serials it was made for: no other
 //     proceeding, party, name or address. A summary answers only for serials it was made for; for any other the day is
-//     read again. A day not proved for every filing it was read for (an entry that could not be kept, a contradiction) is
-//     never saved, so the next pass reads it afresh.
+//     read again. A day not proved for every filing it was read for (an entry that could not be kept, a contradiction, a
+//     proceeding that cannot be placed) stays a gap, and is fetched again once the listing shows a changed file or a day
+//     has passed, never on every pass. A file that fails whole is never saved and never counts as read.
 //   - THE KEY AND THE TRANSPORT ARE GIVEN BY THE CALLER. This file reads no setting. Without a key, or without a
 //     transport, the pass reports that the Board check could not run.
 
@@ -42,6 +43,9 @@ export const TTAB_DAILY = Object.freeze({
   maxListingBytes: 4 * 1024 * 1024,
   // The most days one pass downloads. After a long pause older days remain explicit gaps.
   maxCatchUpDays: 14,
+  // How long a day that was read but not proved (a gap for some filing) is answered from what was saved of it before
+  // the file is fetched again, unless the listing shows the file has changed. A gap is never answered as proved.
+  unprovedRetryMs: 24 * 60 * 60 * 1000,
 });
 
 const DEFAULT_TIMEOUT_MS = 60_000;
@@ -73,7 +77,7 @@ async function boundedBody(resp, limit) {
  * The daily feed. `apiKey` is the portal key; `send` is the transport (fetch's shape); `dir` is a private directory for
  * the per-day summaries. Each request is counted for the pass.
  */
-export function ttabDailyFeed({ apiKey, send = globalThis.fetch, dir, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+export function ttabDailyFeed({ apiKey, send = globalThis.fetch, dir, timeoutMs = DEFAULT_TIMEOUT_MS, now = () => Date.now() } = {}) {
   let requests = 0;
   const key = String(apiKey ?? "").trim();
 
@@ -134,13 +138,23 @@ export function ttabDailyFeed({ apiKey, send = globalThis.fetch, dir, timeoutMs 
 
   const summaryPath = (day) => join(dir, `${day}.json`);
 
-  /** What a saved summary says for these serials, or null when it was not made for all of them. */
-  function savedSummary(day, serials) {
+  const fingerprint = (file) => `${file?.name ?? ""}|${file?.size ?? ""}|${file?.released ?? ""}`;
+
+  /**
+   * What a saved summary says for these serials, or null when the day must be fetched again: it was not made for all of
+   * them; or the day was not proved and either the listing shows a changed file or the retry time has passed.
+   */
+  function savedSummary(day, serials, listedFile) {
     const path = summaryPath(day);
     if (!existsSync(path)) return null;
     try {
       const s = JSON.parse(readFileSync(path, "utf8"));
-      return s.file?.day === day && serials.every((n) => s.serials.includes(n) && provedDay(n, s.file)) ? s.file : null;
+      if (s.file?.day !== day || !serials.every((n) => s.serials.includes(n))) return null;
+      if (serials.every((n) => provedDay(n, s.file))) return s.file;
+      // Saved as proved and no longer proved: the saved copy itself is damaged, so the day is fetched again now.
+      if (s.proved !== false) return null;
+      const fresh = Number.isFinite(s.savedAt) && now() - s.savedAt < TTAB_DAILY.unprovedRetryMs;
+      return fresh && listedFile && s.fingerprint === fingerprint(listedFile) ? s.file : null;
     } catch { return null; }
   }
 
@@ -155,12 +169,13 @@ export function ttabDailyFeed({ apiKey, send = globalThis.fetch, dir, timeoutMs 
       if (!parties.length && !byNumber) continue;
       proceedings.push({ ...p, parties });
     }
-    return { ok: true, extract: file.extract, day: file.day, proceedings };
+    // A proceeding that could not be placed travels as a count: it may concern any filing, so the day proves nothing.
+    return { ok: true, extract: file.extract, day: file.day, proceedings, ...(file.unplaced ? { unplaced: file.unplaced } : {}) };
   }
 
   /** One day's file for these serials: a saved summary, or the listed file read now and summarised. */
   async function dayFor(day, listed, serials, scratch) {
-    const saved = savedSummary(day, serials);
+    const saved = savedSummary(day, serials, listed.get(day));
     if (saved) return saved;
     const file = listed.get(day);
     if (!file) return { ok: false, day, reason: "missing-day" };
@@ -173,11 +188,12 @@ export function ttabDailyFeed({ apiKey, send = globalThis.fetch, dir, timeoutMs 
     if (read.ok && read.day !== day) return { ok: false, day, reason: "wrong-day" };
     if (!read.ok) return { ...read, day };
     const summary = filtered(read, serials);
-    // Saved only when the day is proved for every filing it was read for: a day with an entry that could not be kept,
-    // or a contradiction, is read again next time, so corrected evidence is seen.
-    if (serials.some((n) => !provedDay(n, summary))) return summary;
+    // A day still a gap for some filing is saved too, with the file it came from and when, so it is fetched again once
+    // the listing shows a changed file or the retry time passes, never on every pass; it is never answered as proved.
     const tmp = `${summaryPath(day)}.tmp`;
-    writeFileSync(tmp, JSON.stringify({ serials: [...serials].sort(), file: summary }), { mode: 0o600 });
+    let proved = true;
+    for (const n of serials) if (!provedDay(n, summary)) proved = false;
+    writeFileSync(tmp, JSON.stringify({ serials: [...serials].sort(), file: summary, proved, fingerprint: fingerprint(file), savedAt: now() }), { mode: 0o600 });
     renameSync(tmp, summaryPath(day));
     return summary;
   }

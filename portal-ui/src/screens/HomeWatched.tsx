@@ -10,11 +10,7 @@ import { partialCoverage, statusWords, type SummaryRow } from '../contract/watch
 import { runKey } from '../contract/genericKey.ts'
 import { useLoad } from '../state/useApi.ts'
 import type { ShellContext } from '../shell/AppShell.tsx'
-
-const shortDay = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(iso))
-const checkTime = (iso: string | null) => (iso
-  ? `${shortDay(iso)} · ${new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))}`
-  : null)
+import { checkTime, WatchStatusTime } from '../components/WatchStatusTime.tsx'
 
 // Each line is one value composed as the board writes it: "Vellunox · Published for opposition", then
 // "Example Studio · US 00000031 · Last checked 14 Dec · 10:00".
@@ -41,6 +37,7 @@ export function HomeWatched({ ctx }: { readonly ctx: ShellContext }) {
         <button type="button" key={`${runKey(r)}:${r.id}`} className="home2-done watch-home-row" onClick={() => open(r)}>
           <span className="watch-home-what" data-anon="mark">{whatOf(r)}</span>
           <span className="watch-home-line" data-anon="company">{lineOf(r, ctx.ownerName(runKey(r)))}</span>
+          {partialCoverage(r) ? <span className="watch-home-line"><WatchStatusTime at={r.lastSuccessfulCheck} /></span> : null}
           <span className="chip">{flagOf(r)}</span>
         </button>
       ))}
