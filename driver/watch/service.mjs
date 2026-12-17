@@ -177,17 +177,21 @@ function personalActivity(filing, view, timeZone = installationZone()) {
 // A successful status read proves nothing about the office's other lists. Keep
 // the dates, gaps and failed reader separate, even where a part has no record yet.
 // The Board's forward span can have no missing days and still exclude earlier history.
-function coverageOf(view, activity, filing, timeZone = installationZone()) {
+function coverageOf(view, activity, filing, watch, timeZone = installationZone()) {
   if (!activity || view.office !== "US" || view.state !== "active") return null;
+  const since = watch.periods?.at(-1)?.from ?? watch.startedAt;
   return Object.fromEntries(ACTIVITY_PARTS.map((part) => {
     const c = view.coverage?.[part];
     const warning = c?.failedSince ? "failed" : c?.missing?.length ? "gap" : c?.unverifiedSince ? "unverified"
       : c?.from ? "limited" : c?.complete ? null : "unchecked";
     const baseline = filing?.activity?.[part]?.baselineAt;
     const start = view.startedActivity?.parts?.[part]?.complete ? view.startedActivity.at : null;
-    // While the worker owes this filing a fresh start the old record is still on disk.
-    // The person's current view must actually contain the complete read.
-    const firstCompleteAt = c?.lastCompleteAt ? (start && (!baseline || baseline < start) ? start : baseline) : null;
+    // A shared baseline counts only inside this period. When it predates the watch, use
+    // the person's own complete start or first later success. Older records may prove
+    // only the latest read. Never substitute the time the person subscribed.
+    const first = filing.followers?.[watch.id]?.firstCompleteAt?.[part];
+    const firstCompleteAt = c?.lastCompleteAt && [baseline, start, first, c.lastCompleteAt]
+      .find((at) => at && at >= since && (!baseline || at >= baseline) && at <= c.lastCompleteAt);
     const state = { ...c, firstCompleteAt: firstCompleteAt ?? null, complete: warning === null, warning };
     const message = coverageLines(part, state, { timeZone }).join("\n");
     return [part, { ...state, message }];
@@ -206,7 +210,7 @@ function rowOf({ watch, filing }, sends, period) {
     status: v.status, unread: v.unread.length, interrupted: v.interrupted,
     sendFailed: email.some((s) => s.state === "failed"), sendUnconfirmed: email.some((s) => s.state === "uncertain"),
     lastSuccessfulCheck: v.lastSuccessfulCheck,
-    latestActivity, coverage: coverageOf(v, !!period, filing) ?? {},
+    latestActivity, coverage: coverageOf(v, !!period, filing, watch) ?? {},
   };
 }
 
@@ -282,7 +286,10 @@ export function personalWatchRecord(root, who, id, { sourceFor = () => null, tim
   const sends = sendResults(receipts(root), watch);
   const source = sourceFor(watch.office);
   const change = latestChange(v);
-  const coverage = coverageOf(v, !!period, filing, timeZone);
+  const coverage = coverageOf(v, !!period, filing, watch, timeZone);
+  const current = watch.periods.at(-1);
+  const detailsAt = filing.lastGood?.detailsReadAt;
+  const detailsReadAt = detailsAt >= (current?.from ?? watch.startedAt) && (!current?.to || detailsAt <= current.to) ? detailsAt : null;
   const partial = Object.values(coverage ?? {}).some((c) => !c.complete);
   const { events, earlier } = personalActivity(filing, v, timeZone);
   const original = watch.startedAt && v.startedActivity?.at === watch.startedAt && !v.startedActivity.fromFirstRead;
@@ -294,7 +301,7 @@ export function personalWatchRecord(root, who, id, { sourceFor = () => null, tim
   }
   history.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   return {
-    ...v, events, earlier, coverage, detailsReadAt: filing.lastGood?.detailsReadAt ?? null,
+    ...v, events, earlier, coverage, detailsReadAt,
     startedActivity: original ? startedActivity(v.startedActivity, v.number) : null,
     firstReadActivity: firstReadRecord(firstReadActivityOf(filing, watch, { activity }), v.number),
     lastSuccessfulCheckMessage: !partial && v.interrupted && v.lastSuccessfulCheck ? lastCheckMessage(v.lastSuccessfulCheck, timeZone) : null,

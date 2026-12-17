@@ -246,6 +246,40 @@ test("the starting record is private, silent and fixed through late arrivals, mi
   assert.equal(row(two).unread, 2);
 });
 
+test("a resumed watch cannot inherit another company's status check or first activity read while it was stopped", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "watch-resumed-coverage-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const time = (day) => new Date(Date.UTC(2032, 4, day, 9));
+  const at = (day) => time(day).toISOString();
+  const documents = "us-documents";
+  const first = person("one@example.invalid");
+  const second = person("two@example.invalid", "other");
+  const start = (who, day, activity) => startWatch(root, who, { now: time(day), intervalMs: 3_600_000,
+    read: { ok: true, office: "US", applicationNumber: "00000123", source: "uspto-tsdr", officeRecord,
+      statusKey: "X", status: { text: "Recorded", code: "X" }, readAt: at(day), detailsReadAt: at(day), activity } });
+  const { started } = await start(first, 1, null);
+  const detail = (w) => watchDetail(root, w, w.id, enabled);
+  await stopWatch(root, started, { now: time(2) });
+  await start(second, 3, [{ part: documents, complete: true, entries: [] }]);
+  assert.equal(detail(first).detailsReadAt, null);
+  assert.equal(detail(first).lastSuccessfulCheck, at(1));
+  assert.equal(detail(second).lastSuccessfulCheck, at(3));
+  await resumeWatch(root, started, { now: time(4) });
+  const resumed = detail(first);
+  assert.equal(resumed.firstReadActivity, null);
+  assert.equal(resumed.detailsReadAt, null);
+  assert.equal(resumed.lastSuccessfulCheck, null);
+  assert.equal(resumed.coverage[documents].firstCompleteAt, null);
+  assert.equal(resumed.coverage[documents].message, "Documents not checked.");
+  const file = filingFile(root, first.filingKey);
+  for (const day of [5, 6]) save(file, recordActivity(load(file),
+    { source: "uspto-tsdr", part: documents, complete: true, entries: [] }, { now: time(day) }).filing);
+  assert.equal(detail(first).coverage[documents].firstCompleteAt, at(5));
+  assert.equal(detail(second).coverage[documents].firstCompleteAt, at(3));
+  assert.equal(detail(first).coverage[documents].lastCompleteAt, at(6));
+  assert.equal((await stopWatch(root, first, { now: time(7) })).stopped.lastCheckAtStop, null);
+});
+
 test("the Board's account of a matched history row keeps both links, a gap and a later correction", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "watch-board-view-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -289,11 +323,13 @@ test("the Board's account of a matched history row keeps both links, a gap and a
   assert.deepEqual(prior[part].entries[0].links, [board, officeRecord]);
   const decision = { date: "2032-05-06", code: "500", text: "Later decision", proceeding: "00000123", link: board };
   const correction = { ...decision, code: "792", text: "Correction", correction: true };
-  append(6, part, [ordered, decision, correction], { missing, through: "2032-05-06" });
+  const recent = [{ from: "2032-05-05", to: "2032-05-05" }];
+  append(6, part, [ordered, decision, correction], { missing: [...missing, ...recent], through: "2032-05-06" });
   const b = detail(two);
   assert.equal(b.unread.length, 1);
   assert.deepEqual(b.history.map((e) => [e.entries[0].text, e.read]), [[decision.text, false], [correction.text, true]]);
-  assert.deepEqual(b.coverage[part].missing, missing);
+  assert.deepEqual(detail(one).coverage[part].missing, [...missing, ...recent]);
+  assert.deepEqual(b.coverage[part].missing, recent);
   assert.equal(b.history.at(-1).entries[0].correction, true);
   assert.doesNotMatch(JSON.stringify(b), /firstSeenAt|owedTo|shownTo|firstSeq|tiedTo/);
 });
