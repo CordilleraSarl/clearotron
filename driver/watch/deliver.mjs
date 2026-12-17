@@ -62,15 +62,25 @@ export function noticePass(root, { now, handOff, outboxHas = () => true, removeP
   expireTestClaim(root, now, removePacket);
   const existing = receipts(root);
   if (activityNotices !== true) {
-    // Keep an outstanding status claim stable. An unclaimed packet or a
-    // rejected attempt can still go as an ordinary status, under the same id.
-    const optional = (r) => r?.activity && !r.activity.disabled &&
+    // Keep an outstanding claim stable. Until a courier claims a packet, or
+    // after a rejection, a status can still go alone. Activity stays saved.
+    // Keep an unwritten activity packet for the normal handoff retry after
+    // reactivation. Only the parent of a mixed notice has its own receipt file.
+    const canWithdraw = (r) => r && !r.partOf &&
+      ((r.kind === NOTICE_KINDS.activity && r.handedOffAt) || (r.activity && !r.activity.disabled)) &&
       ((r.state === "pending" && !r.claim) || r.state === "failed");
-    for (const r of existing.filter(optional)) {
+    for (const r of existing.filter(canWithdraw)) {
       const file = receiptFile(root, r.id);
       withLockSync(file, () => {
         const cur = load(file);
-        if (optional(cur)) save(file, { ...cur, activity: { ...cur.activity, disabled: true } });
+        if (!canWithdraw(cur)) return;
+        if (cur.kind === NOTICE_KINDS.activity) {
+          save(file, { ...cur, state: "saved", updatedAt: new Date(now).toISOString() });
+          removePacket(outboxName(cur));
+          withdrawn.push(cur.id);
+        } else {
+          save(file, { ...cur, activity: { ...cur.activity, disabled: true } });
+        }
       });
     }
   }

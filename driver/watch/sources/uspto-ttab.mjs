@@ -431,8 +431,9 @@ export function boardEntriesOf(serial, proceedings) {
       if (unreadable(e)) continue;
       out.push({
         ref: e.identifier ? `${at}:${e.identifier}` : null, code: e.code, type: e.typeLetter ?? null, text: e.text, date: e.date,
-        // The date the Board gives, with no label: the screen shows it on its own until a word for it is approved.
-        // `field` names the element it came from, for the record only.
+        // Some entries have no identifier. Keep the proceeding type apart from the entry's letter,
+        // and mark the exact date the Board supplied as due.
+        ...(p.typeCode ? { proceedingCode: p.typeCode } : {}),
         dates: e.dueDate ? [{ label: null, date: e.dueDate, field: "due-date" }] : [],
         proceeding, document: e.document ?? null, board: boardKind(p, e), link: linkOf(p),
         ...(CORRECTION_CODES.has(e.code) ? { correction: true, scope: at } : {}),

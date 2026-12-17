@@ -831,7 +831,8 @@ const removePacket = (name) => rmSync(pendingPacket(name), { force: true });
 function outboxHas(name, record, activityDeliveryId) {
   let packet;
   try { packet = readJson(pendingPacket(name)); } catch { return false; }
-  return packetMatches(packet, record) && (activityDeliveryId == null || matchesActivity(packet, record));
+  return packetMatches(packet, record) && (activityDeliveryId == null ||
+    (record.kind === "watch-activity" ? activityDeliveryId === record.id : matchesActivity(packet, record)));
 }
 
 // Activity is optional. A missing, disabled or changed section must never be
@@ -846,6 +847,10 @@ function packetMatches(packet, record) {
   if (packet?.deliveryId !== record.id || packet.kind !== (record.kind ?? "watch-delivery-test")
       || packet.audience === "operator" || packet.account !== route.account
       || (packet.organisation ?? null) !== (route.organisation ?? null)) return false;
+  if (record.kind === "watch-activity" && (typeof packet.title !== "string" || !packet.title.trim() ||
+      !Array.isArray(packet.filings) || !packet.filings.length ||
+      !packet.filings.every((f) => Array.isArray(f?.lines) && f.lines.length && Array.isArray(f.coverage)) ||
+      activityDigest({ title: packet.title, filings: packet.filings }) !== record.activityDigest)) return false;
   if (!record.recipient) return packet.to === route.to && packet.recipient == null;
   return packet.recipient?.email === route.email && packet.to == null && packet.recipient.account === route.account
     && (packet.recipient.organisation ?? null) === (route.organisation ?? null);

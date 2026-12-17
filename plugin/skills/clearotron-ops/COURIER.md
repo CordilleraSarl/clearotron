@@ -22,10 +22,10 @@ recipient. Only the winner of **`claim_delivery`** may send.
 The second read must be the last call before the email. Never send directly from a claim or the first list.
 Copy the top-level `title` exactly as the subject and as the first line of the body.
 Only for the three notice kinds in step 9, if the title is absent, leave the subject blank and omit the missing line.
-Leave `watch-activity` pending for a receiver that supports it. Never claim, send, mark or acknowledge
+Leave `watch-activity` pending unless explicitly configured to deliver activity. Never claim, send, mark or acknowledge
 an activity notice without its own valid title. A title inside a filing cannot supply the subject.
 Read `displayLinks` in order. On a separate line for each link, copy its `label`, one space and its `href`.
-The supplied labels are **Open watch** and **Office record**. Add no punctuation. Send each link once.
+The supplied labels are **Open watch**, **Office record** and **Board record**. Add no punctuation. Send each link once.
 For an older packet without `displayLinks`, use the supplied label verbatim or the plain URL alone.
 `openWatch` and `officeRecord` are field names, never labels.
 Never invent a label or add a greeting, a signature or any other words.
@@ -97,6 +97,13 @@ unverified, **send nothing**, leave the Watch event pending and tell the operato
      unchanged section. Otherwise send nothing. Send the status first, then the entries and the links
      once. Call `mark_sent` only for the top-level `deliveryId` with that claim's token. Never claim or
      confirm the section separately.
+   - For a standalone **`watch-activity`** notice, a receiver configured for activity must pass the
+     top-level ID as both `deliveryId` and `activityDeliveryId`. Require the grant to echo both and the
+     second read to match. Use the supplied title, never a blank subject. In each filing, give the
+     mark when the heading covers several filings, then `line`. For both standalone and mixed activity,
+     copy `lines[].text` in order with each supplied document `href`, then `coverage` and `displayLinks`.
+     Use each link once. Never restate a status or infer a missing day, result or deadline.
+     Confirm only the top-level delivery with its own token.
    - For an interruption or recovery, send the top-level `title`, then `company`, then each entry in `filings`
      in order with its `title`, `sentence`, and `officeRecord`. For one filing, omit the repeated title if it
      matches the heading. If an older packet has no group title, omit it and keep every filing's details.

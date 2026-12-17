@@ -188,8 +188,8 @@ test('a later first read can never be labelled as the original watch start', () 
   ]) {
     const watch = decodeWatchDetail({ watch: { ...filing, started, ...fields } })
     assert.deepEqual(watch?.started, { ...started, status: { text: filing.status.text, code: null, date: null }, entries: [] })
-    assert.deepEqual(watch?.firstReadActivity, { at, parts: [{ part: 'us-board', at }] })
-    assert.doesNotMatch(JSON.stringify(watch), /Extension requested/)
+    assert.deepEqual(watch?.firstReadActivity, { at, parts: [{ part: 'us-board', at, entries: [request] }] })
+    assert.doesNotMatch(JSON.stringify([watch?.started, watch?.history]), /Extension requested/)
   }
   const original = decodeWatchDetail({ watch: { ...filing, started,
     startedActivity: { at: started.at, parts: { 'us-board': { complete: true, entries: [request] } } },
@@ -205,5 +205,5 @@ test('a later first read can never be labelled as the original watch start', () 
   assert.equal(decodeWatchDetail({ watch: { ...filing, started, firstReadActivity: partial } })?.firstReadActivity, null)
   const mixed = { ...partial, parts: { ...partial.parts, ...snapshot.parts } }
   assert.deepEqual(decodeWatchDetail({ watch: { ...filing, started, firstReadActivity: mixed } })?.firstReadActivity,
-    { at, parts: [{ part: 'us-board', at }] })
+    { at, parts: [{ part: 'us-board', at, entries: [request] }] })
 })

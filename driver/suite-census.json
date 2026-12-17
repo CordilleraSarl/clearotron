@@ -3509,13 +3509,19 @@
         },
         "a-watch-reports-new-office-activity-once-per-person.test.mjs": {
           "tests": 14,
-          "asserts": 144,
+          "asserts": 145,
           "skips": 0,
           "todos": 0
         },
         "a-watch-shows-only-its-followers-activity.test.mjs": {
           "tests": 8,
-          "asserts": 153,
+          "asserts": 176,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-watch-switch-off-saves-unclaimed-activity.test.mjs": {
+          "tests": 2,
+          "asserts": 12,
           "skips": 0,
           "todos": 0
         },
@@ -9940,8 +9946,8 @@
           "todos": 0
         },
         "the-worker-runs-the-activity-rehearsal-only-when-asked.test.mjs": {
-          "tests": 15,
-          "asserts": 101,
+          "tests": 16,
+          "asserts": 122,
           "skips": 0,
           "todos": 0
         },
@@ -10299,6 +10305,12 @@
           "skips": 0,
           "todos": 0
         },
+        "watch-activity-words-are-the-approved-ones.test.mjs": {
+          "tests": 4,
+          "asserts": 21,
+          "skips": 0,
+          "todos": 0
+        },
         "watch-checks-run-in-the-background-one-pass-at-a-time.test.mjs": {
           "tests": 3,
           "asserts": 10,
@@ -10569,8 +10581,8 @@
           "todos": 0
         },
         "a-watch-notice-settles-with-evidence-inside-its-company.test.mjs": {
-          "tests": 23,
-          "asserts": 150,
+          "tests": 24,
+          "asserts": 163,
           "skips": 0,
           "todos": 0
         },
@@ -10582,7 +10594,7 @@
         },
         "a-watch-tool-acts-only-for-a-person-who-holds-the-access.test.mjs": {
           "tests": 11,
-          "asserts": 81,
+          "asserts": 82,
           "skips": 0,
           "todos": 0
         },
@@ -10930,7 +10942,7 @@
         },
         "the-connector-says-what-its-handlers-do.test.mjs": {
           "tests": 10,
-          "asserts": 49,
+          "asserts": 52,
           "skips": 0,
           "todos": 0
         },

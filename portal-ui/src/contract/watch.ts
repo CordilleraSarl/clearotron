@@ -29,6 +29,7 @@ export type OfficeStatus = { readonly text: string | null; readonly code: string
 
 /** An office entry can have more than one source. A date it specifies is separate from the entry's own date. */
 export type WatchActivity = {
+  readonly message?: string
   readonly part: string | null
   readonly board: string | null
   readonly type: string | null
@@ -80,7 +81,7 @@ export type WatchRow = {
 
 export type WatchList =
   | { readonly watching: false }
-  | { readonly watching: true; readonly counts: Readonly<Record<WatchFilter, number>>; readonly items: readonly WatchRow[] }
+  | { readonly watching: true; readonly usActivity?: boolean; readonly counts: Readonly<Record<WatchFilter, number>>; readonly items: readonly WatchRow[] }
 
 export type SendResult = {
   readonly state: 'saved' | 'pending' | 'sent' | 'failed' | 'uncertain'
@@ -121,7 +122,7 @@ export type WatchDetail = {
   readonly started: { readonly at: string | null; readonly status: OfficeStatus | null; readonly entries: readonly WatchActivity[] }
   readonly firstReadActivity: {
     readonly at: string
-    readonly parts: readonly { readonly part: string; readonly at: string }[]
+    readonly parts: readonly { readonly part: string; readonly at: string; readonly entries?: readonly WatchActivity[] }[]
   } | null
   readonly history: readonly WatchEvent[]
   readonly backgroundActivity: readonly WatchActivity[]
@@ -165,12 +166,12 @@ function decodeActivity(v: unknown): WatchActivity | null {
     const date = officeDate(item['date'])
     return date ? [{ label: label || null, date }] : []
   })
-  const links = arr(entry['links']).flatMap((value) => {
+  const links = (arr(entry['displayLinks']).length ? arr(entry['displayLinks']) : arr(entry['links'])).flatMap((value) => {
     const item = rec(value)
     const href = sourceHref(item['href'])
     return href ? [{ label: str(item['label']), href }] : []
   })
-  return { part: str(entry['part']), board: str(entry['board']), type: str(entry['type']),
+  return { ...(str(entry['message']) ? { message: String(entry['message']) } : {}), part: str(entry['part']), board: str(entry['board']), type: str(entry['type']),
     text, code, date, proceeding: str(entry['proceeding']), ref: str(entry['ref']), document: str(entry['document']),
     late: entry['late'] === true, correction: entry['correction'] === true, dates, links,
     beforeStart: entry['beforeStart'] === true, onStartDay: entry['onStartDay'] === true, background: entry['background'] === true,
@@ -187,7 +188,9 @@ function firstReadTimes(snapshot: unknown): WatchDetail['firstReadActivity'] {
   const parts = Object.entries(rec(rec(snapshot)['parts'])).flatMap(([part, record]) => {
     const item = rec(record)
     const at = str(item['at'])
-    return item['complete'] !== false && at && Number.isFinite(Date.parse(at)) ? [{ part, at }] : []
+    if (item['complete'] === false || !at || !Number.isFinite(Date.parse(at))) return []
+    const entries = arr(item['entries']).flatMap((entry) => decodeActivity(entry) ?? [])
+    return [{ part, at, ...(entries.length ? { entries } : {}) }]
   }).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
   return parts[0] ? { at: parts[0].at, parts } : null
 }
@@ -236,7 +239,7 @@ export function decodeWatchList(b: Record<string, unknown>): WatchList {
   if (b['watching'] !== true) return { watching: false }
   const c = rec(b['counts'])
   const counts = Object.fromEntries(WATCH_FILTERS.map((f) => [f, num(c[f]) ?? 0])) as Record<WatchFilter, number>
-  return { watching: true, counts, items: arr(b['items']).flatMap((v) => { const row = decodeRow(v); return row ? [row] : [] }) }
+  return { watching: true, ...(b['usActivity'] === true ? { usActivity: true } : {}), counts, items: arr(b['items']).flatMap((v) => { const row = decodeRow(v); return row ? [row] : [] }) }
 }
 
 function decodeSend(v: unknown): SendResult | null {
@@ -471,7 +474,7 @@ export type ReportFiling = {
 }
 export type ReportFilings =
   | { readonly watching: false }
-  | { readonly watching: true; readonly account: string | null; readonly statusesAt: string | null; readonly filings: readonly ReportFiling[] }
+  | { readonly watching: true; readonly usActivity?: boolean; readonly account: string | null; readonly statusesAt: string | null; readonly filings: readonly ReportFiling[] }
 
 /**
  * Filings in this report, read closed: a row from another office is dropped, a watch in a state this screen does not
@@ -491,6 +494,6 @@ export function decodeReportFilings(b: Record<string, unknown>): ReportFilings {
   const at = str(b['statusesAt'])
   const company = rec(b['company'])
   const account = str(company['account'])
-  return { watching: true, account: account ? runKey({ account, organisation: str(company['organisation']) }) : null,
+  return { watching: true, ...(b['usActivity'] === true ? { usActivity: true } : {}), account: account ? runKey({ account, organisation: str(company['organisation']) }) : null,
     statusesAt: at && !Number.isNaN(Date.parse(at)) ? at : null, filings }
 }

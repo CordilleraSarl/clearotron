@@ -62,7 +62,11 @@ export function claimDelivery(root, id, { test, caller, now, outboxHas, removePa
     if (expireClaim(file, record, at, removePacket)) return lost;
     const rejected = test ? record.state === "unverified" && record.settled?.outcome === "failed" : record.state === "failed";
     if (!rejected && (record.state !== "pending" || record.claim)) return lost;
-    if (activityDeliveryId != null && (test || record.kind !== "watch-status-changed" ||
+    // A standalone activity packet requires an explicit opt-in to that very packet.
+    // A mixed status can still travel alone, or with its separately identified section.
+    if (!test && record.kind === "watch-activity") {
+      if (activityDeliveryId !== id || !record.activityDigest) return lost;
+    } else if (activityDeliveryId != null && (test || record.kind !== "watch-status-changed" ||
         !record.activity?.digest || record.activity.disabled || activityDeliveryId !== record.activity.id)) return lost;
     if (!record.handedOffAt || !outboxHas(nameOf(record), record, activityDeliveryId)) return lost;
     if (!test) {

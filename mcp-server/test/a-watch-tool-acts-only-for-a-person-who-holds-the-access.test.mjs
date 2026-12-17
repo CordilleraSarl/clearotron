@@ -220,6 +220,7 @@ test("the installation controls activity in chat and the portal, including unrea
     process.env[REHEARSAL_ACTIVITY_SETTING] = on ? "on" : "off";
     const detail = await portal([id]);
     const list = await portal([]);
+    assert.equal(list.usActivity, on ? true : undefined);
     const summaries = [await portal(["summary"]), await portal(["summary"], {})];
     process.env[REHEARSAL_ACTIVITY_SETTING] = on ? "off" : "on";
     const as = (tool) => watchTool(tool, { ...request, watchId: id }, { scope: ANNA_SIGNED_IN },

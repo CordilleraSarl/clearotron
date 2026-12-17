@@ -30,7 +30,7 @@ export function ReportFilings({ runId, document, ctx }: { readonly runId: string
       <h2 className="watch-empty-head">Filings in this report</h2>
       {statusesAt ? <p className="report-filings-at">{`Statuses at ${reportDay(statusesAt)}. Open a watch to see the current record.`}</p> : null}
       {adding && adding.number ? (
-        <AddWatch key={`${account}:${adding.office}:${adding.number}`} account={account} ctx={ctx} initial={{ office: adding.office, number: adding.number }} onView={openWatch}
+        <AddWatch key={`${account}:${adding.office}:${adding.number}`} account={account} ctx={ctx} usActivity={result.value.usActivity === true} initial={{ office: adding.office, number: adding.number }} onView={openWatch}
           onCancel={() => setAdding(null)} onDone={() => { setAdding(null); reload() }} />
       ) : null}
       <ul className="report-filings-list">

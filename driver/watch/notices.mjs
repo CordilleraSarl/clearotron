@@ -238,6 +238,7 @@ export function recordNotices(root, notices, { now, handOff, packetOf, maySend =
         }
         if (access !== true) { notHanded.push(n.id); return; }
         try { handOff(n.id, packet); } catch { notHanded.push(n.id); return; }
+        if (r.kind === NOTICE_KINDS.activity) r.activityDigest = activityDigest({ title: packet.title, filings: packet.filings });
         if (r.activity) {
           if (packet.activity) r.activity.digest = activityDigest(packet.activity);
           else r.activity.disabled = true;

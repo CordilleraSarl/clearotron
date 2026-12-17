@@ -13,6 +13,7 @@ import { readdirSync } from "node:fs";
 import { activityPeriod, load, watchesDir, filingFile, WATCHING_DIR, CouldNotLook } from "./store.mjs";
 import { startWatch, stopWatch, resumeWatch, markRead, viewOf, firstReadActivityOf, watchKey } from "./watches.mjs";
 import { rehearsalActivityOn } from "./source-catalogue.mjs";
+import { activityWords, coverageLines } from "./activity-words.mjs";
 import { ACTIVITY_PARTS } from "./activity.mjs";
 import { readFiling } from "./office-read.mjs";
 import { receipts } from "./notices.mjs";
@@ -76,7 +77,7 @@ function sendResults(allReceipts, watch) {
 /** The latest change this person was told about: its previous status, for "Previously …". */
 const latestChange = (view) => [...view.events].reverse().find((e) => e.kind === "change") ?? null;
 
-function activityEntry(saved, part, late = false, officeRecord = null) {
+function activityEntry(saved, part, late = false, officeRecord = null, options = {}) {
   const { text, code, type, date, dates, proceeding, document, board, ref } = saved;
   const links = new Map();
   for (const link of [saved.link, ...(saved.sources ?? []).map((s) => s.link)].map(sourceLink)) {
@@ -84,7 +85,9 @@ function activityEntry(saved, part, late = false, officeRecord = null) {
   }
   const fallback = !links.size && sourceLink(officeRecord);
   if (fallback) links.set(fallback.href, fallback);
-  return { part, text, code, type, date, dates, proceeding, document, board, ref, late,
+  const { message, displayLinks } = activityWords({ ...saved, part, late, link: sourceLink(saved.link),
+    sources: (saved.sources ?? []).map((s) => ({ link: sourceLink(s.link) })) }, options);
+  return { part, text, code, type, date, dates, proceeding, document, board, ref, late, message, displayLinks,
     publishedOn: saved.publishedOn ?? null, publishedLate: saved.publishedLate === true,
     beforeStart: saved.beforeStart === true, onStartDay: saved.onStartDay === true, background: saved.background === true,
     correction: saved.correction === true, links: [...links.values()] };
@@ -92,17 +95,16 @@ function activityEntry(saved, part, late = false, officeRecord = null) {
 
 // Only the copy recorded at this person's start can supply these entries and links. In particular,
 // a missing part or an older watch without a snapshot cannot be filled from today's office record.
-function startedActivity(snapshot) {
+function startedActivity(snapshot, serial) {
   if (!snapshot) return null;
   const parts = Object.entries(snapshot.parts).map(([part, record]) => [part, {
-    complete: record.complete === true, entries: record.entries.map((entry) => activityEntry(entry, part)),
+    complete: record.complete === true, entries: record.entries.map((entry) => activityEntry(entry, part, false, null, { serial })),
   }]);
   return { at: snapshot.at, parts: Object.fromEntries(parts) };
 }
 
-// A later first read belongs to its own source and day. Keep only the times in the shared
-// portal and assistant response. The office lists stay saved separately from the original start.
-function firstReadTimes(snapshot) {
+// Only a complete first read has a dated record to display under its own source.
+function firstReadRecord(snapshot, serial) {
   if (!snapshot) return null;
   const parts = {};
   let at = null;
@@ -110,7 +112,7 @@ function firstReadTimes(snapshot) {
     // The first observation can be partial. Only a complete read sets the list's baseline.
     const first = record.complete === true ? record.at : null;
     if (!Number.isFinite(Date.parse(first))) continue;
-    parts[part] = { at: first };
+    parts[part] = { at: first, entries: record.entries.map((entry) => activityEntry(entry, part, false, null, { serial })) };
     if (!at || Date.parse(first) < Date.parse(at)) at = first;
   }
   return at ? { at, parts } : null;
@@ -118,38 +120,44 @@ function firstReadTimes(snapshot) {
 
 // Start with the personal events. The filing also holds the back catalogue and entries seen
 // while this person was not following. Neither belongs in their history, list or Home row.
-function personalActivity(filing, view) {
+function personalActivity(filing, view, timeZone = installationZone()) {
   const indexes = new Map();
   const background = new Map();
   // Two reads can share the same timestamp. Check which entries were already in the saved start.
   const atStart = new Set(view.earlier.length
     ? Object.values(view.startedActivity?.parts ?? {}).flatMap((record) => record.entries.map((entry) => entry.key)) : []);
+  const byKey = (part) => {
+    if (!indexes.has(part)) {
+      const saved = filing.activity?.[part]?.entries ?? [];
+      indexes.set(part, new Map(saved.map((entry) => [entry.key, entry])));
+    }
+    return indexes.get(part);
+  };
+  const display = (entry, part) => activityEntry(entry, part, entry.late, view.officeRecord, {
+    firstSeenAt: byKey(part).get(entry.key)?.firstSeenAt, timeZone, serial: view.number,
+  });
   for (const entry of view.earlier) {
     if (!atStart.has(entry.key) && (entry.background || (entry.date && entry.beforeStart))) {
-      background.set(entry.key, activityEntry(entry, entry.part, entry.late, view.officeRecord));
+      background.set(entry.key, display(entry, entry.part));
     }
   }
   let latestActivity = null;
   const events = view.events.flatMap((event) => {
     if (event.kind !== "activity") return [event];
     const { seq, part, at } = event;
-    if (!indexes.has(part)) {
-      const saved = filing.activity?.[part]?.entries ?? [];
-      indexes.set(part, new Map(saved.map((entry) => [entry.key, entry])));
-    }
     const entries = [];
     // The office's history and the Board can report the same entry in either order. The
     // personal view resolves that pair to the Board's words, dates and both sources.
     const items = new Map(event.items.map((item) => [item.key, item]));
     for (const key of new Set(event.entries)) {
-      const saved = indexes.get(part).get(key);
+      const saved = byKey(part).get(key);
       if (!saved || !(saved.firstSeq > 0) || seq <= 0) continue;
       // One observation can produce separate events for its new lines and its corrections.
       if (saved.firstSeq !== seq && (!at || saved.firstSeenAt !== at)) continue;
       const twin = saved.tiedTo?.part === "us-board" ? saved.tiedTo : null;
       const item = items.get(twin?.key ?? key);
       if (!item) continue;
-      const line = activityEntry(item, twin?.part ?? part, item.late, view.officeRecord);
+      const line = display(item, twin?.part ?? part);
       // This person's earlier Board history can first arrive in a later file. Keep that evidence
       // apart from their immutable start and from anything they could have been sent.
       if (line.part === "us-board" && event.owed === false && line.beforeStart) {
@@ -169,13 +177,20 @@ function personalActivity(filing, view) {
 // A successful status read proves nothing about the office's other lists. Keep
 // the dates, gaps and failed reader separate, even where a part has no record yet.
 // The Board's forward span can have no missing days and still exclude earlier history.
-function coverageOf(view, activity) {
+function coverageOf(view, activity, filing, timeZone = installationZone()) {
   if (!activity || view.office !== "US" || view.state !== "active") return null;
   return Object.fromEntries(ACTIVITY_PARTS.map((part) => {
     const c = view.coverage?.[part];
     const warning = c?.failedSince ? "failed" : c?.missing?.length ? "gap" : c?.unverifiedSince ? "unverified"
       : c?.from ? "limited" : c?.complete ? null : "unchecked";
-    return [part, { ...c, complete: warning === null, warning }];
+    const baseline = filing?.activity?.[part]?.baselineAt;
+    const start = view.startedActivity?.parts?.[part]?.complete ? view.startedActivity.at : null;
+    // While the worker owes this filing a fresh start the old record is still on disk.
+    // The person's current view must actually contain the complete read.
+    const firstCompleteAt = c?.lastCompleteAt ? (start && (!baseline || baseline < start) ? start : baseline) : null;
+    const state = { ...c, firstCompleteAt: firstCompleteAt ?? null, complete: warning === null, warning };
+    const message = coverageLines(part, state, { timeZone }).join("\n");
+    return [part, { ...state, message }];
   }));
 }
 
@@ -191,7 +206,7 @@ function rowOf({ watch, filing }, sends, period) {
     status: v.status, unread: v.unread.length, interrupted: v.interrupted,
     sendFailed: email.some((s) => s.state === "failed"), sendUnconfirmed: email.some((s) => s.state === "uncertain"),
     lastSuccessfulCheck: v.lastSuccessfulCheck,
-    latestActivity, coverage: coverageOf(v, !!period) ?? {},
+    latestActivity, coverage: coverageOf(v, !!period, filing) ?? {},
   };
 }
 
@@ -252,10 +267,8 @@ export function watchSummary(root, who, { activity = rehearsalActivityOn() } = {
 export function watchDetail(root, who, id, options) {
   const record = personalWatchRecord(root, who, id, options);
   if (!record) return null;
-  // Until a later discovery can be dated as such, it would look like part of the original
-  // watch start. Keep this evidence in the personal record, off the screen and out of chat.
-  const { earlier: _earlier, ...detail } = record;
-  return detail;
+  const { earlier, ...detail } = record;
+  return earlier.length ? record : detail;
 }
 
 export function personalWatchRecord(root, who, id, { sourceFor = () => null, timeZone = installationZone(), activity: enabled = rehearsalActivityOn() } = {}) {
@@ -269,9 +282,9 @@ export function personalWatchRecord(root, who, id, { sourceFor = () => null, tim
   const sends = sendResults(receipts(root), watch);
   const source = sourceFor(watch.office);
   const change = latestChange(v);
-  const coverage = coverageOf(v, !!period);
+  const coverage = coverageOf(v, !!period, filing, timeZone);
   const partial = Object.values(coverage ?? {}).some((c) => !c.complete);
-  const { events, earlier } = personalActivity(filing, v);
+  const { events, earlier } = personalActivity(filing, v, timeZone);
   const original = watch.startedAt && v.startedActivity?.at === watch.startedAt && !v.startedActivity.fromFirstRead;
   // A personal restart belongs to this watch alone. Its negative sequence keeps it distinct from
   // filing events, so it can never acquire an unread mark or a delivery receipt.
@@ -282,8 +295,8 @@ export function personalWatchRecord(root, who, id, { sourceFor = () => null, tim
   history.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   return {
     ...v, events, earlier, coverage, detailsReadAt: filing.lastGood?.detailsReadAt ?? null,
-    startedActivity: original ? startedActivity(v.startedActivity) : null,
-    firstReadActivity: firstReadTimes(firstReadActivityOf(filing, watch, { activity })),
+    startedActivity: original ? startedActivity(v.startedActivity, v.number) : null,
+    firstReadActivity: firstReadRecord(firstReadActivityOf(filing, watch, { activity }), v.number),
     lastSuccessfulCheckMessage: !partial && v.interrupted && v.lastSuccessfulCheck ? lastCheckMessage(v.lastSuccessfulCheck, timeZone) : null,
     mark: filing.lastGood?.mark ?? null, owners: filing.lastGood?.owners ?? [],
     previousStatus: change?.from ?? null, changedAt: change?.to?.date ?? null,

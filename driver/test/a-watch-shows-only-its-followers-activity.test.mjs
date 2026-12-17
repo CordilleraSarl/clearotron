@@ -56,6 +56,9 @@ test("a confirmation waiting for the filing lock cannot record activity while it
   assert.equal(load(file).activityOff, true);
   assert.deepEqual(watchDetail(root, first, first.id, enabled).unread, []);
   assert.equal(watchDetail(root, started, started.id, enabled).firstReadActivity, null);
+  const pending = watchDetail(root, first, first.id, enabled).coverage[list];
+  assert.equal(pending.firstCompleteAt, null);
+  assert.equal(pending.message, "Office history not checked.");
   save(period, { state: "on", version: 3, since: at, pending: [] });
   const statusOnly = (await confirm("third@example.invalid", null)).started;
   assert.equal(statusOnly.startedActivity, null, "an older baseline cannot fill a new watch's status-only read");
@@ -92,11 +95,14 @@ test("the list, Home and detail distinguish an unread part, a failed read, a gap
   const missing = [{ from: "2032-05-05", to: "2032-05-05" }];
   read(part, 7, { ...span, missing });
   assert.deepEqual(warnings(), [null, "unverified", "gap"]);
+  assert.equal(detail().coverage[part].message, "Board entries not checked for 5 May 2032.");
+  assert.equal(detail().coverage["us-documents"].message, "Documents not checked since 5 May 2032.");
   assert.deepEqual(detail().coverage[part].missing, missing);
   assert.equal(detail().coverage["us-documents"].lastCompleteAt, "2032-05-04T00:00:00.000Z");
   assert.equal(detail().coverage["us-documents"].unverifiedSince, "2032-05-05T00:00:00.000Z");
   read(part, 8, { failed: true });
   assert.deepEqual(warnings(), [null, "unverified", "failed"]);
+  assert.doesNotMatch(detail().coverage[part].message, /checked from/);
   assert.equal(detail().coverage[part].failedSince, "2032-05-08T00:00:00.000Z");
   assert.deepEqual(detail().coverage[part].missing, missing);
   read("us-documents", 9);
@@ -105,6 +111,7 @@ test("the list, Home and detail distinguish an unread part, a failed read, a gap
   assert.deepEqual(detail().coverage[part].missing, []);
   assert.equal(detail().coverage[part].complete, false);
   assert.equal(detail().coverage[part].from, span.from);
+  assert.equal(detail().coverage[part].message, "Board entries checked from 4 May 2032.");
   assert.equal(detail().coverage[part].failedSince, undefined);
   const off = { activity: false };
   assert.deepEqual(listWatches(root, who, off).items[0].coverage, {});
@@ -217,7 +224,9 @@ test("the starting record is private, silent and fixed through late arrivals, mi
     assert.equal(d.history.at(-1).read, false);
     assert.equal(d.history.at(-1).send, null);
     assert.equal(d.previousStatus, null);
-    assert.doesNotMatch(JSON.stringify(d), /Pre-existing document|firstSeenAt|owedTo|firstSeq/);
+    assert.equal(d.firstReadActivity.parts[documents].entries[0].message, "2 Apr 2032 · Document · Pre-existing document");
+    assert.doesNotMatch(JSON.stringify([d.history, d.startedActivity]), /Pre-existing document/);
+    assert.doesNotMatch(JSON.stringify(d), /firstSeenAt|owedTo|firstSeq/);
   }
   assert.equal(row(one).unread, 2);
   assert.equal(row(two).unread, 1);
@@ -334,9 +343,11 @@ test("late Board evidence can be one person's news and another's read-only earli
   assert.equal(b.coverage["us-prosecution"].complete, true);
   assert.deepEqual(b.startedActivity, snapshot);
   const earlier = (w) => personalWatchRecord(root, w, w.id, enabled).earlier;
-  assert.equal(Object.hasOwn(a, "earlier"), false);
-  assert.equal(Object.hasOwn(b, "earlier"), false);
-  assert.doesNotMatch(JSON.stringify(b), /Earlier document|Extension requested/);
+  assert.deepEqual(a.earlier, earlier(one));
+  assert.deepEqual(b.earlier, earlier(two));
+  assert.match(b.earlier[0].message, /^3 May 2032 · Board · Extension of time to oppose · Extension requested · first seen 6 May 2032$/);
+  assert.equal(b.earlier[0].displayLinks[0].label, "Board record");
+  assert.doesNotMatch(JSON.stringify([b.history, b.startedActivity]), /Earlier document|Extension requested/);
   assert.deepEqual(earlier(one).map((e) => [e.date, e.background, e.links]), [[past.date, true, [board]]]);
   assert.deepEqual(earlier(two).map((e) => [e.date, e.publishedOn, e.beforeStart, e.publishedLate]),
     [[request.date, request.publishedOn, true, true], [past.date, "2032-05-06", true, false]]);
@@ -376,7 +387,9 @@ test("an undated Board row can be earlier context for one start and already pres
   const a = detail(one), b = detail(two);
   assert.deepEqual(a.startedActivity, initial);
   const saved = personalWatchRecord(root, one, one.id, enabled);
-  assert.doesNotMatch(JSON.stringify(a), /Undated document|Prior document/);
+  assert.deepEqual(a.earlier, saved.earlier);
+  assert.match(a.earlier[1].message, /^Board · .*Undated document · first seen 4 May 2032$/);
+  assert.doesNotMatch(JSON.stringify([a.history, a.startedActivity]), /Undated document|Prior document/);
   assert.deepEqual(saved.earlier.map((e) => [e.text, e.date]), [[earlier.text, earlier.date], [undated.text, null]]);
   assert.deepEqual(saved.earlier[1].links, [board]);
   assert.equal(saved.earlier[1].publishedOn, undated.publishedOn);
@@ -406,7 +419,13 @@ test("turning activity on later keeps each first read distinct from the original
   check(4, "us-prosecution", [prior]);
   save(file, recordActivity(load(file), { part: "us-documents", source: "us-documents", complete: false,
     entries: [{ code: "600", text: "Previous document", link: officeRecord }] }, { now: time(6) }).filing);
-  assert.deepEqual(detail().firstReadActivity, { at: time(4).toISOString(), parts: { "us-prosecution": { at: time(4).toISOString() } } });
+  const firstTimes = (record) => ({ at: record.at, parts: Object.fromEntries(
+    Object.entries(record.parts).map(([name, value]) => [name, { at: value.at }])) });
+  assert.deepEqual(firstTimes(detail().firstReadActivity), { at: time(4).toISOString(), parts: { "us-prosecution": { at: time(4).toISOString() } } });
+  assert.equal(detail().coverage["us-prosecution"].message, "Office history checked from 4 May 2032.");
+  assert.equal(detail().coverage["us-prosecution"].firstCompleteAt, time(4).toISOString());
+  assert.equal(detail().coverage["us-documents"].message, "Documents not checked.");
+  assert.equal(detail().coverage[part].message, "Board entries not checked.");
   check(7, "us-documents", [{ code: "600", text: "Previous document", link: officeRecord }]);
   const dates = { at: time(4).toISOString(), parts: {
     "us-prosecution": { at: time(4).toISOString() }, "us-documents": { at: time(7).toISOString() },
@@ -414,10 +433,14 @@ test("turning activity on later keeps each first read distinct from the original
   const original = detail();
   assert.deepEqual(original.started, { at: time(1).toISOString(), status: read.status });
   assert.equal(original.startedActivity, null);
-  assert.deepEqual(original.firstReadActivity, dates);
+  assert.deepEqual(firstTimes(original.firstReadActivity), dates);
+  assert.equal(original.coverage["us-documents"].message, "Documents checked from 7 May 2032.");
+  assert.equal(original.firstReadActivity.parts["us-documents"].entries[0].message, "Document · Previous document");
+  assert.equal(original.firstReadActivity.parts["us-prosecution"].entries[0].message, "4 Apr 2032 · Previous record");
   assert.deepEqual(original.history, []);
   assert.deepEqual(original.unread, []);
-  assert.doesNotMatch(JSON.stringify(original), /Previous record|Previous document|sources|firstSeq/);
+  assert.doesNotMatch(JSON.stringify([original.started, original.history]), /Previous record|Previous document/);
+  assert.doesNotMatch(JSON.stringify(original), /sources|firstSeq/);
 
   // The Board later matches the history item. Neither its evidence nor a later read of either
   // source may appear under the original watch start, or replace a first reading time.
@@ -426,8 +449,11 @@ test("turning activity on later keeps each first read distinct from the original
   const after = detail();
   assert.deepEqual(after.started, original.started);
   assert.equal(after.startedActivity, null);
-  assert.deepEqual(after.firstReadActivity, { at: dates.at, parts: { ...dates.parts, [part]: { at: time(9).toISOString() } } });
+  assert.deepEqual(firstTimes(after.firstReadActivity), { at: dates.at, parts: { ...dates.parts, [part]: { at: time(9).toISOString() } } });
   assert.deepEqual(after.history.map((e) => e.entries[0].text), [later.text]);
   assert.equal(after.unread.length, 1);
-  assert.doesNotMatch(JSON.stringify(after), /Previous record|Previous document|Earlier order|sources|firstSeq/);
+  assert.deepEqual(after.firstReadActivity.parts["us-prosecution"], original.firstReadActivity.parts["us-prosecution"]);
+  assert.deepEqual(after.firstReadActivity.parts["us-documents"], original.firstReadActivity.parts["us-documents"]);
+  assert.doesNotMatch(JSON.stringify([after.started, after.history]), /Previous record|Previous document|Earlier order/);
+  assert.doesNotMatch(JSON.stringify(after), /sources|firstSeq/);
 });

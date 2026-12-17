@@ -38,14 +38,18 @@ const at = (h) => new Date(T0 + h * HOUR_MS);
 const xmlEvent = ({ code, text, date }) => `<ns2:MarkEvent><ns2:MarkEventCategory>Prosecution History</ns2:MarkEventCategory><ns2:NationalMarkEvent>`
   + `<ns2:MarkEventCode>${code}</ns2:MarkEventCode><ns2:MarkEventDescriptionText>${text}</ns2:MarkEventDescriptionText></ns2:NationalMarkEvent>`
   + `<ns2:MarkEventDate>${date}</ns2:MarkEventDate></ns2:MarkEvent>`;
-const singleXml = (serial, events) => `<?xml version="1.0"?><ns2:TrademarkTransaction xmlns:ns1="c" xmlns:ns2="t"><ns2:TrademarkBag><ns2:Trademark>`
+// The office's status, the same for every filing, changed by a test where it needs a status change.
+const STATUS = { code: 686, date: "2026-11-24", text: "PUBLISHED FOR OPPOSITION" };
+const singleXml = (serial, events, st = STATUS) => `<?xml version="1.0"?><ns2:TrademarkTransaction xmlns:ns1="c" xmlns:ns2="t"><ns2:TrademarkBag><ns2:Trademark>`
   + `<ns1:ApplicationNumber><ns1:IPOfficeCode>US</ns1:IPOfficeCode><ns1:ApplicationNumberText>${serial}</ns1:ApplicationNumberText></ns1:ApplicationNumber>`
-  + `<ns2:MarkCurrentStatusCode>686</ns2:MarkCurrentStatusCode><ns2:MarkCurrentStatusDate>2026-11-24</ns2:MarkCurrentStatusDate>`
+  + `<ns2:MarkCurrentStatusCode>${st.code}</ns2:MarkCurrentStatusCode><ns2:MarkCurrentStatusDate>${st.date}</ns2:MarkCurrentStatusDate>`
+  + `<ns2:MarkRepresentation><ns2:MarkReproduction><ns2:WordMarkSpecification><ns2:MarkVerbalElementText>Mark ${serial.slice(-2)}</ns2:MarkVerbalElementText>`
+  + `</ns2:WordMarkSpecification></ns2:MarkReproduction></ns2:MarkRepresentation>`
   + `<ns2:MarkEventBag>${events.map(xmlEvent).join("")}</ns2:MarkEventBag>`
-  + `<ns2:NationalTrademarkInformation><ns2:MarkCurrentStatusExternalDescriptionText>PUBLISHED FOR OPPOSITION</ns2:MarkCurrentStatusExternalDescriptionText></ns2:NationalTrademarkInformation>`
+  + `<ns2:NationalTrademarkInformation><ns2:MarkCurrentStatusExternalDescriptionText>${st.text}</ns2:MarkCurrentStatusExternalDescriptionText></ns2:NationalTrademarkInformation>`
   + `</ns2:Trademark></ns2:TrademarkBag></ns2:TrademarkTransaction>`;
-const groupJson = (serials, events) => JSON.stringify({ size: serials.length, missedElements: [], transactionList: [{ trademarks: serials.map((s) => ({
-  status: { serialNumber: Number(s), status: 686, statusDate: "2026-11-24T00:00:00", extStatusDesc: "Published for opposition" },
+const groupJson = (serials, events, st = STATUS) => JSON.stringify({ size: serials.length, missedElements: [], transactionList: [{ trademarks: serials.map((s) => ({
+  status: { serialNumber: Number(s), status: st.code, statusDate: `${st.date}T00:00:00`, extStatusDesc: st.text },
   prosecutionHistory: events.map((e, i) => ({ entryNumber: i + 1, entryCode: e.code, entryDesc: e.text, entryDate: `${e.date}T00:00:00`,
     ...(e.proc ? { proceedingNum: e.proc } : {}) })),
 })) }] });
@@ -89,14 +93,14 @@ const nameOf = (day) => `tt${day.slice(2, 4)}${day.slice(5, 7)}${day.slice(8, 10
 
 /** The offices as the transport sees them: each address answered from the current script, every request counted. */
 function office() {
-  const o = { history: [NEW, PUB], docs: [APP(A), APP(B)], board: new Map(), statusFails: false, seen: [] };
+  const o = { history: [NEW, PUB], docs: [APP(A), APP(B)], board: new Map(), statusFails: false, seen: [], status: STATUS };
   o.send = async (url) => {
     const u = new URL(url);
     o.seen.push(u.pathname.replace(/sn\d{8}/, "sn*"));
     const reply = (status, body) => ({ status, text: async () => body, headers: { get: () => null } });
     if (u.hostname === "api.uspto.gov" || u.hostname === "data.uspto.gov") return board(u);
-    if (u.pathname.startsWith("/ts/cd/casestatus/")) return reply(200, singleXml(u.pathname.match(/sn(\d{8})/)[1], o.history));
-    if (u.pathname === "/ts/cd/caseMultiStatus/sn") return o.statusFails ? reply(503, "") : reply(200, groupJson(u.searchParams.get("ids").split(","), o.history));
+    if (u.pathname.startsWith("/ts/cd/casestatus/")) return reply(200, singleXml(u.pathname.match(/sn(\d{8})/)[1], o.history, o.status));
+    if (u.pathname === "/ts/cd/caseMultiStatus/sn") return o.statusFails ? reply(503, "") : reply(200, groupJson(u.searchParams.get("ids").split(","), o.history, o.status));
     if (u.pathname === "/ts/cd/casedocs/bundle.xml") return reply(200, docsXml(o.docs.filter((d) => u.searchParams.get("sn").split(",").includes(d.sn))));
     throw new Error(`unexpected request ${u.pathname}`);
   };
@@ -542,6 +546,89 @@ test("a start from a process with the switch off, while the worker's period is o
     const saved = load(filingFile(root, `US:${A}`)).events.find((e) => e.seq === told[0].seq);
     assert.ok(saved.owedTo.includes(o.watches[0].id));
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("the approved notices, through the worker: status only, activity alone, mixed, a duplicate pass, a second subscriber, an interruption", async () => {
+  const o = office();
+  const on = { ...ENV, [REHEARSAL_ACTIVITY_SETTING]: "on" };
+  const root = await setUp(o, on);
+  const sent = [];
+  const run = async (h, env = on) => { const w = worker(root, o, env, at(h)); await w.tick(); sent.push(...w.handed.map(({ p }) => p)); return w.handed.map(({ p }) => p); };
+  try {
+    o.board.set("2026-12-14", boardDay("2026-12-14", []));
+    assert.deepEqual(await run(22), [], "baselines are silent");
+
+    // 1. Status only: the approved status notice, with no activity section.
+    o.status = { code: 688, date: "2026-12-15", text: "NOTICE OF ALLOWANCE - ISSUED" };
+    let p = await run(46);
+    assert.deepEqual(p.map((x) => [x.kind, x.title, x.activity ?? null]).sort(),
+      [["watch-status-changed", "Mark 81 · Notice of allowance - issued", null], ["watch-status-changed", "Mark 82 · Notice of allowance - issued", null]]);
+    assert.equal(p[0].sentence, "The status changed from Published for opposition to Notice of allowance - issued on 15 Dec 2026.");
+
+    // 2. Activity alone, status unchanged: an amendment on both filings, a document on B and an extension request on
+    //    A, in one grouped New activity notice, each line in the approved words.
+    o.history = [NEW, PUB, AMEND];
+    o.docs = [APP(A), APP(B), { sn: B, type: "SPE", words: "Specimen", mail: "2026-12-16", scan: "2026-12-16T10:00:00.000-05:00" }];
+    o.board.set("2026-12-15", boardDay("2026-12-15", []));
+    o.board.set("2026-12-16", boardDay("2026-12-16", [extension(A, [{ ...REQUEST, date: "2026-12-16" }])]));
+    p = await run(70);
+    assert.equal(p.length, 1);
+    const [news] = p;
+    assert.deepEqual([news.kind, news.title, news.unworded], ["watch-activity", "2 filings · New activity", []]);
+    const fa = news.filings.find((f) => f.applicationNumber === A), fb = news.filings.find((f) => f.applicationNumber === B);
+    assert.deepEqual(fa.lines.map((l) => l.text).sort(), [
+      "14 Dec 2026 · TEAS VOLUNTARY AMENDMENT RECEIVED",
+      "16 Dec 2026 · Board · Extension of time to oppose · FIRST 90-DAY REQUEST FOR EXTENSION OF TIME TO OPPOSE",
+    ]);
+    assert.deepEqual(fb.lines.map((l) => [l.text, l.href ?? null]).sort(), [
+      ["14 Dec 2026 · TEAS VOLUNTARY AMENDMENT RECEIVED", null],
+      ["16 Dec 2026 · Document · Specimen", `https://tsdr.uspto.gov/documents/${B}-SPE.pdf`],
+    ]);
+    assert.deepEqual(fa.displayLinks.map((l) => l.label), ["Office record", "Board record"]);
+    assert.ok(!JSON.stringify(news).match(/ben@|anna@example.invalid"\s*,\s*"read|firstSeq|owedTo/), "no one else's data, no read marks");
+
+    // 3. Mixed: a status change and new activity on one filing make one status notice carrying its activity.
+    o.status = { code: 700, date: "2026-12-17", text: "REGISTERED" };
+    o.history = [NEW, PUB, AMEND, { code: "LOPR", text: "LETTER OF PROTEST EVIDENCE FORWARDED", date: "2026-12-17" }];
+    p = await run(94);
+    assert.deepEqual(p.map((x) => x.kind), ["watch-status-changed", "watch-status-changed"]);
+    for (const x of p) {
+      assert.match(x.title, /^Mark 8[12] · Registered$/);
+      assert.equal(x.sentence, "The status changed from Notice of allowance - issued to Registered on 17 Dec 2026.");
+      assert.deepEqual(x.activity.filings[0].lines.map((l) => l.text), ["17 Dec 2026 · LETTER OF PROTEST EVIDENCE FORWARDED"]);
+    }
+
+    // 4. A duplicate pass: nothing new, nothing sent.
+    assert.deepEqual(await run(118), []);
+
+    // 5. A second subscriber, in another company, hears only what arrives after their start.
+    const ben = { account: "sample-works", organisation: null, email: "ben@example.invalid", emailVerified: true };
+    const read = await readFiling({ office: "US", number: A }, { source: watchSourceFor("US", { settings: settingsFromEnv(on), transport: { send: o.send } }), now: () => at(119) });
+    const grantsBefore = structuredClone(grants);
+    grants.tenants.other = { accounts: [ben.account], users: { [ben.email]: [ben.account] } };
+    grants.people[ben.email] = { run: true };
+    await startWatch(root, ben, { read, now: at(119), intervalMs: HOUR_MS });
+    o.docs = [...o.docs, { sn: A, type: "RFR", words: "Response to Office Action", mail: "2026-12-18", scan: "2026-12-18T09:00:00.000-05:00" }];
+    p = await run(142);
+    const toBen = p.filter((x) => x.recipient.email === ben.email), toAnna = p.filter((x) => x.recipient.email === ANNA.email);
+    assert.deepEqual(toBen.map((x) => [x.title, x.filings.map((f) => f.lines.map((l) => l.text))]),
+      [["Mark 81 · New activity", [["18 Dec 2026 · Document · Response to Office Action"]]]]);
+    assert.equal(toAnna.length, 1);
+    Object.assign(grants, grantsBefore);
+
+    // 6. An interruption and its recovery keep their approved notices, unchanged by activity.
+    o.statusFails = true;
+    const refusing = { ...on, CLEAROTRON_WATCH_TSDR_KEY: "" };
+    p = await run(166, refusing);
+    assert.ok(p.every((x) => x.kind !== "watch-activity"));
+    const interrupted = sent.filter((x) => x.kind === "watch-checks-interrupted");
+    assert.ok(interrupted.length >= 1, JSON.stringify(p.map((x) => x.kind)));
+    assert.match(interrupted[0].title, /Checks interrupted$/);
+    o.statusFails = false;
+    p = await run(190);
+    assert.ok(sent.some((x) => x.kind === "watch-checks-resumed"), JSON.stringify(p.map((x) => x.kind)));
+    assert.ok(sent.every((x) => !/T\d\d:\d\d/.test(JSON.stringify(x.filings?.flatMap((f) => f.lines ?? []) ?? []))), "no time of day in any line");
+  } finally { rmSync(root, { recursive: true, force: true }); delete grants.tenants.other; delete grants.people["ben@example.invalid"]; }
 });
 
 test("readiness names the existing setting each part needs and never a value", () => {
