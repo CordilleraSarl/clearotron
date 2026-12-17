@@ -142,7 +142,8 @@ export function readOf(n, r, source, at) {
     // The office's dated entries, one part per list (activity.mjs), and the parts this source supplies: a part it
     // supplies and this read lacks is unverified, never "nothing new". Never status history.
     activity: activityOf(r),
-    activityExpected: Array.isArray(source.activityParts) ? [...source.activityParts] : [],
+    // A record read as if activity were off (its lists withheld until the filing is marked to start afresh) names none.
+    activityExpected: !r.activityOff && Array.isArray(source.activityParts) ? [...source.activityParts] : [],
     ...(r.detailsReadAt ? { detailsReadAt: r.detailsReadAt } : {}),
   };
 }

@@ -134,7 +134,10 @@
 //                               watch-list row they summarise, from the receipts that one call read, and nothing keeps
 //                               them: the list is read afresh on every request. Settling a send reads the receipt FILE,
 //                               never this row. (CITED BY SYMBOL AND NO LINE, per CONTRIBUTING.md.)
-//                               (CITED BY SYMBOL AND NO LINE, per CONTRIBUTING.md.)
+//   · `complete` in watch/service.mjs's `coverageOf` agrees with the warning and evidence returned for that same
+//                               list and person. Only a whole list with no failure, missing day, uncertainty or
+//                               forward-only span has no warning. The portal checks those fields on that row too.
+//                               No office read uses this display flag to skip a source or establish a baseline.
 //   · `localLanguageDepth` declared in search-depth.mjs mints `state` in the SAME object literal as
 //                               the `lanes` map it summarises, off the one `verdicts` argument, so there
 //                               is no second derivation for later data to contradict. The summary is
@@ -308,7 +311,7 @@ const RULED = new Map([
   ["how-it-runs.mjs", 1],
   ["synthesis-record.mjs", 1],
   ["placement-carry.mjs", 1],
-  ["watch/service.mjs", 2],
+  ["watch/service.mjs", 3],
   ["watch/sources/uspto-ttab.mjs", 1],
 ]);
 

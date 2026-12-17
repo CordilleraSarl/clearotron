@@ -108,14 +108,14 @@ test("An observed status change joins its activity, but an unsupported courier r
     assert.equal(inbox.size, 1);
     const [p] = inbox.values();
     assert.equal(p.title, "Vellunox · Examined");
+    assert.equal(p.kind, "watch-status-changed");
     if (enabled) {
-      assert.equal(p.kind, "watch-activity");
-      assert.equal(p.title, p.filings[0].changes[0].title);
-      assert.equal(p.filings[0].changes[0].officeDate, "2026-10-10");
-      assert.equal(p.filings[0].changes[0].current, "Examined");
-      assert.equal(receipts(root)[0].events.length, 2);
+      assert.equal(p.title, p.activity.filings[0].changes[0].title);
+      assert.equal(p.activity.filings[0].changes[0].officeDate, "2026-10-10");
+      assert.equal(p.activity.filings[0].changes[0].current, "Examined");
+      assert.deepEqual(receipts(root).map((r) => r.events.length), [1, 1]);
     } else {
-      assert.equal(p.kind, "watch-status-changed");
+      assert.equal(p.activity, undefined);
       assert.equal(receipts(root).find((r) => r.kind === "watch-activity").state, "saved");
       assert.equal(pass().handedOver, 0);
     }
@@ -140,14 +140,16 @@ test("Each changed filing keeps its own subject and activity. Only activity with
   assert.equal(packets.length, 3);
   for (const i of [0, 1]) {
     const p = packets.find((p) => p.title === "Sample " + i + " · Examined");
-    assert.equal(p.filings.length, 1);
-    const [f] = p.filings;
+    assert.equal(p.kind, "watch-status-changed");
+    assert.equal(p.activity.filings.length, 1);
+    const [f] = p.activity.filings;
     assert.equal(f.applicationNumber, watches[i].number);
     assert.equal(f.links.openWatch, "https://example.invalid/watch/" + watches[i].id);
     assert.equal(p.title, f.changes[0].title);
     assert.equal(f.changes[0].sentence, "The status changed from Filed to Examined on 10 Oct 2026.");
     assert.deepEqual(f.entries.map((e) => e.ref), ["document-" + i, "row-" + i]);
-    assert.equal(receipts(root).find((r) => r.id === p.deliveryId).events.length, 3);
+    assert.equal(receipts(root).find((r) => r.id === p.deliveryId).events.length, 1);
+    assert.equal(receipts(root).find((r) => r.id === p.activity.deliveryId).events.length, 2);
   }
   const only = packets.find((p) => !p.title);
   assert.equal(only.title, undefined);
@@ -164,8 +166,36 @@ test("Activity cannot supply a missing status subject", async (t) => {
   append(w, 1, "us-prosecution", [entry("1")], true);
   assert.equal(pass().handedOver, 1);
   const [p] = inbox.values();
-  assert.equal(p.filings[0].changes[0].title, null);
-  assert.equal(p.title, undefined);
+  assert.equal(p.kind, "watch-status-changed");
+  assert.equal(p.title, null);
+  assert.equal(p.activity, undefined);
+  assert.equal(receipts(root).find((r) => r.kind === "watch-activity").state, "saved");
+});
+
+test("A pending status can reach the outbox after switch-off or loss of the optional evidence", async (t) => {
+  for (const disable of [true, false]) {
+    const { root, begin, pass, append, inbox } = fixture(t);
+    const w = await begin();
+    append(w, 1, "us-prosecution", [entry("1")], true);
+    assert.equal(pass({ handOff: () => false }).notHanded, 1);
+    const [status, activity] = receipts(root);
+    assert.equal(status.kind, "watch-status-changed");
+    assert.equal(activity.partOf, status.id);
+    if (!disable) {
+      const file = filingFile(root, w.filingKey), filing = load(file);
+      filing.activity["us-prosecution"].entries = [];
+      save(file, filing);
+    }
+    assert.equal(pass({ activityNotices: !disable }).handedOver, 1);
+    const [packet] = inbox.values();
+    assert.equal(packet.deliveryId, status.id);
+    assert.equal(packet.title, "Vellunox · Examined");
+    assert.equal(packet.activity, undefined);
+    assert.deepEqual(receipts(root).map((r) => r.state), ["pending", "saved"]);
+    assert.equal(confirm(root, status.id, { now: at(9), outcome: "sent", messageId: "example-message" }).settled.state, "sent");
+    assert.equal(pass().handedOver, 0);
+    assert.deepEqual(receipts(root).map((r) => r.state), ["sent", "saved"]);
+  }
 });
 
 test("Paced office reads share one notice. A tied entry keeps the Board's words and both sources", async (t) => {
@@ -188,16 +218,18 @@ test("Paced office reads share one notice. A tied entry keeps the Board's words 
   save(path, f);
   assert.equal(pass().handedOver, 1);
   const [packet] = inbox.values();
-  const [item] = packet.filings;
+  const [item] = packet.activity.filings;
   assert.equal(item.changes.length, 1);
   assert.equal(item.entries.length, 2);
   assert.equal(item.entries[1].part, "us-board");
   assert.equal(item.entries[1].text, board.text);
   assert.deepEqual(item.entries[1].dates, board.dates);
   assert.deepEqual(item.entries[1].sources.map((s) => s.part), ["us-prosecution", "us-board"]);
-  assert.equal(receipts(root)[0].events.length, 3);
+  assert.deepEqual(receipts(root).map((r) => r.events.length), [1, 2]);
   assert.equal(pass().handedOver, 0);
-  assert.equal(confirm(root, packet.deliveryId, { now: at(9), outcome: "sent", messageId: "example-message" }).settled.state, "sent");
+  assert.equal(confirm(root, packet.deliveryId, { now: at(9), outcome: "sent", messageId: "example-message",
+    activityDeliveryId: packet.activity.deliveryId }).settled.state, "sent");
+  assert.deepEqual(receipts(root).map((r) => r.state), ["sent", "sent"]);
   append(a, 10, "us-board", [entry("4", { correction: true, proceeding: "example-a" })]);
   assert.equal(pass({ now: at(11) }).handedOver, 1);
   assert.equal([...inbox.values()].at(-1).filings[0].entries[0].correction, true);

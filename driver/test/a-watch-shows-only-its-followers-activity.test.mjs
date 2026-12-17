@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { filingFile, load, receiptFile, save, watchFile, watchIdOf } from "../watch/store.mjs";
-import { listWatches, markWatchRead, personalWatchRecord, watchDetail } from "../watch/service.mjs";
+import { filingFile, load, receiptFile, save, watchFile, watchIdOf, withFilingLock, WATCHING_DIR } from "../watch/store.mjs";
+import { listWatches, markWatchRead, personSummary, personalWatchRecord, watchDetail } from "../watch/service.mjs";
 import { resumeWatch, startWatch, stopWatch } from "../watch/watches.mjs";
 import { recordActivity } from "../watch/filing-state.mjs";
 
@@ -23,6 +23,98 @@ const person = (email, account = "example") => {
   return { ...who, id: watchIdOf(who), state: "active", read: [], periods: [{ fromSeq: 0, toSeq: null }],
     startedAt: "2032-04-04T20:01:00Z", office: "US", number: "00000123" };
 };
+
+test("a confirmation waiting for the filing lock cannot record activity while its reset is pending", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "watch-pending-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const now = new Date(at);
+  const file = filingFile(root, filingKey);
+  const period = join(root, WATCHING_DIR, "activity-period.json");
+  const list = "us-prosecution";
+  const entry = { code: "X1", text: "Recorded", date };
+  const later = { code: "X2", text: "Second entry", date };
+  const confirm = (email, entries) => {
+    const read = { ok: true, office: "US", applicationNumber: "00000123", source: "uspto-tsdr", officeRecord,
+      statusKey: "X", status: { text: "Recorded", code: "X" }, readAt: at,
+      activity: entries ? [{ part: list, complete: true, entries }] : null, activityExpected: entries ? [list] : [] };
+    return startWatch(root, person(email), { preview: read, read, activity: true, now, intervalMs: 3_600_000 });
+  };
+  const first = (await confirm("first@example.invalid", [entry])).started;
+  assert.ok(first.startedActivity);
+  const prior = load(file).activity;
+  const { waiting } = await withFilingLock(root, filingKey, () => {
+    // The second confirmation is already in progress when the worker finds the lock held.
+    const waiting = confirm("second@example.invalid", [entry, later]);
+    save(period, { state: "on", version: 3, since: at, pending: [{ file }] });
+    return { waiting };
+  });
+  const { started } = await waiting;
+  assert.equal(started.startedActivity, null);
+  assert.equal(load(watchFile(root, started)).startedActivity, null);
+  assert.deepEqual(load(file).activity, prior);
+  assert.deepEqual(load(file).events, []);
+  assert.equal(load(file).activityOff, true);
+  assert.deepEqual(watchDetail(root, first, first.id, enabled).unread, []);
+  assert.equal(watchDetail(root, started, started.id, enabled).firstReadActivity, null);
+  save(period, { state: "on", version: 3, since: at, pending: [] });
+  const statusOnly = (await confirm("third@example.invalid", null)).started;
+  assert.equal(statusOnly.startedActivity, null, "an older baseline cannot fill a new watch's status-only read");
+});
+
+test("the list, Home and detail distinguish an unread part, a failed read, a gap and a forward-only span", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "watch-part-coverage-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const who = person("reader@example.invalid");
+  const file = filingFile(root, who.filingKey);
+  const status = { text: "Recorded", code: "X" };
+  const lastGood = { status, readAt: at };
+  save(watchFile(root, who), who);
+  save(file, { lastGood, seq: 0, events: [], followers: { [who.id]: { since: who.startedAt } }, interruption: { owedTo: [who.id] } });
+  const detail = () => watchDetail(root, who, who.id, enabled);
+  const read = (part, day, extra = {}) => save(file, recordActivity(load(file), {
+    part, source: part, entries: [], complete: true, ...extra,
+  }, { now: new Date(Date.UTC(2032, 4, day)) }).filing);
+  const warnings = () => {
+    const d = detail();
+    assert.deepEqual(listWatches(root, who, enabled).items[0].coverage, d.coverage);
+    assert.deepEqual(personSummary(root, who.email, () => true, enabled).interrupted[0].coverage, d.coverage);
+    assert.deepEqual(d.status, status);
+    assert.equal(d.lastSuccessfulCheck, at);
+    assert.equal(d.lastSuccessfulCheckMessage, null);
+    assert.deepEqual(d.unread, []);
+    return Object.values(d.coverage).map((c) => c.warning);
+  };
+  assert.deepEqual(warnings(), ["unchecked", "unchecked", "unchecked"]);
+  read("us-prosecution", 4);
+  read("us-documents", 4);
+  read("us-documents", 5, { failed: true });
+  const span = { from: "2032-05-04", through: "2032-05-06", complete: false };
+  const missing = [{ from: "2032-05-05", to: "2032-05-05" }];
+  read(part, 7, { ...span, missing });
+  assert.deepEqual(warnings(), [null, "unverified", "gap"]);
+  assert.deepEqual(detail().coverage[part].missing, missing);
+  assert.equal(detail().coverage["us-documents"].lastCompleteAt, "2032-05-04T00:00:00.000Z");
+  assert.equal(detail().coverage["us-documents"].unverifiedSince, "2032-05-05T00:00:00.000Z");
+  read(part, 8, { failed: true });
+  assert.deepEqual(warnings(), [null, "unverified", "failed"]);
+  assert.equal(detail().coverage[part].failedSince, "2032-05-08T00:00:00.000Z");
+  assert.deepEqual(detail().coverage[part].missing, missing);
+  read("us-documents", 9);
+  read(part, 9, span);
+  assert.deepEqual(warnings(), [null, null, "limited"]);
+  assert.deepEqual(detail().coverage[part].missing, []);
+  assert.equal(detail().coverage[part].complete, false);
+  assert.equal(detail().coverage[part].from, span.from);
+  assert.equal(detail().coverage[part].failedSince, undefined);
+  const off = { activity: false };
+  assert.deepEqual(listWatches(root, who, off).items[0].coverage, {});
+  assert.equal(watchDetail(root, who, who.id, off).coverage, null);
+  assert.ok(watchDetail(root, who, who.id, off).lastSuccessfulCheckMessage);
+  save(watchFile(root, who), { ...who, state: "stopped" });
+  assert.equal(detail().coverage, null);
+  save(watchFile(root, who), { ...who, office: "EU" });
+  assert.equal(detail().coverage, null);
+});
 
 test("a shared filing keeps separate personal rows, receipts and read markers without replaying its baseline", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "watch-activity-view-"));

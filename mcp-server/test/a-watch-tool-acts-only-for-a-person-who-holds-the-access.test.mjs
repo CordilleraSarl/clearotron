@@ -262,7 +262,8 @@ test("turning off activity protects earlier starts and read markers through ever
   const part = "us-prosecution", filing = { office: "US", number: "00000123" };
   const entry = { code: "X1", text: "First document", date: "2031-12-30" };
   const next = { code: "X2", text: "Later document", date: "2032-01-02" };
-  for (const portal of [true, false]) {
+  const fresh = { code: "X3", text: "New document", date: "2032-01-04" };
+  for (const portal of [true, false]) for (const phase of ["off", "pending-key", "pending-file"]) {
     const d = deps();
     let on = true, day = 1, scope = ANNA_SIGNED_IN;
     const now = () => new Date(Date.UTC(2032, 0, day));
@@ -278,7 +279,7 @@ test("turning off activity protects earlier starts and read markers through ever
         { scope }, { ...d, sourceFor, now, env: on ? { ...ENV, [REHEARSAL_ACTIVITY_SETTING]: "on" } : ENV });
       const tail = action === "get" ? [watchId] : watchId ? [watchId, action] : action === "find" ? ["find"] : [];
       return (await watchRoutes({ workspaceRoot: d.root, now, watching: true, watchSourceFor: sourceFor }, {
-        method: action === "get" ? "GET" : "POST", parts: ["portal", "api", "watch", ...tail], principal, grantsHere: grants, body: request, query: request,
+        method: ["get", "list"].includes(action) ? "GET" : "POST", parts: ["portal", "api", "watch", ...tail], principal, grantsHere: grants, body: request, query: request,
       })).json;
     };
     const start = async () => {
@@ -293,8 +294,13 @@ test("turning off activity protects earlier starts and read markers through ever
     // the switch on before the worker has given this filing its new silent baseline.
     const period = join(d.root, WATCHING_DIR, "activity-period.json");
     const initial = load(file);
-    save(period, { state: "off", version: 2, since: now().toISOString() });
+    const pending = phase !== "off";
+    const transition = pending ? { state: "on", version: 3, since: now().toISOString(),
+      pending: [phase === "pending-key" ? { file, key: started.filingKey } : { file }] }
+      : { state: "off", version: 2, since: now().toISOString() };
+    save(period, transition);
     entries = [entry, next];
+    if (pending) assert.ok((await act("find", null, { ...filing, number: "00000456" })).read.activity);
     const found = (await act("find", null, filing)).read;
     assert.equal(found.activity, null);
     assert.deepEqual(found.activityExpected, []);
@@ -305,16 +311,28 @@ test("turning off activity protects earlier starts and read markers through ever
     assert.equal(load(watchFile(d.root, added)).startedActivity, null);
     const waiting = (await act("get", added.id)).watch;
     assert.equal(waiting.firstReadActivity, null);
-    assert.equal(waiting.coverage, null);
+    if (pending) assert.equal(waiting.coverage[part].warning, "unchecked");
+    else assert.equal(waiting.coverage, null);
     assert.deepEqual(load(file).activity, initial.activity);
     assert.deepEqual(load(file).events.filter((e) => e.kind === "activity"), []);
-    scope = ANNA_SIGNED_IN;
-    save(period, { state: "on", version: 2, since: now().toISOString() });
+    day++;
+    save(period, { state: "on", version: 3, since: now().toISOString(), pending: [] });
     assert.ok((await act("find", null, filing)).read.activity);
-    const saved = () => load(watchFile(d.root, started));
+    assert.equal((await act("get", added.id)).watch.firstReadActivity, null, "an older baseline is still not this period's first read");
     save(file, recordActivity(load(file), { part, source: "uspto-tsdr", complete: true, entries: [entry, next] }, { now: now() }).filing);
+    assert.deepEqual(load(file).events.filter((e) => e.kind === "activity"), [], "the first read is silent");
+    assert.equal((await act("get", added.id)).watch.firstReadActivity.at, now().toISOString());
+    scope = ANNA_SIGNED_IN;
+    const saved = () => load(watchFile(d.root, started));
+    day++;
+    entries = [entry, next, fresh];
+    save(file, recordActivity(load(file), { part, source: "uspto-tsdr", complete: true, entries }, { now: now() }).filing);
     const seq = load(file).events.find((e) => e.kind === "activity").seq;
-    on = false;
+    assert.equal((await act("list")).items[0].latestActivity.text, fresh.text);
+    if (pending) save(period, { ...transition, since: now().toISOString() });
+    else on = false;
+    assert.equal((await act("list")).items[0].latestActivity, null);
+    assert.deepEqual((await act("get", started.id)).watch.unread, []);
     assert.equal((await start()).existing.startedActivity, null);
     assert.equal((await act("read", started.id, { seq })).marked, false);
     assert.deepEqual(saved().read, []);
@@ -322,6 +340,7 @@ test("turning off activity protects earlier starts and read markers through ever
     assert.equal((await start()).stopped.startedActivity, null);
     assert.equal((await act("resume", started.id)).resumed.startedActivity, null);
     assert.deepEqual(saved().startedActivity, started.startedActivity);
+    if (pending) save(period, { state: "on", version: 3, since: now().toISOString(), pending: [] });
     on = true;
     assert.deepEqual((await start()).existing.startedActivity, started.startedActivity);
     assert.equal((await act("read", started.id, { seq })).marked, true);

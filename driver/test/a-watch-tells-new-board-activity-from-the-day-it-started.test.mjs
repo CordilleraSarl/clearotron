@@ -199,6 +199,20 @@ test("a Board entry number that comes back with other content is kept beside the
   assert.deepEqual(r.filing.activity["us-board"].entries.map((e) => [e.code, e.renumbered ?? false]), [["1120", false], ["1121", true]]);
 });
 
+test("a Board list with an entry refused as malformed proves none of its days, and keeps its valid entries", () => {
+  let f = filingWith({ "w-a": "2026-12-10T09:00:00.000Z" });
+  ({ filing: f } = recordActivity(f, { source: "ttab-daily", part: "us-board", from: "2026-12-10", to: "2026-12-10", entries: [] }, { now: at("2026-12-11T06:00:00Z") }));
+  const good = { ref: "EXT:00000077:1", code: "1009", text: "FIRST 90-DAY REQUEST FOR EXTENSION OF TIME TO OPPOSE", date: "2026-12-11", type: "EXT", board: "extension-request" };
+  const r = recordActivity(f, { source: "ttab-daily", part: "us-board", from: "2026-12-11", to: "2026-12-12", entries: [good, { ref: "EXT:00000077:2", date: "not a day" }] },
+    { now: at("2026-12-13T06:00:00Z") });
+  assert.deepEqual(r.newEvents.map((e) => e.entries.length), [1], "the valid entry is told");
+  assert.deepEqual(r.filing.activity["us-board"].missing, [{ from: "2026-12-11", to: "2026-12-12" }], "its days stay gaps");
+  assert.ok(r.filing.activity["us-board"].unverifiedSince);
+  // The same days read again whole close the gap.
+  const again = recordActivity(r.filing, { source: "ttab-daily", part: "us-board", from: "2026-12-11", to: "2026-12-12", entries: [good] }, { now: at("2026-12-14T06:00:00Z") });
+  assert.deepEqual([again.newEvents, again.filing.activity["us-board"].missing], [[], []]);
+});
+
 function filingWith(followers) {
   return { version: 1, office: "US", number: SERIAL, source: "uspto-tsdr", createdAt: "2026-12-10T00:00:00.000Z", lastGood: null, lastAttempt: null,
     nextAttemptAt: "2026-12-10T00:00:00.000Z", attempts: 0, interruption: null, seq: 0, events: [],

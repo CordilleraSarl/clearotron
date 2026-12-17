@@ -10,9 +10,10 @@
 
 import { join } from "node:path";
 import { readdirSync } from "node:fs";
-import { load, watchesDir, filingFile, WATCHING_DIR, CouldNotLook } from "./store.mjs";
+import { activityPeriod, load, watchesDir, filingFile, WATCHING_DIR, CouldNotLook } from "./store.mjs";
 import { startWatch, stopWatch, resumeWatch, markRead, viewOf, firstReadActivityOf, watchKey } from "./watches.mjs";
 import { rehearsalActivityOn } from "./source-catalogue.mjs";
+import { ACTIVITY_PARTS } from "./activity.mjs";
 import { readFiling } from "./office-read.mjs";
 import { receipts } from "./notices.mjs";
 import { installationZone, lastCheckMessage, resumedMessage, sourceLink } from "./notice-packets.mjs";
@@ -24,20 +25,6 @@ const WATCH_ID = /^[0-9a-f]{24}$/;
 const emailOf = (who) => String(who.email ?? "").trim().toLowerCase();
 const tryLoad = (file) => { try { return load(file); } catch (e) { if (e instanceof CouldNotLook) return null; throw e; } };
 const intervalOf = (checks) => (checks === "daily" ? DAY_MS : HOUR_MS);
-
-// A portal or connector can restart before the worker. After an off pass, reading lists
-// before the worker starts a fresh period could turn old activity into a new notice for
-// another follower. A store with no previous period can use its first confirmed read.
-function activityReady(root, enabled) {
-  if (enabled !== true) return false;
-  try {
-    const period = load(join(root, WATCHING_DIR, "activity-period.json"));
-    return period === null || period.state === "on";
-  } catch (e) {
-    if (e instanceof CouldNotLook) return false;
-    throw e;
-  }
-}
 
 /** who's own watch with this id in who's company, or null: what is not theirs is not there. */
 export function ownWatch(root, who, id) {
@@ -179,7 +166,21 @@ function personalActivity(filing, view) {
   return { events, latestActivity, earlier };
 }
 
-function rowOf({ watch, filing }, sends, activity) {
+// A successful status read proves nothing about the office's other lists. Keep
+// the dates, gaps and failed reader separate, even where a part has no record yet.
+// The Board's forward span can have no missing days and still exclude earlier history.
+function coverageOf(view, activity) {
+  if (!activity || view.office !== "US" || view.state !== "active") return null;
+  return Object.fromEntries(ACTIVITY_PARTS.map((part) => {
+    const c = view.coverage?.[part];
+    const warning = c?.failedSince ? "failed" : c?.missing?.length ? "gap" : c?.unverifiedSince ? "unverified"
+      : c?.from ? "limited" : c?.complete ? null : "unchecked";
+    return [part, { ...c, complete: warning === null, warning }];
+  }));
+}
+
+function rowOf({ watch, filing }, sends, period) {
+  const activity = period?.(watch.filingKey) ?? false;
   const v = viewOf(filing, watch, { activity });
   const { latestActivity } = personalActivity(filing, v);
   // A receipt for an activity-only notice must not appear on Home while activity is off.
@@ -190,7 +191,7 @@ function rowOf({ watch, filing }, sends, activity) {
     status: v.status, unread: v.unread.length, interrupted: v.interrupted,
     sendFailed: email.some((s) => s.state === "failed"), sendUnconfirmed: email.some((s) => s.state === "uncertain"),
     lastSuccessfulCheck: v.lastSuccessfulCheck,
-    latestActivity, coverage: v.coverage ?? {},
+    latestActivity, coverage: coverageOf(v, !!period) ?? {},
   };
 }
 
@@ -199,10 +200,10 @@ function rowOf({ watch, filing }, sends, activity) {
  * every filter whichever is chosen, as the list's tabs show them.
  */
 export function listWatches(root, who, { filter = "all", activity: enabled = rehearsalActivityOn() } = {}) {
-  const activity = activityReady(root, enabled);
+  const period = activityPeriod(root, enabled);
   if (!LIST_FILTERS.includes(filter)) filter = "all";
   const all = receipts(root);
-  const rows = ownWatches(root, who).map((p) => rowOf(p, sendResults(all, p.watch), activity));
+  const rows = ownWatches(root, who).map((p) => rowOf(p, sendResults(all, p.watch), period));
   const active = rows.filter((r) => r.state === "active");
   const pick = { all: active, unread: active.filter((r) => r.unread > 0), interrupted: active.filter((r) => r.interrupted), stopped: rows.filter((r) => r.state === "stopped") };
   const counts = Object.fromEntries(LIST_FILTERS.map((f) => [f, pick[f].length]));
@@ -215,7 +216,7 @@ export function listWatches(root, who, { filter = "all", activity: enabled = reh
  * whether they may watch in that company now, asked of each company separately.
  */
 export function personSummary(root, email, mayReach, { activity: enabled = rehearsalActivityOn() } = {}) {
-  const activity = activityReady(root, enabled);
+  const period = activityPeriod(root, enabled);
   const me = String(email ?? "").trim().toLowerCase();
   const base = join(root, WATCHING_DIR, "watches");
   let dirs = [];
@@ -229,7 +230,7 @@ export function personSummary(root, email, mayReach, { activity: enabled = rehea
       const watch = tryLoad(join(base, d, n));
       if (!watch || watch.email !== me || watch.state !== "active" || !mayReach(watch.account, watch.organisation ?? null)) continue;
       const filing = tryLoad(filingFile(root, watch.filingKey));
-      if (filing) rows.push({ ...rowOf({ watch, filing }, sendResults(all, watch), activity), account: watch.account, organisation: watch.organisation ?? null });
+      if (filing) rows.push({ ...rowOf({ watch, filing }, sendResults(all, watch), period), account: watch.account, organisation: watch.organisation ?? null });
     }
   }
   const pick = (f) => rows.filter(f);
@@ -258,15 +259,18 @@ export function watchDetail(root, who, id, options) {
 }
 
 export function personalWatchRecord(root, who, id, { sourceFor = () => null, timeZone = installationZone(), activity: enabled = rehearsalActivityOn() } = {}) {
-  const activity = activityReady(root, enabled);
   const watch = ownWatch(root, who, id);
   if (!watch) return null;
+  const period = activityPeriod(root, enabled);
+  const activity = period?.(watch.filingKey) ?? false;
   const filing = tryLoad(filingFile(root, watch.filingKey));
   if (!filing) return null;
   const v = viewOf(filing, watch, { activity });
   const sends = sendResults(receipts(root), watch);
   const source = sourceFor(watch.office);
   const change = latestChange(v);
+  const coverage = coverageOf(v, !!period);
+  const partial = Object.values(coverage ?? {}).some((c) => !c.complete);
   const { events, earlier } = personalActivity(filing, v);
   const original = watch.startedAt && v.startedActivity?.at === watch.startedAt && !v.startedActivity.fromFirstRead;
   // A personal restart belongs to this watch alone. Its negative sequence keeps it distinct from
@@ -277,10 +281,10 @@ export function personalWatchRecord(root, who, id, { sourceFor = () => null, tim
   }
   history.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   return {
-    ...v, events, earlier, detailsReadAt: filing.lastGood?.detailsReadAt ?? null,
+    ...v, events, earlier, coverage, detailsReadAt: filing.lastGood?.detailsReadAt ?? null,
     startedActivity: original ? startedActivity(v.startedActivity) : null,
     firstReadActivity: firstReadTimes(firstReadActivityOf(filing, watch, { activity })),
-    lastSuccessfulCheckMessage: v.interrupted && v.lastSuccessfulCheck ? lastCheckMessage(v.lastSuccessfulCheck, timeZone) : null,
+    lastSuccessfulCheckMessage: !partial && v.interrupted && v.lastSuccessfulCheck ? lastCheckMessage(v.lastSuccessfulCheck, timeZone) : null,
     mark: filing.lastGood?.mark ?? null, owners: filing.lastGood?.owners ?? [],
     previousStatus: change?.from ?? null, changedAt: change?.to?.date ?? null,
     source: { id: filing.source, label: source?.label ?? null, every: intervalOf(source?.checks), off: Boolean(source?.off),
@@ -309,11 +313,13 @@ function refusalMessage(read, office, who) {
   return "The office's answer didn't match this number, so nothing was started. Try again later.";
 }
 
+const withoutActivity = (read) => ({ ...read, activity: null, activityExpected: [] });
+
 async function readFor({ office, number }, { sourceFor, now, who = {}, activity = true }) {
   const code = String(office ?? "").trim().toUpperCase();
   const source = sourceFor(code);
   const read = await readFiling({ office: code, number }, { source, now });
-  if (read.ok && !activity) return { source, read: { ...read, activity: null, activityExpected: [] } };
+  if (read.ok && !activity) return { source, read: withoutActivity(read) };
   return { source, read: read.ok ? read : { ...read, message: refusalMessage(read, code, who) } };
 }
 
@@ -322,11 +328,18 @@ export async function findFiling(filing, deps) {
   return (await readFor(filing, deps)).read;
 }
 
-/** A preview includes only this person's own existing watch. The start operation checks again under the filing lock. */
-export async function previewFor(root, who, filing, { sourceFor, now, activity: enabled = rehearsalActivityOn() }) {
-  const activity = activityReady(root, enabled);
-  const { read, source } = await readFor(filing, { sourceFor, now, who, activity });
+// Check the period after the office answers, using the normalised filing from that
+// answer. A reset can be pending even when this process has the switch turned on.
+async function watchRead(root, who, filing, { sourceFor, now, activity = rehearsalActivityOn() }) {
+  const { read, source } = await readFor(filing, { sourceFor, now, who });
   const key = read.ok ? watchKey(who, { office: read.office, number: read.applicationNumber }) : null;
+  const ready = key?.ok && activityPeriod(root, activity)?.(key.filingKey) === true;
+  return { read: read.ok && !ready ? withoutActivity(read) : read, source, key, activity: ready };
+}
+
+/** A preview includes only this person's own existing watch. The start operation checks again under the filing lock. */
+export async function previewFor(root, who, filing, deps) {
+  const { read, source, key } = await watchRead(root, who, filing, deps);
   const w = key?.ok ? ownWatch(root, who, key.id) : null;
   return { read, watch: w ? { id: w.id, state: w.state } : null,
     source: source ? { label: source.label ?? null, every: intervalOf(source.checks) } : null,
@@ -336,10 +349,10 @@ export async function previewFor(root, who, filing, { sourceFor, now, activity: 
 // Action replies include the saved watch. With activity off, return read marks only for
 // visible events, leaving the full set on disk for when checks resume.
 function actionReply(root, result, activity) {
-  if (activity) return result;
   const key = ["existing", "stopped", "resumed"].find((k) => result?.[k]?.read?.length);
   if (!key) return result;
   const watch = result[key];
+  if (activityPeriod(root, activity)?.(watch.filingKey)) return result;
   const filing = tryLoad(filingFile(root, watch.filingKey));
   const visible = new Set((filing?.events ?? []).filter((e) => e.kind !== "activity" && e.owedTo?.includes(watch.id)).map((e) => e.seq));
   return { ...result, [key]: { ...watch, read: watch.read.filter((seq) => visible.has(seq)) } };
@@ -349,32 +362,32 @@ function actionReply(root, result, activity) {
  * Start watching the filing who confirmed. It is read again now; if the office's answer differs from what who
  * confirmed, nothing is saved and the new answer comes back to confirm.
  */
-export async function startFor(root, who, { office, number, preview = null }, { sourceFor, now, activity: enabled = rehearsalActivityOn() }) {
-  const activity = activityReady(root, enabled);
-  const { read, source } = await readFor({ office, number }, { sourceFor, now, who, activity });
+export async function startFor(root, who, { office, number, preview = null }, deps) {
+  const { read, source, activity } = await watchRead(root, who, { office, number }, deps);
   if (!read.ok) return { refused: read, message: read.message };
-  const result = await startWatch(root, who, { preview, read, activity, now: now(), intervalMs: intervalOf(source?.checks) });
+  const result = await startWatch(root, who, { preview, read, activity, now: deps.now(), intervalMs: intervalOf(source?.checks) });
   return actionReply(root, result, activity);
 }
 
 /** Stop, resume and mark read: each only on who's own watch, and null when it is not theirs. */
 export async function stopFor(root, who, id, { now, activity: enabled = rehearsalActivityOn() }) {
-  const activity = activityReady(root, enabled);
   const w = ownWatch(root, who, id);
   if (!w) return null;
+  const activity = activityPeriod(root, enabled)?.(w.filingKey) ?? false;
   const result = await stopWatch(root, w, { now: now(), reason: "requested", activity });
   return actionReply(root, result, activity);
 }
 export async function resumeFor(root, who, id, { now, activity: enabled = rehearsalActivityOn() }) {
-  const activity = activityReady(root, enabled);
   const w = ownWatch(root, who, id);
   if (!w) return null;
+  const activity = activityPeriod(root, enabled)?.(w.filingKey) ?? false;
   const result = actionReply(root, await resumeWatch(root, w, { now: now(), activity }), activity);
   const periods = result.resumed?.periods;
   return periods?.length > 1 ? { ...result, message: resumedMessage(periods.at(-1).from) } : result;
 }
 export async function markWatchRead(root, who, id, seq, { activity: enabled = rehearsalActivityOn() } = {}) {
-  const activity = activityReady(root, enabled);
   const w = ownWatch(root, who, id);
-  return w ? markRead(root, w, Number(seq), { activity }) : null;
+  if (!w) return null;
+  const activity = activityPeriod(root, enabled)?.(w.filingKey) ?? false;
+  return markRead(root, w, Number(seq), { activity });
 }

@@ -3406,8 +3406,8 @@
           "todos": 0
         },
         "a-us-watch-pass-can-group-due-filings.test.mjs": {
-          "tests": 23,
-          "asserts": 167,
+          "tests": 24,
+          "asserts": 170,
           "skips": 0,
           "todos": 0
         },
@@ -3520,20 +3520,20 @@
           "todos": 0
         },
         "a-watch-reports-new-office-activity-once-per-person.test.mjs": {
-          "tests": 13,
-          "asserts": 128,
+          "tests": 14,
+          "asserts": 144,
           "skips": 0,
           "todos": 0
         },
         "a-watch-shows-only-its-followers-activity.test.mjs": {
-          "tests": 6,
-          "asserts": 120,
+          "tests": 8,
+          "asserts": 153,
           "skips": 0,
           "todos": 0
         },
         "a-watch-tells-new-board-activity-from-the-day-it-started.test.mjs": {
-          "tests": 8,
-          "asserts": 47,
+          "tests": 9,
+          "asserts": 51,
           "skips": 0,
           "todos": 0
         },
@@ -8218,8 +8218,8 @@
           "todos": 0
         },
         "the-board-daily-feed-keeps-only-what-followed-filings-need.test.mjs": {
-          "tests": 7,
-          "asserts": 32,
+          "tests": 13,
+          "asserts": 71,
           "skips": 0,
           "todos": 0
         },
@@ -9874,8 +9874,8 @@
           "todos": 0
         },
         "the-us-board-source-reads-ttab-proceedings-as-evidence.test.mjs": {
-          "tests": 35,
-          "asserts": 140,
+          "tests": 37,
+          "asserts": 152,
           "skips": 0,
           "todos": 0
         },
@@ -9964,8 +9964,8 @@
           "todos": 0
         },
         "the-worker-runs-the-activity-rehearsal-only-when-asked.test.mjs": {
-          "tests": 10,
-          "asserts": 64,
+          "tests": 13,
+          "asserts": 84,
           "skips": 0,
           "todos": 0
         },
@@ -10335,6 +10335,12 @@
           "skips": 0,
           "todos": 0
         },
+        "watch-status-and-interruption-links-use-the-same-labels-in-both-modes.test.mjs": {
+          "tests": 1,
+          "asserts": 14,
+          "skips": 0,
+          "todos": 0
+        },
         "watching-set-in-setup-reaches-the-worker-its-units-start.test.mjs": {
           "tests": 3,
           "asserts": 9,
@@ -10587,8 +10593,8 @@
           "todos": 0
         },
         "a-watch-notice-settles-with-evidence-inside-its-company.test.mjs": {
-          "tests": 22,
-          "asserts": 128,
+          "tests": 23,
+          "asserts": 150,
           "skips": 0,
           "todos": 0
         },
@@ -10600,7 +10606,7 @@
         },
         "a-watch-tool-acts-only-for-a-person-who-holds-the-access.test.mjs": {
           "tests": 11,
-          "asserts": 68,
+          "asserts": 76,
           "skips": 0,
           "todos": 0
         },
@@ -11516,8 +11522,8 @@
           "todos": 0
         },
         "watchActivity.test.ts": {
-          "tests": 9,
-          "asserts": 47,
+          "tests": 10,
+          "asserts": 54,
           "skips": 0,
           "todos": 0
         },

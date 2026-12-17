@@ -236,7 +236,9 @@ export function mergePart(saved, read, { at, seq, source }) {
   const span = read.from ? { from: read.from, to: read.to ?? read.through ?? read.from } : null;
   if (span) {
     s.span ??= { from: span.from, read: [] };
-    const days = span.to < s.span.from ? [] : without({ from: span.from < s.span.from ? s.span.from : span.from, to: span.to }, read.missing ?? []);
+    // A list with any entry refused as malformed proves none of its days: they stay gaps, its valid entries kept. A
+    // reader that names the day an entry came from (`days.unread`) leaves only that day a gap.
+    const days = span.to < s.span.from || read.dropped ? [] : without({ from: span.from < s.span.from ? s.span.from : span.from, to: span.to }, read.missing ?? []);
     s.span.read = joined([...s.span.read, ...days]);
     // How far any read reached, its unread days included: a span with no day readable still names its days.
     if (!s.span.to || span.to > s.span.to) s.span.to = span.to;

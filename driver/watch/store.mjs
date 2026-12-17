@@ -15,7 +15,7 @@
 
 import { createHash } from "node:crypto";
 import { mkdirSync, openSync, writeFileSync, closeSync, readFileSync, rmSync, readdirSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { atomicWrite } from "../run-record.mjs";
 
 export const WATCHING_DIR = "watching";
@@ -45,6 +45,33 @@ export const watchIdOf = ({ account, organisation, email, filingKey }) =>
 export function load(file) {
   if (!existsSync(file)) return null;
   try { return JSON.parse(readFileSync(file, "utf8")); } catch (e) { throw new CouldNotLook(file, e); }
+}
+
+// A portal or connector can restart before the worker. After an off pass, reading lists
+// before the worker starts a fresh period could turn old activity into a new notice for
+// another follower. A store with no previous period can use its first confirmed read.
+// One pending filing must not hide another's activity. An unreadable record can
+// appear only by its filename until the worker can read its key.
+export function activityPeriod(root, enabled = true) {
+  if (enabled !== true) return null;
+  try {
+    const period = load(join(root, WATCHING_DIR, "activity-period.json"));
+    if (period !== null && period.state !== "on") return null;
+    if (period?.pending === undefined) return () => true;
+    if (!Array.isArray(period.pending)) return null;
+    const held = new Set();
+    for (const item of period.pending) {
+      const key = typeof item?.key === "string" && item.key;
+      const name = typeof item?.file === "string" && basename(item.file);
+      if (!key && !name) return null;
+      if (key) held.add(key);
+      if (name) held.add(name);
+    }
+    return (key) => !held.has(key) && (!held.size || !held.has(basename(filingFile(root, key))));
+  } catch (e) {
+    if (e instanceof CouldNotLook) return null;
+    throw e;
+  }
 }
 
 export function save(file, record) {

@@ -11,10 +11,10 @@
 // that cannot run says so: no Board reader, or an office that fails, leaves that part unverified and the others go on.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { startWatchChecks } from "../watch/schedule.mjs";
+import { startWatchChecks, pendingResets, withholding } from "../watch/schedule.mjs";
 import { startWatch, stopWatch, resumeWatch, markRead } from "../watch/watches.mjs";
 import { readFiling } from "../watch/office-read.mjs";
 import { watchSourceFor } from "../watch/sources.mjs";
@@ -381,7 +381,101 @@ test("with activity off, no start, existing, stopped, resume or read reply carri
     assert.equal(resumed.startedActivity, null);
     // The disk keeps her starting point and her activity event, for when activity is on again.
     assert.ok(load(watchFile(root, anna)).startedActivity.parts["us-prosecution"].entries.length);
+    await worker(root, o, on, at(3.4)).tick();
     assert.equal((await markRead(root, anna, seq)).marked, true, "on again, it is hers to read");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a switch-on that cannot reach a filing (its lock held, its record unreadable) retries it, and nothing from the time off is news", async () => {
+  const o = office();
+  const on = { ...ENV, [REHEARSAL_ACTIVITY_SETTING]: "on" };
+  const root = await setUp(o, on);
+  const activityEvents = (r) => r.events.filter((e) => e.kind === "activity");
+  const fast = { resetWaitMs: 50 };
+  const lockA = `${filingFile(root, `US:${A}`)}.lock`;
+  const fileB = filingFile(root, `US:${B}`), lockB = `${fileB}.lock`;
+  try {
+    await worker(root, o, on, at(22), fast).tick();
+    // Off, with both locks held throughout: neither the off pass nor its checks reach A or B.
+    writeFileSync(lockA, String(process.pid));
+    writeFileSync(lockB, String(process.pid));
+    await worker(root, o, ENV, at(46), fast).tick();
+    for (const n of [A, B]) assert.equal(load(filingFile(root, `US:${n}`)).activityOff, undefined, `${n} was not reached while off`);
+    rmSync(lockB, { force: true });
+    o.history = [NEW, PUB, AMEND];   // arrives while off
+
+    // Switched on, A's lock still held and B's record unreadable: both stay pending, nothing is read for them.
+    const goodB = readFileSync(fileB, "utf8");
+    writeFileSync(fileB, "{ not a record");
+    const p1 = await worker(root, o, on, at(70), fast).tick();
+    assert.deepEqual(activityEvents(p1), []);
+    assert.deepEqual(load(join(root, "watching", "activity-period.json")).pending, [{ file: filingFile(root, `US:${A}`), key: `US:${A}` }, { file: fileB }]
+      .sort((x, y) => (x.file < y.file ? -1 : 1)), "A's lock and B's unreadable record leave both pending");
+
+    // The next pass: A's lock is still held when it is retried and let go while the pass records A. Its read
+    // withholds A's lists, so A is marked as surely, and nothing that arrived while off is told.
+    writeFileSync(fileB, goodB);
+    setTimeout(() => rmSync(lockA, { force: true }), 300);
+    const p2 = await worker(root, o, on, at(72), fast).tick();
+    assert.deepEqual(activityEvents(p2), [], "nothing from the time off is news");
+    assert.equal(load(filingFile(root, `US:${A}`)).activityOff, true, "A's read withheld its lists and marked it");
+    assert.equal(load(fileB).activityOff, undefined, "B, retried and marked, was read afresh");
+
+    // The pass after: A starts afresh silently; the next real change is told once for each filing.
+    const p3 = await worker(root, o, on, at(74), fast).tick();
+    assert.deepEqual(activityEvents(p3), []);
+    assert.deepEqual(load(join(root, "watching", "activity-period.json")).pending, []);
+    o.history = [NEW, PUB, AMEND, { code: "LOPR", text: "LETTER OF PROTEST EVIDENCE FORWARDED", date: "2026-12-17" }];
+    const p4 = await worker(root, o, on, at(76), fast).tick();
+    assert.deepEqual(activityEvents(p4).map((e) => e.filing).sort(), [`US:${A}`, `US:${B}`]);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a pending filing is matched by its file once repaired, and none of its reads, documents or Board days is taken", async () => {
+  const root = mkdtempSync(join(tmpdir(), "watch-pending-"));
+  try {
+    mkdirSync(join(root, "watching"), { recursive: true });
+    // B's record could not be read at the switch-on, so it is pending by its file alone, with no key.
+    writeFileSync(join(root, "watching", "activity-period.json"), JSON.stringify({ version: 3, state: "on", since: at(0).toISOString(),
+      pending: [{ file: filingFile(root, `US:${B}`) }, { file: filingFile(root, `US:${A}`), key: `US:${A}` }] }));
+    const pending = pendingResets(root);
+    assert.deepEqual([pending(`US:${A}`), pending(`US:${B}`), pending("US:00000099")], [true, true, false]);
+    const asked = [];
+    const part = (n) => [{ part: "us-documents", complete: true, entries: [{ code: "SPE", date: "2026-12-15" }], n }];
+    const source = { office: "US", activityParts: ["us-prosecution"],
+      recordsOf: () => [B, "00000099"].map((n) => ({ applicationNumber: n, activity: [{ part: "us-prosecution", complete: true, entries: [] }] })),
+      batch: { size: 5,
+        read: async (q) => new Map(q.map(({ number: n }) => [n, { ok: true, activity: [{ part: "us-prosecution", complete: true, entries: [] }], activityExpected: ["us-prosecution"] }])),
+        readActivity: async (numbers) => { asked.push(...numbers); return new Map(numbers.map((n) => [n, part(n)])); },
+        readBoard: async (n) => { asked.push(`board:${n}`); return { part: "us-board", from: "2026-12-15", to: "2026-12-15", entries: [] }; } } };
+    const w = withholding(source, pending);
+    const recs = w.recordsOf("");
+    assert.deepEqual(recs.map((r) => [r.applicationNumber, r.activity === null, r.activityOff === true]), [[B, true, true], ["00000099", false, false]]);
+    const reads = await w.batch.read([B, "00000099"].map((number) => ({ number })));
+    assert.deepEqual([reads.get(B).activity, reads.get(B).activityExpected, reads.get("00000099").activityExpected], [null, [], ["us-prosecution"]]);
+    const acts = await w.batch.readActivity([A, B, "00000099"]);
+    assert.deepEqual([acts.get(A), acts.get(B), acts.get("00000099").length], [[], [], 1]);
+    assert.equal(await w.batch.readBoard(B), null, "a held filing's Board day is neither asked for nor recorded");
+    assert.ok(await w.batch.readBoard("00000099"));
+    assert.deepEqual(asked, ["00000099", "board:00000099"], "nothing is asked for a pending filing");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("an unreadable period marker forces a silent first read before any new alerts", async () => {
+  const o = office();
+  const on = { ...ENV, [REHEARSAL_ACTIVITY_SETTING]: "on" };
+  const root = await setUp(o, on);
+  try {
+    await worker(root, o, on, at(2)).tick();
+    writeFileSync(join(root, "watching", "activity-period.json"), "{");
+    o.history = [NEW, PUB, AMEND];
+    const restarted = await worker(root, o, on, at(4)).tick();
+    assert.equal(restarted.recorded, 2);
+    assert.deepEqual(restarted.events.filter((e) => e.kind === "activity"), []);
+    assert.equal(restarted.notices.handedOver, 0);
+    o.history.push({ code: "X1", text: "Next entry", date: "2026-12-14" });
+    const later = await worker(root, o, on, at(6)).tick();
+    assert.equal(later.events.filter((e) => e.kind === "activity").length, 2);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 

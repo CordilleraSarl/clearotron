@@ -12,7 +12,7 @@
 // is fetched. On a phone one record shows at a time, and Back returns to the list and its filter.
 import { useId, useState } from 'react'
 import { api, companyRead, mustPickCompany } from '../contract/api.ts'
-import { WATCH_FILTERS, watchPath, watchRoute, statusWords, tileLetter, type Found, type FoundFiling, type WatchActivity, type WatchDetail, type WatchEvent, type WatchFilter, type WatchRow } from '../contract/watch.ts'
+import { WATCH_FILTERS, watchPath, watchRoute, statusWords, tileLetter, partialCoverage, type Found, type FoundFiling, type WatchActivity, type WatchDetail, type WatchEvent, type WatchFilter, type WatchRow } from '../contract/watch.ts'
 import { useLoad } from '../state/useApi.ts'
 import type { ShellContext } from '../shell/AppShell.tsx'
 import { CompanyGate } from '../shell/CompanyPicker.tsx'
@@ -316,6 +316,7 @@ function Record({ account, id, ctx, onBack, onChanged }: {
   const failedEmail = latestChange?.send?.state === 'failed' && (latestChange.send.via === null || latestChange.send.via === 'email')
   const uncertain = w.history.find((e) => e.send?.state === 'uncertain' && e.send.message)?.send?.message
   const active = w.state === 'active'
+  const partial = partialCoverage(w)
   const every = w.source.every === 'hourly' ? 'Hourly' : w.source.every === 'daily' ? 'Daily' : null
 
   return (
@@ -335,7 +336,7 @@ function Record({ account, id, ctx, onBack, onChanged }: {
           <>
             <p className="watch-muted">{w.source.off ? w.source.message : 'This filing could not be read. This is the last known status.'}</p>
             <p className="watch-now-status">{statusWords(w.status)}</p>
-            {w.lastSuccessfulCheckMessage ? <p className="watch-muted">{w.lastSuccessfulCheckMessage}</p> : null}
+            {!partial && w.lastSuccessfulCheckMessage ? <p className="watch-muted">{w.lastSuccessfulCheckMessage}</p> : null}
             <p className="watch-muted">Changes during the interruption may be missing.</p>
           </>
         ) : active && latestChange ? (
@@ -346,7 +347,7 @@ function Record({ account, id, ctx, onBack, onChanged }: {
           </>
         ) : active ? (
           <>
-            <p className="watch-muted">Last checked {checkTime(w.lastSuccessfulCheck)}</p>
+            {!partial ? <p className="watch-muted">Last checked {checkTime(w.lastSuccessfulCheck)}</p> : null}
             <p className="watch-now-status">{statusWords(w.status)}</p>
             <p className="watch-muted">This is the most recent status we could verify.</p>
           </>
@@ -364,7 +365,7 @@ function Record({ account, id, ctx, onBack, onChanged }: {
       <dl className="watch-facts">
         <div><dt>Source</dt><dd>{[w.source.label, w.source.off ? null : every].filter(Boolean).join(' · ')}</dd></div>
         {/* During an interruption the sentence above already names this instant in the installation's zone. */}
-        {!w.lastSuccessfulCheckMessage ? <div><dt>Last successful check</dt><dd>{checkTime(w.lastSuccessfulCheck)}</dd></div> : null}
+        {!partial && !w.lastSuccessfulCheckMessage ? <div><dt>Last successful check</dt><dd>{checkTime(w.lastSuccessfulCheck)}</dd></div> : null}
       </dl>
 
       <div className="clr-tabs">
