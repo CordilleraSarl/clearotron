@@ -4,7 +4,7 @@
 // AFTER EACH PASS: RECORD WHAT EVERY WATCH IS OWED, AND HAND WHAT MAY BE SENT TO THE DELIVERY SERVICE'S OUTBOX.
 //
 // Watch notices go out the way every other notice does: as a packet in the outbox the installation's delivery
-// service already reads, under the three names that service learns for them. Delivery counts from the moment it was
+// service already reads. Delivery counts from the moment it was
 // set up for watch notices, recorded in `<workspace>/watching/delivery.json` as `{ since }`; until that record exists
 // every notice is saved in the watch list and nothing is handed over, so an installation whose delivery service does
 // not know these notices yet is never sent one.
@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { readdirSync } from "node:fs";
 import { WATCHING_DIR, load, save, filingFile, watchFile, withLockSync, CouldNotLook } from "./store.mjs";
 import { owedWatchNotices, recordNotices, receipts, receiptFile, coveredBy, NOTICE_KINDS } from "./notices.mjs";
-import { statusChangedPacket, episodePacket, installationZone } from "./notice-packets.mjs";
+import { statusChangedPacket, activityPacket, episodePacket, installationZone } from "./notice-packets.mjs";
 import { outboxName } from "./packet-names.mjs";
 import { recordOperatorChecks } from "./episodes.mjs";
 
@@ -55,7 +55,7 @@ export function watchPairs(root) {
  * the watch was started through, else `defaultAgent`, as a clearance's notice carries the agent its order came through.
  */
 export function noticePass(root, { now, handOff, outboxHas = () => true, removePacket = () => {}, companyName = (w) => w.account, openWatch = () => null, timeZone = installationZone(),
-  defaultAgent = null, since = deliverySince(root), mayFollow = () => true, maySend = mayFollow }) {
+  defaultAgent = null, since = deliverySince(root), mayFollow = () => true, maySend = mayFollow, activityNotices = false }) {
   const { pairs, unreadable } = watchPairs(root);
   const withdrawn = withdrawUnreachable(root, { now, removePacket, mayFollow });
   const uncertain = reconcileReceipts(root, { now, outboxHas, removePacket });
@@ -71,14 +71,15 @@ export function noticePass(root, { now, handOff, outboxHas = () => true, removeP
     if (access === false) revoked.push(pair);
   }
   const covered = coveredBy(existing);
-  const owed = owedWatchNotices(allowed, { deliverySince: since, now, covered });
+  const owed = owedWatchNotices(allowed, { deliverySince: since, now, covered, activityNotices, prior: existing });
   // Save revoked events immediately, including incomplete groups. Their receipts prevent a later
   // restoration of access from sending them or folding them into another episode.
   const cancelled = owedWatchNotices(revoked, { deliverySince: null, covered }).map((n) => ({ ...n, accessLost: true }));
   const byWatch = new Map(allowed.map((p) => [p.watch.id, p]));
   // A notice whose packet could not be written is retried from its own receipt: its events are covered, so it is
   // never owed again, and only this hands it over.
-  const retry = existing.filter((r) => r.state === "pending" && !r.handedOffAt && r.watches?.length && r.watches.every((id) => byWatch.has(id)))
+  const retry = existing.filter((r) => r.state === "pending" && !r.handedOffAt && (r.kind !== NOTICE_KINDS.activity || activityNotices === true)
+    && r.watches?.length && r.watches.every((id) => byWatch.has(id)))
     .map((r) => ({ id: r.id, kind: r.kind, recipient: r.recipient, agent: r.agent ?? null, watches: r.watches, events: r.events, at: r.eventAt, deliverable: true }));
   const notices = [...owed, ...cancelled, ...retry];
   const byFiling = new Map(pairs.map((p) => [`${p.filing.office}:${p.filing.number}`, p.filing]));
@@ -90,7 +91,28 @@ export function noticePass(root, { now, handOff, outboxHas = () => true, removeP
       const entry = filing.events.find((e) => e.seq === n.events[0].seq);
       return { kind: n.kind, ...routing(n), ...statusChangedPacket({ notice: n, filing, entry, company: companyName(watch), links: { openWatch: openWatch(watch) }, timeZone }) };
     }
-    const items = n.events.map(({ filing: key, seq }) => { const filing = byFiling.get(key); return { filing, entry: filing.events.find((e) => e.seq === seq) }; });
+    const items = n.events.map(({ filing: key, seq, entries }) => {
+      const filing = byFiling.get(key);
+      const entry = filing.events.find((e) => e.seq === seq);
+      if (!entries) return { filing, entry };
+      const saved = new Set(entry.entries);
+      if (entries.some((key) => !saved.has(key))) throw new Error("Missing activity evidence");
+      return { filing, entry: { ...entry, entries } };
+    });
+    if (n.kind === NOTICE_KINDS.activity) {
+      const watches = new Map(n.watches.map((id) => {
+        const w = byWatch.get(id).watch;
+        return [w.filingKey, w];
+      }));
+      for (const item of items) {
+        const w = watches.get(`${item.filing.office}:${item.filing.number}`);
+        if (!w || !item.entry?.owedTo?.includes(w.id)) throw new Error("Activity not owed to this watch");
+        item.openWatch = openWatch(w);
+        const period = w.periods?.find((p) => item.entry.seq > p.fromSeq && (p.toSeq === null || item.entry.seq <= p.toSeq));
+        item.startDay = period?.from?.slice(0, 10) ?? null;
+      }
+      return { ...routing(n), ...activityPacket({ notice: n, items, company: companyName(watch), timeZone }) };
+    }
     return { kind: n.kind, ...routing(n), ...episodePacket({ notice: n, items, company: companyName(watch), timeZone }) };
   };
   const handed = recordNotices(root, notices, { now, packetOf, maySend,

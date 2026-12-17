@@ -3393,6 +3393,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-us-watch-pass-can-group-due-filings.test.mjs": {
+          "tests": 18,
+          "asserts": 121,
+          "skips": 0,
+          "todos": 0
+        },
         "a-verb-is-a-module-until-it-is-the-command.test.mjs": {
           "tests": 3,
           "asserts": 8,
@@ -3459,6 +3465,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-watch-keeps-each-office-entry-once-and-tells-what-is-new.test.mjs": {
+          "tests": 28,
+          "asserts": 113,
+          "skips": 0,
+          "todos": 0
+        },
         "a-watch-notice-has-a-receipt-and-is-sent-once.test.mjs": {
           "tests": 7,
           "asserts": 18,
@@ -3467,7 +3479,7 @@
         },
         "a-watch-notice-says-only-what-the-design-words.test.mjs": {
           "tests": 5,
-          "asserts": 17,
+          "asserts": 22,
           "skips": 0,
           "todos": 0
         },
@@ -3483,9 +3495,33 @@
           "skips": 0,
           "todos": 0
         },
+        "a-watch-reads-each-filings-documents-from-one-grouped-list.test.mjs": {
+          "tests": 5,
+          "asserts": 26,
+          "skips": 0,
+          "todos": 0
+        },
         "a-watch-reports-each-status-change-once-and-no-other.test.mjs": {
           "tests": 9,
           "asserts": 22,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-watch-reports-new-office-activity-once-per-person.test.mjs": {
+          "tests": 13,
+          "asserts": 128,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-watch-shows-only-its-followers-activity.test.mjs": {
+          "tests": 6,
+          "asserts": 120,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-watch-tells-new-board-activity-from-the-day-it-started.test.mjs": {
+          "tests": 8,
+          "asserts": 47,
           "skips": 0,
           "todos": 0
         },
@@ -8157,6 +8193,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-board-daily-feed-keeps-only-what-followed-filings-need.test.mjs": {
+          "tests": 7,
+          "asserts": 32,
+          "skips": 0,
+          "todos": 0
+        },
         "the-boot-line-cannot-claim-a-lane-it-has-not-got.test.mjs": {
           "tests": 4,
           "asserts": 10,
@@ -8303,7 +8345,7 @@
         },
         "the-courier-routes-every-event-and-only-its-own.test.mjs": {
           "tests": 9,
-          "asserts": 52,
+          "asserts": 57,
           "skips": 0,
           "todos": 0
         },
@@ -8975,7 +9017,7 @@
         },
         "the-operator-hears-when-watch-checks-stop-and-resume.test.mjs": {
           "tests": 11,
-          "asserts": 51,
+          "asserts": 52,
           "skips": 0,
           "todos": 0
         },
@@ -9807,6 +9849,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-us-board-source-reads-ttab-proceedings-as-evidence.test.mjs": {
+          "tests": 33,
+          "asserts": 135,
+          "skips": 0,
+          "todos": 0
+        },
         "the-us-watch-source-reads-tsdrs-st96-reply.test.mjs": {
           "tests": 9,
           "asserts": 41,
@@ -9888,6 +9936,12 @@
         "the-worker-reads-watched-filings-only-when-watching-is-on.test.mjs": {
           "tests": 3,
           "asserts": 3,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-worker-runs-the-activity-rehearsal-only-when-asked.test.mjs": {
+          "tests": 10,
+          "asserts": 64,
           "skips": 0,
           "todos": 0
         },
@@ -10521,8 +10575,8 @@
           "todos": 0
         },
         "a-watch-tool-acts-only-for-a-person-who-holds-the-access.test.mjs": {
-          "tests": 9,
-          "asserts": 26,
+          "tests": 11,
+          "asserts": 68,
           "skips": 0,
           "todos": 0
         },
@@ -10870,7 +10924,7 @@
         },
         "the-connector-says-what-its-handlers-do.test.mjs": {
           "tests": 9,
-          "asserts": 39,
+          "asserts": 42,
           "skips": 0,
           "todos": 0
         },
@@ -11434,6 +11488,12 @@
         "watchActions.test.ts": {
           "tests": 5,
           "asserts": 36,
+          "skips": 0,
+          "todos": 0
+        },
+        "watchActivity.test.ts": {
+          "tests": 9,
+          "asserts": 47,
           "skips": 0,
           "todos": 0
         },

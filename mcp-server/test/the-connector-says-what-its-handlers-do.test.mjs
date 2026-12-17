@@ -110,6 +110,9 @@ test("both Watch delivery tools require a new outbox read before mailing the exa
     const instructions = def(name).description;
     assert.match(instructions, /list_outbox_events again.*immediately before/);
     assert.match(instructions, /Copy title exactly as the subject and first body line.*supplied labels verbatim or plain URLs/);
+    assert.match(instructions, /Leave watch-activity pending.*Never claim, send, mark or acknowledge an activity notice without its own valid title/);
+    assert.match(instructions, /displayLinks.*label.*href.*Open watch.*Office record.*never labels/);
+    assert.doesNotMatch(instructions, /(?:openWatch|officeRecord)\s*:/);
   }
 });
 

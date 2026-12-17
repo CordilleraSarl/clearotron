@@ -223,8 +223,11 @@ test("the marker identifies every Watch kind, with a matching receipt required t
   setAside(outbox, markers);
   const alerts = () => owedNotices({ queueDirs: [] }).map((n) => n.body.fault.notice);
   save(deliveryTestFile(root), { id: "5".repeat(24), state: "verified" });
-  assert.deepEqual(alerts(), ["watch-status-changed", interrupted, recovered, "watch-delivery-test"]);
+  assert.deepEqual(alerts(), ["watch-status-changed", interrupted, recovered, "watch-delivery-test", "watch-activity"]);
   save(deliveryTestFile(root), { id: "4".repeat(24), state: "verified" });
+  assert.deepEqual(alerts(), ["watch-status-changed", interrupted, recovered, "watch-activity"]);
+  const id = "5".repeat(24);
+  save(receiptFile(root, id), { id, kind: "watch-activity", state: "sent" });
   assert.deepEqual(alerts(), ["watch-status-changed", interrupted, recovered]);
 });
 

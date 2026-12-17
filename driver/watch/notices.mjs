@@ -12,7 +12,8 @@
 //   failed     the service reported it could not send; kept for a retry
 //   uncertain  handed over, and neither confirmed nor refused: reconciled, never sent a second time blindly
 //
-// Three kinds, the names the outbox carries: `watch-status-changed`, one per change and person;
+// A status change goes to one person. Where the courier supports activity, the changes and new office entries
+// on a filing can share a packet. Keep the delivery route and the point at which mail became available separate.
 // `watch-checks-interrupted` and `watch-checks-resumed`, one per person and company for every filing one episode on one
 // source touched. Filings come due on their own clocks, so one rejected key interrupts them over many passes: an
 // interruption or recovery notice is held until every filing that person follows on that source has been tried since
@@ -44,6 +45,59 @@ export function coveredBy(receiptList) {
   return covered;
 }
 
+// A correction follows the original Board entry. An extension without a proceeding
+// number belongs to this filing alone.
+function proceedingOf(row, number) {
+  if (row?.proceeding) return `number:${row.proceeding}`;
+  // The Board gives an extension no proceeding number. Its correction can have
+  // only an entry type letter and the extension scope supplied by the reader.
+  if (row?.scope != null) return row.scope === `EXT:${number}` ? "extension" : null;
+  if (row?.ref?.startsWith("EXT:")) return row.ref.startsWith(`EXT:${number}:`) ? "extension" : null;
+  if (row?.type === "EXT" || row?.board === "extension-request" || row?.board === "extension-decision") return "extension";
+  return null;
+}
+
+function activityFor(filing, watch, event, prior) {
+  if (event.part !== "us-board") return event.entries;
+  const rows = new Map((filing.activity?.[event.part]?.entries ?? []).map((r) => [r.key, r]));
+  if (!event.entries.some((key) => rows.get(key)?.correction)) return event.entries;
+  const sent = new Set(), waiting = new Set(), delivered = new Map();
+  for (const receipt of prior) {
+    if (receipt.kind !== NOTICE_KINDS.activity || !receipt.watches?.includes(watch.id)
+        || recipientKey(receipt.recipient) !== recipientKey(watch)) continue;
+    for (const item of receipt.events) {
+      if (item.filing === watch.filingKey) delivered.set(item.seq, { state: receipt.state, entries: item.entries });
+    }
+  }
+  for (const old of filing.events) {
+    if (old.seq >= event.seq || !old.owedTo?.includes(watch.id) || !["us-prosecution", "us-board"].includes(old.part)) continue;
+    const receipt = delivered.get(old.seq);
+    if (receipt?.state === "saved") continue;
+    for (const key of receipt?.entries ?? old.entries) {
+      let row = rows.get(key);
+      if (old.part === "us-prosecution") {
+        // A prior office-history event can have carried the Board's words. Only a
+        // confirmed, reciprocal tie identifies the corresponding Board proceeding.
+        const history = filing.activity[old.part]?.entries.find((entry) => entry.key === key);
+        if (history?.tiedTo?.part !== event.part) continue;
+        row = rows.get(history.tiedTo.key);
+        if (row?.tiedTo?.part !== old.part || row.tiedTo.key !== key) continue;
+      }
+      const id = proceedingOf(row, filing.number);
+      // An uncertain original may have reached the person. Its correction can stand
+      // alone, whereas the original itself must never be repeated on that evidence.
+      if (id && !row.correction) (receipt?.state === "sent" || receipt?.state === "uncertain" ? sent : waiting).add(id);
+    }
+  }
+  // An earlier event may still be awaiting its first receipt, a retry, or confirmation.
+  // Leave this correction uncovered so its own receipt can only follow that earlier send.
+  for (const key of event.entries) {
+    const row = rows.get(key), id = proceedingOf(row, filing.number);
+    if (row?.correction && waiting.has(id)) return null;
+  }
+  return event.entries.filter((key) => !rows.get(key)?.correction || sent.has(proceedingOf(rows.get(key), filing.number)));
+}
+
 /**
  * The notices owed by `pairs` ([{ filing, watch }]) that no receipt covers yet. PURE. `deliverySince` is when delivery
  * was set up for watch notices (ISO, or null for never): earlier events are owed a place in the watch list only. Only a
@@ -51,8 +105,10 @@ export function coveredBy(receiptList) {
  * interruption or recovery notice is complete; without it every notice is complete.
  * Each notice: { id, kind, eventKey, recipient, agent, watches, events, at, deliverable }.
  */
-export function owedWatchNotices(pairs, { deliverySince = null, now = null, holdMs = HOLD_MS, covered = new Set() } = {}) {
+export function owedWatchNotices(pairs, { deliverySince = null, now = null, holdMs = HOLD_MS, covered = new Set(),
+  activityNotices = false, prior = [] } = {}) {
   const groups = new Map();
+  const activity = new Map();
   const notices = [];
   const nowMs = now == null ? Infinity : ms(now instanceof Date ? now.toISOString() : now);
   const deliverable = (w, at) => Boolean(deliverySince) && ms(at) >= ms(deliverySince) && w.emailVerified === true;
@@ -67,8 +123,36 @@ export function owedWatchNotices(pairs, { deliverySince = null, now = null, hold
   }
   for (const { filing, watch: w } of pairs) {
     const key = `${filing.office}:${filing.number}`;
-    for (const e of filing.events) {
-      if (!e.owedTo?.includes(w.id) || covered.has(coveredKey(w, key, e.seq))) continue;
+    const mine = filing.events.filter((e) => e.owedTo?.includes(w.id) && !covered.has(coveredKey(w, key, e.seq)));
+    const sendable = new Map(), held = new Set();
+    for (const e of mine) {
+      if (e.kind !== "activity" || activityNotices !== true || !deliverable(w, e.at)) continue;
+      const entries = activityFor(filing, w, e, prior);
+      if (!entries) held.add(e.seq);
+      else if (entries.length) sendable.set(e.seq, entries);
+    }
+    // A status subject describes one filing. Set its group before visiting the
+    // events, since a document can arrive before the status change.
+    const mixed = sendable.size > 0 && mine.some((e) => e.kind === "change" && deliverable(w, e.at));
+    for (const e of mine) {
+      if (held.has(e.seq)) continue;
+      // Office reads in a pass are deliberately spaced. Group the uncovered events this
+      // pass can deliver for this watch, even when the status and documents arrived apart.
+      if (e.kind === "activity" || (e.kind === "change" && sendable.size && deliverable(w, e.at))) {
+        // Disabled delivery leaves a permanent saved receipt. Enabling a courier later cannot mail the backlog.
+        // A normal status change still uses its existing route when the courier cannot render activity.
+        const entries = sendable.get(e.seq);
+        const send = e.kind === "change" || Boolean(entries);
+        const group = JSON.stringify([recipientKey(w), w.agent ?? null, send, send && mixed ? key : null]);
+        if (!activity.has(group)) activity.set(group, { w, at: e.at, send, watches: new Set(), events: [] });
+        const g = activity.get(group);
+        if (ms(e.at) < ms(g.at)) g.at = e.at;
+        g.watches.add(w.id);
+        // Freeze the exact subset at first handoff. A retry must not pick up a correction
+        // just because another packet was finally confirmed while this one was pending.
+        g.events.push({ filing: key, seq: e.seq, ...(entries ? { entries } : {}) });
+        continue;
+      }
       if (e.kind === "change") {
         const eventKey = `watch-change\u0000${key}\u0000${e.seq}`;
         notices.push({ id: deliveryId(eventKey, "watcher", recipientKey(w)), kind: NOTICE_KINDS.change, eventKey, recipient: recipientOf(w),
@@ -84,6 +168,12 @@ export function owedWatchNotices(pairs, { deliverySince = null, now = null, hold
         g.events.push({ filing: key, seq: e.seq });
       }
     }
+  }
+  for (const g of activity.values()) {
+    const events = g.events.sort((a, b) => a.filing.localeCompare(b.filing) || a.seq - b.seq);
+    const eventKey = `watch-activity\u0000${episodeKey(events)}`;
+    notices.push({ id: deliveryId(eventKey, "watcher", recipientKey(g.w)), kind: NOTICE_KINDS.activity, eventKey,
+      recipient: recipientOf(g.w), agent: g.w.agent ?? null, watches: [...g.watches].sort(), events, at: g.at, deliverable: g.send });
   }
   for (const g of groups.values()) {
     const events = completeEvents(g, tried.get(g.peers), nowMs, holdMs);

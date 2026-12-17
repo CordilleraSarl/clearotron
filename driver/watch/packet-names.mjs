@@ -7,6 +7,7 @@ export const WATCH_PACKETS = Object.freeze([
   Object.freeze({ kind: "watch-checks-interrupted", suffix: "checks-interrupted" }),
   Object.freeze({ kind: "watch-checks-resumed", suffix: "checks-resumed" }),
   Object.freeze({ kind: "watch-delivery-test", suffix: "delivery-test" }),
+  Object.freeze({ kind: "watch-activity", suffix: "activity" }),
 ]);
 export const OUTBOX_SUFFIX = Object.freeze(Object.fromEntries(WATCH_PACKETS.map((p) => [p.kind, p.suffix])));
 export const outboxName = (notice) => `watch-${notice.id}.${OUTBOX_SUFFIX[notice.kind]}`;

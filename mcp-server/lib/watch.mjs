@@ -23,6 +23,7 @@ import { loadGrants, accountVisible } from "../../shared/scope.mjs";
 import { portalAuthMode } from "../../shared/install-auth.mjs";
 import { makePrincipal, assertPrincipal, seesEverything, genericOrgOf } from "../../driver/portal-access.mjs";
 import { watchSourceFor } from "../../driver/watch/sources.mjs";
+import { rehearsalActivityOn } from "../../driver/watch/source-catalogue.mjs";
 import { settingsFromEnv } from "../../driver/watch/schedule.mjs";
 import { listWatches, watchDetail, previewFor, startFor, stopFor, resumeFor, markWatchRead } from "../../driver/watch/service.mjs";
 
@@ -76,18 +77,19 @@ export async function watchTool(tool, args = {}, { scope, mcpReq } = {}, deps = 
   const env = deps.env ?? process.env;
   const who = callerOf(tool, scope, args, { grants: deps.grants === undefined ? loadGrants() : deps.grants, env });
   if (!watchingOn(env)) return { watching: false };
+  const activity = rehearsalActivityOn(env);
   const root = deps.root ?? config.workspaceRoot;
   const now = deps.now ?? (() => new Date());
   const sourceFor = deps.sourceFor ?? sourcesFrom(env);
   const mine = (r) => { if (r === null) throw notHere(); return { watching: true, ...r }; };
   switch (tool) {
-    case "watch_list": return { watching: true, ...listWatches(root, who, { filter: String(args.filter ?? "all") }) };
+    case "watch_list": return { watching: true, ...listWatches(root, who, { activity, filter: String(args.filter ?? "all") }) };
     case "watch_get": {
-      const watch = watchDetail(root, who, args.watchId, { sourceFor });
+      const watch = watchDetail(root, who, args.watchId, { sourceFor, activity });
       return mine(watch ? { watch } : null);
     }
     case "watch_find": {
-      const preview = await previewFor(root, who, args, { sourceFor, now });
+      const preview = await previewFor(root, who, args, { sourceFor, now, activity });
       if (scope.kind === "account") preview.confirmation = confirmationFor(mcpReq, who, preview);
       return { watching: true, ...preview };
     }
@@ -100,13 +102,13 @@ export async function watchTool(tool, args = {}, { scope, mcpReq } = {}, deps = 
         if (approval === "cancelled") return { watching: true, cancelled: true };
         who.confirmedBy = approval;
       }
-      const r = await startFor(root, who, { office: args.office, number: args.number, preview: args.evidence }, { sourceFor, now });
+      const r = await startFor(root, who, { office: args.office, number: args.number, preview: args.evidence }, { sourceFor, now, activity });
       if (r.busy) throw new Error("watch_start: the filing is being recorded right now; call again");
       return { watching: true, ...r };
     }
-    case "watch_mark_read": return mine(await markWatchRead(root, who, args.watchId, args.seq));
-    case "watch_stop": return mine(await stopFor(root, who, args.watchId, { now }));
-    case "watch_resume": return mine(await resumeFor(root, who, args.watchId, { now }));
+    case "watch_mark_read": return mine(await markWatchRead(root, who, args.watchId, args.seq, { activity }));
+    case "watch_stop": return mine(await stopFor(root, who, args.watchId, { now, activity }));
+    case "watch_resume": return mine(await resumeFor(root, who, args.watchId, { now, activity }));
     default: throw new Error(`watch: unknown tool ${tool}`);
   }
 }

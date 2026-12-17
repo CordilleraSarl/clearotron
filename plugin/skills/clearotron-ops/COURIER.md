@@ -21,9 +21,14 @@ recipient. Only the winner of **`claim_delivery`** may send.
 
 The second read must be the last call before the email. Never send directly from a claim or the first list.
 Copy the top-level `title` exactly as the subject and as the first line of the body.
-If it is absent, leave the subject blank and omit the missing line.
-Use a link's supplied label verbatim or the plain URL alone. Add no punctuation.
-Never add a label, a greeting, a signature or any other words.
+Only for the three notice kinds in step 9, if the title is absent, leave the subject blank and omit the missing line.
+Leave `watch-activity` pending for a receiver that supports it. Never claim, send, mark or acknowledge
+an activity notice without its own valid title. A title inside a filing cannot supply the subject.
+Read `displayLinks` in order. On a separate line for each link, copy its `label`, one space and its `href`.
+The supplied labels are **Open watch** and **Office record**. Add no punctuation. Send each link once.
+For an older packet without `displayLinks`, use the supplied label verbatim or the plain URL alone.
+`openWatch` and `officeRecord` are field names, never labels.
+Never invent a label or add a greeting, a signature or any other words.
 
 **Check the actual operations connection before handling Watch.** Use the installation's
 `clearotron mcp` or its operations HTTP connector. The plugin starts a pinned stable version,
@@ -79,7 +84,8 @@ unverified, **send nothing**, leave the Watch event pending and tell the operato
 
 9. **`kind: "watch-status-changed"`**, **`kind: "watch-checks-interrupted"`**, and **`kind: "watch-checks-resumed"`** —
    for a person's notice, first follow the claim procedure below. Send one email only to `recipient.email`.
-   Keep the supplied wording and order. Omit null fields.
+   Keep the supplied wording and order. Omit null fields. For the links below use `displayLinks`
+   on the notice or on each filing when present. Do not repeat the original URL fields.
 
    - For a change, send `title`, `line`, `sentence`, and `links`. If `sentence` is null and `unworded` names the
      reason, use the supplied `values` in its place and write no sentence of your own.
@@ -101,7 +107,7 @@ unverified, **send nothing**, leave the Watch event pending and tell the operato
      match the first packet, the route is still authorised and the claim has not expired. If the read
      fails or the packet is missing, ambiguous or changed, send nothing. Use only the second read
      to address and write the email. Copy `title` exactly as the subject and first body line.
-     Use the supplied link label or the plain URL. A successful claim permits one submission. Use the same key,
+     Follow the `displayLinks` rule above. A successful claim permits one submission. Use the same key,
      courier name and token for every confirmation. Set `via` to `"email"`. Never acknowledge a Watch
      message. `ack_event` refuses it.
    - After a confirmed send, call **`mark_sent { deliveryId, courier, claimToken, outcome: "sent", via, messageId }`**.

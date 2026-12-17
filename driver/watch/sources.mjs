@@ -25,5 +25,12 @@ export function watchSourceFor(office, { settings = {}, transport = {} } = {}) {
   // a pass skips a filing already watched there until it is switched on again.
   if (state.off) return { ...meta, configured: false, fetchOne: async () => ({ refused: { kind: "unavailable-source", reason: "off" } }), recordsOf: () => [] };
   const source = MAKERS[state.id](settings[state.id] ?? {}, transport);
+  // Without the activity switch a read carries the status alone, as in the first beta: its records lose their lists
+  // and the source names none, so nothing is recorded, shown or sent about them.
+  if (settings.activity !== true) {
+    const { batch: _b, ...plain } = source;
+    return { ...plain, ...meta, configured: state.configured, activityParts: [],
+      recordsOf: (body) => { const r = source.recordsOf(body); return Array.isArray(r) ? r.map(({ activity: _a, ...x }) => x) : r; } };
+  }
   return { ...source, ...meta, configured: state.configured };
 }
