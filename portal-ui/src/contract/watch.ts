@@ -92,7 +92,7 @@ export type WatchRow = {
   readonly mark: string | null
   readonly owners: readonly string[]
   readonly officeRecord: OfficeLink | null
-  readonly event: WatchHeadline | null
+  readonly headline: WatchHeadline | null
   readonly state: 'active' | 'stopped'
   readonly status: OfficeStatus | null
   readonly unread: number
@@ -278,7 +278,7 @@ function decodeRow(v: unknown): WatchRow | null {
   if (!id || !office || !number) return null
   return {
     id, office, number, mark: str(r['mark']), owners: owners(r['owners']), officeRecord: officeLink(r['officeRecord']),
-    event: decodeHeadline(r['event']), state: r['state'] === 'stopped' ? 'stopped' : 'active',
+    headline: decodeHeadline(r['headline']), state: r['state'] === 'stopped' ? 'stopped' : 'active',
     status: decodeStatus(r['status']), unread: num(r['unread']) ?? 0, interrupted: r['interrupted'] === true,
     sendFailed: r['sendFailed'] === true, sendUnconfirmed: r['sendUnconfirmed'] === true, lastSuccessfulCheck: str(r['lastSuccessfulCheck']),
     latestActivity: decodeActivity(r['latestActivity']), coverage: coverage(r['coverage']),

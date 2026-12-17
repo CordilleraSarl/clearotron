@@ -257,7 +257,7 @@ function Row({ row, open, account, ctx, onToggle, onChanged, onMarked }: {
       onKeyDown={(e) => { if (open && e.key === 'Escape') { onToggle(); button.current?.focus() } }}>
       <WatchLine row={row} open={open} panelId={panelId} onOpen={onToggle} openRef={button} />
       {open ? <Record account={account} id={row.id} ctx={ctx} panelId={panelId} onChanged={onChanged} onMarked={onMarked}
-        skipHref={row.officeRecord?.href ?? null} headlineSeq={row.event && !row.event.read && row.unread > 0 ? row.event.seq : null} /> : null}
+        skipHref={row.officeRecord?.href ?? null} headlineSeq={row.headline && !row.headline.read && row.unread > 0 ? row.headline.seq : null} /> : null}
     </li>
   )
 }

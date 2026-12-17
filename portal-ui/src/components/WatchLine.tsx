@@ -37,7 +37,7 @@ export function WatchLine({ row, company, open, panelId, onOpen, openRef }: {
   readonly onOpen: () => void
   readonly openRef?: Ref<HTMLButtonElement>
 }) {
-  const e = row.event
+  const e = row.headline
   const news = e && !e.read && row.unread > 0 ? e : null
   const quiet = shortStatus(row.status)
   const head = news ? headlineWords(news) : { named: quiet ? [{ words: quiet, date: row.status?.date ?? null }] : [], more: 0 }

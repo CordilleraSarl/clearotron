@@ -76,7 +76,7 @@ test('a row leads with its event: a batch names each kind of entry once, newest 
   const entry = (text: string, date: string, late = false) => ({ text, code: null, date, late })
   const list = decodeWatchList({ watching: true, items: [{ id: 'a1', office: 'US', number: '00000103', mark: 'Vellunox', owners: ['Example Holdings GmbH', 7],
     officeRecord: { href: 'javascript:alert(1)' },
-    event: { seq: 4, kind: 'activity', detectedAt: '2026-12-16T22:00:00Z', read: false, date: '2026-12-14', more: 4, entry: entry('AMENDMENT AND RESPONSE ENTERED', '2026-12-14'),
+    headline: { seq: 4, kind: 'activity', detectedAt: '2026-12-16T22:00:00Z', read: false, date: '2026-12-14', more: 4, entry: entry('AMENDMENT AND RESPONSE ENTERED', '2026-12-14'),
       entries: [entry('AMENDMENT AND RESPONSE ENTERED', '2026-12-14'), entry('TEAS VOLUNTARY AMENDMENT RECEIVED', '2026-12-12'),
         entry("EXAMINER'S AMENDMENT ENTERED", '2026-12-09'), entry('LETTER OF PROTEST EVALUATED', '2026-11-30', true), entry('APPLICANT AMENDMENT ENTERED', '2026-11-28', true)] } }] })
   assert.ok(list.watching)
@@ -84,18 +84,18 @@ test('a row leads with its event: a batch names each kind of entry once, newest 
   const row = list.items[0]!
   assert.deepEqual(row.owners, ['Example Holdings GmbH'], 'an owner that is not words is dropped')
   assert.equal(row.officeRecord, null, 'only an https address is a link to the office')
-  assert.ok(row.event)
-  if (!row.event) return
-  assert.deepEqual(headlineWords(row.event), { named: [{ words: 'Amendment and response entered', date: '2026-12-14' }, { words: 'Letter of protest evaluated', date: '2026-11-30' }], more: 3 })
-  assert.match(whenWords(row.event) ?? '', /^first seen \d+ Dec 2026$/, 'different days stay with their entries; the batch has one day first seen')
+  assert.ok(row.headline)
+  if (!row.headline) return
+  assert.deepEqual(headlineWords(row.headline), { named: [{ words: 'Amendment and response entered', date: '2026-12-14' }, { words: 'Letter of protest evaluated', date: '2026-11-30' }], more: 3 })
+  assert.match(whenWords(row.headline) ?? '', /^first seen \d+ Dec 2026$/, 'different days stay with their entries; the batch has one day first seen')
   const change = decodeWatchList({ watching: true, items: [{ id: 'a2', office: 'US', number: '00000101', unread: 1,
-    event: { seq: 2, kind: 'change', read: false, date: '2026-12-15', to: { text: 'PUBLISHED FOR OPPOSITION', code: '686' }, from: { text: 'Approved for publication' } } }] })
+    headline: { seq: 2, kind: 'change', read: false, date: '2026-12-15', to: { text: 'PUBLISHED FOR OPPOSITION', code: '686' }, from: { text: 'Approved for publication' } } }] })
   assert.ok(change.watching)
   if (!change.watching || !change.items[0]?.event) return
-  assert.deepEqual(headlineWords(change.items[0].event), { named: [{ words: 'Published for opposition', date: '2026-12-15' }], more: 0 })
-  assert.equal(whenWords(change.items[0].event), '15 Dec 2026')
-  const odd = decodeWatchList({ watching: true, items: [{ id: 'a3', office: 'US', number: '00000102', event: { seq: 0, kind: 'change' } }] })
-  assert.ok(odd.watching && odd.items[0]?.event === null, 'an event in a shape this screen does not know is no event')
+  assert.deepEqual(headlineWords(change.items[0].headline), { named: [{ words: 'Published for opposition', date: '2026-12-15' }], more: 0 })
+  assert.equal(whenWords(change.items[0].headline), '15 Dec 2026')
+  const odd = decodeWatchList({ watching: true, items: [{ id: 'a3', office: 'US', number: '00000102', headline: { seq: 0, kind: 'change' } }] })
+  assert.ok(odd.watching && odd.items[0]?.headline === null, 'an event in a shape this screen does not know is no event')
 })
 
 test('a found filing carries what was read back unchanged, and a refusal is named by its kind and shows no filing', () => {

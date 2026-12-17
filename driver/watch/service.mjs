@@ -231,7 +231,7 @@ function headlineEvent(view, events) {
 
 /** Unread first, then the most recently detected, then by mark and number: one order for every surface. */
 export const rowOrder = (a, b) => (b.unread > 0) - (a.unread > 0)
-  || (b.event?.detectedAt ?? "").localeCompare(a.event?.detectedAt ?? "")
+  || (b.headline?.detectedAt ?? "").localeCompare(a.headline?.detectedAt ?? "")
   || (a.mark ?? "").localeCompare(b.mark ?? "") || a.number.localeCompare(b.number);
 
 function rowOf({ watch, filing }, sends, period) {
@@ -247,8 +247,8 @@ function rowOf({ watch, filing }, sends, period) {
     status: v.status, unread: v.unread.length, interrupted: v.interrupted,
     sendFailed: email.some((s) => s.state === "failed"), sendUnconfirmed: email.some((s) => s.state === "uncertain"),
     lastSuccessfulCheck: v.lastSuccessfulCheck,
-    event: headlineEvent(v, events),
-    // Kept as it was for the assistants that already read it. The screens lead with `event`.
+    headline: headlineEvent(v, events),
+    // Kept as it was for the assistants that already read it. The screens lead with `headline`.
     latestActivity, coverage: coverageOf(v, !!period, filing, watch) ?? {},
   };
 }

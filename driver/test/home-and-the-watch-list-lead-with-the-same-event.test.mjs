@@ -65,29 +65,29 @@ test("both screens lead with the same newest unread event for each reader, and t
     assert.equal(row.unread, 2);
     assert.deepEqual(row.owners, ["Example Studio Ltd"]);
     assert.deepEqual(row.officeRecord, officeRecord(number));
-    assert.deepEqual({ seq: row.event.seq, kind: row.event.kind, read: row.event.read, date: row.event.date, detectedAt: row.event.detectedAt },
+    assert.deepEqual({ seq: row.headline.seq, kind: row.headline.kind, read: row.headline.read, date: row.headline.date, detectedAt: row.headline.detectedAt },
       { seq: 2, kind: "change", read: false, date: "2032-05-05", detectedAt: changeAt });
-    assert.equal(row.event.from.text, "Approved for publication");
-    assert.equal(row.event.to.text, "Published for opposition");
-    assert.deepEqual(home(w).event, row.event, "Home leads with the event the Watch list leads with");
+    assert.equal(row.headline.from.text, "Approved for publication");
+    assert.equal(row.headline.to.text, "Published for opposition");
+    assert.deepEqual(home(w).headline, row.headline, "Home leads with the event the Watch list leads with");
     assert.equal(home(w).unread, row.unread, "Home counts what the Watch list counts");
   }
 
   // Reader two reads the change. Their headline falls back to the batch, still unread, and reader one's is untouched.
   await markWatchRead(root, two, two.id, 2, enabled);
-  const batch = listed(two).event;
+  const batch = listed(two).headline;
   assert.deepEqual({ seq: batch.seq, kind: batch.kind, read: batch.read, more: batch.more, date: batch.date },
     { seq: 1, kind: "activity", read: false, more: 2, date: "2032-05-03" });
   assert.equal(batch.entry.text, "Amendment entered", "the newest office date leads, not the last entry walked");
   assert.deepEqual(batch.entries.map((x) => x.text), ["Amendment entered", "Notice recorded", "Paper received"], "every entry of the batch is there to show");
   assert.equal(listed(two).latestActivity.text, "Paper received", "the field assistants already read is unchanged");
-  assert.deepEqual(home(two).event, batch);
-  assert.equal(listed(one).event.seq, 2);
+  assert.deepEqual(home(two).headline, batch);
+  assert.equal(listed(one).headline.seq, 2);
   assert.equal(listed(one).unread, 2);
 
   // With everything read, the row keeps its newest event, marked read, and Home lists no unread filing.
   await markWatchRead(root, two, two.id, 1, enabled);
-  assert.deepEqual({ seq: listed(two).event.seq, read: listed(two).event.read, unread: listed(two).unread }, { seq: 2, read: true, unread: 0 });
+  assert.deepEqual({ seq: listed(two).headline.seq, read: listed(two).headline.read, unread: listed(two).unread }, { seq: 2, read: true, unread: 0 });
   assert.deepEqual(personSummary(root, two.email, () => true, enabled).unread, []);
 });
 
@@ -113,9 +113,9 @@ test("history announced again by the other office reader is neither unread nor a
   });
   const row = listWatches(root, w, enabled).items[0];
   assert.equal(row.unread, 1, "the copy is not unread");
-  assert.equal(row.event.seq, 1);
-  assert.equal(row.event.entry.text, "Notice recorded");
-  assert.deepEqual(personSummary(root, w.email, () => true, enabled).unread[0].event, row.event);
+  assert.equal(row.headline.seq, 1);
+  assert.equal(row.headline.entry.text, "Notice recorded");
+  assert.deepEqual(personSummary(root, w.email, () => true, enabled).unread[0].headline, row.headline);
 });
 
 test("rows put unread filings first, most recently detected first, and tell same-name filings apart by number and owner", (t) => {
