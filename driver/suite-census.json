@@ -3411,6 +3411,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-us-history-read-by-both-tsdr-readers-is-the-same-history.test.mjs": {
+          "tests": 7,
+          "asserts": 70,
+          "skips": 0,
+          "todos": 0
+        },
         "a-us-watch-pass-can-group-due-filings.test.mjs": {
           "tests": 24,
           "asserts": 170,

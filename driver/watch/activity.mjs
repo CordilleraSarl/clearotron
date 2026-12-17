@@ -21,6 +21,15 @@
 // the office reuses is a new entry; else by its content, so a filing read once through one reader and next through
 // another is not reported again.
 //
+// THE TWO US READERS WRITE ONE HISTORY ENTRY'S CODE TWO WAYS. The single ST.96 reply's code has one character more at
+// its end than the grouped reply's, and that character varies, so it cannot be added back. An entry read by one of
+// them is the other's entry when the date agrees, one code is the other with that one character more, and the wording
+// agrees, case and spacing aside, wherever both give it; a differing wording is another entry. Only across the two
+// readers, one entry numbered and the other not, and only after every entry has been matched whole: within one reader
+// codes are compared whole, so two distinct entries on one day whose codes share all but the last character stay two.
+// An entry the store already holds in both forms (`readerTwins`) is never matched this way again, so a new entry is
+// never taken for history the store already keeps twice.
+//
 // THE FIRST COMPLETE READ OF A PART IS ITS BASELINE: its entries are kept and nothing is announced. That holds for a
 // new watch and for a watch that began before activity was read: no one is sent the history that came before. After
 // the baseline, a check that finds new entries makes one activity event for the part, however many entries it found.
@@ -219,7 +228,42 @@ export function scopeOf(e) {
 }
 
 const contentOf = (e) => [e.code ?? e.text?.toUpperCase(), e.date, e.stamp].map((v) => v ?? "").join("|");
-const agrees = (a, b) => a.code === b.code && a.date === b.date;
+/** The list whose two readers write one entry's code with one character more or less (above). */
+const TWO_FORMS = "us-prosecution";
+/** One code is the other with exactly one character more at its end. Never true of two equal codes. */
+export function oneCharacterMore(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || !a || !b) return false;
+  const [short, long] = a.length < b.length ? [a, b] : [b, a];
+  return long.length === short.length + 1 && long.toUpperCase().startsWith(short.toUpperCase());
+}
+const wordingOf = (e) => (typeof e.text === "string" ? e.text.replace(/\s+/g, " ").trim().toLowerCase() : "") || null;
+/**
+ * The same office entry as the other US reader writes it: one numbered and one not, the date the same, one code the
+ * other with one character more, and the wording the same wherever both give it.
+ */
+export function otherReadersEntry(a, b) {
+  if (Boolean(a?.ref) === Boolean(b?.ref) || !a.date || a.date !== b.date || (a.stamp ?? null) !== (b.stamp ?? null)) return false;
+  if (!oneCharacterMore(a.code, b.code)) return false;
+  const wa = wordingOf(a), wb = wordingOf(b);
+  return !wa || !wb || wa === wb;
+}
+const agrees = (a, b, part) => a.date === b.date && (a.code === b.code || (part === TWO_FORMS && oneCharacterMore(a.code, b.code)));
+
+/**
+ * Entries a list holds twice, once as each US reader wrote it: pairs of saved entries that otherReadersEntry joins,
+ * with the wording given on both sides and agreeing, each entry in one pair at most. Returns a Set of every entry in a
+ * pair. Pure; the entries are not changed.
+ */
+export function readerTwins(entries) {
+  const twins = new Set();
+  const list = Array.isArray(entries) ? entries : [];
+  for (const a of list) {
+    if (twins.has(a) || a.ref) continue;
+    const b = list.find((x) => x !== a && !twins.has(x) && otherReadersEntry(a, x) && wordingOf(a) && wordingOf(x));
+    if (b) { twins.add(a); twins.add(b); }
+  }
+  return twins;
+}
 
 /** The keys of a list's entries, in its order: by number where the office gives one, else by counted content. */
 export function keysOf(part, entries) {
@@ -274,25 +318,45 @@ export function mergePart(saved, read, { at, seq, source }) {
   // The proceedings already on the record before this read: an undated entry in one of them is new evidence.
   const knownScopes = new Set(s.entries.map(scopeOf).filter(Boolean));
   const keys = keysOf(read.part, read.entries);
+  const take = (match, e) => {
+    used.add(match);
+    // The key it was first kept under stays: events already name it.
+    if (!match.ref && e.ref) { match.ref = e.ref; byRef.set(e.ref, match); }
+    if (!match.sources.some((x) => x.source === source && x.part === read.part && x.ref === e.ref)) match.sources.push({ source, part: read.part, ref: e.ref, link: e.link });
+  };
+  // The US history's entries no saved entry takes whole wait until every one has been tried whole (above).
+  const waiting = [];
   read.entries.forEach((e, i) => {
-    const ev = { source, part: read.part, ref: e.ref, link: e.link };
     let match = e.ref ? byRef.get(e.ref) : null;
     // A Board entry whose number comes back with other content may be the Board renumbering, not a new entry: it is
     // kept beside the first and told to nobody.
-    const renumbered = Boolean(match && !agrees(match, e) && read.part === "us-board");
-    if (match && !agrees(match, e)) match = null;
+    const renumbered = Boolean(match && !agrees(match, e, read.part) && read.part === "us-board");
+    if (match && !agrees(match, e, read.part)) match = null;
     if (!match) {
       // A saved entry without a number, or a read entry without one, is matched by content: the same entry through
       // another reader. Two entries that both have numbers are never one because their content agrees.
       match = (byContent.get(contentOf(e)) ?? []).find((m) => !used.has(m) && (!m.ref || !e.ref));
     }
-    if (match) {
-      used.add(match);
-      // The key it was first kept under stays: events already name it.
-      if (!match.ref && e.ref) { match.ref = e.ref; byRef.set(e.ref, match); }
-      if (!match.sources.some((x) => x.source === source && x.part === read.part && x.ref === e.ref)) match.sources.push(ev);
-      return;
+    if (match) { take(match, e); return; }
+    if (read.part === TWO_FORMS) waiting.push({ e, i, renumbered });
+    else keep(e, i, renumbered);
+  });
+  if (waiting.length) {
+    const twins = readerTwins(s.entries);
+    const free = (m, e) => !used.has(m) && !twins.has(m) && otherReadersEntry(m, e);
+    // Entries whose wording both readers give and agrees are paired first, so an entry with other words on the same day
+    // never takes the saved entry its own twin needs; then entries one reader gives no wording for.
+    for (const both of [true, false]) {
+      for (const w of waiting) {
+        if (w.taken) continue;
+        const m = s.entries.find((x) => free(x, w.e) && Boolean(wordingOf(x) && wordingOf(w.e)) === both);
+        if (m) { w.taken = true; take(m, w.e); }
+      }
     }
+    for (const w of waiting) if (!w.taken) keep(w.e, w.i, w.renumbered);
+  }
+  function keep(e, i, renumbered) {
+    const ev = { source, part: read.part, ref: e.ref, link: e.link };
     // A key already taken (a number the office reused for another entry) is counted on, so each entry keeps its own.
     let key = keys[i];
     for (let n = 2; taken.has(key); n++) key = `${keys[i]}~${n}`;
@@ -308,7 +372,7 @@ export function mergePart(saved, read, { at, seq, source }) {
       fresh.push(kept.key);
       if (e.date && ((newest && e.date < newest) || (span && e.date < span.from))) late.push(kept.key);
     }
-  });
+  }
   if (read.complete) {
     s.lastCompleteAt = at;
     s.unverifiedSince = null;
