@@ -9904,8 +9904,8 @@
           "todos": 0
         },
         "the-us-watch-source-reads-tsdrs-st96-reply.test.mjs": {
-          "tests": 9,
-          "asserts": 41,
+          "tests": 10,
+          "asserts": 45,
           "skips": 0,
           "todos": 0
         },
