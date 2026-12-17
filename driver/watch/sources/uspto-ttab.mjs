@@ -27,11 +27,12 @@
 //     lacks, is a Board entry with no kind, its wording kept. In the sample no extension entry carried a `due-date`, so no
 //     structured field gives the date an extended period runs to, and none is computed here.
 //   - A DAILY FILE CARRIES ONLY THE PROCEEDINGS THAT CHANGED THAT DAY, each with its whole history (the sample). A filing
-//     absent from every file read is therefore not a filing with no Board record: a part from daily files is complete
-//     only when the caller says its saved Board record is a whole inventory up to the span read.
+//     absent from every file read is therefore not a filing with no Board record, and a part from daily files is never
+//     complete: it says which days were read, from where, and what they carried.
 //   - THE LINK is TTABVUE's documented proceeding address (`v?pno=`); for an extension of time to oppose, which TTABVUE
 //     files under the application serial, it is the documented serial address (`v?propno=`).
 
+import { isDeepStrictEqual } from "node:util";
 import { decodeXml } from "../../../providers/uspto-local/src/ingest.js";
 import { soleXmlEntry, openEntry } from "../../../providers/uspto-local/src/zip.js";
 
@@ -99,7 +100,7 @@ export const BOARD_REFUSALS = Object.freeze([
   "unsupported-version",   // a `version-no` of another major version
   "wrong-day",             // the file is dated another day than the one asked for
   "no-data",               // the file carries `data-available-code`, whose meaning is undocumented
-  "contradictory",         // one entry, by proceeding and identifier, given twice with different content
+  "contradictory",         // one day or one entry given twice with different content
   "missing-day",           // no file for a day in the span asked about
   "redirect",              // a redirect to anywhere but the product's own hosts, or too many
   "address",               // a listed file not at the product's own address
@@ -408,13 +409,23 @@ const malformedIn = (proceedings) => proceedings.some((p) => p.subject && p.entr
 /**
  * The `us-board` part from the daily files of one span, `from` its first day `to` its last, whatever was read: every day
  * of the span not read is in `days.unread`, at either end or between. `through` is the last day read, null when none
- * was. Complete only when the caller says the saved Board record was a whole inventory before the span
- * (`inventoryComplete`), every day of the span was read and no entry was malformed: a day's file lists only the
- * proceedings that changed, so files alone never show that a filing has no Board record. Null only for no span at all.
+ * was. Never complete: a day's file lists only the proceedings that changed that day, so daily files alone never show
+ * that a filing has no other Board record, and no inventory is read here to say so. Null only for no span at all.
  */
-export function boardPartFromDays(serial, files, { inventoryComplete = false } = {}) {
-  const reads = [...files].sort((a, b) => String(a.day).localeCompare(String(b.day))).map((f) => boardEvidenceFor(serial, f));
-  if (!reads.length) return null;
+export function boardPartFromDays(serial, files) {
+  const byDay = new Map();
+  for (const file of files) {
+    const day = file?.day;
+    if (typeof day !== "string" || boardDate(day.replaceAll("-", "")) !== day) return boardFailedPart("malformed");
+    // Two different results for one day leave it unread regardless of their order.
+    const prior = byDay.get(day);
+    byDay.set(day, prior && !isDeepStrictEqual(prior, file) ? { ok: false, day, reason: "contradictory" } : file);
+  }
+  if (!byDay.size) return null;
+  // Fill the calendar so a missing file between two successful reads remains a visible gap.
+  const days = [...byDay.keys()].sort();
+  const reads = daysOf({ from: days[0], to: days.at(-1) })
+    .map((day) => boardEvidenceFor(serial, byDay.get(day) ?? { ok: false, day, reason: "missing-day" }));
   const read = reads.filter((r) => r.read);
   const entries = new Map();
   for (const r of read) {
@@ -431,7 +442,7 @@ export function boardPartFromDays(serial, files, { inventoryComplete = false } =
   for (const r of reads) { if (!r.read) break; unbrokenThrough = r.day; }
   return {
     part: BOARD_PART,
-    complete: inventoryComplete === true && read.length === reads.length && !read.some((r) => malformedIn(r.proceedings)),
+    complete: false,
     from: reads[0].day,
     to: reads.at(-1).day,
     through: read.at(-1)?.day ?? null,
@@ -464,10 +475,10 @@ export function boardTiming(entry, { coverageFrom }) {
 
 /**
  * A preloaded Board reader for a pass: the span's files are read once, for every filing, and `partFor(serial)` answers
- * from them with no request of its own: a part, or null when no day of the span was read.
+ * from them with no request of its own. Only an empty span or invalid serial gives no part.
  */
-export function boardReaderFor(files, { inventoryComplete = false } = {}) {
-  return { partFor: (serial) => (/^\d{8}$/.test(String(serial ?? "")) ? boardPartFromDays(String(serial), files, { inventoryComplete }) : null) };
+export function boardReaderFor(files) {
+  return { partFor: (serial) => (/^\d{8}$/.test(String(serial ?? "")) ? boardPartFromDays(String(serial), files) : null) };
 }
 
 /** The `us-board` part from one TSDR multi-status record, or null when it carries no `proceedings[]`. */

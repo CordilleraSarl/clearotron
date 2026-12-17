@@ -53,9 +53,9 @@
 // arrive and contradict. That `quote_required` was exactly this: a flag on a form, met later by
 // candidates that had been rebuilt textless.
 //
-// ── THE RULING, ALL THIRTY-FIVE AS CLASSIFIED — THIRTY-FOUR IN THE SWEEP TODAY, SEE THE CURE BELOW ──
+// ── THE RULINGS FOR STORED FLAGS ────────────────────────────────────────────────────────────────────
 //
-//  AGREE (33) — the flag and the data it summarises are written into ONE structure in ONE expression, or
+//  AGREE — the flag and the data it summarises are written into ONE structure in ONE expression, or
 //  consumed inside the pass that computed them, so a reader cannot get one without the other:
 //   · deriveRegisterPositions() in band-shape.mjs  `live` is minted in the same object literal as `records`, off the same
 //                               `rs`. A reader holding the position holds both.
@@ -205,6 +205,10 @@
 //                               ended entry, `mark_only.line` on an open one. A reader holding the flag holds the line it
 //                               summarises; the doubt minted from the row is decided against the delivered text again, never
 //                               from the flag. (CITED BY SYMBOL AND NO LINE, per CONTRIBUTING.md.)
+//   · `boardEvidenceFor` in watch/sources/uspto-ttab.mjs derives `subject` and `side` together from the roles
+//                               of this serial in one proceeding, including the serial on an extension request.
+//                               `boardEntriesOf` and `malformedIn` use the flag on that proceeding's own entries.
+//                               The saved daily summary keeps the parties. Each pass computes the flag afresh.
 //
 //  DISAGREE (1), fixed here:
 //   · the stage ladder (ladder/attempt-record.mjs, ladder/form-repair.mjs)   TWO PRODUCERS OF ONE FIELD, TWO UNITS FOR THE EMPTY CASE. The attempt row
@@ -239,6 +243,12 @@
 //                        red when the cure landed — a file leaving one ruling and keeping another is not
 //                        a state the two-directional arm can see, and this paragraph is what a reader
 //                        gets instead.
+//
+//  UNGUARDED, FIXED IN THE READER:
+//   · `boardPartFromDays` in watch/sources/uspto-ttab.mjs accepted a caller's claim of a complete inventory
+//                        without checking when it ended. There could be a gap before the first daily file.
+//                        The reader now reports which days it read and leaves `complete` false. Daily files
+//                        contain only proceedings that changed, so they cannot prove full historical coverage.
 //
 // ── WHAT THIS DOES NOT COVER, so a green run is not misread ──────────────────────────────────────────
 //
@@ -299,6 +309,7 @@ const RULED = new Map([
   ["synthesis-record.mjs", 1],
   ["placement-carry.mjs", 1],
   ["watch/service.mjs", 2],
+  ["watch/sources/uspto-ttab.mjs", 1],
 ]);
 
 const shortName = (f) => f.replace(/^driver\//, "");
