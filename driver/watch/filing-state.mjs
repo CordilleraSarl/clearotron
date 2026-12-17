@@ -135,9 +135,18 @@ function recordParts(f, { source, parts, expects = [] }, at, add) {
   f.activity ??= {};
   for (const p of read) {
     const before = f.events.length;
-    const merged = mergePart(f.activity[p.part], p, { at, seq: f.seq + 1, source });
+    const previous = f.activity[p.part];
+    const merged = mergePart(previous, p, { at, seq: f.seq + 1, source });
     const { state } = merged;
     f.activity[p.part] = state;
+    // A follower joining a running list might start without a complete read. Keep their first
+    // real success, even for an empty list: later reads replace lastCompleteAt without an event.
+    // A fresh filing baseline supersedes it and a resumed follower starts with a new record.
+    if (p.complete) for (const follower of Object.values(f.followers)) {
+      if (!(state.baselineAt < follower.since && follower.since <= at)) continue;
+      follower.firstCompleteAt ??= {};
+      follower.firstCompleteAt[p.part] ??= previous.lastCompleteAt >= follower.since ? previous.lastCompleteAt : at;
+    }
     const entryOf = new Map(state.entries.map((e) => [e.key, e]));
     const sameEvent = tieAcross(f, p.part, state, at);
     const fresh = merged.fresh.filter((k) => !sameEvent.has(k)), late = merged.late.filter((k) => !sameEvent.has(k));

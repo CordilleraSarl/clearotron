@@ -127,6 +127,7 @@ export function noticePass(root, { now, handOff, outboxHas = () => true, removeP
       item.openWatch = openWatch(w);
       const period = w.periods?.find((p) => item.entry.seq > p.fromSeq && (p.toSeq === null || item.entry.seq <= p.toSeq));
       item.startDay = period?.from?.slice(0, 10) ?? null;
+      item.coverageStart = w.periods?.at(-1)?.from ?? w.startedAt;
     }
     return activityPacket({ notice: n, items, company, timeZone });
   };

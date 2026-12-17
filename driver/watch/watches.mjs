@@ -17,7 +17,7 @@ import { isDeepStrictEqual } from "node:util";
 import { normaliseApplicationNumber, filingKey } from "./application-number.mjs";
 import { newFiling, afterCheck, follow, unfollow, freshBaseline } from "./filing-state.mjs";
 import { activityPeriod, load, save, watchFile, watchIdOf, withFilingLock, withLockSync, filingFile } from "./store.mjs";
-import { activityLine, ACTIVITY_PARTS } from "./activity.mjs";
+import { activityLine, ACTIVITY_PARTS, personalCoverage } from "./activity.mjs";
 
 export const WATCH_VERSION = 1;
 const MAX_READ_MARKS = 500;
@@ -95,7 +95,7 @@ function startedActivityOf(filing, at) {
   for (const part of ACTIVITY_PARTS.filter((p) => p.startsWith(`${String(filing.office).toLowerCase()}-`))) parts[part] = { complete: false, entries: [] };
   for (const [part, a] of Object.entries(filing.activity)) {
     parts[part] = {
-      complete: !a.unverifiedSince && !!a.lastCompleteAt,
+      complete: !a.unverifiedSince && a.lastCompleteAt === at,
       // A history row tied to a Board entry is that entry's line, shown once under the Board.
       entries: a.entries.filter((x) => !(x.tiedTo?.part === "us-board" && part !== "us-board")).map((x) => ({ part, ...activityLine(filing.activity, x) })),
     };
@@ -121,6 +121,13 @@ export function stopForLostAccess(root, watch, now) {
   return withLockSync(file, () => stopLocked(root, file, watch, now, "access-lost"));
 }
 
+// A start includes its own live confirmation. A resume is different: the filing can
+// have been checked for someone else while this person was not following it.
+function statusCheckedAt(filing, w) {
+  const at = filing.lastGood?.readAt ?? null;
+  return w.periods.length > 1 && at < w.periods.at(-1).from ? null : at;
+}
+
 function stopLocked(root, file, watch, now, reason) {
   const w = load(watchFile(root, watch));
   if (!w || w.state !== "active") return { stopped: w };
@@ -128,7 +135,7 @@ function stopLocked(root, file, watch, now, reason) {
   w.state = "stopped";
   w.stopReason = reason;
   w.knownKeyAtStop = r.knownKey;
-  w.lastCheckAtStop = r.filing.lastGood?.readAt ?? null;
+  w.lastCheckAtStop = statusCheckedAt(r.filing, w);
   w.periods[w.periods.length - 1] = { ...w.periods[w.periods.length - 1], toSeq: r.atSeq, to: iso(now) };
   save(file, r.filing);
   save(watchFile(root, w), w);
@@ -190,7 +197,7 @@ export function firstReadActivityOf(filing, w, { activity = true } = {}) {
   if (!activity || filing.activityOff || w.state !== "active") return null;
   // A list whose first complete read came after this person's start: one their start did not hold whole, or one that
   // started afresh when activity was switched on again. A list their start already held, unchanged since, is theirs.
-  return firstReadOf(filing, { after: w.startedActivity?.at ?? w.startedAt });
+  return firstReadOf(filing, { after: w.periods?.at(-1)?.from ?? w.startedAt });
 }
 
 function firstReadOf(filing, { after = null } = {}) {
@@ -232,16 +239,6 @@ function earlierOf(filing, w, mine) {
   return out;
 }
 
-/** A list's reach and gaps for one person: for a list read forward, counted from the day this person's watch began. */
-function perPerson(a, startDay) {
-  if (!a.span) return { from: null, through: a.through ?? null, missing: a.missing ?? [] };
-  const from = startDay && startDay > a.span.from ? startDay : a.span.from;
-  const missing = (a.missing ?? []).filter((g) => g.to >= from).map((g) => (g.from < from ? { ...g, from } : g));
-  // Unverified for this person while a day of their own coverage is unread, or while the reader could not run at all.
-  return { from, through: a.through ?? null, missing, ...(missing.length || a.failedSince ? {} : { unverifiedSince: null }),
-    ...(a.failedSince ? { failedSince: a.failedSince } : {}) };
-}
-
 /** The day the watch period holding `seq` began, as a calendar day; with no such period, the latest one's. */
 function startOf(w, seq) {
   const p = (w.periods ?? []).find((q) => seq > q.fromSeq && (q.toSeq === null || seq <= q.toSeq)) ?? w.periods?.[w.periods.length - 1];
@@ -274,18 +271,15 @@ export function viewOf(filing, w, { activity = true } = {}) {
   const active = w.state === "active";
   // Each of the office's lists: when it was last read whole, and since when it is unverified. A list's entries are
   // resolved from the record by the keys an event owed to this person names; the baseline is nobody's news.
+  const start = w.periods?.at(-1)?.from ?? w.startedAt;
   const coverage = active && filing.activity
-    ? Object.fromEntries(Object.entries(filing.activity).map(([part, a]) => [part, { complete: !a.unverifiedSince && !!a.lastCompleteAt,
-      lastCompleteAt: a.lastCompleteAt ?? null, unverifiedSince: a.unverifiedSince ?? null,
-      // A list read forward: verified for this person from the later of its first day read and the day their watch
-      // began, the gaps from then excepted; nothing is said about what came before it.
-      ...perPerson(a, startOf(w, Infinity)) }]))
+    ? Object.fromEntries(Object.entries(filing.activity).map(([part, a]) => [part, personalCoverage(a, start)]))
     : null;
   return {
     id: w.id, office: w.office, number: w.number, state: w.state,
     status: active ? filing.lastGood?.status ?? null : null,
     officeRecord: filing.lastGood?.officeRecord ?? null,
-    lastSuccessfulCheck: active ? filing.lastGood?.readAt ?? null : w.lastCheckAtStop ?? null,
+    lastSuccessfulCheck: active ? statusCheckedAt(filing, w) : w.lastCheckAtStop ?? null,
     interrupted: active && !!filing.interruption && filing.interruption.owedTo.includes(w.id),
     // Who else an event was owed or shown to is never part of anyone's view.
     events: mine.map(({ owedTo, shownTo, ...e }) => (e.kind === "activity" ? { ...e, owed: owedTo.includes(w.id), items: entriesOf(filing, e, startOf(w, e.seq)) } : e)),

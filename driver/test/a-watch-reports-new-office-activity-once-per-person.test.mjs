@@ -105,6 +105,20 @@ test("A silent starting history, one notice across parts and filings, one person
   assert.equal(receipts(root)[0].events.length, 3);
 });
 
+test("A shared document warning cannot date a second company's checks to before its own watch", async (t) => {
+  const { root, begin, pass, append, inbox } = fixture(t);
+  const a = await begin();
+  await begin({ ...second, account: "other-example" }, a.number, 2);
+  append(a, 3, "us-documents", [entry("1")]);
+  const file = filingFile(root, a.filingKey), filing = load(file);
+  Object.assign(filing.activity["us-documents"], { lastCompleteAt: at(0).toISOString(), unverifiedSince: at(1).toISOString() });
+  save(file, filing);
+  assert.equal(pass({ timeZone: "UTC" }).handedOver, 2);
+  const warnings = new Map([...inbox.values()].map((p) => [p.recipient.email, p.filings[0].coverage]));
+  assert.deepEqual(warnings.get(first.email), ["Documents not checked since 12 Oct 2026."]);
+  assert.deepEqual(warnings.get(second.email), [], "there was no successful documents check for this person");
+});
+
 test("An observed status change joins its activity, but an unsupported courier receives the ordinary status alone", async (t) => {
   for (const enabled of [true, false]) {
     const { root, begin, pass, append, inbox } = fixture(t);

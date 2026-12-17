@@ -10,6 +10,7 @@
 
 import { sentenceCase } from "./office-read.mjs";
 import { activityWords, coverageLines, ACTIVITY_TITLE } from "./activity-words.mjs";
+import { personalCoverage } from "./activity.mjs";
 
 const day = (iso, timeZone, month = "short") => new Intl.DateTimeFormat("en-GB", { day: "numeric", month, ...(month === "short" ? { year: "numeric" } : {}), timeZone }).format(new Date(iso));
 const clock = (iso, timeZone) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZoneName: "short", timeZone }).format(new Date(iso));
@@ -64,14 +65,12 @@ export function sourceLink(link) {
 }
 
 /** The not-checked lines for the sources this notice carries, for this person's coverage since their start. */
-function noticeCoverage(filing, parts, startDay, timeZone) {
+function noticeCoverage(filing, parts, start, timeZone) {
   const out = [];
   for (const part of ["us-prosecution", "us-documents", "us-board"]) {
     const a = filing.activity?.[part];
     if (!parts.has(part) || !a) continue;
-    const missing = (a.missing ?? []).filter((g) => !startDay || g.to >= startDay).map((g) => (startDay && g.from < startDay ? { ...g, from: startDay } : g));
-    out.push(...coverageLines(part, part === "us-board" ? { from: a.span?.from ?? null, failedSince: a.failedSince ?? null, missing }
-      : { lastCompleteAt: a.lastCompleteAt ?? null, unverifiedSince: a.unverifiedSince ?? null }, { timeZone, warningsOnly: true }));
+    out.push(...coverageLines(part, personalCoverage(a, start), { timeZone, warningsOnly: true }));
   }
   return out;
 }
@@ -100,7 +99,7 @@ function activityLine(row, event, filing, startDay) {
 /** Activity is office evidence. Only a separate, observed status transition gets a status sentence. */
 export function activityPacket({ notice, items, company, timeZone = "UTC" }) {
   const grouped = new Map();
-  for (const { filing, entry, openWatch, startDay } of items) {
+  for (const { filing, entry, openWatch, startDay, coverageStart } of items) {
     const key = `${filing.office}:${filing.number}`;
     if (!grouped.has(key)) {
       const owner = filing.lastGood?.owners?.[0] ?? null;
@@ -109,7 +108,7 @@ export function activityPacket({ notice, items, company, timeZone = "UTC" }) {
         line: [company, `${filing.office} ${filing.number}`, owner].filter(Boolean).join(" · "),
         links: { openWatch, officeRecord: filing.lastGood?.officeRecord?.href ?? null },
         displayLinks: displayLinks(openWatch, filing.lastGood?.officeRecord?.href), changes: [], entries: [],
-      }, filing, startDay, parts: new Set() });
+      }, filing, start: coverageStart ?? startDay, parts: new Set() });
     }
     const { data, seen } = grouped.get(key);
     if (entry.kind === "change") {
@@ -140,7 +139,7 @@ export function activityPacket({ notice, items, company, timeZone = "UTC" }) {
       return a.date.localeCompare(b.date);
     });
     data.lines = ordered.map((e) => ({ text: e.words.message, ...(e.part === "us-documents" && e.link?.href ? { href: e.link.href } : {}) }));
-    data.coverage = noticeCoverage(g.filing, g.parts, g.startDay, timeZone);
+    data.coverage = noticeCoverage(g.filing, g.parts, g.start, timeZone);
     // Board record is the Board's own page for the proceeding, never another source's link.
     const board = data.entries.flatMap((e) => e.words.displayLinks).find((l) => l.label === "Board record");
     if (board) data.displayLinks = [...data.displayLinks, board];

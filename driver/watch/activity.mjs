@@ -51,6 +51,21 @@
 export const ACTIVITY_PARTS = Object.freeze(["us-prosecution", "us-documents", "us-board"]);
 export const BOARD_KINDS = Object.freeze(["extension-request", "extension-decision", "opposition", "other"]);
 
+/** A filing's check times belong to this person only while they follow it. An ongoing failure
+ * can overlap their start, but the start itself never counts as a successful check. Board
+ * coverage is by office day, not the time at which a file was read. */
+export function personalCoverage(a, start) {
+  const day = start?.slice(0, 10);
+  const since = (time) => (time && time < start ? start : time ?? null);
+  const lastCompleteAt = a.lastCompleteAt < start ? null : a.lastCompleteAt ?? null;
+  const through = a.through < day ? null : a.through ?? null;
+  const missing = (a.missing ?? []).filter((g) => !day || g.to >= day).map((g) => (g.from < day ? { ...g, from: day } : g));
+  const from = a.span && (through || missing.length) ? (a.span.from < day ? day : a.span.from) : null;
+  const unverifiedSince = a.span && !missing.length && !a.failedSince ? null : since(a.unverifiedSince);
+  return { complete: !unverifiedSince && !!lastCompleteAt, lastCompleteAt, unverifiedSince, from, through, missing,
+    ...(a.failedSince ? { failedSince: since(a.failedSince) } : {}) };
+}
+
 const DAY = /^\d{4}-\d{2}-\d{2}/;
 const text = (v) => {
   if (v == null) return null;
