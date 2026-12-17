@@ -3423,6 +3423,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-us-status-in-capitals-shows-its-first-sentence-from-office-to-screen.test.mjs": {
+          "tests": 3,
+          "asserts": 12,
+          "skips": 0,
+          "todos": 0
+        },
         "a-us-watch-pass-can-group-due-filings.test.mjs": {
           "tests": 24,
           "asserts": 170,
