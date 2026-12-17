@@ -2975,26 +2975,9 @@ details[open] > .fold-summary .fold-chev {
 /* A RUNNING RUN AS A ROW. The queue's grid, with the two columns a running row has and a waiting one
    does not. Declared as a modifier rather than a new grid so the narrow-screen rule that hides columns
    keeps one definition for both. */
-.home2-runrows { display: flex; flex-direction: column; margin-bottom: 18px; border-top: 1px solid var(--border-hairline); }
-.home2-runrow-item { border-bottom: 1px solid var(--border-hairline); }
-/* One running clearance on one line: state, mark over company, step over reason, progress, Stop. */
-.home2-runrow {
-  display: grid; grid-template-columns: 7.5rem minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(90px, 0.8fr) 5.5rem;
-  align-items: center; gap: 4px 18px; padding: 10px 4px; min-height: 56px;
-}
-.home2-runrow .home2-chip { justify-self: start; white-space: nowrap; }
-.home2-runrow-id, .home2-runrow-step { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.home2-runrow .home2-qstep { font-size: 13px; color: var(--text-body); overflow-wrap: anywhere; }
-.home2-runrow .home2-qreason { font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; }
-.home2-runrow-pips { margin-top: 0; }
-.home2-runrow-stop { justify-self: end; }
-.home2-runrow-stop .home2-stop, .home2-runrow-stop .home2-stop-unavailable { white-space: nowrap; }
-@media (max-width: 700px) {
-  .home2-runrow { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
-  .home2-runrow .home2-chip { grid-area: 1 / 1; }
-  .home2-runrow-stop { grid-area: 1 / 2; }
-  .home2-runrow-id, .home2-runrow-step, .home2-runrow-pips { grid-column: 1 / -1; }
-}
+.home2-runrows { display: flex; flex-direction: column; gap: 1px; margin-bottom: 18px; }
+.home2-runrow .home2-qstep { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; }
+.home2-runrow .home2-qreason { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; }
 .home2-band-note {
   font-size: 11.5px; color: var(--text-faint); text-align: right;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -3086,7 +3069,10 @@ details[open] > .fold-summary .fold-chev {
 /* A running card's steps, every one by name (board Main, 2026-11-25). Done: a tick and muted text.
    Current: bold, with a filled dot in the accent colour, or today's paused colour on a paused card.
    To come: an open dot and muted text. Names wrap at phone width; nothing clips. */
-.home2-steps { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+/* Every step by name, in the engine's order, as a line that wraps: a column of nine names made a running card the
+   tallest thing on Home, and with watched filings under it the recently finished clearances left a laptop's first
+   screen. Nothing is dropped: each name, its mark and the current step are all still drawn. */
+.home2-steps { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-flow: row wrap; gap: 6px 16px; }
 .home2-stepitem { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.35; color: var(--text-muted); }
 .home2-stepmark { flex: none; width: 14px; height: 14px; margin-top: 1px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-muted); }
 .home2-stepname { min-width: 0; overflow-wrap: anywhere; }
@@ -3808,8 +3794,9 @@ ol.steps > li::before {
 @media (max-width: 560px) { .nc-speed-pair { grid-template-columns: 1fr; } }
 
 /* ── THE WATCH LIST ─────────────────────────────────────────────────────────────────────────────────────
-   One company's watched filings, with the selected filing beside the list on a desktop. A phone shows one at a
-   time: the list, or the record with Back. A status wraps to its full length and is never cut short. */
+   One company's watched filings, one line each across the full width, a filing opened in place under its line. On a
+   phone the same facts stack under the mark. A status is the office's first sentence; its whole wording is on the
+   office record. */
 .watch-empty-head { margin: 0; font-size: 18px; }
 /* One filing per line across the full width, in aligned columns: the mark over its office and number, the owner,
    what happened and its office date, then each standing fact in words. Two lines high on a laptop. */
@@ -3853,6 +3840,7 @@ a.watch-number { color: var(--text-accent); text-decoration: underline; text-und
 /* Unread is news, said quietly; a failure is trouble, said so it stands apart. Both in words. */
 .watch-flag { font-size: 13px; color: var(--text-body); white-space: nowrap; }
 .watch-flag[data-failure='true'] { color: var(--text-accent); font-weight: 700; }
+.watch-home-band { margin-top: 18px; }
 .watch-home-band .home2-band-rule { min-width: 12px; }
 .watch-home-count {
   display: inline-flex; align-items: baseline; gap: 6px; padding: 2px 0; border: 0; background: none; font: inherit; font-size: 13px;
@@ -3860,7 +3848,7 @@ a.watch-number { color: var(--text-accent); text-decoration: underline; text-und
 }
 .watch-home-count[data-failure='true'] { color: var(--text-accent); font-weight: 700; }
 .watch-home-count:hover { text-decoration: underline; }
-.watch-home-rows { margin-top: 10px; }
+.watch-home-rows { margin-top: 6px; }
 /* The confirmation before a watch starts, and a report's filing rows. */
 .watch-record-mark { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
 .watch-record-line { margin: 2px 0 0; color: var(--text-muted); overflow-wrap: anywhere; }

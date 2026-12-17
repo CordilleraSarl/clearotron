@@ -27,7 +27,11 @@ export const HOME_PREVIEW = 3
 // whatever company that filing is, returns to Home as it was, All companies included.
 const HOME_OWNER = 'homeOwner'
 
-export function HomeWatched({ ctx }: { readonly ctx: ShellContext }) {
+export function HomeWatched({ ctx, preview = HOME_PREVIEW }: {
+  readonly ctx: ShellContext
+  /** Lines this Home has room for: fewer while several clearances are in flight, so recent reports stay in view. */
+  readonly preview?: number
+}) {
   const { result } = useLoad(() => api.watchSummary(), [])
   useEffect(() => {
     const state: unknown = window.history.state
@@ -75,7 +79,7 @@ export function HomeWatched({ ctx }: { readonly ctx: ShellContext }) {
       </div>
       {changed.length ? (
         <ul className="watch-rows watch-home-rows">
-          {changed.slice(0, HOME_PREVIEW).map((r) => (
+          {changed.slice(0, preview).map((r) => (
             <li key={`${runKey(r)}:${r.id}`} className="watch-row">
               <WatchLine row={r} company={ctx.ownerName(runKey(r))} onOpen={() => open(r)} />
             </li>

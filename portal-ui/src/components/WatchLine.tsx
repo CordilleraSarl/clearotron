@@ -23,8 +23,8 @@ import { Icon } from './Icon.tsx'
 export function FilingNumber({ office, number, link }: { readonly office: string; readonly number: string; readonly link: OfficeLink | null }) {
   const text = `${office} ${number}`
   return link
-    ? <a className="watch-number" href={link.href} target="_blank" rel="noopener noreferrer" data-anon="number">{text}</a>
-    : <span className="watch-number" data-anon="number">{text}</span>
+    ? <a className="watch-number" href={link.href} target="_blank" rel="noopener noreferrer" data-anon="mark">{text}</a>
+    : <span className="watch-number" data-anon="mark">{text}</span>
 }
 
 export function WatchLine({ row, company, open, panelId, onOpen, openRef }: {
@@ -53,16 +53,16 @@ export function WatchLine({ row, company, open, panelId, onOpen, openRef }: {
           <span className="watch-mark" data-anon="mark">{row.mark ?? `${row.office} ${row.number}`}</span>
         </button>
         <span className="watch-where">
-          {company ? <span data-anon="company">{company}</span> : null}
+          {company ? <span data-anon="mark">{company}</span> : null}
           <FilingNumber office={row.office} number={row.number} link={row.officeRecord} />
         </span>
       </div>
-      <span className="watch-owner" data-anon="owner">{row.owners.join(', ')}</span>
+      <span className="watch-owner" data-anon="mark">{row.owners.join(', ')}</span>
       {/* The summary opens the filing too, for a pointer or a finger; the mark is its keyboard control. */}
       <button type="button" className="watch-what" tabIndex={-1} onClick={onOpen} data-news={news ? 'true' : undefined}
         aria-expanded={expands ? open : undefined} aria-controls={open ? panelId : undefined}>
         <span className="watch-summary">
-          <span className="watch-short">
+          <span className="watch-short" data-anon="mark">
             {head.named.map((n, i) => (
               <span key={i} className="watch-named">
                 {i ? ' · ' : null}{n.words}
