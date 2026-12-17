@@ -663,6 +663,13 @@ export function assertAccountAccess(scope, accountKey, what = "this run", organi
   if (acc == null || acc === "*") return;
   if (!Array.isArray(acc)) throw new Error("malformed scope.accounts");
   if (accountKey == null) throw new Error(`${what} carries no account tag — visible only to full-grant sessions`);
+  // An operations key's Generic is one organisation's (keyGenericOrgs), never every organisation's because the key
+  // names `generic`. Judged here, ahead of the person's rule below, which would otherwise admit it by organisation alone.
+  if (accountKey === "generic" && scope?.kind === "ops" && Array.isArray(scope.genericOrgs)) {
+    if (acc.includes("generic") && organisation != null && scope.genericOrgs.includes(organisation)) return;
+    throw new Error(organisation == null ? `${what} is Generic filed under no organisation — visible only to full-grant sessions`
+      : `your grant does not include organisation "${organisation}"'s Generic`);
+  }
   if (accountKey === "generic" && organisation != null && Array.isArray(scope?.genericOrgs)
     && scope.genericOrgs.includes(organisation)) return;
   if (!acc.includes(accountKey)) throw new Error(`your grant does not include account "${accountKey}"`);
@@ -700,7 +707,26 @@ export const GENERIC_NOT_GRANTED = "The neutral generic profile is not part of t
 // from the GRANTS FILE at request time (resolveScope below), never baked into the token, so deleting the
 // grants row revokes the key's reach the moment the file is saved. `accounts` on an account token is a CAP
 // (an intersection applied on top of the grant), never a source of authority.
-export function mintToken({ scope, runId = null, ttlSec = 30 * 24 * 3600, sub = null, verbs = null, accounts = null, now = Date.now() }) {
+// A DELIVERY KEY FOR ONE PERSON IN ONE ORGANISATION (`watchFor`). A receiving connection's company list is written
+// when its key is issued, so a company created afterwards stayed out of its reach: the person followed filings there
+// and no notice ever reached them. A key issued with `watchFor` answers that for Watch notices and tests alone, from the
+// guest list at each listing and claim: it carries a notice addressed to that person, in a company of that
+// organisation they may follow at that moment (driver/watch/access.mjs keyCarries). It never carries another person's
+// notice, nor one from another organisation. Runs, clearance events and every other verb keep the key's own company
+// list, which such a key must therefore state. Only an operations key takes it, and only when it is issued that way:
+// no key gains it, so no existing key reaches further than it did.
+const KEY_TEXT = /^[^\s\x00-\x1f\x7f]+$/;
+function watchBinding(v, where) {
+  const bad = () => new Error(`${where}: watchFor names one person's address and one organisation key, { person, organisation }`);
+  if (v === null || typeof v !== "object" || Array.isArray(v)) throw bad();
+  const person = typeof v.person === "string" ? v.person.trim().toLowerCase() : "";
+  const organisation = typeof v.organisation === "string" ? v.organisation.trim() : "";
+  const at = person.lastIndexOf("@");
+  if (at <= 0 || person.indexOf("@") !== at || at === person.length - 1 || !KEY_TEXT.test(person) || !KEY_TEXT.test(organisation)) throw bad();
+  return { person, organisation };
+}
+
+export function mintToken({ scope, runId = null, ttlSec = 30 * 24 * 3600, sub = null, verbs = null, accounts = null, watchFor = null, now = Date.now() }) {
   const secret = SECRET();
   if (!secret) throw new Error("TRADEMARK_MCP_TOKEN_SECRET unset — cannot mint a scoped token");
   if (scope !== "ops" && scope !== "user" && scope !== "account") throw new Error(`mintToken: scope must be ops|user|account (got "${scope}")`);
@@ -723,10 +749,16 @@ export function mintToken({ scope, runId = null, ttlSec = 30 * 24 * 3600, sub = 
     if (!Array.isArray(accounts) || !accounts.length || accounts.some((a) => typeof a !== "string" || !a))
       throw new Error("mintToken: accounts must be a non-empty array of account keys");
   }
+  if (watchFor != null) {
+    if (scope !== "ops") throw new Error("mintToken: watchFor is only meaningful on an ops token");
+    if (accounts == null) throw new Error("mintToken: a watchFor key states its own accounts[] for everything that is not a Watch notice");
+  }
+  const binding = watchFor == null ? null : watchBinding(watchFor, "mintToken");
   const payload = { scope, runId: scope === "user" ? String(runId) : null, exp: Math.floor(now / 1000) + Math.floor(ttlSec) };
   if (sub != null) payload.sub = String(sub);
   if (verbs != null) payload.verbs = verbs;
   if (accounts != null) payload.accounts = accounts;
+  if (binding != null) payload.watchFor = binding;
   payload.jti = randomBytes(6).toString("hex"); // per-token id — the denylist revocation handle (item 4)
   const body = b64u(JSON.stringify(payload));
   const sig = b64u(createHmac("sha256", secret).update(body).digest());
@@ -761,7 +793,11 @@ export function verifyToken(token, { now = Date.now() } = {}) {
     ? payload.verbs : null;
   const accounts = Array.isArray(payload.accounts) && payload.accounts.every((a) => typeof a === "string") && payload.accounts.length
     ? payload.accounts : null;
-  return { scope: payload.scope, runId: payload.runId ?? null, exp: payload.exp, sub, verbs, accounts, jti };
+  // Signed by this installation, so a malformed one is a defect in what issued it: refused, never read as no person.
+  const watchFor = payload.watchFor == null ? null : payload.scope === "ops" && accounts ? watchBinding(payload.watchFor, "token") : (() => {
+    throw new Error("token watchFor is only valid on an ops token with its own accounts");
+  })();
+  return { scope: payload.scope, runId: payload.runId ?? null, exp: payload.exp, sub, verbs, accounts, watchFor, jti };
 }
 
 // The client principal's accounts, resolved from the GRANTS FILE — the one authority, shared by both ways
@@ -806,6 +842,21 @@ function tenantStamp(scope, asked) {
   if (orgs.length === 1) return { tenant: orgs[0] };
   if (scope?.everything === true) return {};
   throw new Error(`name the organisation whose Generic this is (tenant) — your access covers ${orgs.length}`);
+}
+
+// WHOSE GENERIC AN OPERATIONS KEY REACHES, read at each call. Generic belongs to an organisation, and a key that only
+// names `generic` does not say which, so it reached every organisation's. A key issued for one person in one
+// organisation reaches that organisation's; any other key holding `generic` reaches the installation's only
+// organisation's, which is what it meant when it was issued, and none when there are several: which one is not known.
+// A guest list that cannot be read admits none. Undefined, so nothing changes, for a key that holds no Generic, holds
+// every account, or serves an installation that has no organisations at all.
+function keyGenericOrgs(t) {
+  if (t.watchFor) return [t.watchFor.organisation];
+  if (!Array.isArray(t.accounts) || !t.accounts.includes("generic")) return undefined;
+  let orgs;
+  try { orgs = Object.keys(loadGrants()?.tenants ?? {}); } catch { return []; }
+  if (!orgs.length) return undefined;
+  return orgs.length === 1 ? orgs : [];
 }
 
 // The install's organisation when the grants file holds exactly one; null with several, none, or no file.
@@ -881,7 +932,8 @@ export function resolveScope({ local = false, innerToken = null, email = null, f
     // downstream would then wave through. Refuse it here instead.
     if (t.scope === "account") throw new Error(`forbidden: an account key is only accepted on the client surface${otherDoor("client")}`);
     return t.scope === "ops"
-      ? { kind: "ops", runId: null, sub: t.sub, jti: t.jti, verbs: t.verbs, accounts: t.accounts ?? "*" }
+      ? { kind: "ops", runId: null, sub: t.sub, jti: t.jti, verbs: t.verbs, accounts: t.accounts ?? "*", ...(t.watchFor ? { watchFor: t.watchFor } : {}),
+        ...((g) => (g ? { genericOrgs: g } : {}))(keyGenericOrgs(t)) }
       : { kind: "user", runId: t.runId, sub: t.sub, verbs: null, accounts: null }; // run-bound — accounts moot
   }
   // `sub` carries the VERIFIED identity for every other principal (attribution, the audit log, the
@@ -1048,8 +1100,18 @@ export function authorize(scope, toolName, args = {}) {
     // exactly one organisation there is nothing to guess, so the job takes it: the same answer the
     // person-scoped branch gives a person who sees that one organisation. A named tenant passes as it
     // stands, and with several organisations (or none) the job is left as it was.
-    const placed = (toolName === "start_run" || toolName === "plan_run") && (args?.profileKey ?? "generic") === "generic"
-      && !(typeof args?.tenant === "string" && args.tenant.trim()) ? soleOrganisation() : null;
+    const ordersGeneric = (toolName === "start_run" || toolName === "plan_run") && (args?.profileKey ?? "generic") === "generic";
+    const named = typeof args?.tenant === "string" && args.tenant.trim() ? args.tenant.trim() : null;
+    // A key whose Generic is one organisation's (keyGenericOrgs) orders there and nowhere else: an organisation it does
+    // not reach is refused, and so is an order naming none when it reaches none.
+    const keyOrgs = Array.isArray(scope?.accounts) && Array.isArray(scope.genericOrgs) ? scope.genericOrgs : null;
+    if (ordersGeneric && keyOrgs) {
+      if (named != null && !keyOrgs.includes(named))
+        throw new Error(`your grant does not include organisation "${named}"'s Generic — ${toolName} refused`);
+      if (named == null && keyOrgs.length !== 1)
+        throw new Error(`this key's Generic belongs to no single organisation on this installation — ${toolName} refused. ${GENERIC_NOT_GRANTED}`);
+    }
+    const placed = ordersGeneric && named == null ? (keyOrgs ? keyOrgs[0] : soleOrganisation()) : null;
     const routed = placed ? { ...args, tenant: placed } : args;
     if (toolName === "plan_run") return stampForwarder(scope, routed);
     return routed;

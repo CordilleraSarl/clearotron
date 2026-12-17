@@ -14,6 +14,8 @@ import { outboxName } from "./packet-names.mjs";
 const digest = (id, { sub, jti, courier, claimToken }) =>
   createHash("sha256").update(JSON.stringify([id, sub ?? null, jti ?? null, courier, claimToken])).digest("hex");
 const nameOf = (record) => outboxName({ id: record.id, kind: record.kind ?? "watch-delivery-test" });
+/** Does `caller` hold the current claim on this record, by its private receipt? */
+export const claimHeldBy = (record, caller) => Boolean(record?.claim && caller?.claimToken && record.claim.digest === digest(record.id, caller));
 export const activityDigest = (activity) => createHash("sha256").update(JSON.stringify(activity)).digest("hex");
 
 /** A claim is a single attempt. A timeout is never permission to try again, even if the packet is still there. */

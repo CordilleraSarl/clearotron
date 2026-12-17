@@ -20,7 +20,7 @@ import { resolveEffectiveProfile } from "../../driver/profiles.mjs";
 import { admittedSearches, oneLeftRefusal } from "../../driver/urgent-count.mjs";   // one search left and an Urgent order
 import { ORDER_REF_RE, orderRefRefusal, filedReference, orderAlreadyFiled, orderReceipt, orderAnswer, RECEIPT_STATES } from "../../driver/order-receipt.mjs";   // one rule for filing and finding an order
 import { orderUrgency } from "./urgent.mjs";   // whether this installation can run an Urgent order, as the run asks it   //
-import { resolveRun, runAccountKey } from "./runs.mjs";
+import { resolveRun, runAccountKey, runOrganisation } from "./runs.mjs";
 import { authorize, accountVisible, assertAccountAccess, attributionOf, grantsGeneric, GENERIC_NOT_GRANTED } from "../../shared/scope.mjs";
 import { requestCancel, isCancelled } from "../../driver/cancel.mjs";   // one marker shape, shared with the engine
 import { readEngineChild, engineChildIsLive, endEngineChild } from "../../driver/engine/child-record.mjs";   //
@@ -31,8 +31,8 @@ import { stopReason } from "../../shared/stop-reason.mjs";   //
 import { envFrom } from "../../shared/env-aliases.mjs";   // — resolves EITHER spelling; names the retired one because that is the live-writable half
 import { driverDir, paths, readJson } from "../../driver/run-record.mjs";   // — one definition of where `_driver/` is
 import { owedPacket, sendSettled, clearSendMarkers, settleSend } from "../../driver/send-settle.mjs";
-import { activityDigest, claimDelivery as acquireDelivery, claimExpired } from "../../driver/watch/delivery-claims.mjs";
-import { followerAccess, grantsForPass } from "../../driver/watch/access.mjs";
+import { activityDigest, claimDelivery as acquireDelivery, claimExpired, claimHeldBy } from "../../driver/watch/delivery-claims.mjs";
+import { followerAccess, grantsForPass, keyCarries } from "../../driver/watch/access.mjs";
 import { stopForLostAccess } from "../../driver/watch/watches.mjs";
 import { settleNotice, receiptFile, recipientKey } from "../../driver/watch/notices.mjs";   // a watch notice's receipt, settled by mark_sent
 import { outboxName, WATCH_PACKET, watchPairs, withdrawUnreachable } from "../../driver/watch/deliver.mjs";
@@ -433,8 +433,13 @@ export async function stopRun(args = {}, { scope, endTurn = endEngineChild } = {
     const scopedOut = (file) => {
       if (!Array.isArray(scope?.accounts)) return false;
       let jobAccount = null;
-      try { jobAccount = readJson(file).profileKey ?? "generic"; } catch { jobAccount = null; }
-      try { assertAccountAccess(scope, jobAccount, `queued job "${args.id}"`); return false; } catch { return true; }
+      let jobOrganisation = null;
+      try {
+        const job = readJson(file);
+        jobAccount = job.profileKey ?? "generic";
+        jobOrganisation = typeof job.tenant === "string" && job.tenant ? job.tenant : null;   // a Generic job's organisation
+      } catch { jobAccount = null; }
+      try { assertAccountAccess(scope, jobAccount, `queued job "${args.id}"`, jobOrganisation); return false; } catch { return true; }
     };
     if (existsSync(f)) {
       if (scopedOut(f)) return NOT_FOUND;
@@ -744,7 +749,7 @@ function ackVisible(path, file, scope) {
   if (!runId) return packet ? accountVisible(scope, packet.account ?? null, packet.organisation ?? null) : false;
   const run = resolveRun(String(runId));
   if (!run) return false;
-  try { assertAccountAccess(scope, runAccountKey(run), `outbox event "${file}"`); return true; }
+  try { assertAccountAccess(scope, runAccountKey(run), `outbox event "${file}"`, runOrganisation(run)); return true; }
   catch { return false; }
 }
 
@@ -809,6 +814,16 @@ export function markSent(args = {}, extra = {}) {
 
 // Claim and settlement use the very same company gate. A foreign id looks exactly like an unknown one.
 // The caller identity comes only from the authenticated scope. A courier name by itself proves nothing.
+// A key issued for one person in one organisation is judged by that instead of its company list (access.mjs keyCarries):
+// a test, which no claim lock looks at again, is judged as listing judges it, and a confirmation by the claim it holds,
+// so a send under way still settles. Without that claim, a confirmation is judged as a claim is.
+function reaches(scope, route, { tool, test, held }) {
+  if (!scope?.watchFor) return seesEveryAccount(scope) || accountVisible(scope, route.account ?? null, route.organisation ?? null);
+  const step = tool === "mark_sent" && held ? "settle" : test ? "list" : "claim";
+  return keyCarries(scope.watchFor, { email: test ? route.to : route.email, account: route.account ?? null, organisation: route.organisation ?? null },
+    { grants: step === "settle" ? null : grantsForPass(), step, test });
+}
+
 function watchDelivery(tool, args, scope) {
   authorize(scope, tool, args);
   const id = String(args.deliveryId ?? "");
@@ -817,11 +832,13 @@ function watchDelivery(tool, args, scope) {
   const root = config.workspaceRoot;
   let receipt;
   try { receipt = loadWatchRecord(receiptFile(root, id)); } catch { throw notFound; }
-  const route = receipt ? receipt.recipient : deliveryTestOf(root, id);
-  if (!route || (!seesEveryAccount(scope) && !accountVisible(scope, route.account ?? null, route.organisation ?? null))) throw notFound;
+  const record = receipt ?? deliveryTestOf(root, id);
+  const route = receipt ? receipt.recipient : record;
   const courier = typeof args.courier === "string" ? args.courier.trim() : "";
+  const caller = { sub: scope.sub, jti: scope.jti, courier, claimToken: args.claimToken };
+  if (!route || !reaches(scope, route, { tool, test: !receipt, held: claimHeldBy(record, caller) })) throw notFound;
   if (!courier || courier.length > 100) throw new Error(`${tool}: courier is required and must be at most 100 characters`);
-  return { id, root, test: !receipt, notFound, caller: { sub: scope.sub, jti: scope.jti, courier, claimToken: args.claimToken } };
+  return { id, root, test: !receipt, notFound, caller };
 }
 
 const pendingPacket = (name) => join(config.outboxDir, `${name}.pending`);

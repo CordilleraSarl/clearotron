@@ -10634,6 +10634,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-watch-key-for-one-person-follows-their-access-as-it-changes.test.mjs": {
+          "tests": 12,
+          "asserts": 58,
+          "skips": 0,
+          "todos": 0
+        },
         "a-watch-notice-settles-with-evidence-inside-its-company.test.mjs": {
           "tests": 25,
           "asserts": 182,
@@ -10691,6 +10697,12 @@
         "an-engine-check-alert-sits-beside-the-run-packets.test.mjs": {
           "tests": 1,
           "asserts": 8,
+          "skips": 0,
+          "todos": 0
+        },
+        "an-operations-key-reaches-generic-only-in-its-own-organisation.test.mjs": {
+          "tests": 6,
+          "asserts": 30,
           "skips": 0,
           "todos": 0
         },
