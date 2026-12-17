@@ -434,18 +434,21 @@ export function seatPageCounts(runDir, ledgerRaw) {
  * THE COUNTS THE WEB REVIEW'S COVERAGE ROW STATES, from the run's own record, over a ledger (the merged one): `withResults`,
  * the searches (cells) that returned results, and `notReviewed`, those of them the sweep recorded as not reviewed (never
  * served, never received, or served only to an earlier conversation). A search that did not run has no results, so it is
- * never counted here; it keeps its own line. null when nothing can be proved: no record of pages served (a run from
- * before the record, or one whose spec did not ask for it), or a not-reviewed record that cannot be read. PURE but for
- * reads.
+ * never counted here; it keeps its own line. null when nothing can be proved: neither a record of pages served nor a
+ * not-reviewed record (a run from before the record, or one whose spec did not ask for it), or a not-reviewed record that
+ * cannot be read. PURE but for reads.
  */
 export function webReviewCounts(runDir, ledgerRaw) {
   let names = [];
   try { names = readdirSync(pagesDir(runDir)); } catch { return null; }
-  if (!names.some((n) => n.endsWith(SERVED_SUFFIX))) return null;
+  // A record is a served-pages file OR a not-reviewed one: a review served nothing at all has only the second, and it is
+  // the case this row exists for.
+  if (!names.some((n) => n.endsWith(SERVED_SUFFIX) || n.endsWith(UNREVIEWED_SUFFIX))) return null;
   for (const n of names) if (n.endsWith(UNREVIEWED_SUFFIX)) {
     try { if (!Array.isArray(JSON.parse(readFileSync(join(pagesDir(runDir), n), "utf8"))?.cells)) return null; } catch { return null; }
   }
   const unrev = unreviewedCellKeys(runDir) ?? new Map();
-  const owed = cellsOwed(ledgerRaw);
-  return { withResults: owed.length, notReviewed: owed.filter((c) => unrev.has(c.key)).length };
+  // One search is one cell (term × platform), however many times its results were written: counted once.
+  const searches = [...new Set(cellsOwed(ledgerRaw).map((c) => c.key))];
+  return { withResults: searches.length, notReviewed: searches.filter((k) => unrev.has(k)).length };
 }

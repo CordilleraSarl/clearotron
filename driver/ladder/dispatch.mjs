@@ -130,6 +130,9 @@ export async function dispatchTurn(stage, { attempt, warm, timeoutWarm, vetoedRe
   // The start of this attempt's window in the per-run refusal journals. Taken before the witness and
   // the snapshot, which only widens the window by their own time: an earlier attempt's refusals all
   // precede its own settle, so they stay outside it.
+  // WHICH CONVERSATION THIS TURN IS, for a common-law seat (grid-pages.mjs): the pages the research tool serves it are
+  // credited to it, and a fresh attempt never inherits the pages an earlier conversation was shown.
+  beginConversation(files, { resumed: Boolean(warm), followup: Boolean(followup), attempt, key });
   const dispatchedAt = Date.now();
   const mcpConfig = turnConfig(effTimeout);   // this turn's copy, with its time to stop sending
   const witnessed = witnessStageMethodology(runDir, name, effMessage, engineResolveSkill);
@@ -142,9 +145,6 @@ export async function dispatchTurn(stage, { attempt, warm, timeoutWarm, vetoedRe
   // already holds them, and its message names none. The dispatch record and the witness above keep the composed text.
   const wire = warm || timeoutWarm ? { text: effMessage, inlined: [], missing: [] }
     : inlineManuals(effMessage, { resolve: engineResolveSkill, skillsDir: engineSkillsDir });
-  // WHICH CONVERSATION THIS TURN IS, for a common-law seat (grid-pages.mjs): the pages the research tool serves it are
-  // credited to it, and a fresh attempt never inherits the pages an earlier conversation was shown.
-  beginConversation(files, { resumed: Boolean(warm), followup: Boolean(followup), attempt, key });
   const turn = await engine.runTurn({ agent, sessionKey: key, message: wire.text, grantDispatch: base, model, thinking, speed, timeoutSec: effTimeout, resumeRef: warm ? lastSessionRef : undefined, stageHome, mcpConfig, allowedTools: gatherAllowedTools, builtinTools: builtinToolsFor(name), output: turnOutput, seatWrites: gatherSeatWrites, skillsDir: engineSkillsDir, skillsGrantRoots: engineSkillsGrantRoots, profilesDir: profilesStoreDir, resolveSkill: engineResolveSkill, runDir, stallSec,
     progressFiles: files,   // the no-progress watchdog's artifact-advance signal (anthropic-agent; other adapters ignore it)
     // The raw stream of this session, beside its dispatch record (engine/session-record.mjs). The engines

@@ -25,6 +25,8 @@ import { leftOpenMarkdown } from "../left-open-md.mjs";
 
 // The owner's approved sentence, written out here rather than read from the strings file, so a change to either is seen.
 const approved = (n, m) => `Results from ${n} of the ${m} web searches that returned results were not reviewed; the web findings draw only on the rest.`;
+// Every search unreviewed: no rest, so the sentence ends at the semicolon, and no word is added (decided 2026-12-17).
+const noneReviewed = (m) => `Results from ${m} of the ${m} web searches that returned results were not reviewed.`;
 const HEAD = "Web results review";
 const SERVER = join(dirname(fileURLToPath(import.meta.url)), "..", "engine", "mcp", "perplexity-server.mjs");
 const NO_NETWORK = "data:text/javascript,globalThis.fetch = async () => { throw new Error('this test refuses the network'); };";
@@ -68,6 +70,18 @@ test("PARTIAL: 3 of the 10 searches that returned results were not reviewed — 
     assert.deepEqual(coverage(r.P), [r.gapRow, { area: HEAD, state: "coverage-limited", note: approved(3, 10) }],
       "the row is not the owner's sentence, or the search-gap line was touched or merged into it");
     assert.deepEqual(events(r.dir).at(-1), { ...events(r.dir).at(-1), proved: true, notReviewed: 3, withResults: 10 });
+  } finally { rmSync(r.root, { recursive: true, force: true }); }
+});
+
+test("SERVED NOTHING: a review that received no page at all is reported as every search unreviewed, from the not-reviewed record alone", () => {
+  const r = run();
+  try {
+    assert.equal(reviewed(r, 0).length, 10);
+    injectWebReviewCoverage(r.P, r.dir, () => {});
+    assert.deepEqual(coverage(r.P), [r.gapRow, { area: HEAD, state: "coverage-limited", note: noneReviewed(10) }],
+      "the worst case, nothing received, drew no row, or claimed a rest it does not have");
+    assert.doesNotMatch(coverage(r.P).at(-1).note, /draw only on the rest/);
+    assert.deepEqual(events(r.dir).map((e) => [e.proved, e.notReviewed, e.withResults]), [[true, 10, 10]]);
   } finally { rmSync(r.root, { recursive: true, force: true }); }
 });
 
@@ -211,4 +225,9 @@ test("WHAT THE READER SEES: the page draws the row under its head with the sente
   const html = coverageGrid([row]);
   assert.match(html, /<div class="ct">Web results review <span class="cst">· Partially covered<\/span><\/div><div class="cd">Results from 3 of the 10 web searches that returned results were not reviewed; the web findings draw only on the rest\.<\/div>/);
   assert.match(leftOpenMarkdown([row]), /- \*\*Web results review\*\*: Results from 3 of the 10 web searches that returned results were not reviewed; the web findings draw only on the rest\./);
+  // Every search unreviewed: both displays end the sentence at the semicolon, as a full stop.
+  const all = { area: HEAD, state: "coverage-limited", note: noneReviewed(10) };
+  assert.match(coverageGrid([all]), /<div class="cd">Results from 10 of the 10 web searches that returned results were not reviewed\.<\/div>/);
+  assert.match(leftOpenMarkdown([all]), /- \*\*Web results review\*\*: Results from 10 of the 10 web searches that returned results were not reviewed\.(\n|$)/);
+  assert.doesNotMatch(coverageGrid([all]) + leftOpenMarkdown([all]), /draw only on the rest/);
 });
