@@ -80,6 +80,7 @@ export const VOCABULARY = [
   { token: "connotation_search_missing", stages: ["common-law"], site: "driver/verify.mjs commonLawEvidence" },
   { token: "receipts_short", stages: ["common-law"], site: "driver/verify.mjs commonLawEvidence" },
   { token: "half_path_unrecognized", stages: ["common-law-half"], site: "driver/verify.mjs commonLawHalfEvidence" },
+  { token: "grid_pages_unread", stages: CL, site: "driver/grid-pages.mjs pagesUnreadReason, raised by driver/verify.mjs commonLawEvidence, commonLawHalfEvidence" },
   { token: "no_coverage_status_row", stages: [...CL, "register-digest"], site: "driver/verify.mjs validators.registerFindings" },
   // B — `connotation_form_unparseable` and `connotation_form_untouched` are GONE: they
   // were states only a hand-authored document could be in, and the form path is deleted (ruling
@@ -564,6 +565,8 @@ export const COVERED_SOURCES = [
   "disposition-union.mjs", "record-origins.mjs",
   // The door to a run's files. It mints no token today; reading it means a parser added there is seen.
   "run-record.mjs",
+  // What the web review was served: `grid_pages_unread` is minted there, in pagesUnreadReason.
+  "grid-pages.mjs",
   // B — verify.mjs reaches the typed transport's audit and its path resolver, so the tripwire reads both.
   // `disposition-call-audit.mjs` is where the four transport reasons live as literals; without it here
   // that family could grow a fifth member no vocabulary row covers, and nothing would notice.

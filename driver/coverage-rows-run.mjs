@@ -9,6 +9,7 @@
 import { driverDir } from "../shared/driver-dir.mjs";
 import { floorMarkKey, floorTierByMark } from "./band-shape.mjs";
 import { CL_STAGES, commonLawCarryEvent, traceCommonLawCarry } from "./commonlaw-carry.mjs";
+import { seatPageCounts, unreviewedCellKeys } from "./grid-pages.mjs";   // cells a review was never served, kept as they stand
 import { readCoverageForm } from "./coverage-form-io.mjs";
 import { isLayerRow, nationalRegistersNote, nationalRegistersNotSearched, orderFormName, rowIsSettled, unitLabel } from "./coverage-form.mjs";
 import { parkedCoverageRows } from "./coverage-union.mjs";
@@ -81,6 +82,9 @@ export function deriveCommonLawCarry(ctx, trigger, { slice = "common-law", gridP
       // stage-incomplete — a loud wrong answer on the common path.
       outcomes: parseStageOutcomes(safeReadText(paths(P.runDir).run), CL_STAGES),
       consumed, slice,
+      // Cells the sweep kept as never served to their review: unexplained whatever row they carry (grid-pages.mjs).
+      unreviewed: slice === "common-law" ? unreviewedCellKeys(P.runDir) : null,
+      pages: slice === "common-law" ? seatPageCounts(P.runDir, readFileSync(grid, "utf8")) : null,
     });
     write(artifact);
     runLog(P.runDir, commonLawCarryEvent({ trigger, artifact, slice }));
