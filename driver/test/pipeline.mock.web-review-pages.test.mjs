@@ -17,6 +17,9 @@ import { driverDir } from "../../shared/driver-dir.mjs";
 
 // The run's delivered documents (outside the driver's own records) that carry `text`.
 function deliveredWith(runDir, text) {
+  // The walk is a corpus: a run with nothing in it would leave every caller's search empty for the wrong reason. A
+  // subfolder below may be empty; the run itself may not.
+  assert.ok(readdirSync(runDir).length > 0, `the run at ${runDir} holds no files, so nothing it delivered can be searched`);
   const out = [];
   const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) {
     const f = join(d, e.name);
