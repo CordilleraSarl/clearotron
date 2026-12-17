@@ -3,7 +3,7 @@
 //
 // THE WORDS OF ONE WATCHED FILING'S LINE, pure, for Home and the Watch list alike: what happened, when, and each
 // standing fact. WatchLine.tsx draws them.
-import { officeWords, shortStatus, type WatchActivity, type WatchHeadline, type WatchRow } from './watch.ts'
+import { officeWords, shortStatus, type WatchActivity, type WatchDetail, type WatchEvent, type WatchHeadline, type WatchRow } from './watch.ts'
 
 /** An office's date is a calendar day, so it is shown as that day wherever the reader is. */
 export const officeDay = (iso: string | null) => (iso ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(iso)) : null)
@@ -81,3 +81,19 @@ export function cuesOf(row: WatchRow): readonly { readonly words: string; readon
     row.sendFailed ? { words: 'Send failed', failure: true } : null, row.sendUnconfirmed ? { words: 'Send not confirmed', failure: true } : null]
     .filter((c): c is { words: string; failure: boolean } => c !== null)
 }
+
+/**
+ * The unread events a filing's panel shows as news, newest first, and exactly the events its Mark as read marks: a
+ * change found after the panel opened is not among them.
+ */
+export const newsOf = (w: WatchDetail): readonly WatchEvent[] =>
+  [...w.history].reverse().filter((e) => (e.kind === 'change' || e.kind === 'activity') && w.unread.includes(e.seq))
+
+/**
+ * The entries of an unread office batch that are news: all but those proven to repeat an entry already held. An
+ * entry that is not marked, or not proven, stays news; every entry stays in the History.
+ */
+export const newEntries = (e: WatchEvent): readonly WatchActivity[] => e.entries.filter((x) => !x.repeat)
+
+/** The day a batch's news was first seen here, said only when one of its new entries carries an earlier office date. */
+export const newsFirstSeen = (e: WatchEvent): string | null => (newEntries(e).some((x) => x.late) ? seenDay(e.at) : null)

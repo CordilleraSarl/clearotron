@@ -22,6 +22,7 @@ import { CompanyGate } from '../shell/CompanyPicker.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { checkTime, shortDay, WatchLastChecked, WatchStatusTime } from '../components/WatchStatusTime.tsx'
 import { officeDay, seenDay, WatchLine } from '../components/WatchLine.tsx'
+import { newEntries, newsFirstSeen, newsOf } from '../contract/watchLine.ts'
 
 const FILTER_LABEL: Readonly<Record<WatchFilter, string>> = { all: 'All', unread: 'Unread', interrupted: 'Interrupted', stopped: 'Stopped' }
 
@@ -341,12 +342,15 @@ function historyRows(w: WatchDetail, skipHref: string | null) {
  */
 function News({ e, skipHref, headline }: { readonly e: WatchEvent; readonly skipHref: string | null; readonly headline: boolean }) {
   if (e.kind === 'activity') {
-    const single = headline && e.entries.length === 1
-    if (single || e.entries.length === 1) return <Activity entry={e.entries[0]!} skipHref={skipHref} shown={single} seenAt={single ? null : e.at} />
-    const seen = e.entries.some((entry) => entry.late) ? seenDay(e.at) : null
+    // Only the batch's new entries: an entry proven to repeat one already held is in the History, never beside them.
+    const fresh = newEntries(e)
+    if (!fresh.length) return null
+    const single = headline && fresh.length === 1
+    if (fresh.length === 1) return <Activity entry={fresh[0]!} skipHref={skipHref} shown={single} seenAt={single ? null : e.at} />
+    const seen = newsFirstSeen(e)
     return (
       <>
-        {e.entries.map((entry, i) => <Activity key={i} entry={entry} skipHref={skipHref} />)}
+        {fresh.map((entry, i) => <Activity key={i} entry={entry} skipHref={skipHref} />)}
         {seen ? <p className="watch-muted">first seen {seen}</p> : null}
       </>
     )
@@ -383,7 +387,7 @@ function Record({ account, id, ctx, panelId, onChanged, onMarked, skipHref = nul
 
   // The events this person has not read, newest first. These, and only these, are what Mark as read marks: a change
   // found after this panel opened is not on it, and stays unread.
-  const news = [...w.history].reverse().filter((e) => (e.kind === 'change' || e.kind === 'activity') && w.unread.includes(e.seq))
+  const news = newsOf(w)
   const act = async (action: 'stop' | 'resume') => {
     setBusy(true)
     await api.watchAct(account, id, action)
