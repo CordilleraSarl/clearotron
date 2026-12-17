@@ -379,14 +379,17 @@ export const EU_STATUSES: readonly string[] = ['RECEIVED', 'UNDER_EXAMINATION', 
   'REGISTERED', 'WITHDRAWN', 'REFUSED', 'OPPOSITION_PENDING', 'APPEALED', 'CANCELLATION_PENDING', 'CANCELLED', 'SURRENDERED',
   'EXPIRED', 'APPEALABLE', 'START_OF_OPPOSITION_PERIOD', 'ACCEPTANCE_PENDING', 'ACCEPTED', 'REMOVED_FROM_REGISTER']
 
-// A full stop after one of these does not end the office's sentence: "Sec. 8", "U.S. registration", "No. 5", in any case.
-const NOT_AN_END = /(?:^|[\s(])(?:[a-z]|sec|secs|no|nos|reg|inc|ltd|co|corp|art|arts|para|u\.s|v|vs)\.$/i
+// A full stop after one of these does not end the office's sentence: "Sec. 8", "U.S. registration", "No. 5", "e.g.", in
+// any case.
+const NOT_AN_END = /(?:^|[\s(])(?:[a-z]|sec|secs|no|nos|reg|inc|ltd|co|corp|art|arts|para|pp|vol|ch|fig|approx|incl|etc|cf|u\.s|e\.g|i\.e|v|vs)\.$/i
 
 /**
  * A status as a row or a filing's page shows it: short, and in the office's own words. A US office wording can run
- * to a paragraph; its first sentence is shown and the rest stays behind the office record. The sentence is found in
- * the office's text as written, before any change of case: put in sentence case first, a wording in capitals would
- * lose the capital that starts its second sentence, and with it the end of the first. Wording that still holds markup
+ * to a paragraph; its first sentence is shown and the rest stays behind the office record. A sentence ends at a full
+ * stop and a space before the next word, whatever its case: the server puts a wording the office wrote in capitals
+ * into sentence case before it is stored, so the second sentence of "A RESPONSE IS DUE. SEE THE LETTER." arrives as
+ * "A response is due. see the letter." with no capital left to mark it, and stores already hold wordings in both
+ * forms. A full stop after an abbreviation ends nothing. Wording that still holds markup
  * is not shown as words at all, and the status falls back to the office's own code, as a status the office gave no
  * wording for does. Nothing is added: no meaning, importance, deadline or action is put into the words.
  */
@@ -395,7 +398,7 @@ export function shortStatus(s: OfficeStatus | null): string | null {
   const raw = s.text && !/[<>]/.test(s.text) ? s.text.replace(/_/g, ' ').replace(/\s+/g, ' ').trim() : ''
   if (!raw) return s.code
   let first = raw
-  const ends = /\.\s+(?=[A-Z0-9“"(])/g
+  const ends = /\.\s+(?=[\p{L}\p{N}“"(])/gu
   for (let m = ends.exec(raw); m; m = ends.exec(raw)) {
     const head = raw.slice(0, m.index + 1)
     if (!NOT_AN_END.test(head)) { first = head; break }
