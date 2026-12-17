@@ -3,7 +3,7 @@
 //
 // THE COVERAGE LINE STATES THE REGISTER SERVICE'S REACH, AND CODE NAMES EVERY MARKET OUTSIDE IT.
 //
-// A worldwide order's line read "registers: worldwide (Signa)" while the service searches 15 offices, and whether a
+// A worldwide order's line read "registers: worldwide (Signa)" while the service searches 16 offices, and whether a
 // market outside them was named depended on the writer. The line now states the service and its office count and
 // names the order's markets outside it, and code writes a "Not searched" row for each of those markets. Both read one
 // answer, register-reach.mjs. Every mark, owner and market list here is invented.
@@ -26,7 +26,7 @@ const line = (p, markets) => deriveScopeFacts({ instructedScope: { marks: ["TARN
   planExecution: { executed: [{ qid: "q-1", state: "complete", total_hits: 0 }] }, coverageRows: [], markets });
 
 test("the reach is the service's own office list, and a market is outside it when the list has no office for it", () => {
-  assert.deepEqual(registerReach("signa", MARKETS), { service: "Signa", offices: 15, uncovered: ["JP", "PH", "ID", "VN"] });
+  assert.deepEqual(registerReach("signa", MARKETS), { service: "Signa", offices: 16, uncovered: ["JP", "PH", "ID", "VN"] });
   assert.deepEqual(registerReach("signa", ["uk", "EM", "Japan", "JP"]).uncovered, ["JP"], "markets fold to one code each, in order");
   assert.equal(registerReach("corsearch", MARKETS), null, "a service that declares no office list has no reach to state");
   assert.equal(registerReach(null, MARKETS), null);
@@ -35,9 +35,9 @@ test("the reach is the service's own office list, and a market is outside it whe
 
 test("a worldwide order's line states the service, its office count and the markets outside it", () => {
   const facts = line(plan(), MARKETS);
-  assert.match(facts.coverage_line, / · registers: Signa, 15 offices; Japan, the Philippines, Indonesia and Vietnam not covered$/);
-  assert.deepEqual(facts.register_reach, { service: "Signa", offices: 15, uncovered: ["JP", "PH", "ID", "VN"] }, "the run record keeps the answer");
-  assert.match(line(plan(), ["US", "EU"]).coverage_line, / · registers: Signa, 15 offices$/, "every market covered: the line ends after the count");
+  assert.match(facts.coverage_line, / · registers: Signa, 16 offices; Japan, the Philippines, Indonesia and Vietnam not covered$/);
+  assert.deepEqual(facts.register_reach, { service: "Signa", offices: 16, uncovered: ["JP", "PH", "ID", "VN"] }, "the run record keeps the answer");
+  assert.match(line(plan(), ["US", "EU"]).coverage_line, / · registers: Signa, 16 offices$/, "every market covered: the line ends after the count");
   assert.match(line(plan({ provider: "corsearch" }), MARKETS).coverage_line, / · registers: worldwide \(Corsearch\)$/, "no office list: the line it had");
   assert.match(line(plan({ provider: "euipo" }), ["EU"]).coverage_line, / · registers: EUIPO, 1 office$/, "one office is one office");
   const named = deriveScopeFacts({ instructedScope: { marks: ["TARNELLO"], classes: [9], jurisdictions: ["us"] },
@@ -47,7 +47,7 @@ test("a worldwide order's line states the service, its office count and the mark
 });
 
 test("the line gives \"the\" to the names that take it, and to no other", () => {
-  const outside = (markets) => line(plan(), markets).coverage_line.match(/15 offices; (.*) not covered$/)?.[1];
+  const outside = (markets) => line(plan(), markets).coverage_line.match(/16 offices; (.*) not covered$/)?.[1];
   assert.equal(outside(["PH", "AE", "BS", "KY", "DO", "IM", "JP"]),
     "the Philippines, the United Arab Emirates, the Bahamas, the Cayman Islands, the Dominican Republic, the Isle of Man and Japan");
   assert.equal(outside(["ID", "VN", "TH", "NG"]), "Indonesia, Vietnam, Thailand and Nigeria");

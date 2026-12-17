@@ -277,18 +277,18 @@ export function runRegisterAdapter(ctx) {
  *                                         than guess whose account it searches;
  *   any other run                         nothing changes: the installation's register, as before.
  *
- * Returns what it did, for a test; the key is never in the answer.
+ * Returns whose credential the server was left with, for a test; the key is never in the answer.
  */
 export function settleServerCredentials(env = process.env) {
   const runDir = String(env.CLEAROTRON_BAND_RUN_DIR ?? "").trim() || null;
   const rec = runDir ? readRunChoices(runDir) : { state: "none" };
-  if (rec.state !== "unreadable" && !ownedByOrganisation(rec)) return { settled: "install" };
+  if (rec.state !== "unreadable" && !ownedByOrganisation(rec)) return { owner: "install" };
   const own = rec.state === "unreadable" ? { env: {}, opened: false } : registerEnvForRecord(rec, { env });
   for (const name of allRegisterCredentials()) {
     if (own.env[name] !== undefined) env[name] = own.env[name];
     else delete env[name];
   }
-  return { settled: rec.state === "unreadable" ? "unreadable" : rec.key, opened: own.opened };
+  return { owner: rec.state === "unreadable" ? "unreadable" : rec.key, opened: own.opened };
 }
 
 /**

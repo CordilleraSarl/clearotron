@@ -39,7 +39,7 @@ const GRANTS = join(ROOT, "grants.json");
 writeFileSync(GRANTS, JSON.stringify({ tenants: { "orchard-trial": { name: "Orchard Trial", accounts: [], users: {}, register: "free-tier" } } }));
 process.env.CLEAROTRON_ACCESS_FILE = GRANTS;
 
-const JOB = { id: "orchard", msgId: "<orchard@x>", forwarder: "requester", forwarderDomain: "example.com", ref: "TMP4401",
+const JOB = { id: "orchard", msgId: "<orchard@x>", forwarder: "requester", forwarderDomain: "example.com", ref: "TMP9411",
   markName: "PROJECT NOVAPULSE", classes: [9], profileKey: "generic", tenant: "orchard-trial" };
 
 test("an organisation on the free registers searches and delivers on an installation with no register of its own", async () => {
@@ -55,7 +55,7 @@ test("a search filed under no organisation is refused by name, before anything i
   const { pipeline } = await import(`../pipeline.mjs?bust=${Math.random()}`);
   let refused = null;
   try {
-    const res = await pipeline({ ...JOB, id: "unfiled", msgId: "<unfiled@x>", ref: "TMP4402", tenant: null });
+    const res = await pipeline({ ...JOB, id: "unfiled", msgId: "<unfiled@x>", ref: "TMP9412", tenant: null });
     refused = res.ok ? null : String(res.reason ?? "");
   } catch (e) { refused = String(e?.message ?? e); }
   assert.match(refused ?? "", /CLEAROTRON_DATABASE is not set/);

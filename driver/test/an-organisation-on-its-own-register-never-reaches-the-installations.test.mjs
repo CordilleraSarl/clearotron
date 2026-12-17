@@ -213,7 +213,7 @@ test("the register's tool server settles its own key from the run's record befor
     const northwind = runWith(decide(inst, { account: "northwind-goods" }), keysDir);
     const firm = runWith(decide(inst, { account: "firm-client" }), keysDir);
     const l = { ...INSTALL, CLEAROTRON_BAND_RUN_DIR: larkspur };
-    assert.equal(settleServerCredentials(l).settled, "organisation");
+    assert.equal(settleServerCredentials(l).owner, "organisation");
     assert.equal(l.SIGNA_API_KEY, LARKSPUR_KEY);
     assert.equal(l.CLARIVATE_API_KEY, undefined);
     const n = { ...INSTALL, CLEAROTRON_BAND_RUN_DIR: northwind };
