@@ -39,6 +39,8 @@ export type WatchActivity = {
   readonly document: string | null
   readonly late: boolean
   readonly correction: boolean
+  /** Proven to repeat an entry the other office reader already held: kept in the history, never news. */
+  readonly repeat: boolean
   readonly publishedOn: string | null
   readonly publishedLate: boolean
   readonly beforeStart: boolean
@@ -198,7 +200,7 @@ function decodeActivity(v: unknown): WatchActivity | null {
   })
   return { ...(str(entry['message']) ? { message: String(entry['message']) } : {}), part: str(entry['part']), board: str(entry['board']), type: str(entry['type']),
     text, code, date, proceeding: str(entry['proceeding']), ref: str(entry['ref']), document: str(entry['document']),
-    late: entry['late'] === true, correction: entry['correction'] === true, dates, links,
+    late: entry['late'] === true, correction: entry['correction'] === true, repeat: entry['repeat'] === true, dates, links,
     beforeStart: entry['beforeStart'] === true, onStartDay: entry['onStartDay'] === true, background: entry['background'] === true,
     publishedOn: officeDate(entry['publishedOn']), publishedLate: entry['publishedLate'] === true }
 }
