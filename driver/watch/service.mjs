@@ -11,7 +11,7 @@
 import { join } from "node:path";
 import { readdirSync } from "node:fs";
 import { activityPeriod, load, watchesDir, filingFile, WATCHING_DIR, CouldNotLook } from "./store.mjs";
-import { startWatch, stopWatch, resumeWatch, markRead, viewOf, firstReadActivityOf, watchKey } from "./watches.mjs";
+import { startWatch, stopWatch, resumeWatch, markRead, viewOf, firstReadActivityOf, watchKey, statusShown } from "./watches.mjs";
 import { rehearsalActivityOn } from "./source-catalogue.mjs";
 import { activityWords, coverageLines } from "./activity-words.mjs";
 import { ACTIVITY_PARTS } from "./activity.mjs";
@@ -205,8 +205,8 @@ const officeDay = (entry) => entry?.date ?? "";
  * The one event a row leads with, chosen once here so Home and the Watch list cannot disagree: this person's newest
  * unread change or activity in the order it was detected, or with nothing unread, their newest one already read. An
  * event that only repeats entries already held is never chosen, and inside an activity event only its genuine entries
- * count. Of those, the entry with the newest office date is shown and the rest are counted: an entry found late keeps
- * its own older date, and the last entry walked can be the oldest in its batch.
+ * count. They come newest office date first, the newest as `entry` and every one in `entries`: an entry found late
+ * keeps its own older date, and the last entry walked can be the oldest in its batch.
  */
 function headlineEvent(view, events) {
   const unread = new Set(view.unread);
@@ -218,12 +218,15 @@ function headlineEvent(view, events) {
   });
   const pick = [...shown].reverse().find(({ e }) => unread.has(e.seq)) ?? shown.at(-1);
   if (!pick) return null;
-  const { e, entries } = pick;
-  const entry = entries.reduce((best, x) => (officeDay(x) > officeDay(best) ? x : best), entries[0] ?? null);
+  const { e } = pick;
+  // Newest office date first; entries on one day keep the office's order. Every entry is sent, so a batch that mixes
+  // kinds of entry shows them together rather than behind a count.
+  const entries = pick.entries.map((x, i) => [x, i]).sort(([a, i], [b, j]) => officeDay(b).localeCompare(officeDay(a)) || i - j).map(([x]) => x);
+  const entry = entries[0] ?? null;
   return { seq: e.seq, kind: e.kind, detectedAt: e.at ?? null, read: !unread.has(e.seq),
     date: e.kind === "change" ? e.to?.date ?? null : entry?.date ?? null,
     from: e.kind === "change" ? e.from ?? null : null, to: e.kind === "change" ? e.to ?? null : null,
-    entry, more: Math.max(0, entries.length - 1) };
+    entry, entries, more: Math.max(0, entries.length - 1) };
 }
 
 /** Unread first, then the most recently detected, then by mark and number: one order for every surface. */
@@ -345,7 +348,7 @@ export function personalWatchRecord(root, who, id, { sourceFor = () => null, tim
     previousStatus: change?.from ?? null, changedAt: change?.to?.date ?? null,
     source: { id: filing.source, label: source?.label ?? null, every: intervalOf(source?.checks), off: Boolean(source?.off),
       message: source?.off ? unavailableMessage(watch.office, who) : null },
-    started: { at: watch.startedAt ?? null, status: watch.startStatus ?? null },
+    started: { at: watch.startedAt ?? null, status: statusShown(watch.office, watch.startStatus ?? null) },
     history,
     details: { account: watch.account, organisation: watch.organisation, classes: filing.lastGood?.classes ?? [],
       notifications: { address: watch.email, delivering: Boolean(deliverySince(root)) && watch.emailVerified === true } },

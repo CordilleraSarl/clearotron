@@ -11,7 +11,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { filingFile, save, watchFile, watchIdOf } from "../watch/store.mjs";
-import { listWatches, markWatchRead, personSummary } from "../watch/service.mjs";
+import { listWatches, markWatchRead, personSummary, watchDetail } from "../watch/service.mjs";
 
 const enabled = { activity: true };
 const part = "us-prosecution";
@@ -22,6 +22,7 @@ const person = (email, number) => {
   return { ...who, id: watchIdOf(who), state: "active", read: [], periods: [{ fromSeq: 0, toSeq: null }],
     startedAt: "2032-04-01T09:00:00Z", office: "US", number };
 };
+const START_READ = "2032-04-01T09:00:00Z";
 const entry = (key, firstSeq, text, date, firstSeenAt) => ({ key, firstSeq, firstSeenAt, text, code: key.toUpperCase(), date, dates: [], sources: [] });
 
 function disk(t) {
@@ -78,6 +79,7 @@ test("both screens lead with the same newest unread event for each reader, and t
   assert.deepEqual({ seq: batch.seq, kind: batch.kind, read: batch.read, more: batch.more, date: batch.date },
     { seq: 1, kind: "activity", read: false, more: 2, date: "2032-05-03" });
   assert.equal(batch.entry.text, "Amendment entered", "the newest office date leads, not the last entry walked");
+  assert.deepEqual(batch.entries.map((x) => x.text), ["Amendment entered", "Notice recorded", "Paper received"], "every entry of the batch is there to show");
   assert.equal(listed(two).latestActivity.text, "Paper received", "the field assistants already read is unchanged");
   assert.deepEqual(home(two).event, batch);
   assert.equal(listed(one).event.seq, 2);
@@ -89,25 +91,31 @@ test("both screens lead with the same newest unread event for each reader, and t
   assert.deepEqual(personSummary(root, two.email, () => true, enabled).unread, []);
 });
 
-test("an event that only repeats entries already held never leads a row", (t) => {
+test("history announced again by the other office reader is neither unread nor a row's headline", (t) => {
   const root = disk(t);
   const number = "00000202";
   const w = person("reader@example.invalid", number);
   save(watchFile(root, w), w);
   const at = "2032-05-04T10:00:00Z", replayAt = "2032-05-05T10:00:00Z";
+  // The one reader keeps an entry unnumbered with a five-character code; the other announces the same entry numbered,
+  // with the code one character shorter. Only that pairing is a proven copy.
+  const held = { key: "c-held", firstSeq: 0, firstSeenAt: START_READ, text: "Amendment entered", code: "AMNDX", date: "2032-05-03", dates: [], sources: [] };
+  const copy = { key: "n-copy", ref: "7", firstSeq: 2, firstSeenAt: replayAt, text: "Amendment entered", code: "AMND", date: "2032-05-03", dates: [], sources: [] };
+  const news = { key: "c-news", firstSeq: 1, firstSeenAt: at, text: "Notice recorded", code: "NTCRX", date: "2032-05-04", dates: [], sources: [] };
   save(filingFile(root, `US:${number}`), {
-    lastGood: { status: { text: "Recorded", code: "X" }, readAt: replayAt, mark: "Vellunox", owners: [] },
-    activity: { [part]: { entries: [entry("kept", 1, "Amendment entered", "2032-05-03", at), entry("copy", 2, "Amendment entered", "2032-05-03", replayAt)],
-      baselineAt: "2032-04-01T09:00:00Z", lastCompleteAt: replayAt } },
+    office: "US", number, lastGood: { status: { text: "Recorded", code: "X" }, readAt: replayAt, mark: "Vellunox", owners: [] },
+    activity: { [part]: { entries: [held, news, copy], baselineAt: START_READ, lastCompleteAt: replayAt } },
     seq: 2,
     events: [
-      { seq: 1, kind: "activity", at, part, entries: ["kept"], owedTo: [w.id], late: [] },
-      { seq: 2, kind: "activity", at: replayAt, part, entries: ["copy"], owedTo: [w.id], late: [], replay: true },
+      { seq: 1, kind: "activity", at, part, entries: ["c-news"], owedTo: [w.id], late: [] },
+      { seq: 2, kind: "activity", at: replayAt, part, entries: ["n-copy"], owedTo: [w.id], late: [] },
     ],
   });
   const row = listWatches(root, w, enabled).items[0];
+  assert.equal(row.unread, 1, "the copy is not unread");
   assert.equal(row.event.seq, 1);
-  assert.equal(row.event.entry.text, "Amendment entered");
+  assert.equal(row.event.entry.text, "Notice recorded");
+  assert.deepEqual(personSummary(root, w.email, () => true, enabled).unread[0].event, row.event);
 });
 
 test("rows put unread filings first, most recently detected first, and tell same-name filings apart by number and owner", (t) => {
@@ -134,4 +142,20 @@ test("rows put unread filings first, most recently detected first, and tell same
     ["Vellunox", "00000213", "Example Studio Ltd", false],
   ]);
   assert.deepEqual(personSummary(root, who.email, () => true, enabled).unread.map((r) => r.number), ["00000212", "00000211"]);
+});
+
+test("the status a watch started from is shown with the same care as the current one", (t) => {
+  const root = disk(t);
+  const number = "00000221";
+  const linked = 'Registered. For details see <a href="https://example.invalid/a/long/path?with=parameters">the office page</a>.';
+  const other = 'Registered. <script>unsafe</script>';
+  for (const [text, shown] of [[linked, "Registered. For details see the office page."], [other, null]]) {
+    const w = { ...person("reader@example.invalid", number), startStatus: { key: "800", code: "800", text, date: "2032-04-01" } };
+    save(watchFile(root, w), w);
+    save(filingFile(root, `US:${number}`), { office: "US", number, lastGood: { status: { key: "800", code: "800", text, date: "2032-04-01" }, readAt: "2032-04-01T09:00:00Z", mark: "Vellunox", owners: [] }, seq: 0, events: [] });
+    const d = watchDetail(root, w, w.id, enabled);
+    assert.equal(d.started.status.text, shown, "the start status loses its markup as the current status does");
+    assert.equal(d.status.text, shown);
+    assert.equal(d.started.status.code, "800");
+  }
 });

@@ -14,13 +14,14 @@
 // shown as two. A status is shown short, in the office's own words; the office's full wording stays on its record.
 import { useEffect, useId, useRef, useState } from 'react'
 import { api, companyRead, mustPickCompany } from '../contract/api.ts'
-import { WATCH_FILTERS, watchPath, watchRoute, shortStatus, partialCoverage, type Found, type FoundFiling, type WatchActivity, type WatchDetail, type WatchEvent, type WatchFilter, type WatchRow } from '../contract/watch.ts'
+import { WATCH_FILTERS, watchPath, watchRoute, shortStatus, officeWords, partialCoverage, type Found, type FoundFiling, type WatchActivity, type WatchDetail, type WatchEvent, type WatchFilter, type WatchRow } from '../contract/watch.ts'
 import { useLoad } from '../state/useApi.ts'
+import { runKey } from '../contract/genericKey.ts'
 import type { ShellContext } from '../shell/AppShell.tsx'
 import { CompanyGate } from '../shell/CompanyPicker.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { checkTime, shortDay, WatchLastChecked, WatchStatusTime } from '../components/WatchStatusTime.tsx'
-import { officeDay, WatchLine } from '../components/WatchLine.tsx'
+import { officeDay, seenDay, WatchLine } from '../components/WatchLine.tsx'
 
 const FILTER_LABEL: Readonly<Record<WatchFilter, string>> = { all: 'All', unread: 'Unread', interrupted: 'Interrupted', stopped: 'Stopped' }
 
@@ -32,6 +33,29 @@ export function WatchList({ ctx }: { readonly ctx: ShellContext }) {
   const open = (nextId: string | null, nextFilter = filter) => ctx.go(watchPath(nextId, nextFilter))
   const { result, reload } = useLoad(() => companyRead(needsOwner, () => api.watchList(account ?? '', filter)), [account, needsOwner, filter])
   const [adding, setAdding] = useState(false)
+  // A LINK TO ONE FILING NAMES NO COMPANY: a notice links to /portal/watch/<id>. For a person who works in several
+  // companies and has none selected, the filing's company is read from their own watches, as Home reads them, and
+  // selected in the rail; a filing it does not find leaves the choice to them.
+  const { result: whose } = useLoad(
+    () => (needsOwner && id ? api.watchSummary() : Promise.resolve({ kind: 'notFound' as const })), [needsOwner, id])
+  useEffect(() => {
+    if (!needsOwner || !id || whose?.kind !== 'ok' || !whose.value.watching) return
+    const mine = whose.value.rows.find((row) => row.id === id)
+    if (mine) ctx.setOwner(runKey(mine))
+  }, [whose])
+  // A filing read under Unread leaves the list. Focus then moves to the line that took its place, or with none left,
+  // to the filters, never to the top of the page; and the address no longer names it.
+  const leaving = useRef<{ readonly id: string; readonly next: string | null } | null>(null)
+  const items0 = result?.kind === 'ok' && result.value.watching ? result.value.items : null
+  useEffect(() => {
+    const gone = leaving.current
+    if (!gone || !items0) return
+    leaving.current = null
+    if (items0.some((row) => row.id === gone.id)) return
+    open(null)
+    const next = gone.next && items0.some((row) => row.id === gone.next) ? document.getElementById(`watch-open-${gone.next}`) : null
+    ;(next ?? document.querySelector<HTMLElement>('.watch-filters [aria-pressed="true"]'))?.focus()
+  }, [items0])
 
   if (needsOwner || result?.kind === 'pickAccount') return <CompanyGate ctx={ctx} heading="Watch list" line="Pick a company to see its watch list." />
   if (!result) return <div className="screen" />
@@ -78,9 +102,10 @@ export function WatchList({ ctx }: { readonly ctx: ShellContext }) {
             <Record key={id} account={account ?? ''} id={id} ctx={ctx} panelId={`watch-panel-${id}`} onChanged={reload} />
           ) : null}
           <ul className="watch-rows">
-            {items.map((row) => (
+            {items.map((row, i) => (
               <Row key={row.id} row={row} open={row.id === id} account={account ?? ''} ctx={ctx}
-                onToggle={() => open(row.id === id ? null : row.id)} onChanged={reload} />
+                onToggle={() => open(row.id === id ? null : row.id)} onChanged={reload}
+                onMarked={() => { leaving.current = { id: row.id, next: items[i + 1]?.id ?? items[i - 1]?.id ?? null } }} />
             ))}
           </ul>
         </>
@@ -204,13 +229,14 @@ export function AddWatch({ account, usActivity, ctx, onCancel, onDone, onView = 
   )
 }
 
-function Row({ row, open, account, ctx, onToggle, onChanged }: {
+function Row({ row, open, account, ctx, onToggle, onChanged, onMarked }: {
   readonly row: WatchRow
   readonly open: boolean
   readonly account: string
   readonly ctx: ShellContext
   readonly onToggle: () => void
   readonly onChanged: () => void
+  readonly onMarked: () => void
 }) {
   const item = useRef<HTMLLIElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -227,7 +253,8 @@ function Row({ row, open, account, ctx, onToggle, onChanged }: {
     <li ref={item} className="watch-row" data-open={open ? 'true' : undefined}
       onKeyDown={(e) => { if (open && e.key === 'Escape') { onToggle(); button.current?.focus() } }}>
       <WatchLine row={row} open={open} panelId={panelId} onOpen={onToggle} openRef={button} />
-      {open ? <Record account={account} id={row.id} ctx={ctx} panelId={panelId} onChanged={onChanged} skipHref={row.officeRecord?.href ?? null} /> : null}
+      {open ? <Record account={account} id={row.id} ctx={ctx} panelId={panelId} onChanged={onChanged} onMarked={onMarked}
+        skipHref={row.officeRecord?.href ?? null} headlineSeq={row.event && !row.event.read && row.unread > 0 ? row.event.seq : null} /> : null}
     </li>
   )
 }
@@ -245,22 +272,35 @@ function sendWords(e: WatchEvent): string | null {
 }
 
 /**
- * The office's own account of one entry. A link that goes where the line's office record already goes is not
- * repeated: one link for each place.
+ * The office's own account of one entry, as its notices word it, each part once: a proceeding's type is not repeated
+ * when the entry's own words begin with it. `shown` drops what the line above already says, the date and the words,
+ * so an entry is not read twice. An entry the office dated before it arrived also says when it was first seen here.
+ * A link that goes where the line's office record already goes is not repeated: one link for each place.
  */
-function Activity({ entry, skipHref = null }: { readonly entry: WatchActivity; readonly skipHref?: string | null }) {
+function Activity({ entry, skipHref = null, shown = false, seenAt = null }: {
+  readonly entry: WatchActivity
+  readonly skipHref?: string | null
+  readonly shown?: boolean
+  readonly seenAt?: string | null
+}) {
   const links = entry.links.filter((link) => link.href !== skipHref)
+  const parts = entry.message ? entry.message.split(' · ') : [officeDay(entry.date), entry.text ?? entry.code].filter((x): x is string => Boolean(x))
+  const same = (a: string, b: string | null) => b !== null && a.toLowerCase() === b.toLowerCase()
+  const once = parts.filter((part, i) => !parts.slice(i + 1).some((later) => later.toLowerCase().startsWith(`${part.toLowerCase()} `)))
+  const told = shown ? once.filter((part) => !same(part, officeDay(entry.date)) && !same(part, entry.text) && !same(part, entry.code)
+    && !(entry.part && same(part, entry.part === 'us-board' ? 'Board' : entry.part === 'us-documents' ? 'Document' : null))) : once
+  // A batch says once, after its entries, the day it was first seen; an entry says it only when it stands alone.
+  const seen = entry.late && seenAt && !told.some((part) => part.startsWith('first seen')) ? seenDay(seenAt) : null
+  const words = [...told.map((part) => (same(part, entry.text) && entry.text ? officeWords(entry.text) : part)), seen ? `first seen ${seen}` : null].filter(Boolean).join(' · ')
+  if (!words && !links.length) return null
   return (
     <div className="watch-activity">
-      {entry.message ? <span data-anon="mark">{entry.message}</span>
-        : entry.text || entry.code ? <strong data-anon="mark">{entry.text ?? entry.code}</strong> : null}
-      <div className="watch-row-foot">
-        {!entry.message && entry.date ? <time dateTime={entry.date}>{officeDay(entry.date)}</time> : null}
-        {!entry.message && entry.dates.map((item, i) => <time key={i} dateTime={item.date}>{officeDay(item.date)}</time>)}
-        {!entry.message && entry.proceeding ? <span data-anon="number">{entry.proceeding}</span> : null}
-        {!entry.message && entry.document ? <span data-anon="number">{entry.document}</span> : null}
-        {links.map((link) => <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer">{link.label === 'Board record' ? 'Board record' : 'Office record'}</a>)}
-      </div>
+      {words ? <span data-anon="mark">{words}</span> : null}
+      {links.length ? (
+        <div className="watch-row-foot">
+          {links.map((link) => <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer">{link.label === 'Board record' ? 'Board record' : 'Office record'}</a>)}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -280,7 +320,7 @@ function StartOfHistory({ started, skipHref }: { readonly started: WatchDetail['
 function historyRows(w: WatchDetail, skipHref: string | null) {
   const events = [...w.history].reverse().flatMap((e) => {
     const what = e.kind === 'change' ? shortStatus(e.to) : e.kind === 'interrupted' ? 'Checks interrupted'
-      : e.kind === 'recovered' ? 'Checks resumed' : e.kind === 'activity' ? e.entries.map((entry, i) => <Activity key={i} entry={entry} skipHref={skipHref} />) : e.message
+      : e.kind === 'recovered' ? 'Checks resumed' : e.kind === 'activity' ? e.entries.map((entry, i) => <Activity key={i} entry={entry} skipHref={skipHref} seenAt={e.at} />) : e.message
     // Activity keeps each office date. A resume sentence already includes the installation time.
     const when = e.kind === 'resumed' || e.kind === 'activity' ? null : shortDay(e.at)
     return what ? [{ key: String(e.seq), what, send: sendWords(e), when }] : []
@@ -291,27 +331,45 @@ function historyRows(w: WatchDetail, skipHref: string | null) {
   return [...events, { key: 'started', ...start, when: shortDay(w.started.at) }]
 }
 
-/** One unread event, as it happened: the new status with the one before it, or the office's new entries. */
-function News({ e, skipHref }: { readonly e: WatchEvent; readonly skipHref: string | null }) {
-  if (e.kind === 'activity') return <>{e.entries.map((entry, i) => <Activity key={i} entry={entry} skipHref={skipHref} />)}</>
+/**
+ * One unread event, as it happened. For the event the line above already leads with, only what the line does not say:
+ * the status before a change; for an office batch, every entry with its own date, or for a single entry its other
+ * facts and links. Any other unread event is said in full.
+ */
+function News({ e, skipHref, headline }: { readonly e: WatchEvent; readonly skipHref: string | null; readonly headline: boolean }) {
+  if (e.kind === 'activity') {
+    const single = headline && e.entries.length === 1
+    if (single || e.entries.length === 1) return <Activity entry={e.entries[0]!} skipHref={skipHref} shown={single} seenAt={single ? null : e.at} />
+    const seen = e.entries.some((entry) => entry.late) ? seenDay(e.at) : null
+    return (
+      <>
+        {e.entries.map((entry, i) => <Activity key={i} entry={entry} skipHref={skipHref} />)}
+        {seen ? <p className="watch-muted">first seen {seen}</p> : null}
+      </>
+    )
+  }
   const before = shortStatus(e.from)
   return (
     <>
-      <p className="watch-now-status">{shortStatus(e.to)}</p>
-      {e.to?.date ? <p className="watch-muted">Changed {officeDay(e.to.date)}</p> : null}
+      {headline ? null : <p className="watch-now-status">{shortStatus(e.to)}</p>}
+      {headline || !e.to?.date ? null : <p className="watch-muted">Changed {officeDay(e.to.date)}</p>}
       {before ? <p className="watch-muted">Previously “{before}”.</p> : null}
     </>
   )
 }
 
-function Record({ account, id, ctx, panelId, onChanged, skipHref = null }: {
+function Record({ account, id, ctx, panelId, onChanged, onMarked, skipHref = null, headlineSeq = null }: {
   readonly account: string
   readonly id: string
   readonly ctx: ShellContext
   readonly panelId: string
   readonly onChanged: () => void
+  /** Called once Mark as read has marked what the panel showed, before the list is asked again. */
+  readonly onMarked?: () => void
   /** The office record the line above already links to. */
   readonly skipHref?: string | null
+  /** The event the line above leads with, which the panel does not say again. */
+  readonly headlineSeq?: number | null
 }) {
   const { result, reload } = useLoad(() => api.watchDetail(account, id), [account, id])
   const [stopping, setStopping] = useState(false)
@@ -335,6 +393,7 @@ function Record({ account, id, ctx, panelId, onChanged, skipHref = null }: {
     setBusy(true)
     for (const e of news) await api.watchAct(account, id, 'read', e.seq)
     setBusy(false)
+    onMarked?.()
     reload()
     onChanged()
   }
@@ -346,43 +405,31 @@ function Record({ account, id, ctx, panelId, onChanged, skipHref = null }: {
   const partial = partialCoverage(w)
   const every = w.source.every === 'hourly' ? 'Hourly' : w.source.every === 'daily' ? 'Daily' : null
   const skip = skipHref ?? w.officeRecord?.href ?? null
-  // A list that failed, has a gap or is unverified is said at once, as is one still waiting for its first check, which
-  // is not a failure. A complete list, or one checked from a known day, stays under Details.
-  const said = (c: WatchDetail['coverage'][number]) => !c.complete && c.warning !== 'limited' && c.message
-  const failed = w.coverage.filter((c) => said(c) && c.warning !== 'unchecked')
-  const waiting = w.coverage.filter((c) => said(c) && c.warning === 'unchecked')
+  // A list that failed, has a gap or is unverified gets one warning at the top, its first; every list's own line, with
+  // its source and date, stays under Details, where a list still waiting for its first check is also said.
+  const failed = w.coverage.filter((c) => !c.complete && c.message && c.warning !== 'limited' && c.warning !== 'unchecked')
+  const warning = active && (w.interrupted || w.source.off)
+    ? (w.source.off ? w.source.message : 'This filing could not be read. This is the last known status.')
+    : active ? failed[0]?.message ?? null : null
 
   return (
     <section className="watch-panel" id={panelId} aria-label={name}>
-      {/* A failure is said first, before anything that could be read as current. */}
-      {active && (w.interrupted || w.source.off) ? (
-        <div className="watch-trouble">
-          <p className="watch-alert">{w.source.off ? w.source.message : 'This filing could not be read. This is the last known status.'}</p>
-          {!partial && w.lastSuccessfulCheckMessage ? <p className="watch-muted">{w.lastSuccessfulCheckMessage}</p> : null}
-          <p className="watch-muted">Changes during the interruption may be missing.</p>
-        </div>
-      ) : null}
-      {active && (failed.length || waiting.length) ? (
-        <div className="watch-trouble">
-          {failed.map((c) => <p key={c.part} className="watch-coverage watch-alert">{c.message}</p>)}
-          {waiting.map((c) => <p key={c.part} className="watch-coverage watch-muted">{c.message}</p>)}
-        </div>
-      ) : null}
+      {/* One failure is said first, before anything that could be read as current. */}
+      {warning ? <p className="watch-alert">{warning}</p> : null}
       {failedEmail ? <p className="watch-alert" role="status">The email failed. The change is saved and delivery is still pending.</p> : null}
       {uncertain ? <p className="watch-alert" role="status">{uncertain}</p> : null}
 
       {active && news.length ? (
         <ol className="watch-news">
-          {news.map((e) => <li key={e.seq}><News e={e} skipHref={skip} /></li>)}
+          {news.map((e) => <li key={e.seq}><News e={e} skipHref={skip} headline={e.seq === headlineSeq} /></li>)}
         </ol>
-      ) : active ? (
+      ) : active && headlineSeq === null ? (
         <div className="watch-standing">
-          <p className="watch-now-status">{shortStatus(w.status)}</p>
+          {skipHref ? null : <p className="watch-now-status">{shortStatus(w.status)}</p>}
           {latestChange && w.changedAt ? <p className="watch-muted">Changed {officeDay(w.changedAt)}</p>
             : !partial ? <p className="watch-muted"><WatchLastChecked at={w.lastSuccessfulCheck} /></p> : null}
         </div>
       ) : null}
-      {active && partial ? <p className="watch-muted"><WatchStatusTime at={w.lastSuccessfulCheck} /></p> : null}
 
       <div className="watch-actions">
         {/* Only where the line above had no office link to give. */}
@@ -411,12 +458,20 @@ function Record({ account, id, ctx, panelId, onChanged, skipHref = null }: {
 
       <details className="watch-fold">
         <summary>Details</summary>
+        {active && (w.interrupted || w.source.off) ? (
+          <div className="watch-trouble">
+            {!partial && w.lastSuccessfulCheckMessage ? <p className="watch-muted">{w.lastSuccessfulCheckMessage}</p> : null}
+            <p className="watch-muted">Changes during the interruption may be missing.</p>
+          </div>
+        ) : null}
         <dl className="watch-facts">
+          <div><dt>Status</dt><dd>{shortStatus(w.status)}</dd></div>
           <div><dt>Source</dt><dd>
             {[w.source.label, w.source.off ? null : every].filter(Boolean).join(' · ')}
             {w.coverage.map((source) => {
-              if (!source.message || said(source)) return null
+              if (!source.message) return null
               const entries = source.complete ? w.firstReadActivity?.parts.find((p) => p.part === source.part)?.entries : null
+              const bad = !source.complete && source.warning !== 'limited' && source.warning !== 'unchecked'
               return (
                 <div className="watch-coverage" key={source.part}>
                   {entries?.length ? (
@@ -424,33 +479,32 @@ function Record({ account, id, ctx, panelId, onChanged, skipHref = null }: {
                       <summary>{source.message}</summary>
                       {entries.map((entry, i) => <Activity key={i} entry={entry} skipHref={skip} />)}
                     </details>
-                  ) : <span>{source.message}</span>}
+                  ) : <span className={bad ? 'watch-alert' : ''}>{source.message}</span>}
                 </div>
               )
             })}
           </dd></div>
-          {/* During an interruption the sentence above already names this instant in the installation's zone. */}
-          {!partial && !w.lastSuccessfulCheckMessage ? <div><dt>Last successful check</dt><dd>{checkTime(w.lastSuccessfulCheck)}</dd></div> : null}
+          {active && partial ? <div><dt>Last successful check</dt><dd><WatchStatusTime at={w.lastSuccessfulCheck} /></dd></div>
+            : !w.lastSuccessfulCheckMessage ? <div><dt>Last successful check</dt><dd>{checkTime(w.lastSuccessfulCheck)}</dd></div> : null}
           <div><dt>Company or organisation</dt><dd data-anon="company">{ctx.ownerName(account)}</dd></div>
           {w.owners.length ? <div><dt>Owner</dt><dd data-anon="owner">{w.owners.join(', ')}</dd></div> : null}
           {w.notifications.delivering && w.notifications.address ? <div><dt>Notifications</dt><dd data-anon="email">Email · {w.notifications.address}</dd></div> : null}
         </dl>
-      </details>
-
-      {active ? (
-        stopping ? (
-          <div className="notice prose watch-confirm" role="dialog" aria-label={`Stop watching ${name}?`}>
-            <p style={{ margin: 0, fontWeight: 600 }}>Stop watching <span data-anon="mark">{name}</span>?</p>
-            <p style={{ margin: '6px 0 0' }}>Future checks for you will stop. The history stays under Stopped. Other people’s watches are unaffected.</p>
-            <div className="watch-actions">
-              <button type="button" className="btn-ghost btn-sm" onClick={() => setStopping(false)}>Cancel</button>
-              <button type="button" className="btn-primary btn-sm" disabled={busy} onClick={() => void act('stop')}>Stop watching</button>
+        {active ? (
+          stopping ? (
+            <div className="notice prose watch-confirm" role="dialog" aria-label={`Stop watching ${name}?`}>
+              <p style={{ margin: 0, fontWeight: 600 }}>Stop watching <span data-anon="mark">{name}</span>?</p>
+              <p style={{ margin: '6px 0 0' }}>Future checks for you will stop. The history stays under Stopped. Other people’s watches are unaffected.</p>
+              <div className="watch-actions">
+                <button type="button" className="btn-ghost btn-sm" onClick={() => setStopping(false)}>Cancel</button>
+                <button type="button" className="btn-primary btn-sm" disabled={busy} onClick={() => void act('stop')}>Stop watching</button>
+              </div>
             </div>
-          </div>
-        ) : (
-          <div className="watch-actions"><button type="button" className="btn-ghost btn-sm" onClick={() => setStopping(true)}>Stop watching</button></div>
-        )
-      ) : null}
+          ) : (
+            <div className="watch-actions"><button type="button" className="btn-ghost btn-sm" onClick={() => setStopping(true)}>Stop watching</button></div>
+          )
+        ) : null}
+      </details>
     </section>
   )
 }

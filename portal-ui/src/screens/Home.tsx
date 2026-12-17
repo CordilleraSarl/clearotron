@@ -31,7 +31,6 @@
 // engine has nothing to predict from.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CompanyChips } from '../shell/CompanyChips.tsx'
 import type { Run, StopOutcome } from '../contract/api.ts'
 import type { Row } from '../contract/grouping.ts'
 import type { Tone } from '../contract/tone.ts'
@@ -81,8 +80,12 @@ function lastFinishedOf(row: Row): Finished | null {
   return { name: row.name, band: row.band, tone: row.tone, account: row.account, date: row.date, runId: newest.current.runId }
 }
 
-/** Where a band stops being cards and becomes rows. A reading, not a ruling — see the call site. */
-const COMPACT_FROM = 5
+/**
+ * Where a band stops being cards and becomes rows. Rows from the first run: a card stood some 210 pixels tall, and
+ * with watched filings below it, the recently finished clearances fell off a laptop's first screen. A reading, not a
+ * ruling — see the call site.
+ */
+const COMPACT_FROM = 1
 
 export function Home({ ctx }: { readonly ctx: ShellContext }) {
   // ONE REQUEST, WHOEVER IS ASKING. Staff get every account, a client gets its own, and the request is
@@ -195,13 +198,8 @@ export function Home({ ctx }: { readonly ctx: ShellContext }) {
         ? <p className="notice" role="status" style={{ margin: '0 0 18px', fontSize: 13 }}><Ticked text={ctx.me.searchRefusal} /></p>
         : null}
 
-      {/* The company filter, directly under the band. Home stays ABOVE the rail's switcher because the
-          line is NAVIGATION — it separates "your dashboard" from "working on one company" — rather than
-          a statement about what the filter reaches. The chips set the same value the rail sets AND
-          filter the rows below them, so the two controls cannot disagree and neither is decorative. */}
-      <div style={{ margin: '0 0 18px' }}>
-        <CompanyChips ctx={ctx} label="Filter by company" />
-      </div>
+      {/* ONE COMPANY SELECTOR: the rail's. Home had a second, a row of chips under this band, setting the same value;
+          two controls for one choice cost the first screen a line and asked the reader which one was in charge. */}
 
       {/* The third answer, drawn. `answer` has named the wait since this screen was written and only
           the other two were ever rendered, so while the first list was in flight the page drew its
@@ -446,7 +444,7 @@ function Card({
   // THE STOP AND ITS QUESTION, ONCE. Both layouts render this same fragment: `home2-stop` is counted in
   // a real browser as "a Stop that can act", with an exact number, and a second implementation of the
   // control is how that count quietly stops meaning anything.
-  const stopControl = (<>
+  const stopButton = (<>
     {canStop && !stopping && canRun(ctx.me) ? (
       ctx.me.stopControl.available ? (
         <button type="button" className="home2-stop" onClick={() => setAsking(true)} disabled={busy}>
@@ -466,6 +464,8 @@ function Card({
         </button>
       )
     ) : null}
+  </>)
+  const stopQuestion = (<>
     {/* — the question, at the press. */}
     {asking ? (
       <StopChoice
@@ -478,6 +478,7 @@ function Card({
       />
     ) : null}
   </>)
+  const stopControl = <>{stopButton}{stopQuestion}</>
 
   // ── THE COMPACT ROW ─────────────────────────────────────────────────────────────────────────────
   //
@@ -485,19 +486,38 @@ function Card({
   // `home2-runrow` adds only what a running row has that a waiting one does not. The reason is asked
   // for COMPACT, which drops the paused sentence's closing reassurance — a row has no width for it —
   // while keeping the fact a reader needs, which is when the provider resumes.
+  //
+  // ITS OWN GRID, five cells that each hold one thing: the state, the mark over its company and depth, the step over
+  // the reason, the progress, and Stop. It borrowed the queue's grid, whose first two columns are a grip and a
+  // position 18 and 20 pixels wide, and the state chip drawn into them ran over the mark. Progress stays on the row:
+  // a row that drops the bars drops the one thing that says the run is moving. The question Stop asks opens under
+  // the row, never inside a cell.
   if (compact) {
     return (
-      <div className="home2-qrow home2-runrow">
-        <StateChip state={run.state} stopping={stopping} />
-        <span className="home2-qmark" data-anon="mark">{displayName(run)}</span>
-        <span className="home2-qowner" data-anon="mark">{ctx.ownerName(runKey(run))}</span>
-        <span className="home2-qdepth">{runProductLabel(run.productName, run.marks.length)}</span>
-        {run.step ? <span className="home2-qstep">{run.step}</span> : null}
-        <span className="home2-qreason">
-          {failed ?? cardReason(run, Date.now(), true)}
-          {expect ? <span className="home2-expect">{` · ${expect}`}</span> : null}
-        </span>
-        {stopControl}
+      <div className="home2-runrow-item">
+        <div className="home2-runrow">
+          <StateChip state={run.state} stopping={stopping} />
+          <span className="home2-runrow-id">
+            <span className="home2-qmark" data-anon="mark">{displayName(run)}</span>
+            <span className="home2-qowner"><span data-anon="mark">{ctx.ownerName(runKey(run))}</span>{` · ${label}`}</span>
+          </span>
+          <span className="home2-runrow-step">
+            {run.step ? <span className="home2-qstep">{run.step}</span> : null}
+            <span className="home2-qreason">
+              {failed ?? cardReason(run, Date.now(), true)}
+              {expect ? <span className="home2-expect">{` · ${expect}`}</span> : null}
+            </span>
+          </span>
+          {p ? (
+            <span className="home2-pips home2-runrow-pips" aria-hidden="true">
+              {Array.from({ length: p.total }, (_, i) => (
+                <span key={i} className={`home2-pip${i < p.filled ? ` on ${run.state}` : ''}`} />
+              ))}
+            </span>
+          ) : <span />}
+          <span className="home2-runrow-stop">{stopButton}</span>
+        </div>
+        {stopQuestion}
       </div>
     )
   }

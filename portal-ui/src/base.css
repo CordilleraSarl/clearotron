@@ -2975,9 +2975,26 @@ details[open] > .fold-summary .fold-chev {
 /* A RUNNING RUN AS A ROW. The queue's grid, with the two columns a running row has and a waiting one
    does not. Declared as a modifier rather than a new grid so the narrow-screen rule that hides columns
    keeps one definition for both. */
-.home2-runrows { display: flex; flex-direction: column; gap: 1px; margin-bottom: 18px; }
-.home2-runrow .home2-qstep { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; }
-.home2-runrow .home2-qreason { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; }
+.home2-runrows { display: flex; flex-direction: column; margin-bottom: 18px; border-top: 1px solid var(--border-hairline); }
+.home2-runrow-item { border-bottom: 1px solid var(--border-hairline); }
+/* One running clearance on one line: state, mark over company, step over reason, progress, Stop. */
+.home2-runrow {
+  display: grid; grid-template-columns: 7.5rem minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(90px, 0.8fr) 5.5rem;
+  align-items: center; gap: 4px 18px; padding: 10px 4px; min-height: 56px;
+}
+.home2-runrow .home2-chip { justify-self: start; white-space: nowrap; }
+.home2-runrow-id, .home2-runrow-step { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.home2-runrow .home2-qstep { font-size: 13px; color: var(--text-body); overflow-wrap: anywhere; }
+.home2-runrow .home2-qreason { font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; }
+.home2-runrow-pips { margin-top: 0; }
+.home2-runrow-stop { justify-self: end; }
+.home2-runrow-stop .home2-stop, .home2-runrow-stop .home2-stop-unavailable { white-space: nowrap; }
+@media (max-width: 700px) {
+  .home2-runrow { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .home2-runrow .home2-chip { grid-area: 1 / 1; }
+  .home2-runrow-stop { grid-area: 1 / 2; }
+  .home2-runrow-id, .home2-runrow-step, .home2-runrow-pips { grid-column: 1 / -1; }
+}
 .home2-band-note {
   font-size: 11.5px; color: var(--text-faint); text-align: right;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -3801,29 +3818,48 @@ ol.steps > li::before {
 .watch-row { border-bottom: 1px solid var(--border-hairline); }
 .watch-line {
   display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 2.3fr) 9.5rem;
-  gap: 4px 20px; align-items: center; min-height: 60px; padding: 9px 12px; cursor: pointer;
+  gap: 4px 20px; align-items: center; min-height: 60px; padding: 9px 12px;
 }
 .watch-line:hover { background: var(--surface-raised); }
 .watch-row[data-open='true'] > .watch-line { background: var(--accent-wash); }
 .watch-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.watch-open {
-  align-self: flex-start; max-width: 100%; padding: 0; border: 0; background: none; font: inherit; color: var(--text-strong);
-  text-align: left; cursor: pointer;
+.watch-open, .watch-what {
+  max-width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
 }
-.watch-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.watch-open { align-self: flex-start; display: inline-flex; align-items: baseline; gap: 4px; color: var(--text-strong); }
+.watch-open:focus-visible, .watch-what:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+/* The disclosure cue: points right when closed, down when the filing is open under its line. */
+.watch-chevron { display: inline-flex; align-self: center; margin-left: -2px; color: var(--text-muted); transition: transform 120ms ease; }
+.watch-open[aria-expanded='true'] .watch-chevron { transform: rotate(90deg); }
 .watch-mark { font-weight: 600; overflow-wrap: anywhere; }
 .watch-where { display: flex; flex-wrap: wrap; gap: 0 8px; font-size: 13px; color: var(--text-muted); }
+.watch-chevron + .watch-mark { min-width: 0; }
+.watch-open:has(.watch-chevron) + .watch-where { padding-left: 17px; }
 .watch-number { font-variant-numeric: tabular-nums; white-space: nowrap; }
 a.watch-number { color: var(--text-accent); text-decoration: underline; text-underline-offset: 2px; }
 .watch-owner { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
-.watch-what { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+/* What happened, then its date on a line of its own, so every date in the list sits at the same place. */
+.watch-what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.watch-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; }
 .watch-short { min-width: 0; overflow-wrap: anywhere; }
 /* A status is the office's sentence. The line keeps it to two lines; the whole of it is on the office record. */
 .watch-line .watch-short { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-strong.watch-short { font-weight: 700; color: var(--text-strong); }
-.watch-more, .watch-what time { font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+.watch-what[data-news='true'] .watch-short { font-weight: 700; color: var(--text-strong); }
+.watch-more { color: var(--text-accent); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.watch-when { font-size: 13px; color: var(--text-muted); }
+/* An entry's own office day, beside it, where a batch's days differ: quiet beside the entry's words. */
+.watch-named-day { font-size: 13px; font-weight: 400; color: var(--text-muted); white-space: nowrap; }
 .watch-cues { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 10px; }
-.watch-flag { color: var(--text-accent); font-weight: 600; font-size: 13px; white-space: nowrap; }
+/* Unread is news, said quietly; a failure is trouble, said so it stands apart. Both in words. */
+.watch-flag { font-size: 13px; color: var(--text-body); white-space: nowrap; }
+.watch-flag[data-failure='true'] { color: var(--text-accent); font-weight: 700; }
+.watch-home-band .home2-band-rule { min-width: 12px; }
+.watch-home-count {
+  display: inline-flex; align-items: baseline; gap: 6px; padding: 2px 0; border: 0; background: none; font: inherit; font-size: 13px;
+  color: var(--text-body); cursor: pointer;
+}
+.watch-home-count[data-failure='true'] { color: var(--text-accent); font-weight: 700; }
+.watch-home-count:hover { text-decoration: underline; }
 .watch-home-rows { margin-top: 10px; }
 /* The confirmation before a watch starts, and a report's filing rows. */
 .watch-record-mark { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
@@ -3845,6 +3881,8 @@ strong.watch-short { font-weight: 700; color: var(--text-strong); }
 .watch-row-foot { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--text-muted); font-size: 13px; }
 /* On a phone the same facts stack under the mark and its linked number. */
 @media (max-width: 720px) {
+  /* On a phone, Home previews one filing; its counts and the Watch list carry the rest, so the latest report is close. */
+  .watch-home-rows .watch-row:nth-child(n+2) { display: none; }
   .watch-line { grid-template-columns: 1fr auto; gap: 3px 12px; min-height: 0; padding: 10px 4px; }
   .watch-cues { grid-area: 1 / 2; align-self: start; }
   .watch-owner, .watch-what { grid-column: 1 / -1; }

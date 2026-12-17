@@ -78,6 +78,8 @@ export type WatchHeadline = {
   readonly from: OfficeStatus | null
   readonly to: OfficeStatus | null
   readonly entry: WatchActivity | null
+  /** Every genuine entry of an activity batch, newest office date first; `entry` is the first of them. */
+  readonly entries: readonly WatchActivity[]
   readonly more: number
 }
 
@@ -261,10 +263,11 @@ function decodeHeadline(v: unknown): WatchHeadline | null {
   if (seq === null || !Number.isSafeInteger(seq) || seq < 1 || !kind) return null
   const entry = kind === 'activity' ? decodeActivity(r['entry']) : null
   if (kind === 'activity' && !entry) return null
+  const listed = kind === 'activity' ? arr(r['entries']).flatMap((x) => decodeActivity(x) ?? []) : []
   const more = num(r['more'])
   return { seq, kind, detectedAt: str(r['detectedAt']), read: r['read'] === true, date: officeDate(r['date']),
     from: kind === 'change' ? decodeStatus(r['from']) : null, to: kind === 'change' ? decodeStatus(r['to']) : null,
-    entry, more: more !== null && Number.isSafeInteger(more) && more > 0 ? more : 0 }
+    entry, entries: listed.length ? listed : entry ? [entry] : [], more: more !== null && Number.isSafeInteger(more) && more > 0 ? more : 0 }
 }
 
 function decodeRow(v: unknown): WatchRow | null {
@@ -350,11 +353,22 @@ export function decodeWatchDetail(b: Record<string, unknown>): WatchDetail | nul
  */
 export function statusWords(s: OfficeStatus | null): string | null {
   if (!s) return null
-  if (s.text) {
-    const plain = s.text.replace(/_/g, ' ').trim()
-    return /[a-z]/.test(plain) ? plain : plain.charAt(0) + plain.slice(1).toLowerCase()
-  }
+  if (s.text) return officeWords(s.text)
   return s.code
+}
+
+// Abbreviations the US and EU offices write in their entries and statuses. They keep their capitals when the rest of
+// a wording written in capitals is put in sentence case: "TEAS CHANGE OF ADDRESS RECEIVED" reads "TEAS change of
+// address received", never "Teas change of address received".
+const KEEP_CAPITALS = new Set(['TEAS', 'TTAB', 'ESTTA', 'TSDR', 'USPTO', 'PTO', 'EUIPO', 'EUTM', 'WIPO', 'IB', 'IR', 'TM',
+  'SOU', 'NOA', 'XML', 'PDF', 'US', 'EU', 'USA'])
+
+/** Office wording as a screen shows it: its own words, put in sentence case only when written in capitals. */
+export function officeWords(text: string): string {
+  const plain = text.replace(/_/g, ' ').trim()
+  if (/[a-z]/.test(plain)) return plain
+  const lower = plain.replace(/[A-Z][A-Z0-9'.&-]*/g, (word) => (KEEP_CAPITALS.has(word.replace(/[.'-]/g, '')) ? word : word.toLowerCase()))
+  return lower.charAt(0).toUpperCase() + lower.slice(1)
 }
 
 /**
