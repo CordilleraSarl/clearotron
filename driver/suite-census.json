@@ -1161,6 +1161,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-full-review-arm-is-handed-the-research-the-full-review-held.test.mjs": {
+          "tests": 11,
+          "asserts": 28,
+          "skips": 0,
+          "todos": 0
+        },
         "a-gap-a-guard-finds-closed-gives-back-only-the-result-it-moved.test.mjs": {
           "tests": 6,
           "asserts": 17,
@@ -3570,6 +3576,12 @@
         "a-web-picture-is-embedded-at-the-size-of-its-box.test.mjs": {
           "tests": 10,
           "asserts": 44,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-web-review-passes-only-on-the-pages-it-was-served.test.mjs": {
+          "tests": 21,
+          "asserts": 86,
           "skips": 0,
           "todos": 0
         },
@@ -6528,6 +6540,12 @@
         "pipeline.mock.test.mjs": {
           "tests": 25,
           "asserts": 198,
+          "skips": 0,
+          "todos": 0
+        },
+        "pipeline.mock.web-review-pages.test.mjs": {
+          "tests": 2,
+          "asserts": 23,
           "skips": 0,
           "todos": 0
         },
