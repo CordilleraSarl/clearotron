@@ -76,12 +76,15 @@ const OWNER_STAGES = Object.freeze(["ORIGINAL APPLICANT", "OWNER AT PUBLICATION"
 
 /**
  * The current owners: the names recorded at the latest stage, each once. An entry for any other role (an owner recorded
- * after a stage, which no live read has shown) leaves the current owner unknown, and no owner is read.
+ * after a stage, which no live read has shown) leaves the current owner unknown, and no owner is read. A name is the
+ * applicant's entity name, a person's full name, or the organisation name of the applicant's own contact; an applicant
+ * with none of them names no one.
  */
 function currentOwners(tm) {
   const people = blocks(inner(tm, "ApplicantBag") ?? "", "Applicant").map(({ inner: a }) => ({
     stage: OWNER_STAGES.indexOf(String(value(a, "CommentText") ?? "").toUpperCase()),
-    name: value(a, "EntityName") ?? value(a, "PersonFullName"),
+    // A company can be named in the contact's organisation name alone, in or outside `OrganizationName`.
+    name: value(a, "EntityName") ?? value(a, "PersonFullName") ?? value(inner(inner(a, "Contact") ?? "", "Name") ?? "", "OrganizationStandardName"),
   })).filter((p) => p.name);
   if (people.some((p) => p.stage < 0)) return [];
   const latest = Math.max(-1, ...people.map((p) => p.stage));

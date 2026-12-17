@@ -265,6 +265,33 @@ export function readerTwins(entries) {
   return twins;
 }
 
+/**
+ * The announced entries of a saved US history that are proven second copies of an entry it already held, as a Map
+ * from each one's key to the key of the earlier entry that proves it. Before the two readers' codes were matched, a
+ * check could keep an entry a second time, in the other reader's form, and announce it. An announced entry is such a
+ * copy only when the list kept, before it, an entry only the other reader wrote, joined to it by `otherReadersEntry`,
+ * with wording on both sides. Each earlier entry proves at most one copy, and a copy never proves another. Anything
+ * else stays news. Pure: it reads the saved list and changes nothing.
+ */
+export function provenRepeats(saved, part = TWO_FORMS) {
+  const proven = new Map();
+  if (part !== TWO_FORMS) return proven;
+  const entries = Array.isArray(saved?.entries) ? saved.entries : [];
+  const spent = new Set();
+  const worded = (e) => Boolean(wordingOf(e));
+  const announced = entries.filter((e) => e.firstSeq > 0 && e.firstSeenAt && worded(e))
+    .sort((a, b) => (a.firstSeenAt < b.firstSeenAt ? -1 : a.firstSeenAt > b.firstSeenAt ? 1 : 0));
+  for (const y of announced) {
+    const numbered = Boolean(y.ref);
+    const x = entries.find((o) => o !== y && !spent.has(o) && !proven.has(o.key) && o.firstSeenAt && o.firstSeenAt < y.firstSeenAt
+      && worded(o) && otherReadersEntry(o, y) && (o.sources ?? []).every((s) => Boolean(s?.ref) !== numbered));
+    if (!x) continue;
+    spent.add(x);
+    proven.set(y.key, x.key);
+  }
+  return proven;
+}
+
 /** The keys of a list's entries, in its order: by number where the office gives one, else by counted content. */
 export function keysOf(part, entries) {
   const seen = new Map();
