@@ -17,6 +17,7 @@
 // node_modules-less worktree. The signing secret is TRADEMARK_MCP_TOKEN_SECRET (fail-closed: mint/verify
 // throw without it). enforcement is centralized in authorize(), called at the ONE CallTool dispatch chokepoint.
 
+import { assertOrganisationRegister } from "./organisation-register.mjs";
 import { createHmac, timingSafeEqual, randomBytes } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -499,6 +500,8 @@ export function assertGrantsShape(g, where) {
     if (t.name !== undefined && (typeof t.name !== "string" || !t.name.trim())) {
       throw new Error(`${at(tenant, "name")} is ${describe(t.name)} — it must be the organisation's name, as text.`);
     }
+    // The register the organisation was assigned (shared/organisation-register.mjs): absent, or one it may be given.
+    assertOrganisationRegister(t, at(tenant, "register"));
     if (t.accounts === "*") throw new Error(wildcardTenant(`${where}: tenants.${tenant}.accounts`));
     if (t.accounts !== undefined && !keys(t.accounts)) {
       throw new Error(`${at(tenant, "accounts")} is ${describe(t.accounts)} — it must be an array of account keys, `

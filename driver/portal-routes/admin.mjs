@@ -5,6 +5,8 @@
 // access and people, and who has used this installation.
 //
 // One of the portal service's route groups, moved out of its dispatcher unchanged; makePortalService says how it asks them.
+import { organisationRegisters } from "../organisation-registers-report.mjs";
+import { REGISTER_PROVIDER } from "../driver.config.mjs";
 import { statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { envFrom } from "../../shared/env-aliases.mjs";
@@ -74,6 +76,13 @@ export async function adminRoutes({ poolRoot, workspaceRoot, grants, localSignIn
         status: 200,
         json: {
           ...flagView(poolRoot, { live }),
+          // HOW MANY ORGANISATIONS SEARCH ON THEIR OWN KEY, beside the installation's register, which is the default for
+          // every organisation never assigned one. Counts only: no organisation's name, register or key on this page.
+          organisationRegisters: (() => {
+            const r = organisationRegisters({ grants: grantsHere ?? null, installRegister: REGISTER_PROVIDER ?? null });
+            return r.couldNotLook ? { couldNotLook: true } : { organisations: r.rows.length, ownKeys: r.ownKeys,
+              assigned: r.rows.filter((x) => x.how !== "installation's").length };
+          })(),
           auth: authView({
             mode: process.env.PORTAL_AUTH_MODE,
             oidcIssuer: process.env.PORTAL_OIDC_ISSUER,

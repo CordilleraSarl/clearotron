@@ -13,6 +13,7 @@ holds (its directories, its injected seams, its own constants), `request` is wha
 | `queue.mjs` | cancelling and reordering queued searches |
 | `config.mjs` | `/portal/api/config/*`, through `portal-upstream` |
 | `usage.mjs` | `/portal/api/usage` |
+| `register-key.mjs` | `/portal/api/register-key`, an organisation's own register key |
 | `watch.mjs` | `/portal/api/watch/*`, the signed-in person's watches on a filing's status |
 | `connect.mjs` | `/portal/api/mcp-access`, `/portal/api/connect-key`, `/portal/connect-help` |
 | `runs.mjs` | `/portal/api/runs`, `/portal/api/ack` |

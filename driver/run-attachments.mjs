@@ -10,7 +10,7 @@ import { driverDir, ensureDriverDir } from "../shared/driver-dir.mjs";
 import { stopsWithTheRun } from "./cancel.mjs";
 import { config } from "./driver.config.mjs";
 import { narrowingMarkets, resolveTerritories } from "./effective-scope.mjs";
-import { registerAdapter } from "./engine/run-choices.mjs";
+import { runRegisterAdapter } from "./engine/run-choices.mjs";
 import { attachFrameworkMethod, FROZEN_METHOD_FILE, methodPathFor } from "./framework-method.mjs";
 import { DEFAULT_FRAMEWORK, frameworkFor, loadFrameworkManifest, manifestPathFor, parseFrameworkManifest } from "./framework.mjs";
 import { canonicalJurisdictionCode } from "./jurisdiction-codes.mjs";
@@ -510,7 +510,7 @@ export async function verifyAndRecordHouseElement(ctx, opts = {}) {
     const caps = registerCapabilities(ctx.register);
     const { regions } = resolvePlanRegions(registerJurisdictions(ctx.job, ctx.profile), caps);
     const rec = resolveRecordExecutor({
-      lister: opts?.recordLister ?? null, adapter: noteAdapter(ctx, registerAdapter(ctx.register)),
+      lister: opts?.recordLister ?? null, adapter: noteAdapter(ctx, runRegisterAdapter(ctx)),
       agentId: ctx.agentId ?? null, sessionKey: `clearance-${ctx.run.slug}-${ctx.run.codename}`,
       recordLog: runRecordLogPath(P.runDir),
       fixtureDir: ctx.job?.registerFixtures?.records ?? null,

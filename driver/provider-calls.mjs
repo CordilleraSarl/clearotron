@@ -6,7 +6,7 @@
 //
 // Moved out of pipeline.mjs unchanged, so that the steps import these instead of having them handed in.
 import { parsePrRiskResults } from "./connotation-search.mjs";
-import { registerAdapter } from "./engine/run-choices.mjs";
+import { runRegisterAdapter } from "./engine/run-choices.mjs";
 import { noteRegisterServed } from "./register-served.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -32,7 +32,7 @@ export function noteAdapter(ctx, adapter) {
 }
 
 export async function defaultRecordFetcher(uri, ctx) {
-  return noteAdapter(ctx, registerAdapter(ctx.register)).recordFetch(uri, ctx);
+  return noteAdapter(ctx, runRegisterAdapter(ctx)).recordFetch(uri, ctx);
 }
 
 /**

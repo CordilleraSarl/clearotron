@@ -16,7 +16,7 @@ import { plainDeferralReason } from "../deferral-row.mjs";
 import { productFaultOf, productFaultReason } from "../product-fault.mjs";
 import { formSidecarPath, outstandingRows, unionDispositionForm } from "../disposition-union.mjs";
 import { config, envGateOn } from "../driver.config.mjs";
-import { registerAdapter } from "../engine/run-choices.mjs";   // the run's register adapter, from ctx.register
+import { registerAdapter, runRegisterAdapter } from "../engine/run-choices.mjs";   // the run's register adapter, from ctx.register
 import { readStickyGaps, receiptSettled, settleReceipt } from "../envelope-settle.mjs";
 import { note, runLog } from "../log.mjs";
 import { findCollapsedBands, quarantineUnknownStates, taintQuarantineCleanBlocks } from "../named-band.mjs";
@@ -154,7 +154,7 @@ export async function runRegisterSweep({ P, agent, axes, ctx, job, opts, run, ru
   // which is the same bug in the other direction.
   const planExec = stopsWithTheRun(run.runDir, "register-plan", opts.planExecutor
     ?? (envGateOn("CLEAROTRON_PLAN_DISPATCH") && registerAdapter(ctx.register).executePlan
-      ? (args, c) => noteAdapter(c ?? ctx, registerAdapter(ctx.register)).executePlan(args, c) : null));
+      ? (args, c) => noteAdapter(c ?? ctx, runRegisterAdapter(ctx)).executePlan(args, c) : null));
   // Kill switch CLEAROTRON_SATPROBE_CODESIDE=0 (the inline `!== "0"` pattern): legacy mock harnesses
   // opt out — their scenarios pre-date the code-side member and script the AGENT path (and an armed
   // real executor lane would dial the provider from a test). Production default is ON.

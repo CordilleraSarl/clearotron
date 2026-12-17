@@ -160,9 +160,9 @@ export async function meRoutes({ poolRoot, stopControl, demo, orderRefusal, load
   }
   // /portal/api/searches
   if (parts[1] === "api" && parts[2] === "searches" && method === "GET") {
-    const account = assertPrincipal(principal, { account: query.account ?? null });
+    const account = assertPrincipal(principal, { account: query.account ?? null, tenant: query.tenant ?? null });
     if (!account) return { status: 400, json: { error: "name an account (?account=)" } };
-    return { status: 200, json: { account, ...searchesFor(account, principal) } };
+    return { status: 200, json: { account, ...searchesFor(account, principal, query.tenant ?? null) } };
   }
   return undefined;
 }

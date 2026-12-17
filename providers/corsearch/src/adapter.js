@@ -13,13 +13,13 @@ export const adapter = {
   // WP-receipts W2: the public per-record origin (publicRecordOrigin + /mark/<jur>/<id> is a working
   // link) — replaces the fragile resolved-link-origin inference at render for receipt-carrying runs.
   publicRecordOrigin: "https://tm.corsearch.com",
-  async recordFetch(uri, { agentId, sessionKey, recordLog = null }) {
-    if (!process.env.CORSEARCH_SESSION_KEY) return { ok: false, cause: "CORSEARCH_SESSION_KEY absent from driver env" };
+  async recordFetch(uri, { agentId, sessionKey, recordLog = null, env = process.env }) {
+    if (!env.CORSEARCH_SESSION_KEY) return { ok: false, cause: "CORSEARCH_SESSION_KEY absent from driver env" };
     let doRecordFetch;
     try { ({ doRecordFetch } = await import("./core.js")); }
     catch (e) { return { ok: false, cause: `plugin core unavailable: ${e.message}` }; }
     try {
-      const r = await doRecordFetch(process.env.CORSEARCH_SESSION_KEY,
+      const r = await doRecordFetch(env.CORSEARCH_SESSION_KEY,
         { record_id: uri }, { kind: "record_fetch", agentId, sessionKey, sessionId: null, recordLog });
       const err = typeof r?.text === "string" && r.text.startsWith("ERROR") ? r.text : null;
       return err ? { ok: false, cause: err.slice(0, 140) } : { ok: true };
@@ -29,13 +29,13 @@ export const adapter = {
   // import + credential guard as recordFetch above; the counting itself is the shared kernel
   // (providers/_shared/count.mjs), so every provider answers in one shape. ONE BILLABLE SEARCH per
   // call on this provider (the count rides page 0 — capabilities.countProbe "cheap").
-  async countHits({ name, matchMode, classes, regions }, { agentId, sessionKey, recordLog = null }) {
-    if (!process.env.CORSEARCH_SESSION_KEY) return { ok: false, total: null, reason: "CORSEARCH_SESSION_KEY absent from driver env" };
+  async countHits({ name, matchMode, classes, regions }, { agentId, sessionKey, recordLog = null, env = process.env }) {
+    if (!env.CORSEARCH_SESSION_KEY) return { ok: false, total: null, reason: "CORSEARCH_SESSION_KEY absent from driver env" };
     let doCountHits;
     try { ({ doCountHits } = await import("./core.js")); }
     catch (e) { return { ok: false, total: null, reason: `plugin core unavailable: ${e.message}` }; }
     try {
-      return await doCountHits(process.env.CORSEARCH_SESSION_KEY,
+      return await doCountHits(env.CORSEARCH_SESSION_KEY,
         { name, match_mode: matchMode, nice_classes: classes ?? [], ...(regions?.length ? { regions } : {}) },
         { kind: "count_hits", agentId, sessionKey, sessionId: null, recordLog });
     } catch (e) { return { ok: false, total: null, reason: `count threw: ${e.message}` }; }
@@ -45,13 +45,13 @@ export const adapter = {
   // fields:["uri"]`, the smallest response the API gives) and makeEnumerate builds the same probe, so
   // widening it to carry rows would change what every enumerate call fetches. The listing pays its
   // own way and the receipts ledger stamps `stage:"records"` on it so the two are told apart.
-  async listRecords({ name, matchMode, classes, regions, limit }, { agentId, sessionKey, recordLog = null }) {
-    if (!process.env.CORSEARCH_SESSION_KEY) return { ok: false, records: null, reason: "CORSEARCH_SESSION_KEY absent from driver env" };
+  async listRecords({ name, matchMode, classes, regions, limit }, { agentId, sessionKey, recordLog = null, env = process.env }) {
+    if (!env.CORSEARCH_SESSION_KEY) return { ok: false, records: null, reason: "CORSEARCH_SESSION_KEY absent from driver env" };
     let doSearch;
     try { ({ doSearch } = await import("./core.js")); }
     catch (e) { return { ok: false, records: null, reason: `plugin core unavailable: ${e.message}` }; }
     return recordsFromSearch(
-      (p, t) => doSearch(process.env.CORSEARCH_SESSION_KEY, p, t),
+      (p, t) => doSearch(env.CORSEARCH_SESSION_KEY, p, t),
       { origin: "https://tm.corsearch.com" },
     )({ name, match_mode: matchMode, nice_classes: classes ?? [], ...(regions?.length ? { regions } : {}), limit },
       { kind: "record_list", agentId, sessionKey, sessionId: null, recordLog });
@@ -62,13 +62,13 @@ export const adapter = {
   // it is the same executor the initial gather used. Corsearch-only today: providers without an
   // executePlan adapter fall back to the LLM followup at the gate. (Corsearch + Clarivate carry one
   // as of phase 5, 2026-07-21; Signa does not — it has no enumerate/execute surface yet.)
-  async executePlan({ planPath, axis, outputPath, qids }, { agentId, sessionKey, recordLog = null, reaskTimedOut = false }) {
-    if (!process.env.CORSEARCH_SESSION_KEY) return { ok: false, cause: "CORSEARCH_SESSION_KEY absent from driver env" };
+  async executePlan({ planPath, axis, outputPath, qids }, { agentId, sessionKey, recordLog = null, reaskTimedOut = false, env = process.env }) {
+    if (!env.CORSEARCH_SESSION_KEY) return { ok: false, cause: "CORSEARCH_SESSION_KEY absent from driver env" };
     let doExecutePlan;
     try { ({ doExecutePlan } = await import("./core.js")); }
     catch (e) { return { ok: false, cause: `plugin core unavailable: ${e.message}` }; }
     try {
-      const r = await doExecutePlan(process.env.CORSEARCH_SESSION_KEY,
+      const r = await doExecutePlan(env.CORSEARCH_SESSION_KEY,
         { plan_path: planPath, axis, output_path: outputPath, ...(Array.isArray(qids) && qids.length ? { qids } : {}) },
         { kind: "execute_plan", agentId, sessionKey, sessionId: null, recordLog, ...(reaskTimedOut ? { reaskTimedOut: true } : {}) });
       const text = typeof r?.text === "string" ? r.text : "";
