@@ -16,7 +16,7 @@ import { rehearsalActivityOn } from "./source-catalogue.mjs";
 import { activityWords, coverageLines } from "./activity-words.mjs";
 import { ACTIVITY_PARTS } from "./activity.mjs";
 import { readFiling } from "./office-read.mjs";
-import { receipts } from "./notices.mjs";
+import { channelOutcomes, receipts } from "./notices.mjs";
 import { installationZone, lastCheckMessage, resumedMessage, sourceLink } from "./notice-packets.mjs";
 import { deliverySince } from "./deliver.mjs";
 import { HOUR_MS, DAY_MS } from "./health.mjs";
@@ -60,14 +60,20 @@ function ownWatches(root, who) {
 }
 
 const byEmail = (s) => s.via === null || s.via === "email";
+/** Whether an email is what ended in `state`: read from the channels the agent reported where there are any, so the
+ *  words never depend on the order they were reported in; otherwise from the one channel an earlier receipt named. */
+export const emailIn = (send, state) => (send.channels?.length
+  ? send.channels.some((c) => c.via.trim().toLowerCase() === "email" && c.state === state)
+  : send.state === state && byEmail(send));
 
-/** What the delivery service last reported for each of a watch's notices, by event: the watch list's send line. */
+/** What the delivery service last reported for each of a watch's notices, by event: the watch list's send line, and
+ *  each channel the agent reported on with its own outcome. */
 function sendResults(allReceipts, watch) {
   const byEvent = new Map();
   for (const r of allReceipts) {
     if (!r.watches?.includes(watch.id)) continue;
-    const send = { state: r.state, via: r.sent?.via ?? r.attempts?.at(-1)?.via ?? null, at: r.sent?.at ?? r.updatedAt };
-    if (send.state === "uncertain" && byEmail(send)) send.message = "We can't confirm the email was sent. The change is saved.";
+    const send = { state: r.state, via: r.sent?.via ?? r.attempts?.at(-1)?.via ?? null, at: r.sent?.at ?? r.updatedAt, channels: channelOutcomes(r) };
+    if (send.state === "uncertain" && emailIn(send, "uncertain")) send.message = "We can't confirm the email was sent. The change is saved.";
     // One receipt can cover multiple filings. Each filing counts its events from one.
     for (const e of r.events ?? []) if (e.filing === watch.filingKey) byEvent.set(e.seq, send);
   }
@@ -240,12 +246,13 @@ function rowOf({ watch, filing }, sends, period) {
   const { latestActivity, events } = personalActivity(filing, v);
   // A receipt for an activity-only notice must not appear on Home while activity is off.
   // A grouped receipt still belongs to each visible change it covers.
-  const email = v.events.map((e) => sends.get(e.seq)).filter((s) => s && byEmail(s));
+  // A failed or unconfirmed send is one whatever channel the agent used.
+  const sent = v.events.map((e) => sends.get(e.seq)).filter(Boolean);
   return {
     id: watch.id, office: watch.office, number: watch.number, mark: filing.lastGood?.mark ?? null, state: watch.state,
     owners: filing.lastGood?.owners ?? [], officeRecord: v.officeRecord ?? null,
     status: v.status, unread: v.unread.length, interrupted: v.interrupted,
-    sendFailed: email.some((s) => s.state === "failed"), sendUnconfirmed: email.some((s) => s.state === "uncertain"),
+    sendFailed: sent.some((s) => s.state === "failed"), sendUnconfirmed: sent.some((s) => s.state === "uncertain"),
     lastSuccessfulCheck: v.lastSuccessfulCheck,
     headline: headlineEvent(v, events),
     // Kept as it was for the assistants that already read it. The screens lead with `headline`.

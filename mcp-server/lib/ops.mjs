@@ -890,23 +890,40 @@ export function claimDelivery(args = {}, { scope } = {}) {
   return result;
 }
 
+// One channel's report as given: the fields trimmed, an empty one absent.
+const text = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
+
 export function markWatchNoticeSent(args = {}, { scope } = {}) {
   const { root, id, caller, test, notFound } = watchDelivery("mark_sent", args, scope);
+  // Several channels of one send are reported together, so the notice is never offered to another collector between
+  // them. The single form stays as it was; the two are never mixed, because a server without `outcomes` would read
+  // the single fields of a mixed call alone.
+  if (args.outcomes != null) {
+    if (["outcome", "via", "messageId", "attestation"].some((k) => args[k] != null))
+      throw new Error("mark_sent: pass outcomes, or a single outcome with via, not both");
+    if (test) throw new Error("mark_sent: a delivery test takes one outcome with via");
+    if (!Array.isArray(args.outcomes) || !args.outcomes.length || args.outcomes.some((x) => !x || typeof x !== "object"))
+      throw new Error("mark_sent: outcomes lists each channel as { via, outcome, messageId, attestation }");
+  }
+  const outcomes = args.outcomes?.map((x) => ({ via: text(x.via), outcome: x.outcome ?? "sent", messageId: text(x.messageId), attestation: text(x.attestation) }));
   const outcome = args.outcome ?? "sent";
-  if (!["sent", "failed", "uncertain"].includes(outcome)) throw new Error("mark_sent: outcome is sent, failed or uncertain");
-  const via = typeof args.via === "string" && args.via.trim() ? args.via.trim() : null;
-  if (!via) throw new Error("mark_sent: via is required for a watch notice: the channel it went through, such as email or whatsapp");
-  const messageId = typeof args.messageId === "string" && args.messageId.trim() ? args.messageId.trim() : null;
-  const attestation = typeof args.attestation === "string" && args.attestation.trim() ? args.attestation.trim() : null;
+  if (!outcomes && !["sent", "failed", "uncertain"].includes(outcome)) throw new Error("mark_sent: outcome is sent, failed or uncertain");
+  const via = text(args.via);
+  if (!outcomes && !via) throw new Error("mark_sent: via is required for a watch notice: the channel it went through, such as email or whatsapp");
+  const messageId = text(args.messageId);
+  const attestation = text(args.attestation);
   const settle = test ? settleDeliveryTest : settleNotice;
-  const res = settle(root, id, { outcome, messageId, attestation, via, caller, removePacket });
+  const res = settle(root, id, outcomes ? { outcomes, caller, removePacket } : { outcome, messageId, attestation, via, caller, removePacket });
   if (res.busy) throw new Error("mark_sent: the delivery record is busy. Retry the confirmation only.");
   if (res.unknown) throw notFound;
   if (res.refused) throw new Error(`mark_sent: ${res.refused}`);
   // Record the result first. A proof replay after a crash between these writes can still clean up the packet.
   const state = test ? res.settled.settled.outcome : res.settled.state;
   if (state === "sent" || state === "uncertain") removePacket(test ? testPacketName(id) : outboxName(res.settled));
-  return { ok: true, deliveryId: id, state, alreadySent: Boolean(res.alreadySent) };
+  // `recorded` answers a report of several channels, and a single report whose outcome is not the notice's own state
+  // (a channel that failed after another was sent); a single report answered as before carries none.
+  const differs = res.recorded?.length === 1 && res.recorded[0].outcome !== state;
+  return { ok: true, deliveryId: id, state, alreadySent: Boolean(res.alreadySent), ...(outcomes || differs ? { recorded: res.recorded ?? [] } : {}) };
 }
 
 // feed_context — late-bind the applicant + exclusions onto a run (the B5b binding the pipeline's pre-start
