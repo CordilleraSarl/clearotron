@@ -9135,6 +9135,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-overview-keeps-the-shared-manuals-language-section.test.mjs": {
+          "tests": 8,
+          "asserts": 31,
+          "skips": 0,
+          "todos": 0
+        },
         "the-overview-tool-invites-no-methodology-note.test.mjs": {
           "tests": 1,
           "asserts": 5,
