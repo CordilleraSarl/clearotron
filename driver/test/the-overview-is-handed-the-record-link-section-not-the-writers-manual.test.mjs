@@ -10,7 +10,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { RECORD_LINK_HEADING, WRITER_MANUAL, recordLinkExcerptFor, recordLinkExcerptOf } from "../record-link-excerpt.mjs";
+import { RECORD_LINK_HEADING, WRITER_MANUAL, recordLinkExcerptFor, recordLinkExcerptOf } from "../overview-sections.mjs";
 import { STAGES, resolveSkillReads } from "../stages.mjs";
 import { messageCtxFor } from "../stage-dispatch.mjs";
 import { paths } from "../run-record.mjs";
@@ -75,7 +75,7 @@ test("where the dispatch finds no section, the overview reads the whole writer's
     const m = overviewMessage(runDir, { recordLinkExcerpt: null });
     assert.ok(readSentence(m).includes(WRITER_MANUAL), "the whole manual is named");
     assert.ok(!readSentence(m).includes(BASE), "the base reasoning manual is still not");
-    assert.ok(!m.includes("=== MANUAL EXCERPT"), "and no excerpt is framed");
+    assert.ok(!m.includes(RECORD_LINK_HEADING), "and no record-link excerpt is framed");
   } finally { rmSync(runDir, { recursive: true, force: true }); }
 });
 

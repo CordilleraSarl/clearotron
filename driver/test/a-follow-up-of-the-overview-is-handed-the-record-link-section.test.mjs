@@ -11,7 +11,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { RECORD_LINK_HEADING, WRITER_MANUAL, recordLinkExcerptOf } from "../record-link-excerpt.mjs";
+import { RECORD_LINK_HEADING, WRITER_MANUAL, recordLinkExcerptOf } from "../overview-sections.mjs";
 import { STAGES, composeFollowup } from "../stages.mjs";
 import { followupCtxFor } from "../stage-dispatch.mjs";
 import { paths } from "../run-record.mjs";
@@ -44,7 +44,7 @@ test("with no section found, a follow-up of the overview is held to the whole wr
   const m = composeFollowup("report-overview", { ...followupCtxFor("report-overview", ctx), recordLinkExcerpt: null }, { followup: REPAIR });
   assert.ok(heldTo(m).includes(WRITER_MANUAL), "the whole manual is named");
   assert.ok(!heldTo(m).includes(BASE), "the base reasoning manual is still not");
-  assert.ok(!m.includes("=== MANUAL EXCERPT"), "and no excerpt is framed");
+  assert.ok(!m.includes(RECORD_LINK_HEADING), "and no record-link excerpt is framed");
 }));
 
 test("a follow-up composed with no section handed to it carries the section from the manual this engine ships", () => withRun((ctx) => {

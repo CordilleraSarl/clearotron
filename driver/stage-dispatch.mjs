@@ -50,7 +50,7 @@ import { runOrderedTitles } from "./report-overview-record.mjs";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { recordLinkExcerptFor } from "./record-link-excerpt.mjs";
+import { overviewSectionsFor, overviewSectionsMissing } from "./overview-sections.mjs";
 
 export const safeReadJson = (p) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return null; } };
 
@@ -538,10 +538,10 @@ function reviewAddressesFor(P) {
   return writeReviewAddresses(P.runDir, { records: [accepted?.findings, safeReadJson(P.findings)], narratives: [accepted?.narrative],
     seq0: nextRefutationSeq(P.runDir) });
 }
-// The writer's record-link section as the engine resolves the writer's manual, a company's own copy included.
-const overviewRecordLinkExcerpt = () => recordLinkExcerptFor((ref) => config.resolveSkillPath(ref));
-/** A follow-up's context. A follow-up of the overview is a fresh session, handed the record-link section as its opening message is. */
-export const followupCtxFor = (name, ctx) => (name === "report-overview" && ctx?.paths ? { ...ctx, recordLinkExcerpt: overviewRecordLinkExcerpt() } : ctx);   // @internal
+// The overview's two sections as the engine resolves the manuals that hold them, a company's own copy included.
+const overviewSections = () => overviewSectionsFor((ref) => config.resolveSkillPath(ref));
+/** A follow-up's context. A follow-up of the overview is a fresh session, handed the two sections as its opening message is. */
+export const followupCtxFor = (name, ctx) => (name === "report-overview" && ctx?.paths ? { ...ctx, ...overviewSections() } : ctx);   // @internal
 export function messageCtxFor(name, ctx) {   // @internal — driven by its test
   if (!ctx?.paths) return ctx;
   // The review is also pointed at the research behind the findings' use checks, where the writer's record wrote it.
@@ -556,9 +556,9 @@ export function messageCtxFor(name, ctx) {   // @internal — driven by its test
   // A sandbox arm reproducing a FIRST attempt hands on nothing: its copy holds the run's own answers under this stage's
   // key, which a first attempt in a run never has (`researchHandOff`, set by the experiment).
   // The writer and the overview are handed the titles the client ordered, as data (ordered-titles.mjs). The overview is also
-  // handed the writer's record-link section (record-link-excerpt.mjs), read as the engine resolves it when the message is built.
+  // handed two sections of the rating manuals (overview-sections.mjs), read as the engine resolves them when the message is built.
   if (name === "report-overview") return { ...ctx, orderedTitles: runOrderedTitles(ctx.paths.runDir, { job: ctx.job }),
-    recordLinkExcerpt: overviewRecordLinkExcerpt() };
+    ...overviewSections() };
   if (name === "synthesis") return { ...ctx, placementSetAsides: placementSetAsideLines(ctx.paths),
     orderedTitles: runOrderedTitles(ctx.paths.runDir, { job: ctx.job }),
     researchAnswered: ctx.run && ctx.researchHandOff !== false ? handResearchAnswers(ctx.paths.runDir, stageSessionKey(ctx, name), { ofRun: true }) : 0,
@@ -762,6 +762,9 @@ function clearanceRunStageOptions({ def, name, ctx, opts, out, tier, label, mode
       decisions: NARROW_REPAIR_TRIGGERS.has(trigger) || name === "narrative-refutation" ? null : (messageCtxFor(name, ctx)?.placementSetAsides ?? null),
     })
     : (def.message(messageCtxFor(name, ctx)) + (opts.extra ? `\n\n${opts.extra}` : ""));
+  // A section of a rating manual the overview's message lacks, because the manual (a company's own copy, say) has no such
+  // heading or cannot be read, is written to the run's log with what the overview was given instead (overview-sections.mjs).
+  if (name === "report-overview") for (const m of overviewSectionsMissing(message)) runLog(P.runDir, { event: "overview-section-missing", stage: name, trigger, ...m });
   // Every stage runs as the forwarding agent (derived from the queue location). An explicit opts.agent wins.
   const execAgent = opts.agent ?? ctx.agent;
   // thinking: ONLY Anthropic models get a --thinking token; a cross-provider model (gpt/gemini) NEVER does, so
