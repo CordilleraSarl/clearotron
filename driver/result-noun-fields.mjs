@@ -152,9 +152,11 @@ export const RESULT_NOUN_FIELDS = Object.freeze([
   { file: "mcp-server/lib/knockout.mjs", noun: "outcome", sites: 3, atWriteSite: 0, verdict: "out-of-scope" },
   // A watch notice's settle, and an administrator's delivery test settled the same way: what the delivery service
   // reports happened to the send, written to the notice's receipt or the test's record under the workspace's watching
-  // folder, never to a run's records.
-  { file: "mcp-server/lib/ops.mjs", noun: "outcome", sites: 1, atWriteSite: 0, verdict: "out-of-scope" },
-  { file: "mcp-server/server.mjs", noun: "outcome", sites: 2, atWriteSite: 0, verdict: "out-of-scope" },
+  // folder, never to a run's records. The second site in ops.mjs and the third in server.mjs are the same report given
+  // per channel (`outcomes`): the input schema's item, and each item read as given, defaulting to a send as the single
+  // form does. Neither is a call's return read back as a verdict.
+  { file: "mcp-server/lib/ops.mjs", noun: "outcome", sites: 2, atWriteSite: 0, verdict: "out-of-scope" },
+  { file: "mcp-server/server.mjs", noun: "outcome", sites: 3, atWriteSite: 0, verdict: "out-of-scope" },
   { file: "scripts/backfill-started-at.mjs", noun: "outcome", sites: 5, atWriteSite: 0, verdict: "out-of-scope" },
   { file: "scripts/e2e.mjs", noun: "outcome", sites: 1, atWriteSite: 0, verdict: "out-of-scope" },
 ]);
