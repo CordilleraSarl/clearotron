@@ -4011,6 +4011,12 @@
           "skips": 0,
           "todos": 0
         },
+        "an-installations-own-rating-manual-reaches-the-overview-whole.test.mjs": {
+          "tests": 8,
+          "asserts": 36,
+          "skips": 1,
+          "todos": 0
+        },
         "an-mcp-route-says-which-challenge-it-answers-with.test.mjs": {
           "tests": 8,
           "asserts": 25,
@@ -9136,8 +9142,8 @@
           "todos": 0
         },
         "the-overview-keeps-the-shared-manuals-language-section.test.mjs": {
-          "tests": 8,
-          "asserts": 31,
+          "tests": 9,
+          "asserts": 37,
           "skips": 0,
           "todos": 0
         },
