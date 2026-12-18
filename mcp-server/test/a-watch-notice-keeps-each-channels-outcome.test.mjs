@@ -184,6 +184,44 @@ test("an expired claim names no channel it never heard of", async () => {
   assert.deepEqual([r.state, r.attempts.at(-1).via, r.attempts.at(-1).why], ["uncertain", null, "claim-expired"]);
 });
 
+/** Hold a claim on a new notice, then let it expire as the engine does. */
+async function expiredClaim(number) {
+  const { id } = await oneNotice(number);
+  const grant = claim(id);
+  const file = receiptFile(ROOT, id);
+  const later = new Date(Date.now() + 2 * HOUR_MS);
+  withLockSync(file, () => { const r = load(file); assert.ok(claimExpired(r, later)); expireClaim(file, r, later, () => {}); });
+  assert.equal(receiptOf(id).state, "uncertain");
+  return { id, grant };
+}
+
+test("after its claim expires, the holder's one report of a proven send keeps every channel, and an identical replay adds nothing", async () => {
+  for (const [number, order] of [["099999916", ["chat", "email"]], ["099999917", ["email", "chat"]]]) {
+    const { id, grant } = await expiredClaim(number);
+    const entry = { chat: { via: "chat", outcome: "sent", messageId: `invented-${number}` }, email: { via: "email", outcome: "failed" } };
+    const outcomes = order.map((k) => entry[k]);
+    assert.equal(markSent({ ...grant, outcomes }, { scope: RELAY }).state, "sent", `${order} recorded`);
+    assert.deepEqual(channelsOf(id), { chat: "sent", email: "failed" });
+    assert.equal(receiptOf(id).sent.messageId, `invented-${number}`, "the proof is kept");
+    const attempts = receiptOf(id).attempts.length;
+    assert.equal(markSent({ ...grant, outcomes }, { scope: RELAY }).state, "sent", "the replay is answered");
+    assert.equal(receiptOf(id).attempts.length, attempts, "an identical replay records nothing more");
+    assert.notEqual(claimDelivery({ deliveryId: id, courier: "second-relay" }, { scope: SECOND }).claimed, true, "no fresh pickup");
+  }
+});
+
+test("after its claim expires, a failure alone is refused, a send still needs its proof, and no other collector reports or claims", async () => {
+  const { id, grant } = await expiredClaim("099999918");
+  assert.throws(() => markSent({ ...grant, outcomes: [{ via: "email", outcome: "failed" }] }, { scope: RELAY }), /attempt has ended/);
+  assert.throws(() => markSent({ ...grant, outcome: "failed", via: "email" }, { scope: RELAY }), /attempt has ended/);
+  assert.throws(() => markSent({ ...grant, outcomes: [{ via: "chat", outcome: "sent" }, { via: "email", outcome: "failed" }] }, { scope: RELAY }),
+    /message identifier or a written proof/);
+  assert.throws(() => markSent({ deliveryId: id, courier: "second-relay", claimToken: "not-the-token", outcomes: [{ via: "chat", outcome: "sent", messageId: "invented" }] },
+    { scope: SECOND }), /claim is required/);
+  assert.notEqual(claimDelivery({ deliveryId: id, courier: "second-relay" }, { scope: SECOND }).claimed, true, "no fresh pickup");
+  assert.deepEqual([receiptOf(id).state, channelsOf(id)], ["uncertain", {}], "nothing was recorded");
+});
+
 test("the portal and the connector read the same channel outcomes from the one receipt, and a failed chat send is a failed send", async () => {
   const { id, watchId } = await oneNotice("099999908");
   const held = claim(id);

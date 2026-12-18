@@ -316,8 +316,13 @@ function settleLocked(file, id, { outcome, messageId = null, attestation = null,
   const unsure = engineUncertain(r);
   const writes = [];
   let repeats = 0, alreadySent = 0;
+  // After its claim expired, the holder may still confirm the send it made. A report that proves a send records every
+  // channel the agent had not reported, its failures included, together: the notice then reads sent, so nothing reopens.
+  // A failure alone is still refused, and a channel the agent reported before stays as reported.
+  const provesSend = unsure && reports.some((x) => x.outcome === "sent");
   for (const x of reports) {
     const k = channelKey(x.via);
+    if (provesSend && k && !Object.hasOwn(cur, k)) { writes.push(x); continue; }
     // The engine's own uncertainty covers every channel the agent has not reported; a report naming no channel
     // stands for the notice as a whole.
     const prev = cur[k] ?? (unsure ? "uncertain" : !k && before !== "pending" ? before : undefined);
