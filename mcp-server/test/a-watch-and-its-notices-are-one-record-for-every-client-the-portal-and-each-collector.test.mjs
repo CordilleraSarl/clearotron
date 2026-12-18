@@ -262,3 +262,27 @@ test("a person who loses access is sent nothing more, and the colleague followin
   assert.equal(outside, 0, "no request left loopback and the stand-in office");
   assert.ok(officeReads > 0);
 });
+
+test("a preview starts nothing on its own: a moved office answer comes back to confirm, and access lost before confirming starts nothing", async () => {
+  const anna = await personClient(ANNA, "anna-preview"), ben = await personClient(BEN, "ben-preview");
+  const countFor = async (client) => (await mine(client, "watch_list")).counts.all;
+  // The office moves between the preview and the confirmation: nothing is saved, and the new answer comes back.
+  const filing = { office: "EU", number: "099999978" };
+  const old = await mine(anna, "watch_find", filing);
+  const before = await countFor(anna);
+  STATUS.set("099999978", ["OPPOSITION_PENDING", "2026-12-06"]);
+  const moved = await mine(anna, "watch_start", { ...filing, evidence: old.read });
+  assert.ok(moved.changed && !moved.started, "an old preview is answered with the office's new read");
+  assert.equal(await countFor(anna), before, "and nothing is saved");
+  assert.ok((await mine(anna, "watch_start", { ...filing, evidence: moved.changed })).started, "confirming the new read starts it");
+  // Access withdrawn between Ben's preview and his confirmation: his client is turned away and no watch is saved.
+  const benFiling = { office: "EU", number: "099999979" };
+  const preview = await mine(ben, "watch_find", benFiling);
+  grant([ANNA]);
+  try {
+    await assert.rejects(mine(ben, "watch_start", { ...benFiling, evidence: preview.read }), /access to this installation has been withdrawn/);
+  } finally { grant(); }
+  assert.equal((await mine(await personClient(BEN, "ben-after"), "watch_list")).counts.all, 0, "no watch was saved for him");
+  // A company the person does not hold is refused at the preview, naming nobody.
+  await assert.rejects(mine(anna, "watch_find", benFiling, OTHER), (e) => e.refused && !e.message.includes(CARA));
+});
