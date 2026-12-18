@@ -144,7 +144,8 @@ test("A-1 — stageOnce composes the followup instead of replacing the message",
   const src = driverSource("pipeline.mjs");
   assert.doesNotMatch(src, /const message = opts\.followup \?\? opts\.freshMessage \?\?/,
     "the replace-wholesale form must not come back");
-  assert.match(src, /composeFollowup\(name, ctx, \{/, "stageOnce routes the patch branch through the composer");
+  // The overview's follow-up context also carries the record-link section (followupCtxFor); every other stage's is ctx.
+  assert.match(src, /composeFollowup\(name, (?:followupCtxFor\(name, ctx\)|ctx), \{/, "stageOnce routes the patch branch through the composer");
   assert.match(src, /inputs: stageInputs\(name, P,[^)]*\)[\s\S]{0,80}?existsSync/,
     "…and hands it the declared inputs filtered to what is actually on disk");
 });

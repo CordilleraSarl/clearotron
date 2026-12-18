@@ -13,6 +13,10 @@
 //
 // A manual without the heading has no such section, and the overview then reads the whole manual, so the duty is never
 // dropped. A manual that cannot be read gives none, and the overview is told to read the manual itself.
+//
+// A FOLLOW-UP OF THE OVERVIEW IS A FRESH SESSION TOO. The delivery check's repair, and a carried draft, are composed
+// without the opening message, and they rewrite the checks, which may link a record. So a follow-up is handed the same
+// section, after the manuals it is held to, or, where none is found, is held to the whole writer's manual, as before.
 import { readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,3 +47,10 @@ export function recordLinkExcerptFor(resolve = (ref) => join(DRIVER, ref)) {
   try { text = readFileSync(resolve(WRITER_MANUAL), "utf8"); } catch { text = null; }
   return text == null ? null : recordLinkExcerptOf(text);
 }
+
+/** The section a follow-up of the overview is handed: the one its dispatch found (null where none), or, with none handed, the shipped one. */
+const followupSectionOf = (ctx) => (ctx?.recordLinkExcerpt === undefined ? recordLinkExcerptFor() : ctx.recordLinkExcerpt);
+/** The manual a follow-up of the overview is held to beside its own reading list: the writer's, only where no section was found. */
+export const overviewFollowupReads = (ctx) => (followupSectionOf(ctx) ? [] : [WRITER_MANUAL]);
+/** The section itself, for the follow-up's text; "" where none was found. */
+export const overviewFollowupExcerpt = (ctx) => followupSectionOf(ctx) ?? "";

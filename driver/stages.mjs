@@ -707,7 +707,7 @@ export function composeFollowup(name, ctx, { followup, extra = null, inputs = []
     skills.length ? readsForReference(skills) : "",
     followup,
     // The rules a stage's opening message states for every session it opens, which a follow-up is too.
-    ...(STAGES[name]?.standing ?? []),
+    ...(STAGES[name]?.standing ?? []), STAGES[name]?.followupExcerpt?.(ctx) ?? "",   // and a section of a manual it is handed in place of the whole
     clearedConstraint(cleared),
     extra || "",
     // A fresh session of the reading step or the writer is given placement's accepted set-asides as its first
@@ -3500,7 +3500,7 @@ export const STAGES = {
   "report-overview": {
     model: "sonnet", thinking: "low", timeoutSec: 900,
     skillReads: ["skills/clearance-search/risk-framework.md", "skills/clearance-search/delivery-contract.md", "skills/clearance-search/report-prose.md"],
-    skillReadsFor: reportOverviewSkillReads,
+    skillReadsFor: reportOverviewSkillReads, followupSkillReads: overviewFollowupReads, followupExcerpt: overviewFollowupExcerpt,   // a follow-up is handed the record-link section too
     out: (P) => P.reportOverview,
     validate: declaredValidator("report-overview", validators),
     // E1 — what this stage asks a model for, and what discharges each element. See THE STAGE-
@@ -4723,7 +4723,7 @@ export const USE_CHECK_ANSWERS_HELD = "Apply the existing triggers for actual-us
 export const WRITER_RECORDS_AS_IT_GOES = "Record completed findings (`record_synthesis`) and exclusions (`record_declination`) as you complete them, individually or in small groups; do not wait for the whole report. On a resumed attempt, continue from this run's accepted work and complete what remains. Revise accepted work only for identified contrary evidence, a reasoning error, or an applicable change in the instructions. Finish the overall conclusions against the complete set before declaring the assessment complete.";
 import { statedSlot } from "./stated-facts.mjs";   // last, so no line citation into this file moves
 import { readMeaningLanguagePlan, languageListText, unlistedMarkets, listSourceClause } from "./scope-languages.mjs";   // after the line above, for the same reason
-import { recordLinkExcerptFor } from "./record-link-excerpt.mjs";   // the overview's record-link section, unless its dispatch hands one; after the lines above, for the same reason
+import { recordLinkExcerptFor, overviewFollowupReads, overviewFollowupExcerpt } from "./record-link-excerpt.mjs";   // the overview's record-link section, unless its dispatch hands one; after the lines above, for the same reason
 
 // THE LINE THAT ASKS FOR THE MEANING IN THE ORDER'S LANGUAGES, composed from the plan the driver froze at intake
 // (scope-languages.mjs): the order's markets, the languages their buyers read, and the depth the report type sets.

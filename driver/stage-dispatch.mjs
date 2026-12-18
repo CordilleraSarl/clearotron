@@ -538,6 +538,10 @@ function reviewAddressesFor(P) {
   return writeReviewAddresses(P.runDir, { records: [accepted?.findings, safeReadJson(P.findings)], narratives: [accepted?.narrative],
     seq0: nextRefutationSeq(P.runDir) });
 }
+// The writer's record-link section as the engine resolves the writer's manual, a company's own copy included.
+const overviewRecordLinkExcerpt = () => recordLinkExcerptFor((ref) => config.resolveSkillPath(ref));
+/** A follow-up's context. A follow-up of the overview is a fresh session, handed the record-link section as its opening message is. */
+export const followupCtxFor = (name, ctx) => (name === "report-overview" && ctx?.paths ? { ...ctx, recordLinkExcerpt: overviewRecordLinkExcerpt() } : ctx);   // @internal
 export function messageCtxFor(name, ctx) {   // @internal — driven by its test
   if (!ctx?.paths) return ctx;
   // The review is also pointed at the research behind the findings' use checks, where the writer's record wrote it.
@@ -554,7 +558,7 @@ export function messageCtxFor(name, ctx) {   // @internal — driven by its test
   // The writer and the overview are handed the titles the client ordered, as data (ordered-titles.mjs). The overview is also
   // handed the writer's record-link section (record-link-excerpt.mjs), read as the engine resolves it when the message is built.
   if (name === "report-overview") return { ...ctx, orderedTitles: runOrderedTitles(ctx.paths.runDir, { job: ctx.job }),
-    recordLinkExcerpt: recordLinkExcerptFor((ref) => config.resolveSkillPath(ref)) };
+    recordLinkExcerpt: overviewRecordLinkExcerpt() };
   if (name === "synthesis") return { ...ctx, placementSetAsides: placementSetAsideLines(ctx.paths),
     orderedTitles: runOrderedTitles(ctx.paths.runDir, { job: ctx.job }),
     researchAnswered: ctx.run && ctx.researchHandOff !== false ? handResearchAnswers(ctx.paths.runDir, stageSessionKey(ctx, name), { ofRun: true }) : 0,
@@ -739,7 +743,7 @@ function clearanceRunStageOptions({ def, name, ctx, opts, out, tier, label, mode
     ? planDraftCarry(ctx, label, out, def) : null;
   const patch = opts.followup ?? opts.freshMessage ?? carry?.message ?? null;
   const message = patch != null
-    ? composeFollowup(name, ctx, {
+    ? composeFollowup(name, followupCtxFor(name, ctx), {
       followup: patch,
       extra: opts.extra ?? null,
       inputs: stageInputs(name, P, { axes: ctx.axes, axis: ctx.axis, registerOnly: ctx.registerOnly }).filter((f) => f && existsSync(f)),
