@@ -707,7 +707,7 @@ export function composeFollowup(name, ctx, { followup, extra = null, inputs = []
     skills.length ? readsForReference(skills) : "",
     followup,
     // The rules a stage's opening message states for every session it opens, which a follow-up is too.
-    ...(STAGES[name]?.standing ?? []),
+    ...(STAGES[name]?.standing ?? []), STAGES[name]?.followupExcerpt?.(ctx) ?? "",   // and a section of a manual it is handed in place of the whole
     clearedConstraint(cleared),
     extra || "",
     // A fresh session of the reading step or the writer is given placement's accepted set-asides as its first
@@ -806,8 +806,8 @@ const synthesisSkillReads = ({ profile, job }) => [
   ...(pharmaMatter(job) ? ["skills/clearance-search/field-doctrine-pharma.md"] : []),
   REPORT_PROSE, CROWD_DOC, "skills/clearance-search/synthesis-finding-rules.md",
 ];
-const reportOverviewSkillReads = ({ profile }) =>
-  ["skills/clearance-search/synthesis-rules.md", SPINE_DOC, frameworkFor(profile), "skills/clearance-search/delivery-contract.md", REPORT_PROSE, CROWD_DOC];
+const reportOverviewSkillReads = ({ profile }) =>   // never rates or writes the narrative: no rating manual; two of their sections come as excerpts (overview-sections.mjs)
+  [frameworkFor(profile), "skills/clearance-search/delivery-contract.md", REPORT_PROSE, CROWD_DOC];
 const reportCardSkillReads = ({ profile }) =>
   ["skills/clearance-search/delivery-contract.md", frameworkFor(profile), REPORT_PROSE, CROWD_DOC, "skills/clearance-search/report-card-rules.md"];
 // THE REVIEW READS WHAT IT ENFORCES. Its manual judges a rating on the framework's own method, at the framework's
@@ -3499,8 +3499,8 @@ export const STAGES = {
   // judgment (the judgment was spent in synthesis). render.mjs already orders/groups/binds from findings.json.
   "report-overview": {
     model: "sonnet", thinking: "low", timeoutSec: 900,
-    skillReads: ["skills/clearance-search/synthesis-rules.md", "skills/clearance-search/risk-framework.md", "skills/clearance-search/delivery-contract.md", "skills/clearance-search/report-prose.md"],
-    skillReadsFor: reportOverviewSkillReads,
+    skillReads: ["skills/clearance-search/risk-framework.md", "skills/clearance-search/delivery-contract.md", "skills/clearance-search/report-prose.md"],
+    skillReadsFor: reportOverviewSkillReads, followupSkillReads: overviewFollowupReads, followupExcerpt: overviewFollowupExcerpt,   // a follow-up is handed the two sections too
     out: (P) => P.reportOverview,
     validate: declaredValidator("report-overview", validators),
     // E1 — what this stage asks a model for, and what discharges each element. See THE STAGE-
@@ -3569,8 +3569,8 @@ export const STAGES = {
         why: "CONVERTED (#1092, conversion 4): the seat sends the caption, the checks and the notes as VALUES and the driver renders report-overview.md. Nothing is pre-bound because the seat is handed NO PATH — the dispatch names no artifact at all, which is what stops MOCK_FAIL_STAGE-style keying on a basename and, more to the point, what stops a seat writing the file itself. The `reportoverview_*` family is attached HERE rather than to a new element for the reason conversion 4's census work established: this IS the stage's typed-envelope element, the tokens speak about what record_report_overview accepts, and minting a new element would read as an arm-2 rename (+1) for a contract that did not grow.",
       },
     },
-    message: ({ paths: P, job, customerUnknown, profile, intakeAsks, displayVerdict, registerOnly, searchPolicy, orderedTitles }) => lines(
-      reads(reportOverviewSkillReads({ profile })),
+    message: ({ paths: P, job, customerUnknown, profile, intakeAsks, displayVerdict, registerOnly, searchPolicy, orderedTitles, recordLinkExcerpt = recordLinkExcerptFor(), languageExcerpt = languageExcerptFor() }) => lines(
+      reads([...(recordLinkExcerpt ? [] : ["skills/clearance-search/synthesis-rules.md"]), ...reportOverviewSkillReads({ profile })]), recordLinkExcerpt ?? "", languageExcerpt ?? "",
       // wp50/wi2 — one vocabulary in PROSE too: the driver stamps overall_label from the sidecar
       // regardless ( applyVerdictFrontMatter), but the caption/summary WORDS must agree —
       // VENZY's caption said "High risk" under a stamped VERY HIGH. Backstop: overallTierChecks lint.
@@ -3660,9 +3660,9 @@ export const STAGES = {
       // (card-budget.mjs foldCaption); the WORD budget is the thing that was missing, and it stays prompt-side.
       `overall_caption is HARD-CAPPED at 3 sentences — a verdict, not a recap; COUNT and trim before emitting. The cap is the FOLD POINT, not the target: no sentence over 25 words. Three sixty-word sentences pass the count and defeat it.`,
       // P6 — the house prose contract (word budgets, each fact once at its rank, no prescriptions,
-      // no disclaimers, two levels, the §L language rules). delivery-contract.md and synthesis-rules.md
-      // — the two skill files this stage READS — carry the same contract; they previously taught the
-      // opposite on the caption ("+ the recommended action", "say what it MEANS and what to DO").
+      // no disclaimers, two levels, the §L language rules). delivery-contract.md, which this stage
+      // reads, carries the same contract; it previously taught the opposite on the caption
+      // ("+ the recommended action", "say what it MEANS and what to DO").
       PROSE_VOICE,
       `PLAIN LANGUAGE (rule 8): no coined jargon or jargon STACKS — translate, never echo ("apex" → "the single highest-risk conflict"; "saturation"/"saturated" → "crowded field"; "spine" → don't surface). A smart non-lawyer follows every line with no glossary.`,
       `NO SECOND PERSON, NO NAMES (rule 9): never "you"/"your" — "the client" or impersonal; never address the reviewer. Flags/actions are impersonal imperatives. Owner / filer names stay.`,
@@ -4723,6 +4723,7 @@ export const USE_CHECK_ANSWERS_HELD = "Apply the existing triggers for actual-us
 export const WRITER_RECORDS_AS_IT_GOES = "Record completed findings (`record_synthesis`) and exclusions (`record_declination`) as you complete them, individually or in small groups; do not wait for the whole report. On a resumed attempt, continue from this run's accepted work and complete what remains. Revise accepted work only for identified contrary evidence, a reasoning error, or an applicable change in the instructions. Finish the overall conclusions against the complete set before declaring the assessment complete.";
 import { statedSlot } from "./stated-facts.mjs";   // last, so no line citation into this file moves
 import { readMeaningLanguagePlan, languageListText, unlistedMarkets, listSourceClause } from "./scope-languages.mjs";   // after the line above, for the same reason
+import { recordLinkExcerptFor, languageExcerptFor, overviewFollowupReads, overviewFollowupExcerpt } from "./overview-sections.mjs";   // the overview's two sections, unless its dispatch hands them; after the lines above, for the same reason
 
 // THE LINE THAT ASKS FOR THE MEANING IN THE ORDER'S LANGUAGES, composed from the plan the driver froze at intake
 // (scope-languages.mjs): the order's markets, the languages their buyers read, and the depth the report type sets.

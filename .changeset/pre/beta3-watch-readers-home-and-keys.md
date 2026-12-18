@@ -16,4 +16,4 @@ New: Home and the Watch list show one line per filing, led by its latest change 
 
 For operators: A Watch delivery key can be issued for one person in one organisation (`--watch-for` with `--organisation`). It carries only that person's Watch notices, for the companies they may follow at the time. Existing keys are unchanged.
 
-For operators: An operations key that holds Generic now reaches only the Generic of this installation's single organisation. With several organisations it reaches none until it is reissued. Generic work filed under no organisation is reached only by keys with full access.
+For operators: An operations key that holds Generic now reaches only the Generic of this installation's single organisation. With several organisations it reaches none until it is reissued. Generic work filed under no organisation is reached only by keys with full access. An installation with no organisations configured is unchanged.

@@ -1059,6 +1059,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-follow-up-of-the-overview-is-handed-the-record-link-section.test.mjs": {
+          "tests": 5,
+          "asserts": 15,
+          "skips": 0,
+          "todos": 0
+        },
         "a-follow-up-question-the-register-errored-on-does-not-park-the-run.pipeline.test.mjs": {
           "tests": 2,
           "asserts": 17,
@@ -9117,9 +9123,21 @@
           "skips": 0,
           "todos": 0
         },
+        "the-overview-is-handed-the-record-link-section-not-the-writers-manual.test.mjs": {
+          "tests": 8,
+          "asserts": 26,
+          "skips": 0,
+          "todos": 0
+        },
         "the-overview-is-read-for-a-citation-of-a-finding-no-longer-in-the-report.test.mjs": {
           "tests": 7,
           "asserts": 28,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-overview-keeps-the-shared-manuals-language-section.test.mjs": {
+          "tests": 8,
+          "asserts": 31,
           "skips": 0,
           "todos": 0
         },
