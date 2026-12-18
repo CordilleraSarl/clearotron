@@ -22,13 +22,29 @@ function officeDay(date) {
   return new Date(day).toISOString().slice(0, 10) === day ? day : null;
 }
 
+/**
+ * The office's status wording as text, read alike from both TSDR replies, or null when it is missing or holds markup
+ * that is not the office's link. The office writes some wordings with a link in them, `<a …>words</a>`: each link
+ * becomes its own words, and its address and attributes are dropped, so no markup is kept, shown or followed. Any
+ * other `<` or `>`, a link inside a link, or a link with nothing to read leaves the wording unreadable.
+ */
+export function statusWording(raw) {
+  if (typeof raw !== "string") return null;
+  // A link with no words of its own is left as markup, so the wording is refused below.
+  const linked = raw.replace(/<a(?:\s[^<>]*)?>([^<>]*)<\/a\s*>/gi, (link, words) => (words.trim() ? words : link));
+  if (/[<>]/.test(linked)) return null;
+  const text = linked.replace(/\s+/g, " ").trim();
+  return text || null;
+}
+
 function mappedStatus(row) {
   const { status } = row;
   const { status: code, statusDate: date, extStatusDesc: text } = status;
   if (row.emptyStatus || status.empty || !Number.isSafeInteger(status.serialNumber)) return null;
-  if (!Number.isInteger(code) || !/^\d{3}$/.test(String(code)) || typeof text !== "string" || !text.trim() || /[<>]/.test(text)) return null;
+  const wording = statusWording(text);
+  if (!Number.isInteger(code) || !/^\d{3}$/.test(String(code)) || !wording) return null;
   const statusDate = officeDay(date);
-  return statusDate ? { statusCode: String(code), statusDate, statusText: text } : null;
+  return statusDate ? { statusCode: String(code), statusDate, statusText: wording } : null;
 }
 
 const words = (s) => typeof s === "string" && s.trim() ? s.trim().replace(/\s+/g, " ") : null;

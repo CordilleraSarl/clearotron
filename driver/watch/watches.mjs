@@ -17,7 +17,8 @@ import { isDeepStrictEqual } from "node:util";
 import { normaliseApplicationNumber, filingKey } from "./application-number.mjs";
 import { newFiling, afterCheck, follow, unfollow, freshBaseline } from "./filing-state.mjs";
 import { activityPeriod, load, save, watchFile, watchIdOf, withFilingLock, withLockSync, filingFile } from "./store.mjs";
-import { activityLine, ACTIVITY_PARTS, personalCoverage } from "./activity.mjs";
+import { activityLine, ACTIVITY_PARTS, personalCoverage, provenRepeats } from "./activity.mjs";
+import { statusWording } from "./sources/uspto-tsdr-batch.mjs";
 
 export const WATCH_VERSION = 1;
 const MAX_READ_MARKS = 500;
@@ -61,8 +62,12 @@ export async function startWatch(root, who, { preview, read, now, intervalMs,
     if (existing?.state === "active") return { existing: shown(existing, ready) };
     if (existing?.state === "stopped") return { stopped: shown(existing, ready) };
     let filing = load(file) ?? newFiling({ office: k.office, number: k.number, source: read.source, at: iso(now) });
+    // A start reads the status and history, never the documents or the Board, so it never postpones the check the
+    // filing's other followers are already due: their read of every list stays at its time.
+    const due = Object.keys(filing.followers ?? {}).length ? filing.nextAttemptAt : null;
     const observed = ready ? read : { ...read, activity: null, activityExpected: [], activityWithheld: !active };
     ({ filing } = afterCheck(filing, observed, { now, intervalMs }));
+    if (due && filing.nextAttemptAt > due) filing.nextAttemptAt = due;
     ({ filing } = follow(filing, k.id, { now, home: { account: who.account, organisation: who.organisation ?? null } }));
     const watch = {
       version: WATCH_VERSION, id: k.id, account: who.account, organisation: who.organisation ?? null,
@@ -174,13 +179,13 @@ export async function markRead(root, watch, seq, { activity = true } = {}) {
 }
 
 /** The saved entries an activity event names, in its order, each as the office gave it and with every source it came from. */
-function entriesOf(filing, e, startDay) {
+function entriesOf(filing, e, startDay, repeats = new Map()) {
   const all = filing.activity?.[e.part]?.entries ?? [];
   const late = new Set(e.late ?? []);
   // Against the day this person's watch began: the office's date only, so an entry dated that day is "on the start
   // day", never placed before or after the start within it.
   return e.entries.map((k) => all.find((x) => x.key === k)).filter(Boolean).map((x) => ({ ...activityLine(filing.activity, x), late: late.has(x.key),
-    ...(startDay && x.date ? { beforeStart: x.date < startDay, onStartDay: x.date === startDay } : {}) }));
+    repeat: repeats.has(x.key), ...(startDay && x.date ? { beforeStart: x.date < startDay, onStartDay: x.date === startDay } : {}) }));
 }
 
 /**
@@ -239,6 +244,16 @@ function earlierOf(filing, w, mine) {
   return out;
 }
 
+/**
+ * A US status as the readers now give it: a wording kept before they read the office's link as its words is shown that
+ * way, and one with any other markup is shown without wording. For every status a view shows, the one a watch started
+ * from included. Read at each view; the record is not changed.
+ */
+export function statusShown(office, status) {
+  if (office !== "US" || typeof status?.text !== "string") return status;
+  return { ...status, text: statusWording(status.text) };
+}
+
 /** The day the watch period holding `seq` began, as a calendar day; with no such period, the latest one's. */
 function startOf(w, seq) {
   const p = (w.periods ?? []).find((q) => seq > q.fromSeq && (q.toSeq === null || seq <= q.toSeq)) ?? w.periods?.[w.periods.length - 1];
@@ -267,7 +282,13 @@ export function viewOf(filing, w, { activity = true } = {}) {
   const mine = filing.events.filter((e) => e.owedTo?.includes(w.id) || e.shownTo?.includes(w.id) || ((e.kind === "source-changed" || e.kind === "gap") && within(w, e.seq)));
   // Unread is a change or new office activity this person has not read. An interruption or a recovery is shown, and
   // notified, but is no news about the filing and is never counted unread: nothing would be left to read in it.
-  const unread = mine.filter((e) => (e.kind === "change" || e.kind === "activity") && e.owedTo?.includes(w.id) && !w.read.includes(e.seq)).map((e) => e.seq);
+  // US history a check kept a second time, in the other reader's form, and announced (activity.mjs `provenRepeats`) is
+  // shown as it was recorded, flagged `repeat`, but is no news: an event carrying nothing else is a `replay`, never
+  // unread. Worked out here at each view, so nothing recorded or sent is changed. An event with one genuine entry stays news.
+  const repeats = new Map();
+  const repeatsOf = (part) => repeats.get(part) ?? repeats.set(part, provenRepeats(filing.activity?.[part], part)).get(part);
+  const replay = (e) => e.kind === "activity" && !e.correction && e.entries?.length > 0 && e.entries.every((k) => repeatsOf(e.part).has(k));
+  const unread = mine.filter((e) => (e.kind === "change" || (e.kind === "activity" && !replay(e))) && e.owedTo?.includes(w.id) && !w.read.includes(e.seq)).map((e) => e.seq);
   const active = w.state === "active";
   // Each of the office's lists: when it was last read whole, and since when it is unverified. A list's entries are
   // resolved from the record by the keys an event owed to this person names; the baseline is nobody's news.
@@ -277,12 +298,14 @@ export function viewOf(filing, w, { activity = true } = {}) {
     : null;
   return {
     id: w.id, office: w.office, number: w.number, state: w.state,
-    status: active ? filing.lastGood?.status ?? null : null,
+    status: active ? statusShown(filing.office, filing.lastGood?.status ?? null) : null,
     officeRecord: filing.lastGood?.officeRecord ?? null,
     lastSuccessfulCheck: active ? statusCheckedAt(filing, w) : w.lastCheckAtStop ?? null,
     interrupted: active && !!filing.interruption && filing.interruption.owedTo.includes(w.id),
     // Who else an event was owed or shown to is never part of anyone's view.
-    events: mine.map(({ owedTo, shownTo, ...e }) => (e.kind === "activity" ? { ...e, owed: owedTo.includes(w.id), items: entriesOf(filing, e, startOf(w, e.seq)) } : e)),
+    events: mine.map(({ owedTo, shownTo, ...e }) => (e.kind === "activity"
+      ? { ...e, owed: owedTo.includes(w.id), replay: replay(e), items: entriesOf(filing, e, startOf(w, e.seq), repeatsOf(e.part)) }
+      : e.kind === "change" ? { ...e, from: statusShown(filing.office, e.from), to: statusShown(filing.office, e.to) } : e)),
     unread,
     coverage,
     // What the office's lists held when this watch started: shown under its start, never news and never unread. A

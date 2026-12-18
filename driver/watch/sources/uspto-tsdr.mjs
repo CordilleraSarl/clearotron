@@ -28,7 +28,7 @@
 //     read, never "no entries". `MarkEventEntryNumber` is not taken: whether it equals the grouped reply's entry number
 //     is not shown, and two numberings for one list would make one history look new. Entries are matched by content.
 
-import { tsdrBatch } from "./uspto-tsdr-batch.mjs";
+import { tsdrBatch, statusWording } from "./uspto-tsdr-batch.mjs";
 import { decodeXml, hasInvalidXmlReference } from "../../../providers/uspto-local/src/ingest.js";
 
 const DEFAULT_TIMEOUT_MS = 20_000;
@@ -76,15 +76,19 @@ const OWNER_STAGES = Object.freeze(["ORIGINAL APPLICANT", "OWNER AT PUBLICATION"
 
 /**
  * The current owners: the names recorded at the latest stage, each once. An entry for any other role (an owner recorded
- * after a stage, which no live read has shown) leaves the current owner unknown, and no owner is read.
+ * after a stage, which no live read has shown) leaves the current owner unknown, and no owner is read. A name is the
+ * applicant's entity name, a person's full name, or the organisation name of the applicant's own contact. An applicant
+ * at the latest stage with none of them leaves the owner unknown too: an earlier applicant is never offered in its place.
  */
 function currentOwners(tm) {
   const people = blocks(inner(tm, "ApplicantBag") ?? "", "Applicant").map(({ inner: a }) => ({
     stage: OWNER_STAGES.indexOf(String(value(a, "CommentText") ?? "").toUpperCase()),
-    name: value(a, "EntityName") ?? value(a, "PersonFullName"),
-  })).filter((p) => p.name);
+    // A company can be named in the contact's organisation name alone, in or outside `OrganizationName`.
+    name: value(a, "EntityName") ?? value(a, "PersonFullName") ?? value(inner(inner(a, "Contact") ?? "", "Name") ?? "", "OrganizationStandardName"),
+  }));
   if (people.some((p) => p.stage < 0)) return [];
   const latest = Math.max(-1, ...people.map((p) => p.stage));
+  if (people.some((p) => p.stage === latest && !p.name)) return [];
   const names = [];
   for (const p of people) if (p.stage === latest && !names.some((n) => n.toUpperCase() === p.name.toUpperCase())) names.push(p.name);
   return names;
@@ -127,6 +131,11 @@ export function tsdrRecordsOf(text, { activity = true } = {}) {
     const serial = value(number, "ApplicationNumberText");
     const officeCode = value(number, "IPOfficeCode");
     const date = value(tm, "MarkCurrentStatusDate");
+    // The wording as the grouped reply's reader reads it (statusWording). Wording with markup other than the office's
+    // link is no reading at all: the status is left unread, never kept with the markup in it.
+    const wordingRead = value(tm, "MarkCurrentStatusExternalDescriptionText");
+    const wording = statusWording(wordingRead);
+    const unreadable = wordingRead != null && wording == null;
     return {
       office: "US",
       applicationNumber: /^\d{8}$/.test(serial ?? "") && (officeCode === null || officeCode === "US") ? serial : null,
@@ -134,8 +143,8 @@ export function tsdrRecordsOf(text, { activity = true } = {}) {
       mark: value(tm, "MarkVerbalElementText"),
       owners: currentOwners(tm),
       classes: niceClasses(tm),
-      statusCode: value(tm, "MarkCurrentStatusCode"),
-      statusText: value(tm, "MarkCurrentStatusExternalDescriptionText"),
+      statusCode: unreadable ? null : value(tm, "MarkCurrentStatusCode"),
+      statusText: wording,
       statusDate: /^\d{4}-\d{2}-\d{2}/.test(date ?? "") ? date.slice(0, 10) : null,
       history: null,
       ...(activity ? { activity: [prosecutionPart(tm)].filter(Boolean) } : {}),

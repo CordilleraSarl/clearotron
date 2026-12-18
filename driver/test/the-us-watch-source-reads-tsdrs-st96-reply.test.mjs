@@ -21,10 +21,14 @@ import { filingFile, load } from "../watch/store.mjs";
 import { HOUR_MS } from "../watch/health.mjs";
 
 // An invented reply in ST.96's shape, with the prefixes TSDR uses: one `Trademark` per filing.
-const applicant = ({ name, role = "ORIGINAL APPLICANT", person = false }) => `<ns2:Applicant><ns1:LegalEntityName>corporation</ns1:LegalEntityName>`
+// `organisation`: the company named only in the contact's organisation name, directly ("standard") or inside
+// `OrganizationName` ("wrapped"); `none`: a contact with no name of its own.
+const nameOf = ({ name, person = false, organisation = null }) => (organisation === "standard" ? `<ns1:OrganizationStandardName>${name}</ns1:OrganizationStandardName>`
+  : organisation === "wrapped" ? `<ns1:OrganizationName><ns1:OrganizationStandardName>${name}</ns1:OrganizationStandardName></ns1:OrganizationName>`
+    : organisation === "none" ? "" : person ? `<ns1:PersonName><ns1:PersonFullName>${name}</ns1:PersonFullName></ns1:PersonName>` : `<ns1:EntityName>${name}</ns1:EntityName>`);
+const applicant = ({ role = "ORIGINAL APPLICANT", ...who }) => `<ns2:Applicant><ns1:LegalEntityName>corporation</ns1:LegalEntityName>`
   + `<ns1:Version><ns1:CommentText ns1:sequenceNumber="1">${role}</ns1:CommentText></ns1:Version><ns1:Contact><ns1:Name>`
-  + (person ? `<ns1:PersonName><ns1:PersonFullName>${name}</ns1:PersonFullName></ns1:PersonName>` : `<ns1:EntityName>${name}</ns1:EntityName>`)
-  + `</ns1:Name></ns1:Contact></ns2:Applicant>`;
+  + nameOf(who) + `</ns1:Name></ns1:Contact></ns2:Applicant>`;
 const classification = (kind, n) => `<ns2:GoodsServicesClassification><ns2:ClassificationKindCode>${kind}</ns2:ClassificationKindCode>`
   + `<ns2:${kind === "Nice" ? "ClassNumber" : "NationalClassNumber"}>${n}</ns2:${kind === "Nice" ? "ClassNumber" : "NationalClassNumber"}></ns2:GoodsServicesClassification>`;
 const trademark = ({ serial = "00000045", office = "US", code = "630", text = "NEW APPLICATION - RECORD INITIALIZED NOT ASSIGNED TO EXAMINER",
@@ -90,6 +94,27 @@ test("the owner is the one recorded at the latest stage, once; an owner recorded
     { name: "Ada Example", role: "OWNER AT PUBLICATION", person: true }]), ["Example Holdings", "Ada Example"], "joint owners at the latest stage, an entity or a person");
   assert.deepEqual(ownersOf([{ name: "Example Studio", role: "ORIGINAL REGISTRANT" }, { name: "Example Holdings", role: "1ST NEW OWNER ENTERED AFTER REGISTRATION" }]), [],
     "a later owner's role is not yet seen live, so no former owner is offered as the current one");
+});
+
+test("a company named only in its contact's organisation name is the owner, written either way; a nameless current owner leaves it unknown", () => {
+  const ownersOf = (owners, extra = "") => tsdrRecordsOf(reply(trademark({ owners }).replace("</ns2:ApplicantBag>", `</ns2:ApplicantBag>${extra}`)))[0].owners;
+  for (const organisation of ["standard", "wrapped"]) {
+    assert.deepEqual(ownersOf([{ name: "Example Works", organisation }]), ["Example Works"], organisation);
+  }
+  // Only the latest stage, whichever way each is named; an earlier applicant is never the current owner.
+  assert.deepEqual(ownersOf([{ name: "Example Works", organisation: "standard" }, { name: "Example Holdings", role: "OWNER AT PUBLICATION", organisation: "wrapped" },
+    { name: "Ada Example", role: "OWNER AT PUBLICATION", person: true }]), ["Example Holdings", "Ada Example"]);
+  // A later owner whose name cannot be read leaves the owner unknown: the earlier applicant is never offered instead.
+  assert.deepEqual(ownersOf([{ name: "Example Works" }, { name: "Example Holdings", role: "OWNER AT PUBLICATION", organisation: "none" }]), []);
+  assert.deepEqual(ownersOf([{ name: "Example Works", role: "ORIGINAL REGISTRANT" },
+    { name: "Example Holdings", role: "1ST NEW OWNER ENTERED AFTER REGISTRATION", organisation: "none" }]), []);
+  // A nameless entry at an earlier stage takes nothing from the owner at the latest one.
+  assert.deepEqual(ownersOf([{ name: "Example Works", organisation: "none" }, { name: "Example Holdings", role: "OWNER AT PUBLICATION", organisation: "wrapped" }]),
+    ["Example Holdings"]);
+  // A representative's or a correspondent's organisation is never read as the owner, and a nameless applicant names no one.
+  const representative = `<ns2:NationalRepresentative><ns1:Contact><ns1:Name><ns1:OrganizationStandardName>Example Counsel</ns1:OrganizationStandardName></ns1:Name></ns1:Contact></ns2:NationalRepresentative>`;
+  assert.deepEqual(ownersOf([{ name: "Example Works", organisation: "none" }], representative), []);
+  assert.deepEqual(ownersOf([{ name: "Example Works", organisation: "standard" }], representative), ["Example Works"]);
 });
 
 test("the key goes to USPTO's documented address alone: no setting points it elsewhere, and the bulk key is never read", async () => {

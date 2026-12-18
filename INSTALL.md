@@ -1151,6 +1151,16 @@ the service to the companies it serves. An older restricted token needs replacem
 action. Reconnect and verify the [delivery procedure](docs/DELIVERY.md) before sending any Watch
 message, including a test. Keep the same credential from claim through confirmation.
 
+To issue a Watch courier's token for one person, add `--watch-for <email> --organisation <key>`. Give both or
+neither, together with `--accounts`. The token then carries only that person's Watch notices and tests, in that
+organisation, for the companies the guest list gives them at the time. Everything that is not a Watch notice
+stays limited to `--accounts`.
+
+```
+node mcp-server/mint-token.mjs --scope ops --sub <name> --verbs claim_delivery,mark_sent --accounts <key,key> \
+  --watch-for <email> --organisation <key>
+```
+
 **`npx clearotron key issue` issues account keys only.** Use the script above for operations tokens.
 
 **When you have to re-mint one.** Not on the ordinary path any more, and this paragraph used to say

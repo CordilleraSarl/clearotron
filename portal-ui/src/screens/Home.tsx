@@ -31,7 +31,6 @@
 // engine has nothing to predict from.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CompanyChips } from '../shell/CompanyChips.tsx'
 import type { Run, StopOutcome } from '../contract/api.ts'
 import type { Row } from '../contract/grouping.ts'
 import type { Tone } from '../contract/tone.ts'
@@ -195,13 +194,8 @@ export function Home({ ctx }: { readonly ctx: ShellContext }) {
         ? <p className="notice" role="status" style={{ margin: '0 0 18px', fontSize: 13 }}><Ticked text={ctx.me.searchRefusal} /></p>
         : null}
 
-      {/* The company filter, directly under the band. Home stays ABOVE the rail's switcher because the
-          line is NAVIGATION — it separates "your dashboard" from "working on one company" — rather than
-          a statement about what the filter reaches. The chips set the same value the rail sets AND
-          filter the rows below them, so the two controls cannot disagree and neither is decorative. */}
-      <div style={{ margin: '0 0 18px' }}>
-        <CompanyChips ctx={ctx} label="Filter by company" />
-      </div>
+      {/* ONE COMPANY SELECTOR: the rail's. Home had a second, a row of chips under this band, setting the same value;
+          two controls for one choice cost the first screen a line and asked the reader which one was in charge. */}
 
       {/* The third answer, drawn. `answer` has named the wait since this screen was written and only
           the other two were ever rendered, so while the first list was in flight the page drew its
@@ -289,7 +283,9 @@ export function Home({ ctx }: { readonly ctx: ShellContext }) {
         </div>
       ) : null}
 
-      {canRun(ctx.me) ? <HomeWatched ctx={ctx} /> : null}
+      {/* A running clearance's card takes room on a laptop's first screen: while one runs, the Watch preview gives up a
+          line, so the latest finished report still shows whole. Measured at 1366 × 768 with invented runs. */}
+      {canRun(ctx.me) ? <HomeWatched ctx={ctx} preview={cards.length ? 2 : 3} /> : null}
       {recent.length ? <RecentlyFinished rows={recent} total={finishedCount} ctx={ctx} /> : null}
 
       {answer === 'ok' && !cards.length && !queue.length && !recent.length && !stopped.length && !acked.length ? (

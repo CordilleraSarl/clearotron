@@ -1845,6 +1845,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-mixed-upgrade-batch-shows-only-its-new-entries-as-news.test.mjs": {
+          "tests": 3,
+          "asserts": 15,
+          "skips": 0,
+          "todos": 0
+        },
         "a-mock-run-never-reaches-a-real-register.test.mjs": {
           "tests": 2,
           "asserts": 5,
@@ -2058,6 +2064,12 @@
         "a-per-name-knockout-page-says-its-assessment-once.test.mjs": {
           "tests": 2,
           "asserts": 4,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-permission-to-register-is-not-a-register-to-check.test.mjs": {
+          "tests": 5,
+          "asserts": 10,
           "skips": 0,
           "todos": 0
         },
@@ -3021,6 +3033,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-second-follower-never-postpones-a-filings-due-check.test.mjs": {
+          "tests": 3,
+          "asserts": 15,
+          "skips": 0,
+          "todos": 0
+        },
         "a-secret-file-is-compared-not-printed.test.mjs": {
           "tests": 5,
           "asserts": 16,
@@ -3408,6 +3426,18 @@
         "a-units-drop-in-is-part-of-the-unit.test.mjs": {
           "tests": 6,
           "asserts": 29,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-us-history-read-by-both-tsdr-readers-is-the-same-history.test.mjs": {
+          "tests": 7,
+          "asserts": 74,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-us-status-in-capitals-shows-its-first-sentence-from-office-to-screen.test.mjs": {
+          "tests": 3,
+          "asserts": 12,
           "skips": 0,
           "todos": 0
         },
@@ -5934,6 +5964,12 @@
         "hints-state-the-requirement.test.mjs": {
           "tests": 4,
           "asserts": 8,
+          "skips": 0,
+          "todos": 0
+        },
+        "home-and-the-watch-list-lead-with-the-same-event.test.mjs": {
+          "tests": 4,
+          "asserts": 26,
           "skips": 0,
           "todos": 0
         },
@@ -9898,8 +9934,8 @@
           "todos": 0
         },
         "the-us-watch-source-reads-tsdrs-st96-reply.test.mjs": {
-          "tests": 9,
-          "asserts": 41,
+          "tests": 10,
+          "asserts": 48,
           "skips": 0,
           "todos": 0
         },
@@ -10255,6 +10291,12 @@
           "tests": 8,
           "asserts": 30,
           "skips": 1,
+          "todos": 0
+        },
+        "us-history-announced-a-second-time-is-never-an-unread-change.test.mjs": {
+          "tests": 3,
+          "asserts": 38,
+          "skips": 0,
           "todos": 0
         },
         "usage-ledger-standalone-queue.test.mjs": {
@@ -10616,6 +10658,18 @@
           "skips": 0,
           "todos": 0
         },
+        "a-watch-delivery-key-for-one-person-is-issued-only-on-purpose.test.mjs": {
+          "tests": 4,
+          "asserts": 27,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-watch-key-for-one-person-follows-their-access-as-it-changes.test.mjs": {
+          "tests": 12,
+          "asserts": 58,
+          "skips": 0,
+          "todos": 0
+        },
         "a-watch-notice-settles-with-evidence-inside-its-company.test.mjs": {
           "tests": 25,
           "asserts": 182,
@@ -10673,6 +10727,12 @@
         "an-engine-check-alert-sits-beside-the-run-packets.test.mjs": {
           "tests": 1,
           "asserts": 8,
+          "skips": 0,
+          "todos": 0
+        },
+        "an-operations-key-reaches-generic-only-in-its-own-organisation.test.mjs": {
+          "tests": 6,
+          "asserts": 30,
           "skips": 0,
           "todos": 0
         },
@@ -11078,8 +11138,8 @@
           "todos": 0
         },
         "aWatchAnswerIsReadClosedAndShownAsTheOfficeWordsIt.test.ts": {
-          "tests": 8,
-          "asserts": 34,
+          "tests": 10,
+          "asserts": 71,
           "skips": 0,
           "todos": 0
         },
@@ -11463,7 +11523,7 @@
         },
         "shell.test.ts": {
           "tests": 10,
-          "asserts": 36,
+          "asserts": 35,
           "skips": 0,
           "todos": 0
         },
