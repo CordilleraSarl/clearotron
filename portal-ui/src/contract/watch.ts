@@ -110,11 +110,19 @@ export type WatchList =
   | { readonly watching: false }
   | { readonly watching: true; readonly usActivity?: boolean; readonly counts: Readonly<Record<WatchFilter, number>>; readonly items: readonly WatchRow[] }
 
+/** One channel the delivery agent reported on for a notice, with that channel's own outcome. */
+export type SendChannel = {
+  readonly via: string
+  readonly state: 'sent' | 'failed' | 'uncertain'
+  readonly at: string | null
+}
+
 export type SendResult = {
   readonly state: 'saved' | 'pending' | 'sent' | 'failed' | 'uncertain'
   readonly via: string | null
   readonly at: string | null
   readonly message: string | null
+  readonly channels: readonly SendChannel[]
 }
 
 export type WatchEvent = {
@@ -294,11 +302,22 @@ export function decodeWatchList(b: Record<string, unknown>): WatchList {
   return { watching: true, ...(b['usActivity'] === true ? { usActivity: true } : {}), counts, items: arr(b['items']).flatMap((v) => { const row = decodeRow(v); return row ? [row] : [] }) }
 }
 
+const CHANNEL_STATES = new Set(['sent', 'failed', 'uncertain'])
+
+/** A channel is kept only with a name and a known outcome: anything else is no channel result. */
+function decodeChannel(v: unknown): SendChannel | null {
+  const r = rec(v)
+  const via = str(r['via'])
+  const state = str(r['state'])
+  return via && state && CHANNEL_STATES.has(state) ? { via, state: state as SendChannel['state'], at: str(r['at']) } : null
+}
+
 function decodeSend(v: unknown): SendResult | null {
   const r = rec(v)
   const state = str(r['state'])
+  const channels = Array.isArray(r['channels']) ? r['channels'].map(decodeChannel).filter((c): c is SendChannel => c !== null) : []
   return state && SEND_STATES.has(state) ? {
-    state: state as SendResult['state'], via: str(r['via']), at: str(r['at']), message: str(r['message']),
+    state: state as SendResult['state'], via: str(r['via']), at: str(r['at']), message: str(r['message']), channels,
   } : null
 }
 

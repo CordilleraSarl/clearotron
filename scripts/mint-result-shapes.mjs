@@ -62,9 +62,11 @@ const markSent = closed(["outcome", "ok", "runId", "alreadySent", "note"], {
   outcome: { enum: ["marked-sent", "already-sent"] }, ok: { const: true }, runId: S, alreadySent: B, note: S });
 
 // A watch notice's settle, by its deliveryId: what its receipt now reads.
+// `recorded` answers a report of several channels (`outcomes`): each channel this call added, with its outcome.
 const markWatchNotice = closed(["outcome", "ok", "deliveryId", "state", "alreadySent"], {
   outcome: { enum: ["marked-sent", "marked-failed", "marked-uncertain", "already-sent"] }, ok: { const: true }, deliveryId: S,
-  state: { enum: ["sent", "failed", "uncertain"] }, alreadySent: B });
+  state: { enum: ["sent", "failed", "uncertain"] }, alreadySent: B,
+  recorded: { type: "array", items: closed(["via", "outcome"], { via: S, outcome: { enum: ["sent", "failed", "uncertain"] } }) } });
 
 // The watch verbs. Open: a watch carries the fields its record holds, and those grow with the record.
 // Keep the operations contract. Personal responses distinguish installation settings from an individual watch.

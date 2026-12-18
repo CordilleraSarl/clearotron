@@ -263,14 +263,15 @@ function Row({ row, open, account, ctx, onToggle, onChanged, onMarked }: {
   )
 }
 
-/** What the delivery service did with a notice, in the design's words, where it has them. */
+/** What the delivery service did with a notice, in the design's words, where it has them. A pending, failed or
+ *  unconfirmed send reads the same whichever channel the agent used; only a confirmed email has its own words. */
 function sendWords(e: WatchEvent): string | null {
   const s = e.send
   if (!s) return null
   const email = s.via === null || s.via === 'email'
   if (s.state === 'pending') return 'Send pending'
-  if (s.state === 'failed' && email) return 'Send failed'
-  if (s.state === 'uncertain' && email) return 'Send not confirmed'
+  if (s.state === 'failed') return 'Send failed'
+  if (s.state === 'uncertain') return 'Send not confirmed'
   if (s.state === 'sent' && email) return 'Email sent'
   return null
 }

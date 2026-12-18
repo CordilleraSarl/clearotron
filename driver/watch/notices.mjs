@@ -23,7 +23,7 @@
 // Only events after delivery was set up for a person are sent: a new connection does not mail the whole history.
 // Marking a change read never cancels its send.
 
-import { activityDigest, checkClaim } from "./delivery-claims.mjs";
+import { activityDigest, holdsClaim } from "./delivery-claims.mjs";
 import { join } from "node:path";
 import { readdirSync } from "node:fs";
 import { deliveryId } from "../notice-delivery.mjs";
@@ -253,10 +253,37 @@ export function recordNotices(root, notices, { now, handOff, packetOf, maySend =
   return { created, handed, notHanded };
 }
 
+// ONE NOTICE, SEVERAL CHANNELS. The agent holding a notice's claim chooses how to reach the person, and may use more
+// than one channel. Each channel's outcome is its own attempt, with its own evidence. The notice's state follows from
+// its channels under the current claim: sent once any is sent; uncertain once any is uncertain and none is sent; failed,
+// and so offered again, only when every channel failed. A later report never moves it back down that order, so a
+// failure on one channel can never put a notice that went out, or might have, in front of a collector again.
+//
+// After a failure the notice may be claimed again at once, so a holder that has also sent on another channel reports
+// both in one call (`outcomes`). After `sent` or `uncertain` nobody else can claim it, and the holder may add a channel
+// it reports later. Under a new claim the channels start afresh; `attempts` keeps every one.
+export const OUTCOMES = Object.freeze(["sent", "failed", "uncertain"]);
+export const CHANNEL_MAX = 16;
+const RANK = { failed: 1, uncertain: 2, sent: 3 };
+const channelKey = (via) => String(via ?? "").trim().toLowerCase();
+
+/** What each channel reported under the current claim, by channel key ("" for a report that named none). A receipt
+ *  written before channels were kept reads its one outcome as the channel it named. */
+function underClaim(r) {
+  if (r.underClaim) return { ...r.underClaim };
+  const last = r.attempts?.at(-1);
+  return r.state === "sent" ? { [channelKey(r.sent?.via)]: "sent" }
+    : (r.state === "failed" || r.state === "uncertain") && last && !last.why ? { [channelKey(last.via)]: r.state } : {};
+}
+/** An uncertainty the engine recorded itself (an expired claim, a packet that left the outbox unconfirmed) names no
+ *  channel, and stands for every channel the agent has not reported. */
+const engineUncertain = (r) => r.state === "uncertain" && Boolean(r.attempts?.at(-1)?.why);
+
 /**
- * Settle a receipt from what the delivery service reported. `sent` needs a message identifier or a written proof;
- * a bare acknowledgement is refused. Returns `{ settled }`, `{ refused }`, `{ unknown }` or `{ busy }`, held under the
- * receipt's lock.
+ * Settle a receipt from what the delivery service reported, for one channel (`outcome`, `via`) or several in one call
+ * (`outcomes: [{ via, outcome, messageId, attestation }]`). `sent` needs a message identifier or a written proof; a
+ * bare acknowledgement is refused. Several outcomes are recorded together or not at all. Returns `{ settled,
+ * alreadySent, recorded }`, `{ refused }`, `{ unknown }` or `{ busy }`, held under the receipt's lock.
  */
 export function settleNotice(root, id, opts) {
   const file = receiptFile(root, id);
@@ -264,23 +291,72 @@ export function settleNotice(root, id, opts) {
   return out?.busy ? { busy: id } : out;
 }
 
-function settleLocked(file, id, { outcome, messageId = null, attestation = null, via = null, now = new Date(), caller, removePacket }) {
+const NO_PROOF = "a send is confirmed only with a message identifier or a written proof of the send";
+
+function settleLocked(file, id, { outcome, messageId = null, attestation = null, via = null, outcomes = null, now = new Date(), caller, removePacket }) {
   const r = load(file);
   if (!r) return { unknown: id };
   const at = now instanceof Date ? now.toISOString() : now;
-  const result = checkClaim(file, r, { caller, now, outcome, removePacket });
-  if (result) return result;
-  if (outcome === "sent") {
-    if (!String(messageId ?? "").trim() && !String(attestation ?? "").trim()) return { refused: "a send is confirmed only with a message identifier or a written proof of the send" };
-    r.state = "sent";
-    r.sent = { at, via, messageId: messageId || null, attestation: attestation || null };
-  } else if (outcome === "failed" || outcome === "uncertain") {
-    r.state = outcome;
-  } else return { refused: `unknown outcome: ${outcome}` };
-  r.attempts = [...r.attempts, { at, outcome, via }];
+  const reports = outcomes ?? [{ outcome, messageId, attestation, via }];
+  if (!Array.isArray(reports) || !reports.length) return { refused: "outcomes lists at least one channel" };
+  const keys = new Set();
+  for (const x of reports) {
+    if (!OUTCOMES.includes(x?.outcome)) return { refused: `unknown outcome: ${x?.outcome}` };
+    if (x.outcome === "sent" && !String(x.messageId ?? "").trim() && !String(x.attestation ?? "").trim()) return { refused: NO_PROOF };
+    if (outcomes) {
+      if (!channelKey(x.via) || String(x.via).trim().length > 100) return { refused: "each outcome names its channel in via, at most 100 characters" };
+      if (keys.has(channelKey(x.via))) return { refused: "each channel is reported once in a call" };
+      keys.add(channelKey(x.via));
+    }
+  }
+  const held = holdsClaim(file, r, { caller, now, removePacket });
+  if (held) return held;
+  const cur = underClaim(r);
+  const before = r.state;
+  const unsure = engineUncertain(r);
+  const writes = [];
+  let repeats = 0, alreadySent = 0;
+  for (const x of reports) {
+    const k = channelKey(x.via);
+    // The engine's own uncertainty covers every channel the agent has not reported; a report naming no channel
+    // stands for the notice as a whole.
+    const prev = cur[k] ?? (unsure ? "uncertain" : !k && before !== "pending" ? before : undefined);
+    if (prev === "sent") { alreadySent++; continue; }
+    if (prev === "failed" || prev === "uncertain") {
+      if (prev === x.outcome) { repeats++; continue; }
+      if (prev !== "uncertain" || x.outcome !== "sent") return { refused: "the delivery attempt has ended" };
+    } else if (before === "failed") return { refused: "the delivery attempt has ended" };
+    writes.push(x);
+  }
+  if (!writes.length) return alreadySent && !repeats ? { settled: r, alreadySent: true, recorded: [] } : { settled: r, recorded: [] };
+  if (new Set([...Object.keys(cur), ...writes.map((x) => channelKey(x.via))]).size > CHANNEL_MAX)
+    return { refused: `at most ${CHANNEL_MAX} channels for one notice` };
+  for (const x of writes) {
+    const via = x.via == null ? null : String(x.via).trim() || null;
+    const proof = x.outcome === "sent" ? { messageId: String(x.messageId ?? "").trim() || null, attestation: String(x.attestation ?? "").trim() || null } : null;
+    r.attempts = [...r.attempts, { at, outcome: x.outcome, via, ...(proof ?? {}) }];
+    cur[channelKey(via)] = x.outcome;
+    if (proof && !r.sent) r.sent = { at, via, ...proof };
+  }
+  r.underClaim = cur;
+  // The notice's state never moves down: sent, then uncertain, then failed.
+  const top = Math.max(RANK[before] ?? 0, ...Object.values(cur).map((o) => RANK[o] ?? 0));
+  r.state = Object.keys(RANK).find((s) => RANK[s] === top) ?? before;
   r.updatedAt = at;
   save(file, r);
-  return { settled: r };
+  return { settled: r, recorded: writes.map((x) => ({ via: x.via == null ? null : String(x.via).trim(), outcome: x.outcome })) };
+}
+
+/** Each channel the agent reported on, with its latest outcome and when, in the order first reported, read from the
+ *  receipt's attempts. The engine's own entries (an expired claim, a withdrawal) are not a channel. PURE. */
+export function channelOutcomes(r) {
+  const out = new Map();
+  for (const a of r?.attempts ?? []) {
+    if (a.why || !OUTCOMES.includes(a.outcome) || !channelKey(a.via)) continue;
+    const k = channelKey(a.via);
+    out.set(k, { via: out.get(k)?.via ?? a.via, state: a.outcome, at: a.at });
+  }
+  return [...out.values()];
 }
 
 /** Only actual outbox packets have independent claims. */
