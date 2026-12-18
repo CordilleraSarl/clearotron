@@ -1059,6 +1059,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-follow-up-of-the-overview-is-handed-the-record-link-section.test.mjs": {
+          "tests": 5,
+          "asserts": 15,
+          "skips": 0,
+          "todos": 0
+        },
         "a-follow-up-question-the-register-errored-on-does-not-park-the-run.pipeline.test.mjs": {
           "tests": 2,
           "asserts": 17,
