@@ -920,7 +920,10 @@ export function markWatchNoticeSent(args = {}, { scope } = {}) {
   // Record the result first. A proof replay after a crash between these writes can still clean up the packet.
   const state = test ? res.settled.settled.outcome : res.settled.state;
   if (state === "sent" || state === "uncertain") removePacket(test ? testPacketName(id) : outboxName(res.settled));
-  return { ok: true, deliveryId: id, state, alreadySent: Boolean(res.alreadySent), ...(outcomes ? { recorded: res.recorded ?? [] } : {}) };
+  // `recorded` answers a report of several channels, and a single report whose outcome is not the notice's own state
+  // (a channel that failed after another was sent); a single report answered as before carries none.
+  const differs = res.recorded?.length === 1 && res.recorded[0].outcome !== state;
+  return { ok: true, deliveryId: id, state, alreadySent: Boolean(res.alreadySent), ...(outcomes || differs ? { recorded: res.recorded ?? [] } : {}) };
 }
 
 // feed_context — late-bind the applicant + exclusions onto a run (the B5b binding the pipeline's pre-start

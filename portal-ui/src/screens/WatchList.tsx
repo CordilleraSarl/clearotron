@@ -14,7 +14,7 @@
 // shown as two. A status is shown short, in the office's own words; the office's full wording stays on its record.
 import { useEffect, useId, useRef, useState } from 'react'
 import { api, companyRead, mustPickCompany } from '../contract/api.ts'
-import { WATCH_FILTERS, watchPath, watchRoute, shortStatus, officeWords, partialCoverage, type Found, type FoundFiling, type WatchActivity, type WatchDetail, type WatchEvent, type WatchFilter, type WatchRow } from '../contract/watch.ts'
+import { WATCH_FILTERS, watchPath, watchRoute, shortStatus, officeWords, partialCoverage, emailIn, type Found, type FoundFiling, type WatchActivity, type WatchDetail, type WatchEvent, type WatchFilter, type WatchRow } from '../contract/watch.ts'
 import { useLoad } from '../state/useApi.ts'
 import { runKey } from '../contract/genericKey.ts'
 import type { ShellContext } from '../shell/AppShell.tsx'
@@ -263,16 +263,16 @@ function Row({ row, open, account, ctx, onToggle, onChanged, onMarked }: {
   )
 }
 
+
 /** What the delivery service did with a notice, in the design's words, where it has them. A pending, failed or
  *  unconfirmed send reads the same whichever channel the agent used; only a confirmed email has its own words. */
 function sendWords(e: WatchEvent): string | null {
   const s = e.send
   if (!s) return null
-  const email = s.via === null || s.via === 'email'
   if (s.state === 'pending') return 'Send pending'
   if (s.state === 'failed') return 'Send failed'
   if (s.state === 'uncertain') return 'Send not confirmed'
-  if (s.state === 'sent' && email) return 'Email sent'
+  if (s.state === 'sent' && emailIn(s, 'sent')) return 'Email sent'
   return null
 }
 
@@ -407,7 +407,8 @@ function Record({ account, id, ctx, panelId, onChanged, onMarked, skipHref = nul
   }
   const name = w.mark ?? `${w.office} ${w.number}`
   const latestChange = [...w.history].reverse().find((e) => e.kind === 'change') ?? null
-  const failedEmail = latestChange?.send?.state === 'failed' && (latestChange.send.via === null || latestChange.send.via === 'email')
+  // Every channel failed, and one of them was an email.
+  const failedEmail = latestChange?.send?.state === 'failed' && emailIn(latestChange.send, 'failed')
   const uncertain = w.history.find((e) => e.send?.state === 'uncertain' && e.send.message)?.send?.message
   const active = w.state === 'active'
   const partial = partialCoverage(w)

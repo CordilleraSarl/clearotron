@@ -62,7 +62,8 @@ const markSent = closed(["outcome", "ok", "runId", "alreadySent", "note"], {
   outcome: { enum: ["marked-sent", "already-sent"] }, ok: { const: true }, runId: S, alreadySent: B, note: S });
 
 // A watch notice's settle, by its deliveryId: what its receipt now reads.
-// `recorded` answers a report of several channels (`outcomes`): each channel this call added, with its outcome.
+// `recorded` answers a report of several channels (`outcomes`), or a single report whose outcome is not the notice's own
+// state: each channel this call added, with its outcome.
 const markWatchNotice = closed(["outcome", "ok", "deliveryId", "state", "alreadySent"], {
   outcome: { enum: ["marked-sent", "marked-failed", "marked-uncertain", "already-sent"] }, ok: { const: true }, deliveryId: S,
   state: { enum: ["sent", "failed", "uncertain"] }, alreadySent: B,

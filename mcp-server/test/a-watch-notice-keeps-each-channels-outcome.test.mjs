@@ -136,7 +136,8 @@ test("an uncertain channel is never sent again blindly, and a later failure does
   const b = await oneNotice("099999904");
   const hb = claim(b.id);
   markSent({ ...hb, outcome: "sent", via: "email", messageId: "invented-2" }, { scope: RELAY });
-  assert.equal(markSent({ ...hb, outcome: "failed", via: "chat" }, { scope: RELAY }).state, "sent");
+  const later = markSent({ ...hb, outcome: "failed", via: "chat" }, { scope: RELAY });
+  assert.deepEqual([later.state, later.recorded], ["sent", [{ via: "chat", outcome: "failed" }]], "the answer says what this report recorded");
   assert.deepEqual(channelsOf(b.id), { email: "sent", chat: "failed" });
   // The same report again changes nothing: one attempt each.
   assert.equal(markSent({ ...hb, outcome: "sent", via: "email", messageId: "invented-2" }, { scope: RELAY }).alreadySent, true);
@@ -201,4 +202,17 @@ test("the portal and the connector read the same channel outcomes from the one r
   markSent({ ...claim(other.id), outcome: "failed", via: "chat" }, { scope: RELAY });
   const row = listWatches(ROOT, { account: "example-studio", organisation: null, email: ANNA }).items.find((w) => w.id === other.watchId);
   assert.equal(row.sendFailed, true, "a failed chat send reads as a failed send");
+});
+
+test("the email sentence follows the channels, never the order they were reported in", async () => {
+  const d = { root: ROOT, grants: GRANTS, env: { CLEAROTRON_WATCHING: "on" }, now: () => at(3) };
+  const messageAfter = async (number, outcomes) => {
+    const { id, watchId } = await oneNotice(number);
+    markSent({ ...claim(id), outcomes }, { scope: RELAY });
+    return (await watchTool("watch_get", { account: "example-studio", watchId }, { scope: ANNA_SIGNED_IN }, d)).watch.history.find((e) => e.kind === "change").send.message ?? null;
+  };
+  assert.equal(await messageAfter("099999913", [{ via: "chat", outcome: "uncertain" }, { via: "email", outcome: "failed" }]), null,
+    "the chat send is the unconfirmed one: nothing says the email is");
+  assert.equal(await messageAfter("099999914", [{ via: "email", outcome: "uncertain" }, { via: "chat", outcome: "failed" }]),
+    "We can't confirm the email was sent. The change is saved.");
 });

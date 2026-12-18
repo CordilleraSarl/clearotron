@@ -312,6 +312,13 @@ function decodeChannel(v: unknown): SendChannel | null {
   return via && state && CHANNEL_STATES.has(state) ? { via, state: state as SendChannel['state'], at: str(r['at']) } : null
 }
 
+/** Whether an email is what ended in `state`: read from the channels where there are any, so the words never depend on
+ *  the order they were reported in; otherwise from the one channel an earlier answer named. */
+export function emailIn(s: SendResult, state: SendChannel['state']): boolean {
+  return s.channels.length ? s.channels.some((c) => c.via.trim().toLowerCase() === 'email' && c.state === state)
+    : s.state === state && (s.via === null || s.via === 'email')
+}
+
 function decodeSend(v: unknown): SendResult | null {
   const r = rec(v)
   const state = str(r['state'])
