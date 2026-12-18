@@ -4,8 +4,8 @@
 // The overview reads neither rating manual whole, and nothing else it reads states two rules of the shared manual's language
 // section: no volume figure from web research, and the internal note that asks the staff lawyer to check the firm's own
 // history. So it is handed that section whole, in its opening message and in a follow-up, from the copy the engine resolves.
-// A copy without the section gives nothing in its place, never the whole manual, and the dispatch logs it. Every order,
-// company and manual text here is invented.
+// A copy that is an installation's own outside the section, or holds no such section, is read whole instead: its own text,
+// never the shipped section, and the dispatch logs why. Every order, company and manual text here is invented.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -15,6 +15,8 @@ import { fileURLToPath } from "node:url";
 import { BASE_MANUAL, LANGUAGE_HEADING, RECORD_LINK_HEADING, WRITER_MANUAL, languageExcerptFor, languageExcerptOf,
   overviewSectionsMissing } from "../overview-sections.mjs";
 import { STAGES, composeFollowup } from "../stages.mjs";
+import { inlineManuals } from "../manuals-inline.mjs";
+import { config } from "../driver.config.mjs";
 import { followupCtxFor, messageCtxFor } from "../stage-dispatch.mjs";
 import { paths } from "../run-record.mjs";
 import { pinEnv, envFrom } from "../../shared/env-aliases.mjs";
@@ -76,7 +78,7 @@ test("the opening message carries both sections once, the language section after
   assert.ok(m.indexOf(RECORD_LINK_HEADING) < m.indexOf(LANGUAGE_HEADING));
   const reads = m.split("\n").find((l) => l.startsWith("First, read and follow exactly: ")) ?? "";
   assert.ok(reads && !reads.includes(WRITER_MANUAL) && !reads.includes(BASE_MANUAL), "the read sentence names neither rating manual");
-  assert.deepEqual(overviewSectionsMissing(m), [], "nothing for the dispatch to log");
+  assert.deepEqual(overviewSectionsMissing(), [], "nothing for the dispatch to log");
 });
 
 test("a follow-up of the overview carries both sections once and names neither manual", () => {
@@ -87,31 +89,50 @@ test("a follow-up of the overview carries both sections once and names neither m
   assert.ok(!m.includes(BASE_MANUAL) && !m.includes(WRITER_MANUAL), "the follow-up names neither rating manual");
 });
 
-test("a company's own copy gives the overview that copy's section, in the opening message and the follow-up", async () => {
-  await withCompanyCopy(`# An invented company's shared manual\n\n## Its rules\n\nOther text.\n\n${LANGUAGE_HEADING}\n\n- This company states its own invented rule on figures.\n\n### A later section\n\nNot this.\n`, async (own) => {
+test("a company's copy that differs only inside the section gives the overview that copy's section, opening and follow-up", async () => {
+  await withCompanyCopy(SHIPPED.replace(`${LANGUAGE_HEADING}\n`, `${LANGUAGE_HEADING}\n\n- This company states its own invented rule on figures.\n`), async (own) => {
     const theirs = languageExcerptOf(readFileSync(own, "utf8"));
     for (const m of [opening(dispatchCtx()), followup(dispatchCtx())]) {
-      assert.ok(m.includes(theirs), "the company's section reaches the overview");
-      assert.ok(!m.includes("Other text.") && !m.includes("Not this.") && !m.includes(SECTION), "that section alone, and not the shipped one");
+      assert.ok(m.includes(theirs) && m.includes("its own invented rule on figures"), "the company's section reaches the overview");
+      assert.ok(!m.includes(SECTION) && !m.includes(BASE_MANUAL), "that section, not the shipped one, and not the whole manual");
     }
   });
 });
 
-test("a company's copy without the section gives nothing in its place, never the whole manual, and the gap is named for the log", async () => {
+test("a company's copy that is its own outside the section is read whole, as before the sections, and never the shipped section", async () => {
+  await withCompanyCopy(`# An invented company's shared manual\n\n## Its rules\n\nOther text.\n\n${LANGUAGE_HEADING}\n\n- This company states its own invented rule on figures.\n\n### A later section\n\nNot this.\n`, async (own) => {
+    for (const m of [opening(dispatchCtx()), followup(dispatchCtx())]) {
+      assert.ok(m.includes(BASE_MANUAL), "the manual is named whole, so the engine reads the company's copy");
+      assert.ok(!m.includes(SECTION) && !m.includes("=== MANUAL EXCERPT: firm-wide-reasoning.md"), "no section stands in for it");
+    }
+    const sent = inlineManuals(opening(dispatchCtx()), { resolve: (r) => config.resolveSkillPath(r) }).text;
+    assert.ok(sent.includes("Other text.") && sent.includes("Not this.") && sent.includes("its own invented rule"), "the company's whole copy is what is sent");
+    assert.equal(config.resolveSkillPath(BASE_MANUAL), own);
+  });
+});
+
+test("a company's copy without the section is read whole, its own text and never the shipped section, and the log says why", async () => {
   await withCompanyCopy("# An invented company's shared manual\n\n## Its rules\n\nThis company left the language section out.\n", async () => {
     for (const m of [opening(dispatchCtx()), followup(dispatchCtx())]) {
-      assert.ok(!m.includes(LANGUAGE_HEADING) && !m.includes("left the language section out"), "no section and no other text of that copy");
-      assert.ok(!m.includes(BASE_MANUAL), "the whole manual is not named in its place");
+      assert.ok(!m.includes(LANGUAGE_HEADING), "no shipped section in its place");
+      assert.ok(m.includes(BASE_MANUAL), "the company's copy is named whole");
       assert.equal(count(m, RECORD_LINK_HEADING), 1, "the record-link section is still handed");
-      assert.deepEqual(overviewSectionsMissing(m), [{ section: "Language discipline", manual: "firm-wide-reasoning.md", instead: "nothing" }]);
     }
+    const resolve = (r) => config.resolveSkillPath(r);
+    assert.ok(inlineManuals(opening(dispatchCtx()), { resolve }).text.includes("left the language section out"), "the company's own text is sent");
+    assert.deepEqual(overviewSectionsMissing(resolve), [{ section: "Language discipline", manual: "firm-wide-reasoning.md", instead: "the whole manual", reason: "no such section" }]);
   });
-  assert.equal(languageExcerptFor(() => join(tmpdir(), "no-such-folder-for-this-test", "manual.md")), null, "a manual that cannot be read gives none");
+  assert.equal(languageExcerptFor(() => join(tmpdir(), "no-such-folder-for-this-test", "manual.md")), null, "a manual that cannot be read gives no section");
 });
 
-test("a message that fell back to the whole writer's manual is named for the log with what it got instead", () => {
-  const m = STAGES["report-overview"].message({ ...messageCtxFor("report-overview", dispatchCtx()), recordLinkExcerpt: null });
-  assert.deepEqual(overviewSectionsMissing(m), [{ section: RECORD_LINK_HEADING.replace(/^#+ /, ""), manual: "synthesis-rules.md", instead: "the whole manual" }]);
+test("each manual the overview reads whole is named for the log with why: unreadable, or no such section", () => {
+  const unreadable = () => join(tmpdir(), "no-such-folder-for-this-test", "manual.md");
+  assert.deepEqual(overviewSectionsMissing(unreadable), [
+    { section: RECORD_LINK_HEADING.replace(/^#+ /, ""), manual: "synthesis-rules.md", instead: "the whole manual", reason: "cannot be read" },
+    { section: "Language discipline", manual: "firm-wide-reasoning.md", instead: "the whole manual", reason: "cannot be read" }]);
+  const m = STAGES["report-overview"].message({ ...messageCtxFor("report-overview", dispatchCtx()), recordLinkExcerpt: null, languageExcerpt: null });
+  const reads = m.split("\n").find((l) => l.startsWith("First, read and follow exactly: ")) ?? "";
+  assert.ok(reads.startsWith(`First, read and follow exactly: ${WRITER_MANUAL}, ${BASE_MANUAL}, `), "both read whole come first, where they stood before the sections");
 });
 
 test("no other stage is handed the language section", () => {
@@ -122,7 +143,7 @@ test("no other stage is handed the language section", () => {
   }
 });
 
-test("end to end on the mock engine: a company copy without the section sends the overview neither it nor the manual, and the run logs it", async () => {
+test("end to end on the mock engine: a company copy without the section sends the overview that copy, never the shipped section, and the run logs why", async () => {
   const HERE = dirname(fileURLToPath(import.meta.url));
   chmodSync(join(HERE, "mock-claude.mjs"), 0o755);
   await withCompanyCopy("# An invented company's shared manual\n\n## Its rules\n\nThis company left the language section out.\n", async () => {
@@ -134,21 +155,20 @@ test("end to end on the mock engine: a company copy without the section sends th
       CLEAROTRON_WORK_DIR: root, CLEAROTRON_REPORTS_DIR: join(root, "pool"), CLEAROTRON_MAX_RETRIES: "0", CLEAROTRON_RECOVERY_MAX: "0",
       MOCK_VERDICT: "CONDITIONAL", MOCK_SKEPTIC: "no flags surfaced", MOCK_CLAUDE_CALL_LOG: callLog })) pinEnv(process.env, k, v);
     const { pipeline } = await import(`../pipeline.mjs?bust=${Math.random()}`);
+    // No record is fetched from a register: the delivery's record closure is handed an offline fetcher.
     const res = await pipeline({ id: "test-job", msgId: "<test@x>", forwarder: "requester", forwarderDomain: "example.com",
-      ref: "TMP8441", markName: "QUORVELLE", classes: [9, 41], provider: "corsearch" });
+      ref: "TMP8441", markName: "QUORVELLE", classes: [9, 41], provider: "corsearch" }, { recordFetcher: async () => ({ ok: false, cause: "offline test: no register is asked" }) });
     assert.equal(res.ok, true, JSON.stringify(res));
     const wires = readFileSync(callLog, "utf8").trim().split("\n").map((l) => JSON.parse(l).wire ?? "").filter((w) => w.includes("record_report_overview"));
     assert.ok(wires.length >= 1, "the overview was dispatched");
     for (const w of wires) {
-      // The framework the overview still reads names the shared manual by its file name in its own text, as it always did;
-      // what must not reach the overview is the manual itself or a path an engine would point it at.
-      assert.ok(!w.includes(LANGUAGE_HEADING) && !/skills[\\/]clearance-search[\\/]firm-wide-reasoning\.md/.test(w),
-        "the overview got neither the section nor the manual");
+      assert.ok(!w.includes(LANGUAGE_HEADING) && w.includes("This company left the language section out."),
+        "the overview got the company's copy, and no shipped section in its place");
       assert.equal(count(w, RECORD_LINK_HEADING), 1, "and still the record-link section");
     }
     const events = readFileSync(driverDir(res.runDir, "run.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     const logged = events.filter((e) => e.event === "overview-section-missing");
-    assert.ok(logged.length >= 1 && logged.every((e) => e.section === "Language discipline" && e.instead === "nothing" && e.stage === "report-overview"),
+    assert.ok(logged.length >= 1 && logged.every((e) => e.section === "Language discipline" && e.instead === "the whole manual" && e.reason === "no such section" && e.stage === "report-overview"),
       JSON.stringify(logged));
   });
 });

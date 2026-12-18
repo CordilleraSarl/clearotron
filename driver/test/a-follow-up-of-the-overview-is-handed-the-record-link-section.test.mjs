@@ -52,20 +52,21 @@ test("a follow-up composed with no section handed to it carries the section from
   assert.ok(m.includes(SECTION) && !heldTo(m).includes(WRITER_MANUAL));
 }));
 
-test("a company's own copy of the writer's manual gives a follow-up of the overview that copy's section", async () => {
+test("a company's copy of the writer's manual that differs only inside the section gives a follow-up of the overview that copy's section", async () => {
   const { config } = await import("../driver.config.mjs");
   const root = mkdtempSync(join(tmpdir(), "overview-followup-overlay-"));
   const before = process.env.CLEAROTRON_INSTRUCTIONS_DIR;
   try {
     mkdirSync(join(root, "skills", "clearance-search"), { recursive: true });
     const own = join(root, "skills", "clearance-search", "synthesis-rules.md");
-    writeFileSync(own, `# An invented company's writer manual\n\n## Its rules\n\nOther text.\n\n${RECORD_LINK_HEADING}\n\nThis company links every record through its own invented viewer.\n`);
+    const shipped = readFileSync(new URL("../skills/clearance-search/synthesis-rules.md", import.meta.url), "utf8");
+    writeFileSync(own, shipped.replace(`${RECORD_LINK_HEADING}\n`, `${RECORD_LINK_HEADING}\n\nThis company links every record through its own invented viewer.\n`));
     process.env.CLEAROTRON_INSTRUCTIONS_DIR = join(root, "skills");
     assert.equal(config.resolveSkillPath(WRITER_MANUAL), own, "the inliner's resolver reads the company's copy");
     withRun((ctx) => {
       const m = followupOf("report-overview", ctx);
       assert.ok(m.includes(recordLinkExcerptOf(readFileSync(own, "utf8"))), "the follow-up gets the company's section");
-      assert.ok(!m.includes("Other text.") && !m.includes(SECTION), "that section, and not the shipped one");
+      assert.ok(!heldTo(m).includes(WRITER_MANUAL) && !m.includes(SECTION), "that section, not the whole manual and not the shipped section");
       writeFileSync(own, "# An invented company's writer manual\n\n## Its rules\n\nOther text.\n");
       assert.ok(heldTo(followupOf("report-overview", ctx)).includes(WRITER_MANUAL), "without it, the company's whole manual is named");
     });

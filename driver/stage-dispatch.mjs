@@ -762,9 +762,9 @@ function clearanceRunStageOptions({ def, name, ctx, opts, out, tier, label, mode
       decisions: NARROW_REPAIR_TRIGGERS.has(trigger) || name === "narrative-refutation" ? null : (messageCtxFor(name, ctx)?.placementSetAsides ?? null),
     })
     : (def.message(messageCtxFor(name, ctx)) + (opts.extra ? `\n\n${opts.extra}` : ""));
-  // A section of a rating manual the overview's message lacks, because the manual (a company's own copy, say) has no such
-  // heading or cannot be read, is written to the run's log with what the overview was given instead (overview-sections.mjs).
-  if (name === "report-overview") for (const m of overviewSectionsMissing(message)) runLog(P.runDir, { event: "overview-section-missing", stage: name, trigger, ...m });
+  // A section of a rating manual the overview is not handed, because the copy the engine resolves cannot be read, has no such
+  // heading or is an installation's own outside it, is written to the run's log with the whole manual it reads instead.
+  if (name === "report-overview") for (const m of overviewSectionsMissing((ref) => config.resolveSkillPath(ref))) runLog(P.runDir, { event: "overview-section-missing", stage: name, trigger, ...m });
   // Every stage runs as the forwarding agent (derived from the queue location). An explicit opts.agent wins.
   const execAgent = opts.agent ?? ctx.agent;
   // thinking: ONLY Anthropic models get a --thinking token; a cross-provider model (gpt/gemini) NEVER does, so

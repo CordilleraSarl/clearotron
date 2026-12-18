@@ -79,7 +79,7 @@ test("where the dispatch finds no section, the overview reads the whole writer's
   } finally { rmSync(runDir, { recursive: true, force: true }); }
 });
 
-test("a company's own copy of the writer's manual gives the overview that copy's section, read as the inliner reads it", async () => {
+test("a company's copy of the writer's manual that differs only inside the section gives the overview that copy's section, read as the inliner reads it", async () => {
   const { config } = await import("../driver.config.mjs");
   const root = mkdtempSync(join(tmpdir(), "overview-overlay-"));
   const runDir = mkdtempSync(join(tmpdir(), "overview-excerpt-"));
@@ -88,13 +88,13 @@ test("a company's own copy of the writer's manual gives the overview that copy's
     mkdirSync(join(root, "skills", "clearance-search"), { recursive: true });
     mkdirSync(join(runDir, "_driver"), { recursive: true });
     const own = join(root, "skills", "clearance-search", "synthesis-rules.md");
-    writeFileSync(own, `# An invented company's writer manual\n\n## Its rules\n\nOther text.\n\n${RECORD_LINK_HEADING}\n\nThis company links every record through its own invented register viewer.\n`);
+    writeFileSync(own, MANUAL.replace(`${RECORD_LINK_HEADING}\n`, `${RECORD_LINK_HEADING}\n\nThis company links every record through its own invented register viewer.\n`));
     process.env.CLEAROTRON_INSTRUCTIONS_DIR = join(root, "skills");
     assert.equal(config.resolveSkillPath(WRITER_MANUAL), own, "the inliner's resolver reads the company's copy");
     const ctx = { paths: paths(runDir), job: { mark: "VELMORA", classes: ["9"] }, profile: null, run: { slug: "s", codename: "c" } };
     const ex = messageCtxFor("report-overview", ctx).recordLinkExcerpt;
     assert.equal(ex, recordLinkExcerptOf(readFileSync(own, "utf8")), "the overview gets the company's section");
-    assert.ok(ex.includes("its own invented register viewer") && !ex.includes("Other text."), "that section, and only it");
+    assert.ok(ex.includes("its own invented register viewer") && !ex.includes(MANUAL.split("\n")[0]), "that section, and only it");
     assert.notEqual(ex, recordLinkExcerptOf(MANUAL), "not the shipped manual's");
     // The company's copy without the section: the dispatch finds none, and the overview reads the whole manual, the company's.
     writeFileSync(own, "# An invented company's writer manual\n\n## Its rules\n\nOther text.\n");
