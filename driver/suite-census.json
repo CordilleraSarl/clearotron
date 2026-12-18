@@ -10702,7 +10702,7 @@
         },
         "a-watch-notice-keeps-each-channels-outcome.test.mjs": {
           "tests": 9,
-          "asserts": 49,
+          "asserts": 50,
           "skips": 0,
           "todos": 0
         },
@@ -11074,7 +11074,7 @@
         },
         "the-connector-says-what-its-handlers-do.test.mjs": {
           "tests": 10,
-          "asserts": 52,
+          "asserts": 54,
           "skips": 0,
           "todos": 0
         },
@@ -11181,7 +11181,7 @@
         },
         "aWatchSendKeepsEachChannelsOutcome.test.ts": {
           "tests": 4,
-          "asserts": 11,
+          "asserts": 15,
           "skips": 0,
           "todos": 0
         },

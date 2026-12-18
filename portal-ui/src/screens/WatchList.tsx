@@ -264,15 +264,16 @@ function Row({ row, open, account, ctx, onToggle, onChanged, onMarked }: {
 }
 
 
-/** What the delivery service did with a notice, in the design's words, where it has them. A pending, failed or
- *  unconfirmed send reads the same whichever channel the agent used; only a confirmed email has its own words. */
+/** What the delivery service did with a notice, in the design's words. A pending, failed or unconfirmed send reads the
+ *  same whichever channel the agent used. A confirmed email has its own words; any other confirmed send reads "Sent",
+ *  never with the channel name the agent reported. */
 function sendWords(e: WatchEvent): string | null {
   const s = e.send
   if (!s) return null
   if (s.state === 'pending') return 'Send pending'
   if (s.state === 'failed') return 'Send failed'
   if (s.state === 'uncertain') return 'Send not confirmed'
-  if (s.state === 'sent' && emailIn(s, 'sent')) return 'Email sent'
+  if (s.state === 'sent') return emailIn(s, 'sent') ? 'Email sent' : 'Sent'
   return null
 }
 
@@ -409,6 +410,8 @@ function Record({ account, id, ctx, panelId, onChanged, onMarked, skipHref = nul
   const latestChange = [...w.history].reverse().find((e) => e.kind === 'change') ?? null
   // Every channel failed, and one of them was an email.
   const failedEmail = latestChange?.send?.state === 'failed' && emailIn(latestChange.send, 'failed')
+  // Every channel failed, and none was an email.
+  const failedOther = latestChange?.send?.state === 'failed' && !failedEmail
   const uncertain = w.history.find((e) => e.send?.state === 'uncertain' && e.send.message)?.send?.message
   const active = w.state === 'active'
   const partial = partialCoverage(w)
@@ -426,6 +429,7 @@ function Record({ account, id, ctx, panelId, onChanged, onMarked, skipHref = nul
       {/* One failure is said first, before anything that could be read as current. */}
       {warning ? <p className="watch-alert">{warning}</p> : null}
       {failedEmail ? <p className="watch-alert" role="status">The email failed. The change is saved and delivery is still pending.</p> : null}
+      {failedOther ? <p className="watch-alert" role="status">The send failed. The change is saved and delivery is still pending.</p> : null}
       {uncertain ? <p className="watch-alert" role="status">{uncertain}</p> : null}
 
       {active && news.length ? (

@@ -211,8 +211,10 @@ test("the email sentence follows the channels, never the order they were reporte
     markSent({ ...claim(id), outcomes }, { scope: RELAY });
     return (await watchTool("watch_get", { account: "example-studio", watchId }, { scope: ANNA_SIGNED_IN }, d)).watch.history.find((e) => e.kind === "change").send.message ?? null;
   };
-  assert.equal(await messageAfter("099999913", [{ via: "chat", outcome: "uncertain" }, { via: "email", outcome: "failed" }]), null,
-    "the chat send is the unconfirmed one: nothing says the email is");
+  assert.equal(await messageAfter("099999913", [{ via: "chat", outcome: "uncertain" }, { via: "email", outcome: "failed" }]),
+    "We can't confirm the notice was sent. The change is saved.", "the chat send is the unconfirmed one: nothing says the email is");
+  assert.equal(await messageAfter("099999915", [{ via: "chat", outcome: "uncertain" }]),
+    "We can't confirm the notice was sent. The change is saved.", "an unconfirmed send on another channel names the notice");
   assert.equal(await messageAfter("099999914", [{ via: "email", outcome: "uncertain" }, { via: "chat", outcome: "failed" }]),
     "We can't confirm the email was sent. The change is saved.");
 });

@@ -73,7 +73,10 @@ function sendResults(allReceipts, watch) {
   for (const r of allReceipts) {
     if (!r.watches?.includes(watch.id)) continue;
     const send = { state: r.state, via: r.sent?.via ?? r.attempts?.at(-1)?.via ?? null, at: r.sent?.at ?? r.updatedAt, channels: channelOutcomes(r) };
-    if (send.state === "uncertain" && emailIn(send, "uncertain")) send.message = "We can't confirm the email was sent. The change is saved.";
+    // An unconfirmed send names the email only where an email is what is unconfirmed. Any other channel, or none the agent
+    // reported (a claim that expired), reads as the notice.
+    if (send.state === "uncertain") send.message = (send.channels.length ? emailIn(send, "uncertain") : send.via === "email")
+      ? "We can't confirm the email was sent. The change is saved." : "We can't confirm the notice was sent. The change is saved.";
     // One receipt can cover multiple filings. Each filing counts its events from one.
     for (const e of r.events ?? []) if (e.filing === watch.filingKey) byEvent.set(e.seq, send);
   }

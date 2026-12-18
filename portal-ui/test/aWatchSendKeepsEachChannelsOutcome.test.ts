@@ -23,13 +23,17 @@ test('an answer from before channels were kept reads as no channel results', () 
 
 const send = (state: string, via: string | null, channels?: { via: string, state: string }[]) => detail({ state, via, channels })?.history[0]?.send ?? null
 
-test('a pending, failed or unconfirmed send reads the same whichever channel the agent used; only a confirmed email has its own words', () => {
+test('a pending, failed or unconfirmed send reads the same whichever channel the agent used; a confirmed send reads Email sent or Sent, never the channel name', () => {
   const list = readFileSync(new URL('../src/screens/WatchList.tsx', import.meta.url), 'utf8')
   const words = list.slice(list.indexOf('function sendWords'), list.indexOf('\n}\n', list.indexOf('function sendWords')))
   assert.match(words, /if \(s\.state === 'failed'\) return 'Send failed'/)
   assert.match(words, /if \(s\.state === 'uncertain'\) return 'Send not confirmed'/)
-  assert.match(words, /if \(s\.state === 'sent' && emailIn\(s, 'sent'\)\) return 'Email sent'/)
+  assert.match(words, /if \(s\.state === 'sent'\) return emailIn\(s, 'sent'\) \? 'Email sent' : 'Sent'/)
+  assert.doesNotMatch(words, /s\.via\b|\.channels/, 'the line never shows a channel name the agent reported')
   assert.match(list, /const failedEmail = latestChange\?\.send\?\.state === 'failed' && emailIn\(latestChange\.send, 'failed'\)/)
+  assert.match(list, /const failedOther = latestChange\?\.send\?\.state === 'failed' && !failedEmail/)
+  assert.match(list, /\{failedEmail \? <p className="watch-alert" role="status">The email failed\. The change is saved and delivery is still pending\.<\/p> : null\}/)
+  assert.match(list, /\{failedOther \? <p className="watch-alert" role="status">The send failed\. The change is saved and delivery is still pending\.<\/p> : null\}/)
 })
 
 test('the email words follow the channels, never the order they were reported in', () => {
@@ -37,7 +41,7 @@ test('the email words follow the channels, never the order they were reported in
   const both = send('sent', 'chat', [{ via: 'chat', state: 'sent' }, { via: 'email', state: 'sent' }])
   assert.ok(both && emailIn(both, 'sent'))
   const chatOnly = send('sent', 'chat', [{ via: 'chat', state: 'sent' }])
-  assert.ok(chatOnly && !emailIn(chatOnly, 'sent'), 'a confirmed chat message has no words of its own yet')
+  assert.ok(chatOnly && !emailIn(chatOnly, 'sent'), 'a confirmed chat message is not an email: it reads Sent')
   const earlier = send('sent', 'email')
   assert.ok(earlier && emailIn(earlier, 'sent'), 'an earlier answer without channels reads as before')
   // The chat send is unconfirmed and the email failed: the email is not what is unconfirmed.
