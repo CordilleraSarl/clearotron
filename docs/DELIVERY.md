@@ -215,6 +215,11 @@ reconnect with the new key. Keep the same key through confirmation.
    [the courier guide](../skills/clearotron-ops/COURIER.md) for the exact fields to email to
    `recipient.email` or, for a test, `to`. Confirm with
    **`mark_sent { deliveryId, courier, claimToken, outcome, via: "email", messageId | attestation }`**.
+   A send made on more than one channel is confirmed in one call:
+   **`mark_sent { deliveryId, courier, claimToken, outcomes: [{ via, outcome, messageId | attestation }] }`**, one entry
+   per channel, in place of `outcome` and `via`; never pass both. The notice reads sent once any channel was sent,
+   uncertain once any was uncertain and none was sent, and failed, open to a fresh claim, only when every channel
+   failed. A failure reported alone, before the other channels, opens the notice to a fresh claim at once.
    A confirmed `sent` needs evidence. Retry lost confirmations with identical evidence and token.
    A definite rejection (`failed`) allows a fresh claim. Unknown acceptance (`uncertain`) and an
    unsettled claim after 65 minutes forbid another submission. Never use `ack_event` for Watch.

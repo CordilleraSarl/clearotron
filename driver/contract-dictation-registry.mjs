@@ -111,9 +111,9 @@ export function grantedToolsFor(stage) {
 //
 // SHARED DOCTRINE, DIVERGENT GRANTS. A skill file is served whole to several stages whose grants differ,
 // so the same sentence is a correct instruction to one seat and an order for a tool the next seat does
-// not hold. `clearance-search/synthesis-rules.md` goes to synthesis AND report-overview, and
-// report-overview is tool-free BY DESIGN, its reason written out in TOOL_FREE_STAGES; clearance-variants
-// is tool-free too, and its own doctrine names a research call. The register spine's eight rows and the
+// not hold. `clearance-search/synthesis-rules.md` went to synthesis AND report-overview until the overview,
+// tool-free BY DESIGN (its reason written out in TOOL_FREE_STAGES), was handed one section of it instead;
+// clearance-variants is tool-free too, and its own doctrine names a research call. The register spine's eight rows and the
 // skeptic's two resolved when those manuals split by seat: each register mode reads only its own file
 // beside the shared spine, and the skeptic reads a manual of its own.
 //
@@ -126,13 +126,6 @@ export const TOOL_ORDER_BACKLOG = [
     closes: "#865 — the digest's OWN doctrine, not a shared file: this one is the stage being told to "
       + "batch-screen with a tool its grant does not carry. toolGroupsForStage() in gather-config.mjs already records that "
       + "this stage's prompt once ordered live register checks; the order outlived the note." },
-  { stage: "report-overview", tool: "band_record", site: "driver/skills/clearance-search/synthesis-rules.md",
-    closes: "#865 — same shared file, same split grant." },
-  { stage: "report-overview", tool: "perplexity_research", site: "driver/skills/clearance-search/synthesis-rules.md",
-    closes: "#865 — synthesis-rules.md is served to synthesis (holds perplexity + band) and to "
-      + "report-overview (TOOL-FREE: 'renders the shell from the settled narrative + findings')." },
-  { stage: "report-overview", tool: "band_lookup", site: "driver/skills/clearance-search/synthesis-rules.md",
-    closes: "#865 — same shared file, same split grant." },
   { stage: "clearance-variants", tool: "perplexity_research", site: "driver/skills/clearance-variants/SKILL.md",
     closes: "#865 — clearance-variants is TOOL-FREE by design ('pure reasoning over material already on "
       + "disk') and its own doctrine names a research call." },

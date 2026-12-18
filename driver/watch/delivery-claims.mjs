@@ -27,7 +27,9 @@ export function claimExpired(record, now) {
 export function expireClaim(file, record, now, removePacket) {
   if (!claimExpired(record, now)) return false;
   const at = new Date(now).toISOString();
-  const attempt = { at, outcome: "uncertain", via: "email", why: "claim-expired" };
+  // A notice's channel is the agent's to choose, and an expired claim reported none: it names no channel. A test is
+  // an email by design.
+  const attempt = { at, outcome: "uncertain", via: record.kind ? null : "email", why: "claim-expired" };
   if (record.kind) {
     record.state = "uncertain";
     record.updatedAt = at;
@@ -92,18 +94,30 @@ export function claimDelivery(root, id, { test, caller, now, outboxHas, removePa
       digest: digest(id, { ...caller, claimToken }) };
     record.state = "pending";
     if (test) record.settled = null;
-    else record.updatedAt = record.claim.claimedAt;
+    else {
+      record.updatedAt = record.claim.claimedAt;
+      // A new claim after a failure starts its channels afresh. Every earlier attempt stays in `attempts`.
+      delete record.underClaim;
+    }
     save(file, record);
     return { ok: true, deliveryId: id, claimed: true, claimToken, expiresAt, ...(activityDeliveryId ? { activityDeliveryId } : {}) };
   });
 }
 
-/** Under the settlement lock. Replaying a receipt is safe. A later proof can confirm an uncertain send,
- * but a late rejection can never reopen one. A new claim after a rejection replaces the old digest. */
-export function checkClaim(file, record, { caller, now, outcome, removePacket }) {
+/** Under the settlement lock: whether `caller` holds this record's current claim, ending an expired pending one first.
+ * Returns a refusal, or null when the caller may report. */
+export function holdsClaim(file, record, { caller, now, removePacket }) {
   if (!caller?.claimToken || !record.claim || record.claim.digest !== digest(record.id, caller) || record.state === "saved")
     return { refused: "the current delivery claim is required" };
   expireClaim(file, record, now, removePacket);
+  return null;
+}
+
+/** Under the settlement lock. Replaying a receipt is safe. A later proof can confirm an uncertain send,
+ * but a late rejection can never reopen one. A new claim after a rejection replaces the old digest. */
+export function checkClaim(file, record, { caller, now, outcome, removePacket }) {
+  const held = holdsClaim(file, record, { caller, now, removePacket });
+  if (held) return held;
   const previous = record.kind ? record.state : record.settled?.outcome;
   if (previous === "sent") return { settled: record, alreadySent: true };
   if (previous === "failed" || previous === "uncertain") {

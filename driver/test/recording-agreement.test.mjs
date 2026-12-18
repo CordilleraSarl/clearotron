@@ -958,15 +958,11 @@ test("a tool named in a multi-reader doc is granted to every reader of it", () =
   // list slowly becomes a licence rather than a record.
   //
   // The register spine's eight rows left when the spine split by mode: unit.md and digest.md each hold their
-  // own mode's tools, and the shared SKILL.md names none a reader of it lacks. The three left are
-  // synthesis-rules.md's, served to report-overview, which is tool-free by design.
-  const MODE_SCOPED = [
-    "skills/clearance-search/synthesis-rules.md names band_lookup, not held by: report-overview",
-    "skills/clearance-search/synthesis-rules.md names band_record, not held by: report-overview",
-    "skills/clearance-search/synthesis-rules.md names perplexity_research, not held by: report-overview",
-  ];
+  // own mode's tools, and the shared SKILL.md names none a reader of it lacks. The last three, synthesis-rules.md's
+  // tools named to the tool-free report-overview, left when the overview was handed one section of that manual instead.
+  const MODE_SCOPED = [];
   assert.deepEqual(offenders.sort(), [...MODE_SCOPED].sort(),
-    "a shared document names a tool that some of its readers cannot call, and it is not one of the three "
+    "a shared document names a tool that some of its readers cannot call, and it is not one of the "
     + "mode-scoped rows recorded above. Every reader is ORDERED by that document, so the call is "
     + "impossible for the ones without the grant and the shortfall reads as a model that chose not to. "
     + "Scope the sentence to the seat that holds the tool, grant it to the others, or drop the name — and "

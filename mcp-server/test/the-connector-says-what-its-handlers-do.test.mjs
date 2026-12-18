@@ -109,11 +109,13 @@ test("both Watch delivery tools require a new outbox read before mailing the exa
   for (const name of ["claim_delivery", "list_outbox_events"]) {
     const instructions = def(name).description;
     assert.match(instructions, /list_outbox_events again.*immediately before/);
-    assert.match(instructions, /Copy title exactly as the subject and first body line.*supplied labels verbatim or plain URLs/);
+    assert.match(instructions, /[Cc]opy title exactly as the subject and first body line.*supplied labels verbatim or plain URLs/);
     assert.match(instructions, /Leave watch-activity pending.*Never claim, send, mark or acknowledge an activity notice without its own valid title/);
     assert.match(instructions, /displayLinks.*label.*href.*Open watch.*Office record.*never labels/);
     assert.doesNotMatch(instructions, /(?:openWatch|officeRecord)\s*:/);
   }
+  assert.match(def("claim_delivery").description, /list_outbox_events again, immediately before sending\..*When sending an email, copy title exactly as the subject and first body line\./);
+  assert.match(def("mark_sent").description, /To report a send made on several channels, pass outcomes with one entry per channel, all in one call, instead of outcome and via; never pass both\./);
 });
 
 test("the courier can deliver a status alone without confirming the saved activity", () => {
