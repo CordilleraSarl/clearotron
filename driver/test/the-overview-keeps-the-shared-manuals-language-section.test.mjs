@@ -19,6 +19,7 @@ import { followupCtxFor, messageCtxFor } from "../stage-dispatch.mjs";
 import { paths } from "../run-record.mjs";
 import { pinEnv, envFrom } from "../../shared/env-aliases.mjs";
 import { driverDir } from "../../shared/driver-dir.mjs";
+import { FIRM_WIDE_SENTENCES } from "./ruled-sentences-firm-wide-reasoning.mjs";
 
 const DRIVER = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SHIPPED = readFileSync(join(DRIVER, BASE_MANUAL), "utf8");
@@ -62,7 +63,7 @@ test("the excerpt is the shared manual's language section, whole and alone, and 
   const body = SHIPPED.slice(start, start + LANGUAGE_HEADING.length + next).replace(/\s+$/, "");
   assert.equal(SECTION, `=== MANUAL EXCERPT: firm-wide-reasoning.md, the section "Language discipline" ===\n${body}\n=== END MANUAL EXCERPT ===`);
   assert.ok(!/skills\/[A-Za-z0-9._/-]+\.md/.test(SECTION), "the frame names no path an engine would turn into a pointer at the whole manual");
-  assert.ok(SECTION.includes("No specific quantitative claims from web research.") && SECTION.includes("Staff lawyer — please check"),
+  assert.ok(SECTION.includes(FIRM_WIDE_SENTENCES.noQuantitativeClaimsFromWebResearch) && SECTION.includes(FIRM_WIDE_SENTENCES.staffLawyerFirmHistoryNote),
     "the web-figure rule and the staff-lawyer note, as released");
   assert.ok(!SECTION.includes("Common-law strength"), "and nothing of the section after it");
 });
