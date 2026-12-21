@@ -26,7 +26,7 @@
 // in an `unknown` group: it renders as a SHORT ENTRY, which is what a group of one renders as anyway.
 // The unacceptable heading is unreachable rather than special-cased.
 import { markDisplay, capFirst } from "./card-frame.mjs";
-import { registrationNumber, renderSourceBullet } from "./report-card-record.mjs";
+import { registrationNumber, registrationOfSource, renderSourceBullet } from "./report-card-record.mjs";
 
 /** A short entry's own heading. The validators accept exactly this or `### Full detail`, never neither. */
 export const SHORT_ENTRY_HEADING = "### In short";
@@ -47,13 +47,21 @@ const classesOf = (f) =>
 const bandOfEntry = (f) => String(f?.band ?? "").trim();
 
 /**
- * Where the reader checks it: the link a full card's Source bullet carries, or, with no link, the registration's own number,
- * or, for a right found on the web, the page it was found on. A finding with no full card has no other place in this file for
- * any of them. "" for a finding with none.
+ * Where the reader checks it: every registration's own number, in the finding's order, the one its link opens written as a full
+ * card's Source bullet writes it. A link not shown to be one of theirs stands apart, last, as does the page a right was found
+ * on. One number held at two offices names them. A finding with no full card has no other place in this file for any of
+ * them. "" for a finding with none.
  */
-const recordOfEntry = (f) => renderSourceBullet(f).replace(/^- Source: /, "")
-  || (f?.owner?.registrations ?? []).map((r) => registrationNumber(r?.uri)).filter(Boolean).join(", ")
-  || (/^https?:\/\//.test(f?.source?.resolved_link ?? "") ? f.source.resolved_link : "");
+function recordOfEntry(f) {
+  const at = (r) => String(r?.uri ?? "").replace(/^https?:\/\/[^/]+/i, ""), same = (a, b) => at(a).toLowerCase() === at(b).toLowerCase();
+  const regs = (f?.owner?.registrations ?? []).filter((r, i, all) => r?.uri && all.findIndex((x) => same(x, r)) === i);
+  const number = (r) => registrationNumber(at(r)) || String(r.uri), twice = (r) => regs.filter((x) => number(x) === number(r)).length > 1;
+  const bullet = (registrations) => renderSourceBullet({ source: f?.source, owner: { registrations } }).replace(/^- Source: /, "");
+  const opened = registrationOfSource(f), linked = opened ? bullet([{ uri: at(opened) }]) : "", link = String(f?.source?.resolved_link ?? "");
+  const numbers = regs.map((r) => (linked && same(r, opened) ? linked : twice(r) ? `${at(r).split("/")[2].toUpperCase()} ${number(r)}` : number(r)));
+  const apart = linked ? "" : bullet([]) || (/^https?:\/\//.test(link) ? link : "");
+  return [...numbers, apart].filter(Boolean).join(", ");
+}
 
 /**
  * A short entry's BODY — what a seat's `### Full detail` would have been, composed code-side instead.

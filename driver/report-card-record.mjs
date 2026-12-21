@@ -341,3 +341,20 @@ export function reportCardWasRecorded(runDir, ordinal) {
   try { readFileSync(reportCardCallPaths(runDir, ordinal).payload, "utf8"); return true; }
   catch { return false; }
 }
+
+/**
+ * The registration a finding's own source link opens, or null where that isn't shown. A finding folded from several records
+ * holds all their numbers and one record's link, so the first number is not the link's. The link is a registration's when it
+ * ends in that registration's address; a link that names another address is none of theirs. A page addressed another way, an
+ * office's own, is a registration's when that number alone, of all the finding cites, stands whole in it. PURE.
+ */
+export function registrationOfSource(finding) {
+  const link = str(finding?.source?.resolved_link), regs = (finding?.owner?.registrations ?? []).filter((r) => str(r?.uri));
+  if (!/^https?:\/\//i.test(link) || !str(finding?.source?.source_type).startsWith("register")) return null;
+  const rest = (v) => str(v).replace(/^https?:\/\/[^/]+/i, "").toLowerCase(), page = rest(link);
+  const address = /\/mark\/[a-z]{2}\/[^/?#]+/.exec(page)?.[0];
+  if (address) return regs.find((r) => rest(r.uri) === address) ?? null;
+  const stands = (n) => n.length > 3 && new RegExp(`(?<![a-z0-9])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9])`).test(page);
+  const named = regs.filter((r) => stands(registrationNumber(rest(r.uri)).toLowerCase()));
+  return new Set(named.map((r) => rest(r.uri))).size === 1 ? named[0] : null;
+}

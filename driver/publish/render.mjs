@@ -36,7 +36,7 @@ import { parseFindingsJson, bindRecommendation, sentenceCaseLead, CLIENT_TIER_BY
 import { REC, inPriorityWindow, ownerDisplayName } from '../registry-fidelity.mjs';
 import { registrationSystem } from '../jurisdiction-systems.mjs';
 import { REPORT_PAGE as R, RECORD_LINKS as LINK_WORDS, KNOCKOUT_PAGE } from './strings.mjs';
-import { READ_LEAD_RE } from '../report-card-record.mjs';   // D3 — the dedupe gate and the card's acceptance are ONE predicate
+import { READ_LEAD_RE, registrationOfSource } from '../report-card-record.mjs';   // D3 — the dedupe gate and the card's acceptance are ONE predicate
 import { logoLockup, BRAND, confPosture, PALETTE, QUADRANT_COLOURS as QC, BAND_SOFT, BAND_SOFT_TEXT } from '../../shared/brand.mjs';
 import { NAV_CSS } from '../../shared/site-nav.mjs';
 import { reportPage } from './page-shell.mjs';
@@ -1592,20 +1592,21 @@ const INDEX_WHOLE_ON_PAPER = `<style>.ksrc{display:none}@media print{.kw{overflo
 // THAT LINE NAMES ITS SOURCE. On screen the row opens the card, which holds the register record. The export leaves that card
 // out, so on paper a line that said "Register" alone gave the reader nothing to check. Under it, on paper only, stand the
 // numbers the card gives, linked where the card links them: at most RECORD_CAP, then the line that sends the reader to the
-// workbook for all of them. A right found on the web gives its site, linked to the page. No words are added. A long mark or class
+// workbook for all of them. A page that is none of the numbers' own, a right's on the web included, stands after them as its
+// site, linked. No words are added. A long mark or class
 // list wraps there, because a line past the paper's edge is lost.
 // AN ENTRY IS NOT SPLIT OVER A PAGE BREAK: its mark and rating stood at the foot of one page and its owner and numbers at the
 // head of the next. The row keeps together on paper, and its source line keeps with it.
 function paperSource(f, recordsByUri) {
   const link = (href, text) => (hrefAttr(href) ? `<a href="${hrefAttr(href)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>` : esc(text));
-  const page = String(f.source?.resolved_link || ''), cited = (f.owner?.registrations || []).filter((r) => r?.uri);
-  const numbers = cited.slice(0, RECORD_CAP).map((r) => {
+  const page = String(f.source?.resolved_link || ''), cited = (f.owner?.registrations || []).filter((r) => r?.uri), shown = cited.slice(0, RECORD_CAP), opened = registrationOfSource(f), own = shown.includes(opened) ? opened : null;
+  const numbers = shown.map((r) => {
     const uri = String(r.uri).toLowerCase(), office = RECORD_LINKS?.get(uri), rec = recordsByUri.get(uri), label = (office ?? officeRecordLink(rec, uri))?.label;
-    return link(office ? office.href : page.toLowerCase().endsWith(uri) ? page : '', (rec ? registrationNumberLabel(rec, label) : label) || r.uri);
+    return link(office ? office.href : r === own ? page : '', (rec ? registrationNumberLabel(rec, label) : label) || r.uri);
   });
   if (cited.length > RECORD_CAP) numbers.push(esc(R.cleared.allInWorkbook(cited.length.toLocaleString('en-GB'))));
-  let site = ''; if (!cited.length) { try { site = new URL(page).hostname.replace(/^www\./, ''); } catch { /* no page to name */ } }
-  const line = numbers.length ? numbers.join(' \u00b7 ') : site ? link(page, site) : '';
+  if (!own && hrefAttr(page)) { try { numbers.push(link(page, new URL(page).hostname.replace(/^www\./, ''))); } catch { /* no page to name */ } }
+  const line = numbers.join(' \u00b7 ');
   return line ? `<div class="ksrc">${line}</div>` : '';
 }
 
