@@ -6339,12 +6339,6 @@
           "skips": 0,
           "todos": 0
         },
-        "no-manual-says-a-registration-of-the-title-cannot-be-lowered.test.mjs": {
-          "tests": 2,
-          "asserts": 5,
-          "skips": 0,
-          "todos": 0
-        },
         "no-manual-says-where-a-competitor-in-a-crowd-must-land.test.mjs": {
           "tests": 2,
           "asserts": 5,
@@ -9745,6 +9739,12 @@
           "tests": 5,
           "asserts": 19,
           "skips": 1,
+          "todos": 0
+        },
+        "the-rules-for-a-registration-of-the-title-reach-every-step-that-rates-or-reviews.test.mjs": {
+          "tests": 4,
+          "asserts": 7,
+          "skips": 0,
           "todos": 0
         },
         "the-run-key-is-unique-where-it-is-read.test.mjs": {
