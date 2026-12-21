@@ -2277,6 +2277,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-rating-rule-is-kept-in-one-manual.test.mjs": {
+          "tests": 2,
+          "asserts": 7,
+          "skips": 0,
+          "todos": 0
+        },
         "a-re-run-unit-is-told-why-a-row-is-not-its-to-close.pipeline.test.mjs": {
           "tests": 2,
           "asserts": 9,
@@ -2520,12 +2526,6 @@
         "a-registration-in-another-form-reaches-rating-and-review-as-its-own-record.test.mjs": {
           "tests": 5,
           "asserts": 19,
-          "skips": 0,
-          "todos": 0
-        },
-        "a-registrations-use-period-is-computed-from-its-dates.test.mjs": {
-          "tests": 11,
-          "asserts": 49,
           "skips": 0,
           "todos": 0
         },
@@ -6321,6 +6321,18 @@
           "skips": 0,
           "todos": 0
         },
+        "no-manual-says-a-registration-of-the-title-cannot-be-lowered.test.mjs": {
+          "tests": 2,
+          "asserts": 5,
+          "skips": 0,
+          "todos": 0
+        },
+        "no-manual-says-where-a-competitor-in-a-crowd-must-land.test.mjs": {
+          "tests": 2,
+          "asserts": 5,
+          "skips": 0,
+          "todos": 0
+        },
         "no-notice-gives-a-person-the-runners-words.test.mjs": {
           "tests": 2,
           "asserts": 11,
@@ -6648,6 +6660,12 @@
         "pipeline.resume-line.test.mjs": {
           "tests": 19,
           "asserts": 59,
+          "skips": 0,
+          "todos": 0
+        },
+        "placement-answers-its-question-and-no-row-picks-the-tier.test.mjs": {
+          "tests": 2,
+          "asserts": 3,
           "skips": 0,
           "todos": 0
         },
@@ -9627,6 +9645,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-review-tests-the-reading-not-the-placement-tier.test.mjs": {
+          "tests": 2,
+          "asserts": 3,
+          "skips": 0,
+          "todos": 0
+        },
         "the-reviewer-and-the-prompts-are-given-no-price.test.mjs": {
           "tests": 4,
           "asserts": 11,
@@ -9903,12 +9927,6 @@
           "skips": 2,
           "todos": 0
         },
-        "the-title-position-rides-every-merge-of-the-named-band.test.mjs": {
-          "tests": 2,
-          "asserts": 11,
-          "skips": 0,
-          "todos": 0
-        },
         "the-totals-block-counts-a-step-that-said-nothing.test.mjs": {
           "tests": 4,
           "asserts": 8,
@@ -10065,12 +10083,6 @@
           "skips": 0,
           "todos": 0
         },
-        "the-writer-and-the-reviewer-are-told-where-each-placed-registration-sits-in-the-title.test.mjs": {
-          "tests": 7,
-          "asserts": 24,
-          "skips": 0,
-          "todos": 0
-        },
         "the-writer-and-the-reviewer-reach-the-product-the-client-stated.test.mjs": {
           "tests": 4,
           "asserts": 13,
@@ -10096,8 +10108,8 @@
           "todos": 0
         },
         "the-writer-writes-up-what-changes-the-advice-and-groups-the-rest.test.mjs": {
-          "tests": 13,
-          "asserts": 44,
+          "tests": 16,
+          "asserts": 64,
           "skips": 0,
           "todos": 0
         },
@@ -10132,8 +10144,8 @@
           "todos": 0
         },
         "title-position.test.mjs": {
-          "tests": 14,
-          "asserts": 74,
+          "tests": 11,
+          "asserts": 57,
           "skips": 0,
           "todos": 0
         },
@@ -10522,8 +10534,8 @@
           "todos": 0
         },
         "word-crowding.test.mjs": {
-          "tests": 12,
-          "asserts": 64,
+          "tests": 13,
+          "asserts": 68,
           "skips": 0,
           "todos": 0
         },
@@ -10552,14 +10564,14 @@
           "todos": 0
         },
         "write-up-form.test.mjs": {
-          "tests": 9,
+          "tests": 7,
           "asserts": 13,
           "skips": 0,
           "todos": 0
         },
         "write-up-render.test.mjs": {
-          "tests": 9,
-          "asserts": 22,
+          "tests": 10,
+          "asserts": 26,
           "skips": 0,
           "todos": 0
         },
