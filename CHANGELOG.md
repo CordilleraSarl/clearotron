@@ -4,6 +4,12 @@ What changed in each release of Clearotron, in plain English.
 
 Install or upgrade with `npm install -g clearotron`.
 
+## 0.9.0-beta.3
+
+### New
+
+- A delivery agent can report each channel it used for one Watch notice, and the portal shows a failed or unconfirmed send whichever channel it was.
+
 ## 0.9.0-beta.2
 
 ### New

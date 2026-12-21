@@ -1,5 +1,11 @@
 # clearotron-driver
 
+## 0.9.0-beta.3
+
+### Patch Changes
+
+- New: A delivery agent can report each channel it used for one Watch notice, and the portal shows a failed or unconfirmed send whichever channel it was.
+
 ## 0.9.0-beta.2
 
 ### Patch Changes
