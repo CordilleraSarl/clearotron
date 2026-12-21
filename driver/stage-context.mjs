@@ -570,16 +570,6 @@ export const DISPATCH_EXTRAS = [
       { path: P.registerFindings, why: "loadCoverageLedger's prose fallback when the machine ledger is absent" },
     ],
   },
-  // Where each placed registration sits in the title, for the writer and for the reviewer. Both files are already what
-  // moves these stages: the positions are written in the same pass as the named band, and placements.json is declared.
-  {
-    id: "synthesis-title-position", stage: "synthesis",
-    reads: (P) => titlePositionReads(P),
-  },
-  {
-    id: "refute-title-position", stage: "narrative-refutation",
-    reads: (P) => titlePositionReads(P),
-  },
   // What each owner does with its mark (owner-use-block.mjs), for the writer and the reviewer: placement's rows and the
   // owner checks asked before the writer, each with its answer; the reviewer's also reads the writer's own use checks from
   // its findings. Neither reads the run's later research answers.
@@ -654,12 +644,6 @@ function orderWordsReads(P) {
 }
 function wordCrowdingReads(P) {
   return [{ path: P.wordCrowding, why: "wordCrowdingExtra words each title word's counts from it; absent, the block reads not computed" }];
-}
-function titlePositionReads(P) {
-  return [
-    { path: P.titlePosition, why: "titlePositionExtra lists each placed registration's computed position from it; absent, every placed registration is listed unknown" },
-    { path: P.placementModel, why: "the placement rows whose registrations the block lists" },
-  ];
 }
 
 // ── context the driver passes INLINE ─────────────────────────────────────────────────────────────────

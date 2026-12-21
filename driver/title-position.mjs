@@ -2,11 +2,9 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // title-position.mjs — WHERE A REGISTERED MARK SITS IN THE TITLE THE CLIENT PROPOSES, computed, never read.
 //
-// The rules for a registration that reproduces the title or its leading word turn on one fact: is the registered mark
-// the whole title, the words that open it, a whole later part, or a word inside it? Left to the writer, that fact was
-// read from the manuals' wording, and the same registration answered differently from one run to the next. It is
-// mechanical, so it is computed here, per registration and per form of the title, and handed to the stages that apply
-// the rules (design, 2026-12-08).
+// How often each word of the title appears on the registers (word-crowding.mjs) turns on comparing two strings: is a record's
+// mark, or a question's term, the word itself? That is what reads it. A registration's position is not handed to the writer
+// or the reviewer: each works it out from the mark and the title by the manual's definitions (design, 2026-12-21).
 //
 // THE FORMS. The order names the title as the client typed it. A slash with spaces around it separates forms the client
 // proposes (`A: B / B: A`), and each form is read on its own.
@@ -34,9 +32,6 @@
 // a record whose mark lists several names (`A & B`, `A, B`) is not split into them; it is one longer mark, and none.
 // Only the title's own words and parts are compared, never the variants the search ran.
 //
-// UNKNOWN IS NOT NONE. A run with no position file at all (an older build, a saved run from before this input) reads
-// `unknown` for every registration through `positionOf`, never `none`.
-//
 // PURE: strings in, positions out.
 import { foldDiacritics } from "./form-neighbourhood.mjs";
 
@@ -45,11 +40,6 @@ export function titleNamesOf(job) {
   if (Array.isArray(job?.marks) && job.marks.length) return job.marks.map((m) => (typeof m === "string" ? m : m?.name)).filter(Boolean);
   return [job?.markName ?? job?.name].filter(Boolean);
 }
-
-/** The computed positions, strongest first, then the one that says nothing was compared. */
-export const POSITIONS = Object.freeze(["whole", "begins", "part", "later", "none", "unknown"]);
-/** What a record whose position is not listed holds, where the file exists and the order names a title. */
-export const UNLISTED = "none";
 
 const FORM_SEPARATOR = /\s+\/\s+/;
 const PART_SEPARATOR = /\s*:\s*|\s+[-–—]\s+|\s*\|\s*/;
@@ -131,39 +121,4 @@ export function positionIn(mark, prepared) {
   if (!k) return "unknown";
   for (const p of ["whole", "begins", "part", "later"]) if (prepared[p].has(k)) return p;
   return "none";
-}
-
-/**
- * Every record's position in every form of the title. records: [{ record_id, mark_text }]; names: the order's mark
- * names as typed. Returns { state, forms: [{ form, parts }], unlisted, records: { <record id, lowercased>: { mark,
- * positions: { <form>: position } } } }, listing only records whose position in some form is not `none`: a record with
- * no mark text, or with text in another script, is listed as `unknown`. An order with no title is `state: "unknown"`
- * and lists nothing.
- */
-export function titlePositions(records, names) {
-  const forms = titleForms(names).map(prepareForm);
-  if (!forms.length) return { state: "unknown", why: "the order names no title", forms: [], unlisted: "unknown", records: {} };
-  const out = {};
-  for (const r of Array.isArray(records) ? records : []) {
-    const id = String(r?.record_id ?? "").trim().toLowerCase();
-    if (!id) continue;
-    const positions = {};
-    for (const f of forms) positions[f.form] = positionIn(r?.mark_text, f);
-    if (Object.values(positions).some((p) => p !== "none")) out[id] = { mark: r?.mark_text ?? null, positions };
-  }
-  return { state: "computed", forms: forms.map((f) => ({ form: f.form, parts: f.parts })), unlisted: UNLISTED, records: out };
-}
-
-/**
- * One record's position in one form, read from a position document (`titlePositions`' result, or the file it is written
- * to). No document, a document that could not compute, or a form it does not hold: `unknown`. A record it does not list:
- * the document's `unlisted` value. PURE.
- */
-export function positionOf(doc, recordId, form) {
-  if (!doc || doc.state !== "computed" || !Array.isArray(doc.forms)) return "unknown";
-  if (!doc.forms.some((f) => f?.form === form)) return "unknown";
-  const id = String(recordId ?? "").trim().toLowerCase();
-  if (!id) return "unknown";
-  const listed = doc.records?.[id]?.positions?.[form];
-  return POSITIONS.includes(listed) ? listed : (POSITIONS.includes(doc.unlisted) ? doc.unlisted : "unknown");
 }
