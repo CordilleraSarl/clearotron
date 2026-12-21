@@ -160,7 +160,9 @@ export function renderSourceBullet(finding, { registerLabel = "" } = {}) {
   // seat was obeyed — composing nothing is the safe reading either way.
   if (!link || isDeadRecordLink(link) || !type.startsWith("register")) return "";
   const reg = REGISTER_OFFICE[type] || str(registerLabel) || "Register";
-  const id = registrationNumber(finding?.owner?.registrations?.[0]?.uri);
+  // The number is the linked record's own, never the first one held: a finding folded from several records keeps one
+  // record's link beside all of theirs. Where the link isn't shown to be any of them, it stands under the register's name alone.
+  const id = registrationNumber(recordPath(registrationOfSource(finding)?.uri));
   return `- Source: [${reg}${id ? ` · ${id}` : ""}](${link})`;
 }
 

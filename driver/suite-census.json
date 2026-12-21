@@ -1173,6 +1173,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-full-write-up-never-puts-one-records-number-on-anothers-link.test.mjs": {
+          "tests": 2,
+          "asserts": 11,
+          "skips": 0,
+          "todos": 0
+        },
         "a-gap-a-guard-finds-closed-gives-back-only-the-result-it-moved.test.mjs": {
           "tests": 6,
           "asserts": 17,
