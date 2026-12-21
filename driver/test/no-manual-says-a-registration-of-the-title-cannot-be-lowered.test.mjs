@@ -11,7 +11,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 const SKILLS = fileURLToPath(new URL("../skills/", import.meta.url));
-const manuals = readdirSync(SKILLS, { recursive: true }).filter((f) => f.endsWith(".md")).map((f) => [f, readFileSync(SKILLS + f, "utf8").replace(/\s+/g, " ")]);
+const manuals = readdirSync(SKILLS, { recursive: true }).filter((f) => f.endsWith(".md")).map((f) => [f.replaceAll("\\", "/"), readFileSync(SKILLS + f, "utf8").replace(/\s+/g, " ")]);
+// Windows lists a nested file as `dir\name.md`; the names are compared in the one form this file writes them in.
 const of = (f) => manuals.find(([n]) => n === f)[1];
 
 test("no manual rules out lowering a registration of the title, or asks for a reason only when one is lowered", () => {
