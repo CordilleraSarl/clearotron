@@ -513,7 +513,7 @@ For every common-law game-title finding (Steam title, Microsoft Store title, App
 **When the attribution is missing:**
 - Narrative: write "(developer unverified)" or "(publisher unverified)" inline, rather than guessing
 - Where the attribution is missing, set `owner.name` to "Unverified" — never populate with an inferred name
-- `placement-inquiry` will have placed any unverified-publisher game-title at sheet-2 with a verify-publisher flag; synthesis carries that forward, never promotes to headline without attribution
+- `placement-inquiry` will have set a verify-publisher flag on any unverified-publisher game-title; synthesis carries that forward
 
 The `narrative-refutation` gate (Phase 2 Step 4.7) blocks delivery if the narrative contains a named publisher / developer not traceable to `common-law-findings.md`'s extraction.
 
