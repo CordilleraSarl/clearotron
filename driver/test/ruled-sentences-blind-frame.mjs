@@ -5,5 +5,5 @@
 // purpose, and a test that guards one names it from here rather than writing it out, so a ruled wording change is one edit.
 // the-ruled-sentences-tests-hold-are-in-their-manuals.test.mjs checks each one is still in the manual, word for word.
 export const BLIND_FRAME_SENTENCES = Object.freeze({
-  untilTheCrowdHasBeen: "until the crowd has been counted, narrowed by goods, and its survivors named.",
+  saturationIsAReasonToLookHarder: "Saturation is a reason to look harder first, not to look less.",
 });

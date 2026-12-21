@@ -1647,7 +1647,7 @@ serve({
               ref: { type: "string", description: "The requester's own reference for this mark, or omit it." },
               name: { type: "string", description: "The mark, verbatim from the instructed scope." },
               classes: { type: "array", items: { type: "number" }, description: "Nice classes, integers 1-45." },
-              beltAndBraces: { type: "array", items: { type: "number" }, description: "Adjacent Nice classes swept as a precaution, integers 1-45." },
+              beltAndBraces: { type: "array", items: { type: "number" }, description: "The Nice classes added to the order's own, integers 1-45." },
               classesPlain: { type: "string", description: "The plain-language class line — what these classes are, in words the rating step reads beside the numbers." },
               contextFraming: { type: "string", description: "What THIS name is for — a character, a location, a product line. The rating hangs off it: the assess stage is told to rate WITH this field, per mark, and two names in one order can sit at different bands on identical evidence because they are used differently." },
               useKind: { type: "string", description: "A different use the request gives this name, copied as batch.useKind is (task 2c). Leave it out otherwise." },

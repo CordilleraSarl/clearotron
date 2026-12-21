@@ -30,6 +30,8 @@ export const FIRM_WIDE_SENTENCES = Object.freeze({
   everyRegistrationsGoodsAgainstTheStatedOffer: "Judge every registration's goods and services against what the order states the client will offer, never against the classes it lists. Quote the term of the registration that comes closest to that offer and say whether the offer falls within it. They are the same goods or services only where it does: goods that sit near the offer or share its class are not the same, and that the registration lacks some other term does not answer the question. Where the order states no product, say so and use the matter frame's.",
   // For a registration at `later`, the more distinctive word is not by itself a better-than-even claim (design, 2026-12-08).
   laterWordMoreDistinctiveIsNotBetterThanEven: "For a registration at `later`, that its word is the more distinctive word of the title does not by itself make a claim better than even.",
+  // The ruled crowd line, kept here once for every step that rates.
+  untilTheCrowdHasBeen: "until the crowd has been counted, narrowed by goods, and its survivors named.",
   // What makes a crowd count, kept when the place a competitor in one must land was removed (design, 2026-12-21).
   crowdNeverAutoDowngrades: "Never auto-downgrade on crowd volume alone; the crowd is dilution *evidence* for the judgment, never a machine rule.",
   crowdDoesNotDiluteAnActiveCompetitor: "a crowd does **not** dilute away an *active same-field brand operating in the applicant's core classes*",
