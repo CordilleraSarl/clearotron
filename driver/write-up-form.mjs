@@ -2,7 +2,7 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // write-up-form.mjs — §8/§9: which of the three write-up forms a finding earns.
 //
-// PURE. No IO, and one import: the writer's own grouped call, read from the finding as the findings model defines it.
+// PURE. No IO, and one import: the writer's own call, read from the finding as the findings model defines it.
 // It takes the depth row the run resolved and one finding, and returns a form.
 //
 // ── WHY THIS READS THE DEPTH TABLE RATHER THAN A CATEGORY NAME ────────────────────────────────────
@@ -26,7 +26,7 @@
 // Short entry vs grouped row. That cannot be answered per finding: §8 sets a minimum group size of two
 // and renders a single-member group as a short entry, so it is a property of the population. This returns
 // `full` or `entry`, and the grouping pass turns `entry` into one or the other.
-import { isGroupedWriteUp } from "./findings-model.mjs";
+import { isFullWriteUp, isGroupedWriteUp } from "./findings-model.mjs";
 
 /**
  * The form one finding earns.
@@ -64,6 +64,10 @@ export function writeUpForm(depth, finding) {
   // disposition, because a grouped `adversarial` finding is exactly the case the disposition alone used to send to a
   // full card.
   if (isGroupedWriteUp(finding)) return "entry";
+
+  // THE WRITER SAID FULL. It named the right as changing the advice, so it is written up whatever its disposition: a
+  // partner's or a distinguished right marked `full` was shortened here, which is the same choice overridden the other way.
+  if (isFullWriteUp(finding)) return "full";
 
   // With no call from the writer, `adversarial`, the conflicts genuinely in the way, earns the full card in every
   // graded product.

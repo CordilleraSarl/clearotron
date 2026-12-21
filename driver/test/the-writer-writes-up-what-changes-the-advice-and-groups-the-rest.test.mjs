@@ -188,7 +188,7 @@ test("a record with no write_up plans, sorts and renders as before", () => {
   // The sort with no calls is the earlier key order: disposition band, framework band, then the enforcer meter, then
   // the number. Findings 1 and 2 carry the stronger meter in the Moderate band.
   assert.deepEqual(sorted, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);   // 20, withdrawn, sorts last and renders nowhere
-  // `full` written out plans the same cards as absent; only the order inside a band may follow the writer's rank.
+  // `full` written out plans the same cards as absent on an adversarial finding; only the order inside a band may follow the writer's rank.
   const explicit = bare.map((f) => ({ ...f, write_up: "full" }));
   assert.deepEqual(planWriteUps(explicit, WORLDWIDE).cardOrdinals, planWriteUps(bare, WORLDWIDE).cardOrdinals);
 });

@@ -42,6 +42,8 @@ test("THE WRITER'S CHOICE STANDS ON A GRADED PRODUCT, however the mark was match
           `${product} wrote up in full a ${disposition} finding the writer kept as a short entry (${floorTier ?? "no floor"})`);
     }
   }
+  for (const product of ["multi-country-focus-search", "global-preliminary-search"]) for (const disposition of DISPOSITIONS)
+    assert.equal(writeUpForm(rowFor(product), { disposition, write_up: "full" }), "full", `${product} shortened a ${disposition} finding the writer wrote up in full`);
   assert.equal(writeUpForm.length, 2, "the form is read from the product and the finding: no third fact may move it");
 });
 
