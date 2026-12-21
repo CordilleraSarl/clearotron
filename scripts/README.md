@@ -31,7 +31,7 @@ The axis is *what the script assumes exists*, not where it happens to be run.
 | `word-crowding.mjs` | Builds how often each word of the name appears on the registers searched, from a saved run folder's own counts, as a run writes it before its writer's dispatch. `--gap` tallies the cells that read `not counted`. Read-only on the run. |
 | `placement-diff.mjs` | Shows what the placement tier did between two runs of one matter. |
 | `band-shape-probe.mjs` | Asks whether the order-probe seed moves the band shape and the tiers. |
-| `write-up-form-census.mjs` | Counts, per clearance product, how many findings earn a full card and how many drop to the short-entry/grouped forms — the saving in the unit that is actually saved, a card dispatch. Read-only. Refuses rather than reporting a reassuring zero: an unresolved depth row, a missing band shape, or the two graded products disagreeing all stop it printing. |
+| `write-up-form-census.mjs` | Counts, per clearance product, how many findings earn a full card and how many drop to the short-entry/grouped forms — the saving in the unit that is actually saved, a card dispatch. Read-only. Refuses rather than reporting a reassuring zero: an unresolved depth row or the two graded products disagreeing stops it printing. |
 | `score.mjs` | Scores a completed run against a reference answer. |
 | `compare.mjs` | Lays the E2E product-comparison scenarios side by side — the depth dial, the config layers, fan-out, native language, the deep end. Reads files only, prints no verdict, always exits 0. |
 | `feedback-mint.mjs` | The one file in the feedback feature that touches the network. |

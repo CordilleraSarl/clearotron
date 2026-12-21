@@ -1077,16 +1077,15 @@ function topTable(md, title, cols, entries, cap = 30) {
 
 /** The readable mirror, served in parts when large; each floor is marked on its line, and the data keeps them all. PURE. */
 /**
- * §8 — mark → the sharpest floor tier that mark holds, for the write-up-form predicate.
+ * §8 — mark → the sharpest floor tier that mark holds, for the products that write every finding in full.
  *
  * THE JOIN KEY IS `mark_text`, AND THE SPEC SAYS WHY: a floor row has no `mark` field, so joining on one
- * returns a clean, plausible ZERO — every mark reads as holding no floor, every floor silently loses its
- * full card, and nothing anywhere reports a miss. That shape has already inverted one measurement on
+ * returns a clean, plausible ZERO — every mark reads as holding no floor, and nothing anywhere reports a miss. That shape has already inverted one measurement on
  * this issue. The finding side supplies its own `mark`; both are normalised through `normMark`, the same
  * function the floors were built with, so the two sides cannot normalise differently.
  *
  * `identical` WINS over `near-identical` when a mark holds both, because the ruling is about the sharper
- * one: taking whichever row happened to be visited last would drop a full card on a record ordering.
+ * one: taking whichever row happened to be visited last would change the answer on a record ordering.
  *
  * Returns an empty Map when there is no shape — an absent band-shape is a run with no floors to honour,
  * and the caller's `?? null` then reads as "no floor", which is the same answer it had before this
@@ -1102,6 +1101,26 @@ export function floorTierByMark(shape) {
     if (tier === "identical" || !out.has(key)) out.set(key, tier);
   }
   return out;
+}
+
+/**
+ * THE FINDINGS THAT ARE THEMSELVES AN IDENTICAL-TIER FLOOR, by number: one of the finding's own registrations is the floor's
+ * record, or the floor is the same owner's record of the same mark. Never the mark's text alone: another owner's record
+ * of the same word says nothing about this one, and nor does a web use of it. A mark in another script has no Latin
+ * key, so it is compared as written. Identical is `band-shape`'s own tier: the mark, or a form of it the search used.
+ * An absent shape yields an empty Set. PURE.
+ */
+export function identicalFloorOrdinals(shape, findings) {
+  const rows = (shape?.floors?.in_class_identical_or_near ?? []).filter((r) => String(r?.tier ?? "") === "identical");
+  const uri = (v) => String(v ?? "").trim().replace(/^https?:\/\/[^/]+/i, "").replace(/\/+$/, "").toLowerCase();
+  const plain = (v) => String(v ?? "").normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+  const nameOf = (v) => normMark(v) || plain(v);
+  const records = new Set(rows.map((r) => uri(r.record_id)).filter(Boolean));
+  const right = (owner, mark) => (plain(owner) && nameOf(mark) ? `${plain(owner)}|${nameOf(mark)}` : null);
+  const rights = new Set(rows.map((r) => right(r.owner_name, r.mark_text)).filter(Boolean));
+  return new Set((findings ?? []).filter((f) => f?.ordinal != null
+    && ((f.owner?.registrations ?? []).some((r) => records.has(uri(r?.uri))) || rights.has(right(f.owner?.name, f.mark))))
+    .map((f) => f.ordinal));
 }
 
 /** The same normalisation the floors were built with, so a caller cannot key the map differently. */

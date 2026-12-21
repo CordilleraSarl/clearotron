@@ -886,7 +886,7 @@ export function assembleReportMd(P, findings, cardOrdinals, { grouped = [], byRi
  * composed again from its finding, and the grouped section built. Returns the plan.
  */
 export function reassembleFromTheRecord(P, findings, depth) {   // @internal
-  const plan = planWriteUps(findings, depth, safeReadJson(P.bandShape));
+  const plan = planWriteUps(findings, depth);
   writeShortEntries(P, plan.entrySingles);
   assembleReportMd(P, findings, plan.assembledOrdinals, { grouped: plan.groupedMembers, byRight: plan.byRight });
   return plan;

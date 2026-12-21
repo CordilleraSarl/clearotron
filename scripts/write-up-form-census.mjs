@@ -29,31 +29,29 @@
 //
 // ── how it refuses ───────────────────────────────────────────────────────────────────────────────────
 //
-// Three ways, all of them because the wrong number here is a REASSURING one:
+// Two ways, both of them because the wrong number here is a REASSURING one:
 //
 //   1. UNRESOLVED DEPTH. `depthFor` falls back to full-country depth stamped `default-ungraded` when it
 //      cannot resolve a policy, and `writeUpForm` maps every ungraded rung to `full`. A census built on a
 //      policy object that does not resolve therefore reports "every product authors every card, the ladder
 //      saves nothing" — quotable, and false. its own ladder shipped dead for exactly this reason. So
 //      the depth row is asserted resolved before a single finding is counted.
-//   2. NO BAND SHAPE. The floor tier joins from `band-shape.json`; absent, every finding reads as holding
-//      no floor and the graded products UNDER-count their full cards — erasing the one class the owner
-//      made non-negotiable. The graded rows are withheld entirely rather than printed low.
-//   3. THE POSITIVE CONTROL. `adversarial` and `adversarial+floors` are the same CARD predicate (they
+//   2. THE POSITIVE CONTROL. `adversarial` and `adversarial+floors` are the same CARD predicate (they
 //      differ in how the remainder groups), so products 2 and 3 must return identical counts. If they
 //      diverge, this instrument is wrong and it says so instead of printing.
 //
 // ── which directory ──────────────────────────────────────────────────────────────────────────────────
 //
 // The agent WORKSPACE archive dir, not the published pool dir: the pool keeps findings.json but not
-// `_driver/band-shape.json`, and without the shape the floor class cannot be counted (refusal 2).
+// `_driver/band-shape.json`, and the count of identical floors beside the forms is read from it. That count is
+// context: on a graded product the writer chooses the form, so no floor moves it.
 
 import "../shared/env-local.mjs";   // — FIRST, before any module-top capture below it evaluates.
 import { existsSync } from "node:fs";
 
 import { paths } from "../driver/stages.mjs";
 import { readFindingsForReport, fullProseOrdinals } from "../driver/pipeline.mjs";
-import { floorTierByMark, floorMarkKey } from "../driver/band-shape.mjs";
+import { floorTierByMark } from "../driver/band-shape.mjs";
 import { writeUpForm } from "../driver/write-up-form.mjs";
 import { depthFor } from "../driver/search-policy.mjs";
 import { readFileSync } from "node:fs";
@@ -132,17 +130,14 @@ for (const runDir of opts.runs) {
   };
 
   for (const p of depths) {
-    // REFUSAL 2 — without the shape every floor reads as absent, so a graded count is low by exactly the
-    // class that is not allowed to lose its card. Withheld, not printed low.
-    if (p.graded && !shape) { row.products[p.key] = { withheld: "no band-shape.json — the floor class cannot be counted" }; continue; }
-    const formOf = (f) => writeUpForm(p.depth, f, { floorTier: floorTiers.get(floorMarkKey(f?.mark)) ?? null });
+    const formOf = (f) => writeUpForm(p.depth, f);
     const full = proseOrdinals.filter((o) => formOf(byOrdinal.get(o)) === "full").length;
     row.products[p.key] = { full, entry: proseOrdinals.length - full, rung: p.depth.narrativeProse };
   }
 
-  // REFUSAL 3 — the positive control. Same card predicate on both graded products by construction
+  // REFUSAL 2 — the positive control. Same card predicate on both graded products by construction
   // (write-up-form.mjs says so); a divergence is this instrument being wrong, not a finding about the run.
-  const g = depths.filter((p) => p.graded).map((p) => row.products[p.key]).filter((r) => r && !r.withheld);
+  const g = depths.filter((p) => p.graded).map((p) => row.products[p.key]).filter(Boolean);
   if (g.length === 2 && (g[0].full !== g[1].full || g[0].entry !== g[1].entry))
     die(`positive control FAILED on ${runDir}: the two graded products returned different card counts\n`
       + `  (${g[0].full}/${g[0].entry} vs ${g[1].full}/${g[1].entry}). They share one card predicate —\n`
@@ -160,19 +155,18 @@ for (const r of rows) {
   console.log(`\n${r.run}`);
   console.log(`  findings read        ${String(r.findings).padStart(4)}${r.rejected ? `   LENIENT JOIN — strict parser rejected: ${r.rejected}` : ""}`);
   console.log(`  reach prose          ${String(r.prose).padStart(4)}   ${r.findings - r.prose} withdrawn or not prose-bearing`);
-  console.log(`  band shape           ${r.bandShape === "present" ? `present — ${r.floorRows} floor row(s), ${r.identicalFloors} tier-identical` : "ABSENT — graded counts withheld (needs the workspace archive dir, not the pool dir)"}`);
+  console.log(`  band shape           ${r.bandShape === "present" ? `present — ${r.floorRows} floor row(s), ${r.identicalFloors} tier-identical` : "ABSENT — floors not counted (needs the workspace archive dir, not the pool dir)"}`);
   for (const p of depths) {
     const v = r.products[p.key];
-    if (v?.withheld) { console.log(`  ${p.label.padEnd(22)} withheld — ${v.withheld}`); continue; }
     console.log(`  ${p.label.padEnd(22)} ${String(v.full).padStart(4)} full · ${String(v.entry).padStart(4)} entry   (rung ${v.rung})`);
   }
   const graded = r.products["global-preliminary-search"];
-  if (graded && !graded.withheld)
+  if (graded)
     console.log(`  CARDS NOT AUTHORED   ${String(graded.entry).padStart(4)}   on either graded product; product 4 authors all ${r.prose}`);
 }
 
 // The range, as a range. A mean across runs would hide the scenario that decides the question.
-const counted = rows.map((r) => r.products["global-preliminary-search"]).filter((v) => v && !v.withheld);
+const counted = rows.map((r) => r.products["global-preliminary-search"]).filter(Boolean);
 if (counted.length > 1) {
   const share = counted.map((v) => (v.full + v.entry ? v.entry / (v.full + v.entry) : 0));
   const pct = (x) => `${(x * 100).toFixed(0)}%`;
@@ -180,6 +174,4 @@ if (counted.length > 1) {
     + `, i.e. ${pct(Math.min(...share))}–${pct(Math.max(...share))} of prose-bearing findings. A RANGE, not a mean —`
     + "\n  one run is one draw, and the spread is the part a projection has to survive.");
 }
-if (counted.length && rows.some((r) => r.products["global-preliminary-search"]?.withheld))
-  console.log(`\n${rows.filter((r) => r.products["global-preliminary-search"]?.withheld).length} run(s) withheld for want of a band shape — counted above only where it was present.`);
 console.log("");

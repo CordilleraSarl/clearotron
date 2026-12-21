@@ -9,7 +9,7 @@ import { atomicWrite, paths } from "../run-record.mjs";
 import { ensureDriverDir } from "../../shared/driver-dir.mjs";
 import { applyAskClosure, deriveAsks, finalizeOpenHandoffs, summarizeAsks } from "../ask-ledger.mjs";
 import { mintCommonLawCarryDoubts } from "../commonlaw-carry.mjs";
-import { consolidateFindingsFile, keepFloorsWrittenUpInFull, deriveCommonLawCarry, injectDeferralCoverage, injectLaneDepthCoverage, injectMeaningGapCoverage, injectScreenGateCoverage, injectSearchesOpenCoverage, injectScriptScopeCoverage, injectWebReviewCoverage, injectUncoveredMarketCoverage, localLanguageStateOf, planWriteUps, stampCoverageJudgmentRows, writeShortEntries } from "../coverage-rows-run.mjs";
+import { consolidateFindingsFile, identicalLeftAsEntry, keepFloorsWrittenUpInFull, deriveCommonLawCarry, injectDeferralCoverage, injectLaneDepthCoverage, injectMeaningGapCoverage, injectScreenGateCoverage, injectSearchesOpenCoverage, injectScriptScopeCoverage, injectWebReviewCoverage, injectUncoveredMarketCoverage, localLanguageStateOf, planWriteUps, stampCoverageJudgmentRows, writeShortEntries } from "../coverage-rows-run.mjs";
 import { readDeclinations } from "../declination-tool.mjs";
 import { keepDeliveredRecordAsHistory, readFindingsForReport, readReadingLog, rebuildDeliveredRecord, rewriteFromBeforeTheSeam, withdrawSupersededAudit } from "../delivered-record-run.mjs";
 import { caseLawJoin, settleDerivedBases } from "../dispatch-extras.mjs";
@@ -120,9 +120,9 @@ export async function runOverviewAndCards({ P, applyCoverageFloor, clampOnTheWri
   // afterwards and therefore never read it as staleness.
   stampCoverageJudgmentRows(P, run.runDir, note, ctx);
   consolidateFindingsFile(P, note, ctx.framework);
-  // After the fold, so a floor folded from several records is checked once: an identical-tier floor the writer grouped
-  // is written back as a full write-up, so the page and the markdown sort it with the full cards it already earns.
-  keepFloorsWrittenUpInFull(P, run.runDir, note);
+  // After the fold, so a floor folded from several records is checked once. Only where every finding is written in full:
+  // on a graded product the writer's choice stands.
+  keepFloorsWrittenUpInFull(P, run.runDir, ctx.depth, note);
   // The conditions too: a save that rewrote, withdrew or added a forward legal step moves the list with it.
   followTheRecordsActions("after a save of the record");
   // T2: consolidation can change the live composite set — re-derive the sidecar so every
@@ -233,14 +233,10 @@ export async function runOverviewAndCards({ P, applyCoverageFloor, clampOnTheWri
   // grouped line, built code-side from the typed `net` already in findings.json. What they stop costing
   // is a card DISPATCH — a paid model turn per mark — which is the whole saving §8 claims.
   //
-  // The floor tier joins on `mark_text` (see floorTierByMark): joining on `mark` returns a clean,
-  // plausible zero, and a zero here means every floor row quietly loses the full card the owner made
-  // non-negotiable. An absent band-shape yields an empty map and every finding reads as holding no
-  // floor — which is what it did before this existed.
   // The plan is made in one place (planWriteUps), the same way here and wherever a later save changes the record:
   // the full cards in the record's order, then the remainder, in the same order, for the short-entry and grouped-row
   // render below.
-  const writeUps = planWriteUps(findingsForCards, ctx.depth, safeReadJson(P.bandShape));
+  const writeUps = planWriteUps(findingsForCards, ctx.depth);
   const { cardOrdinals, entryOrdinals } = writeUps;
   // §9 — WRITTEN ON EVERY GRADED PRODUCT, INCLUDING ONE WHOSE ENTRY COUNT IS 0. The old gate was
   // `entryOrdinals.length`, which conflated two different empties: one country is empty BY CONSTRUCTION
@@ -253,6 +249,7 @@ export async function runOverviewAndCards({ P, applyCoverageFloor, clampOnTheWri
       // WHAT THE WRITER GROUPED, by its own number: the findings kept and rated without a card because they do not
       // change the advice. The run record of the call; the report says nothing new about it.
       grouped: findingsForCards.filter((f) => isGroupedWriteUp(f) && entryOrdinals.includes(f.ordinal)).map((f) => f.ordinal),
+      identicalAsEntry: identicalLeftAsEntry(safeReadJson(P.bandShape), findingsForCards, entryOrdinals, ctx.framework),
       depth: ctx.depth?.source ?? null });
   if (cardOrdinals.length) mkdirSync(P.reportCardsDir, { recursive: true });
   // T7 (E5): each card gets ITS matched grounded case-law profile INLINE — the old

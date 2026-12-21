@@ -34,24 +34,18 @@ test("an UNGRADED or unrecognised depth is FULL — every other branch can only 
   }
 });
 
-test("A TIER-IDENTICAL FLOOR IS FULL IN EVERY PRODUCT — the owner's standing non-negotiable", () => {
-  for (const product of Object.keys(PRODUCT_POLICIES)) {
+test("THE WRITER'S CHOICE STANDS ON A GRADED PRODUCT, however the mark was matched", () => {
+  for (const product of ["multi-country-focus-search", "global-preliminary-search"]) {
     for (const disposition of DISPOSITIONS) {
-      assert.equal(writeUpForm(rowFor(product), { disposition }, { floorTier: "identical" }), "full",
-        `${product} reduces a tier-identical floor row with disposition ${disposition} below a full card. `
-        + "That is the #935/#383 class — script-exact, alias-exact and normalized-equal all ride inside "
-        + "`identical` — and it is full-carded in every product by owner ruling.");
+      for (const floorTier of ["identical", "near-identical", null])
+        assert.equal(writeUpForm(rowFor(product), { disposition, write_up: "grouped" }, { floorTier }), "entry",
+          `${product} wrote up in full a ${disposition} finding the writer kept as a short entry (${floorTier ?? "no floor"})`);
     }
   }
+  assert.equal(writeUpForm.length, 2, "the form is read from the product and the finding: no third fact may move it");
 });
 
-test("the floor rule is tested BEFORE the judgment, so no future disposition can route around it", () => {
-  // A disposition vocabulary this build has never seen must still not cost a floor its card.
-  assert.equal(writeUpForm(rowFor("global-preliminary-search"),
-    { disposition: "some-disposition-invented-later" }, { floorTier: "identical" }), "full");
-});
-
-test("`adversarial` is full in every graded product — it never renders below a short entry", () => {
+test("with no call from the writer, `adversarial` is full in every graded product", () => {
   for (const product of ["multi-country-focus-search", "global-preliminary-search"]) {
     assert.equal(writeUpForm(rowFor(product), { disposition: "adversarial" }), "full",
       `${product} demoted an adversarial finding — a conflict genuinely in the way`);
@@ -67,13 +61,6 @@ test("the graded products DO grade — a predicate that never removes a card is 
   }
   assert.ok(entries >= 6, `only ${entries} findings were graded to an entry across both graded products — `
     + "the predicate is not grading anything, and every arm above would still pass");
-});
-
-test("NEAR-identical is not identical — only the exact tier carries the non-negotiable", () => {
-  assert.equal(writeUpForm(rowFor("global-preliminary-search"),
-    { disposition: "off-field" }, { floorTier: "near-identical" }), "entry",
-    "near-identical was treated as the floor tier. The two are distinct rungs in band-shape.mjs and the "
-    + "ruling names `identical`; widening it here would quietly re-full-card a whole tier nobody ruled on.");
 });
 
 test("gradedWriteUpRung — only the two graded rungs answer yes, and an unknown one fails SAFE", () => {

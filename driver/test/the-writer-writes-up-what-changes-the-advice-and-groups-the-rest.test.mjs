@@ -18,7 +18,8 @@
 //   · rank: within a risk band, the rights the writer marked full lead, in the writer's own order, ahead of a grouped
 //     finding or a stronger enforcer meter; the framework's band still comes first, so no call moves a finding under a
 //     lower band, and a record with no calls keeps the earlier order;
-//   · the identical-tier floor keeps its full card, and the one-country rung writes every finding in full;
+//   · on a graded product the writer's choice stands for the identical title too, which stays in the report, rated; the
+//     one-country rung writes every finding in full;
 //   · a record with no `write_up` anywhere plans, sorts and renders exactly as before;
 //   · the parser takes the two values and refuses any other.
 import { test } from "node:test";
@@ -28,7 +29,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assembleReportMd } from "../pipeline.mjs";
-import { keepFloorsWrittenUpInFull, planWriteUps, writeShortEntries } from "../coverage-rows-run.mjs";
+import { identicalLeftAsEntry, keepFloorsWrittenUpInFull, planWriteUps, writeShortEntries } from "../coverage-rows-run.mjs";
 import { compareBlockingPower, consolidateFindings, inDispositionMode, parseFindingsJson, WRITE_UP_FORMS, FINDING_FIELDS } from "../findings-model.mjs";
 import { writeUpForm } from "../write-up-form.mjs";
 import { depthFor } from "../search-policy.mjs";
@@ -68,7 +69,7 @@ const RECORD = [
   { ...finding(20, "RIFTWALKER", "Halloway Peel", "Manageable"), disposition: "withdrawn", withdrawn_reason: "the review rejected it" },
 ];
 const LIVE = RECORD.filter((f) => f.disposition !== "withdrawn");
-const FULL = [3, 4, 5, 6, 19];   // the writer's full write-ups, plus the identical-tier floor
+const FULL = [3, 4, 5, 6];   // the writer's full write-ups, and nothing else
 const BAND_SHAPE = { floors: { in_class_identical_or_near: [{ mark_text: "EMBERLOCK RIFT", tier: "identical" }] } };
 const withoutCalls = (fs) => fs.map(({ write_up, ...f }) => f);   // eslint-disable-line no-unused-vars
 
@@ -92,9 +93,9 @@ function runDir(findings) {
 function assemble(input) {
   const P = runDir(input);
   try {
-    keepFloorsWrittenUpInFull(P, P.runDir);
+    keepFloorsWrittenUpInFull(P, P.runDir, WORLDWIDE);
     const findings = JSON.parse(readFileSync(P.findings, "utf8")).findings;
-    const plan = planWriteUps(findings, WORLDWIDE, BAND_SHAPE);
+    const plan = planWriteUps(findings, WORLDWIDE);
     for (const ord of plan.cardOrdinals) writeFileSync(P.reportCard(String(ord)), "### Full detail\n\n- Source: register record\n");
     writeShortEntries(P, plan.entrySingles);   // the code-composed short entries, as delivery writes them
     assembleReportMd(P, findings, plan.assembledOrdinals, { grouped: plan.groupedMembers, byRight: plan.byRight });
@@ -116,10 +117,10 @@ function pageHtml(input) {
 }
 const page = (input) => [...pageHtml(input).matchAll(/<div class="card[^"]*" id="c(\d+)"/g)].map((m) => Number(m[1]));
 
-test("fewer cards: on the worldwide rung only the full write-ups and the identical floor are dispatched", () => {
-  const plan = planWriteUps(RECORD, WORLDWIDE, BAND_SHAPE);
+test("fewer cards: on the worldwide rung only the writer's full write-ups are dispatched", () => {
+  const plan = planWriteUps(RECORD, WORLDWIDE);
   assert.deepEqual([...plan.cardOrdinals].sort((a, b) => a - b), FULL);
-  const before = planWriteUps(withoutCalls(RECORD), WORLDWIDE, BAND_SHAPE);
+  const before = planWriteUps(withoutCalls(RECORD), WORLDWIDE);
   assert.equal(before.cardOrdinals.length, LIVE.length, "premise: without the writer's call every live adversarial finding is a card");
   assert.ok(plan.cardOrdinals.length < before.cardOrdinals.length / 3, `cards ${plan.cardOrdinals.length} against ${before.cardOrdinals.length}`);
 });
@@ -137,15 +138,16 @@ test("retention: every live finding still reaches the markdown, as a card, a sho
 });
 
 test("rank: the full write-ups lead the markdown and the page, ahead of grouped findings with a stronger enforcer meter", () => {
-  const writtenFirst = [3, 4, 5, 6];   // Moderate, full; the floor (Manageable) follows them
+  const writtenFirst = [3, 4, 5, 6];   // Moderate, full
   const { md } = assemble(RECORD);
   assert.deepEqual(mdCardOrder(md).slice(0, 4).sort((a, b) => a - b), writtenFirst, `markdown order ${mdCardOrder(md).join(",")}`);
   const onPage = page(RECORD);
   assert.deepEqual(onPage.slice(0, 4).sort((a, b) => a - b), writtenFirst, `page order ${onPage.join(",")}`);
-  // The band comes first: the grouped Moderate findings 1 and 2 follow the full Moderate ones, and the identical floor, a
-  // full write-up at Manageable, leads the Manageable band. The page folds that band behind one heading; same order.
-  assert.deepEqual(mdCardOrder(md).slice(4, 7), [1, 2, 19], `the markdown's order is wrong (${mdCardOrder(md).join(",")})`);
-  assert.deepEqual(onPage.slice(4, 7), [1, 2, 19], `the page's order is wrong (${onPage.join(",")})`);
+  // The band comes first: the grouped Moderate findings 1 and 2 follow the full Moderate ones, and the Manageable band
+  // follows them, the identical title in the writer's order with the rest. The page folds that band behind one heading.
+  const manageable = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
+  assert.deepEqual(mdCardOrder(md).slice(4), [1, 2, ...manageable], `the markdown's order is wrong (${mdCardOrder(md).join(",")})`);
+  assert.deepEqual(onPage.slice(4), [1, 2, ...manageable], `the page's order is wrong (${onPage.join(",")})`);
   assert.deepEqual(onPage.slice(0, mdCardOrder(md).length), mdCardOrder(md), "the page and the markdown order the cards differently");
   // The premise the ordering overturns: without the writer's call, the grouped findings 1 and 2 lead on the meter.
   const was = page(withoutCalls(RECORD));
@@ -162,10 +164,17 @@ test("the markdown orders cards by the framework's band, as the page does", () =
   assert.deepEqual(page(record), [2, 1]);
 });
 
-test("the identical-tier floor keeps its full card whatever the writer called it", () => {
-  const floor = RECORD.find((f) => f.ordinal === 19);
-  assert.equal(writeUpForm(WORLDWIDE, floor, { floorTier: "identical" }), "full");
-  assert.equal(writeUpForm(WORLDWIDE, floor, { floorTier: null }), "entry", "premise: without the floor the call is honoured");
+test("the identical title the writer grouped stays a short entry at every rating: in the report, rated, and written down for review", () => {
+  for (const [band, material] of [["Very High", true], ["High", true], ["Moderate", true], ["Manageable", false]]) {
+    const record = RECORD.map((f) => (f.ordinal === 19 ? { ...f, band } : f));
+    const { plan, md, findings } = assemble(record);
+    assert.equal(findings.find((f) => f.ordinal === 19).write_up, "grouped", `${band}: the record no longer says what the writer chose`);
+    assert.ok(!plan.cardOrdinals.includes(19), `${band}: the code wrote it up in full`);
+    assert.match(md, /Nolvane Ltd/, `${band}: it left the markdown`);
+    assert.ok(page(record).includes(19), `${band}: it left the page`);
+    const shape = { floors: { in_class_identical_or_near: [{ mark_text: "EMBERLOCK RIFT", owner_name: "Nolvane Ltd", tier: "identical" }] } };
+    assert.deepEqual(identicalLeftAsEntry(shape, findings, plan.entryOrdinals, FRAMEWORK), [{ ordinal: 19, band, material }]);
+  }
 });
 
 test("the one-country rung writes every finding in full; the writer's grouped call changes nothing there", () => {
@@ -181,7 +190,7 @@ test("a record with no write_up plans, sorts and renders as before", () => {
   assert.deepEqual(sorted, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);   // 20, withdrawn, sorts last and renders nowhere
   // `full` written out plans the same cards as absent; only the order inside a band may follow the writer's rank.
   const explicit = bare.map((f) => ({ ...f, write_up: "full" }));
-  assert.deepEqual(planWriteUps(explicit, WORLDWIDE, BAND_SHAPE).cardOrdinals, planWriteUps(bare, WORLDWIDE, BAND_SHAPE).cardOrdinals);
+  assert.deepEqual(planWriteUps(explicit, WORLDWIDE).cardOrdinals, planWriteUps(bare, WORLDWIDE).cardOrdinals);
 });
 
 test("the parser takes full and grouped, refuses any other value, and the tool describes the field", () => {
@@ -203,14 +212,19 @@ test("the parser takes full and grouped, refuses any other value, and the tool d
   assert.match(String(parsed("sometimes").message), /^finding_write_up_invalid:sometimes/);
 });
 
-test("a floor the writer grouped is written back as a full write-up; nothing else in the record moves", () => {
+test("a floor the writer grouped is written back only where every finding is written in full", () => {
   const P = runDir(RECORD);
   try {
-    assert.deepEqual(keepFloorsWrittenUpInFull(P, P.runDir), [19]);
+    const was = readFileSync(P.findings, "utf8");
+    for (const product of ["global-preliminary-search", "multi-country-focus-search"]) {
+      assert.deepEqual(keepFloorsWrittenUpInFull(P, P.runDir, depthFor({ product })), [], `${product}: the writer's choice was replaced`);
+      assert.equal(readFileSync(P.findings, "utf8"), was, `${product}: the record moved`);
+    }
+    assert.deepEqual(keepFloorsWrittenUpInFull(P, P.runDir, ONE_COUNTRY), [19]);
     const after = JSON.parse(readFileSync(P.findings, "utf8")).findings;
     assert.equal(after.find((f) => f.ordinal === 19).write_up, "full");
     assert.deepEqual(after.filter((f) => f.ordinal !== 19), RECORD.filter((f) => f.ordinal !== 19), "another finding changed");
-    assert.deepEqual(keepFloorsWrittenUpInFull(P, P.runDir), [], "a second pass found more to clear");
+    assert.deepEqual(keepFloorsWrittenUpInFull(P, P.runDir, ONE_COUNTRY), [], "a second pass found more to clear");
   } finally { rmSync(P.runDir, { recursive: true, force: true }); }
 });
 
@@ -230,10 +244,11 @@ test("the page still shows every live finding; below the risk, a full write-up k
   const kinds = (html) => ({ full: (html.match(/<div class="card"/g) ?? []).length, folded: (html.match(/<div class="card compact"/g) ?? []).length });
   const withCalls = pageHtml(RECORD), without = pageHtml(withoutCalls(RECORD));
   assert.deepEqual([...page(RECORD)].sort((a, b) => a - b), LIVE.map((f) => f.ordinal), "a live finding left the page");
-  // The band that sets the risk (Moderate) keeps every card, grouped or not. Below it, the identical title written up in
-  // full (19) keeps its card; the twelve grouped Manageable findings fold. With no calls on record, the band alone folds.
-  assert.deepEqual(kinds(withCalls), { full: 7, folded: 12 });
-  assert.ok(page(RECORD).slice(0, 7).includes(19), "the full write-up below the risk was folded");
+  // The band that sets the risk (Moderate) keeps every card, grouped or not. Below it, the thirteen grouped Manageable
+  // findings fold, the identical title among them. With no calls on record, the band alone folds.
+  assert.deepEqual(kinds(withCalls), { full: 6, folded: 13 });
+  const kept = pageHtml(RECORD.map((f) => (f.ordinal === 19 ? { ...f, write_up: "full" } : f)));
+  assert.deepEqual(kinds(kept), { full: 7, folded: 12 }, "a full write-up below the risk was folded");
   assert.deepEqual(kinds(without), { full: 6, folded: 13 }, "a record with no write-up calls no longer folds by band");
 });
 
