@@ -39,8 +39,9 @@ const OUTCOMES = {
   feed_context: (r) => (r?.ok === true ? "written" : null),
   // A watch notice's settle says which of its three outcomes it recorded; a run's settle is only ever a send.
   claim_delivery: (r) => (r?.claimed === true ? "claimed" : r?.claimed === false ? "not-claimed" : null),
+  // One channel recorded says that channel's outcome; otherwise the notice's own state.
   mark_sent: (r) => (r?.alreadySent === true ? "already-sent"
-    : r?.deliveryId != null ? ({ sent: "marked-sent", failed: "marked-failed", uncertain: "marked-uncertain" }[r?.state] ?? null)
+    : r?.deliveryId != null ? ({ sent: "marked-sent", failed: "marked-failed", uncertain: "marked-uncertain" }[r?.recorded?.length === 1 ? r.recorded[0].outcome : r?.state] ?? null)
     : r?.alreadySent === false ? "marked-sent" : null),
   ack_event: (r) => (r?.alreadyGone === true ? "already-gone" : r?.alreadyGone === false ? "acknowledged" : null),
   what_if_run: (r) => (r?.queued === true ? "queued" : r?.ok === true ? "completed" : r?.ok === false ? "failed" : null),

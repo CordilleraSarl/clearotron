@@ -14,7 +14,7 @@
 // shown as two. A status is shown short, in the office's own words; the office's full wording stays on its record.
 import { useEffect, useId, useRef, useState } from 'react'
 import { api, companyRead, mustPickCompany } from '../contract/api.ts'
-import { WATCH_FILTERS, watchPath, watchRoute, shortStatus, officeWords, partialCoverage, type Found, type FoundFiling, type WatchActivity, type WatchDetail, type WatchEvent, type WatchFilter, type WatchRow } from '../contract/watch.ts'
+import { WATCH_FILTERS, watchPath, watchRoute, shortStatus, officeWords, partialCoverage, emailIn, type Found, type FoundFiling, type WatchActivity, type WatchDetail, type WatchEvent, type WatchFilter, type WatchRow } from '../contract/watch.ts'
 import { useLoad } from '../state/useApi.ts'
 import { runKey } from '../contract/genericKey.ts'
 import type { ShellContext } from '../shell/AppShell.tsx'
@@ -263,15 +263,17 @@ function Row({ row, open, account, ctx, onToggle, onChanged, onMarked }: {
   )
 }
 
-/** What the delivery service did with a notice, in the design's words, where it has them. */
+
+/** What the delivery service did with a notice, in the design's words. A pending, failed or unconfirmed send reads the
+ *  same whichever channel the agent used. A confirmed email has its own words; any other confirmed send reads "Sent",
+ *  never with the channel name the agent reported. */
 function sendWords(e: WatchEvent): string | null {
   const s = e.send
   if (!s) return null
-  const email = s.via === null || s.via === 'email'
   if (s.state === 'pending') return 'Send pending'
-  if (s.state === 'failed' && email) return 'Send failed'
-  if (s.state === 'uncertain' && email) return 'Send not confirmed'
-  if (s.state === 'sent' && email) return 'Email sent'
+  if (s.state === 'failed') return 'Send failed'
+  if (s.state === 'uncertain') return 'Send not confirmed'
+  if (s.state === 'sent') return emailIn(s, 'sent') ? 'Email sent' : 'Sent'
   return null
 }
 
@@ -406,7 +408,10 @@ function Record({ account, id, ctx, panelId, onChanged, onMarked, skipHref = nul
   }
   const name = w.mark ?? `${w.office} ${w.number}`
   const latestChange = [...w.history].reverse().find((e) => e.kind === 'change') ?? null
-  const failedEmail = latestChange?.send?.state === 'failed' && (latestChange.send.via === null || latestChange.send.via === 'email')
+  // Every channel failed, and one of them was an email.
+  const failedEmail = latestChange?.send?.state === 'failed' && emailIn(latestChange.send, 'failed')
+  // Every channel failed, and none was an email.
+  const failedOther = latestChange?.send?.state === 'failed' && !failedEmail
   const uncertain = w.history.find((e) => e.send?.state === 'uncertain' && e.send.message)?.send?.message
   const active = w.state === 'active'
   const partial = partialCoverage(w)
@@ -424,6 +429,7 @@ function Record({ account, id, ctx, panelId, onChanged, onMarked, skipHref = nul
       {/* One failure is said first, before anything that could be read as current. */}
       {warning ? <p className="watch-alert">{warning}</p> : null}
       {failedEmail ? <p className="watch-alert" role="status">The email failed. The change is saved and delivery is still pending.</p> : null}
+      {failedOther ? <p className="watch-alert" role="status">The send failed. The change is saved and delivery is still pending.</p> : null}
       {uncertain ? <p className="watch-alert" role="status">{uncertain}</p> : null}
 
       {active && news.length ? (

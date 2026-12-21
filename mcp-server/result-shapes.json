@@ -597,6 +597,29 @@
             },
             "alreadySent": {
               "type": "boolean"
+            },
+            "recorded": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "via",
+                  "outcome"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "via": {
+                    "type": "string"
+                  },
+                  "outcome": {
+                    "enum": [
+                      "sent",
+                      "failed",
+                      "uncertain"
+                    ]
+                  }
+                }
+              }
             }
           }
         },

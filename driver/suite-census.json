@@ -1059,6 +1059,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-follow-up-of-the-overview-is-handed-the-record-link-section.test.mjs": {
+          "tests": 5,
+          "asserts": 15,
+          "skips": 0,
+          "todos": 0
+        },
         "a-follow-up-question-the-register-errored-on-does-not-park-the-run.pipeline.test.mjs": {
           "tests": 2,
           "asserts": 17,
@@ -4003,6 +4009,12 @@
           "tests": 9,
           "asserts": 40,
           "skips": 0,
+          "todos": 0
+        },
+        "an-installations-own-rating-manual-reaches-the-overview-whole.test.mjs": {
+          "tests": 8,
+          "asserts": 36,
+          "skips": 1,
           "todos": 0
         },
         "an-mcp-route-says-which-challenge-it-answers-with.test.mjs": {
@@ -9117,9 +9129,21 @@
           "skips": 0,
           "todos": 0
         },
+        "the-overview-is-handed-the-record-link-section-not-the-writers-manual.test.mjs": {
+          "tests": 8,
+          "asserts": 26,
+          "skips": 0,
+          "todos": 0
+        },
         "the-overview-is-read-for-a-citation-of-a-finding-no-longer-in-the-report.test.mjs": {
           "tests": 7,
           "asserts": 28,
+          "skips": 0,
+          "todos": 0
+        },
+        "the-overview-keeps-the-shared-manuals-language-section.test.mjs": {
+          "tests": 9,
+          "asserts": 37,
           "skips": 0,
           "todos": 0
         },
@@ -10658,6 +10682,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-watch-and-its-notices-are-one-record-for-every-client-the-portal-and-each-collector.test.mjs": {
+          "tests": 5,
+          "asserts": 55,
+          "skips": 0,
+          "todos": 0
+        },
         "a-watch-delivery-key-for-one-person-is-issued-only-on-purpose.test.mjs": {
           "tests": 4,
           "asserts": 27,
@@ -10667,6 +10697,12 @@
         "a-watch-key-for-one-person-follows-their-access-as-it-changes.test.mjs": {
           "tests": 12,
           "asserts": 58,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-watch-notice-keeps-each-channels-outcome.test.mjs": {
+          "tests": 11,
+          "asserts": 64,
           "skips": 0,
           "todos": 0
         },
@@ -11038,7 +11074,7 @@
         },
         "the-connector-says-what-its-handlers-do.test.mjs": {
           "tests": 10,
-          "asserts": 52,
+          "asserts": 54,
           "skips": 0,
           "todos": 0
         },
@@ -11140,6 +11176,12 @@
         "aWatchAnswerIsReadClosedAndShownAsTheOfficeWordsIt.test.ts": {
           "tests": 10,
           "asserts": 71,
+          "skips": 0,
+          "todos": 0
+        },
+        "aWatchSendKeepsEachChannelsOutcome.test.ts": {
+          "tests": 4,
+          "asserts": 15,
           "skips": 0,
           "todos": 0
         },

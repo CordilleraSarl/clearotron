@@ -36,4 +36,7 @@ export const FIRM_WIDE_SENTENCES = Object.freeze({
   // The ordinary defences, restored, apply only outside the rules for a registration of the title or its leading word
   // (design, 2026-12-08).
   defencesApplyOnlyOutsideTheTitleRules: "The defences, mitigants and top-band conditions this manual names elsewhere apply only to a registration that does not reproduce the title or its leading word for the same goods or services. For one that does, the rules stated for such a registration govern, and none of those lowers it.",
+  // Two rules of the language section the overview is handed whole, kept verbatim (design, 2026-12-18).
+  noQuantitativeClaimsFromWebResearch: "No specific quantitative claims from web research.",
+  staffLawyerFirmHistoryNote: "Staff lawyer — please check for firm-specific history on",
 });

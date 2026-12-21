@@ -224,6 +224,9 @@ export const NOT_COUNTED_EVENTS = {
     // A grid the run's own AI program searched, prepared before the stage that reads it: a RECORD of that preparation.
     // A grid it could not prepare is refused by the research server, and that stage's failure is what counts.
     "own-search-grid",
+    // A section of a rating manual the overview's message lacks, because the manual it resolves has no such heading, with
+    // what it was handed instead: a RECORD of the message as composed, written before any answer. Nothing is asked again.
+    "overview-section-missing",
     // A frame whose body says a fact the order states was not given, accepted as written: a RECORD of the field and
     // where the order states it (matter-frame-record.mjs). Nothing is asked again.
     "matter-frame-contradicts-stated-fact", "meaning-languages",

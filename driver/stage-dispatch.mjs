@@ -50,6 +50,7 @@ import { runOrderedTitles } from "./report-overview-record.mjs";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { overviewSectionsFor, overviewSectionsMissing } from "./overview-sections.mjs";
 
 export const safeReadJson = (p) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return null; } };
 
@@ -537,6 +538,10 @@ function reviewAddressesFor(P) {
   return writeReviewAddresses(P.runDir, { records: [accepted?.findings, safeReadJson(P.findings)], narratives: [accepted?.narrative],
     seq0: nextRefutationSeq(P.runDir) });
 }
+// The overview's two sections as the engine resolves the manuals that hold them, a company's own copy included.
+const overviewSections = () => overviewSectionsFor((ref) => config.resolveSkillPath(ref));
+/** A follow-up's context. A follow-up of the overview is a fresh session, handed the two sections as its opening message is. */
+export const followupCtxFor = (name, ctx) => (name === "report-overview" && ctx?.paths ? { ...ctx, ...overviewSections() } : ctx);   // @internal
 export function messageCtxFor(name, ctx) {   // @internal — driven by its test
   if (!ctx?.paths) return ctx;
   // The review is also pointed at the research behind the findings' use checks, where the writer's record wrote it.
@@ -550,8 +555,10 @@ export function messageCtxFor(name, ctx) {   // @internal — driven by its test
   // the run folder when the message is built: none on a run that has asked nothing yet, whose message is unchanged.
   // A sandbox arm reproducing a FIRST attempt hands on nothing: its copy holds the run's own answers under this stage's
   // key, which a first attempt in a run never has (`researchHandOff`, set by the experiment).
-  // The writer and the overview are handed the titles the client ordered, as data (ordered-titles.mjs).
-  if (name === "report-overview") return { ...ctx, orderedTitles: runOrderedTitles(ctx.paths.runDir, { job: ctx.job }) };
+  // The writer and the overview are handed the titles the client ordered, as data (ordered-titles.mjs). The overview is also
+  // handed two sections of the rating manuals (overview-sections.mjs), read as the engine resolves them when the message is built.
+  if (name === "report-overview") return { ...ctx, orderedTitles: runOrderedTitles(ctx.paths.runDir, { job: ctx.job }),
+    ...overviewSections() };
   if (name === "synthesis") return { ...ctx, placementSetAsides: placementSetAsideLines(ctx.paths),
     orderedTitles: runOrderedTitles(ctx.paths.runDir, { job: ctx.job }),
     researchAnswered: ctx.run && ctx.researchHandOff !== false ? handResearchAnswers(ctx.paths.runDir, stageSessionKey(ctx, name), { ofRun: true }) : 0,
@@ -736,7 +743,7 @@ function clearanceRunStageOptions({ def, name, ctx, opts, out, tier, label, mode
     ? planDraftCarry(ctx, label, out, def) : null;
   const patch = opts.followup ?? opts.freshMessage ?? carry?.message ?? null;
   const message = patch != null
-    ? composeFollowup(name, ctx, {
+    ? composeFollowup(name, followupCtxFor(name, ctx), {
       followup: patch,
       extra: opts.extra ?? null,
       inputs: stageInputs(name, P, { axes: ctx.axes, axis: ctx.axis, registerOnly: ctx.registerOnly }).filter((f) => f && existsSync(f)),
@@ -755,6 +762,9 @@ function clearanceRunStageOptions({ def, name, ctx, opts, out, tier, label, mode
       decisions: NARROW_REPAIR_TRIGGERS.has(trigger) || name === "narrative-refutation" ? null : (messageCtxFor(name, ctx)?.placementSetAsides ?? null),
     })
     : (def.message(messageCtxFor(name, ctx)) + (opts.extra ? `\n\n${opts.extra}` : ""));
+  // A section of a rating manual the overview is not handed, because the copy the engine resolves cannot be read, has no such
+  // heading or is an installation's own outside it, is written to the run's log with the whole manual it reads instead.
+  if (name === "report-overview") for (const m of overviewSectionsMissing((ref) => config.resolveSkillPath(ref))) runLog(P.runDir, { event: "overview-section-missing", stage: name, trigger, ...m });
   // Every stage runs as the forwarding agent (derived from the queue location). An explicit opts.agent wins.
   const execAgent = opts.agent ?? ctx.agent;
   // thinking: ONLY Anthropic models get a --thinking token; a cross-provider model (gpt/gemini) NEVER does, so
