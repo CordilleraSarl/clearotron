@@ -273,3 +273,54 @@ test("no call moves a finding under a lower band: a grouped High leads a full Mo
   assert.deepEqual(mdCardOrder(assemble(record).md), [2, 1]);
   assert.deepEqual(page(record), [2, 1]);
 });
+
+// A graded report in which the writer grouped a crowd of the client's own mark, one serious competitor and one mark in
+// another script. The record the release writes for each: its rating, owner, record and link, on every surface.
+const CROWD = [
+  finding(1, "EMBERLOCK ARENA", "Doskel Entertainment", "High", { write_up: "full" }),
+  finding(2, "EMBERLOCK VAULT", "Orsted Play", "Moderate", { write_up: "full" }),
+  finding(3, "EMBERLOCK RIFT", "Nolvane Ltd", "Moderate", { write_up: "grouped", jx: ["DE", "FR"] }),
+  finding(4, "エンバーロック", "Sennet KK", "Manageable", { write_up: "grouped", jx: ["JP"] }),
+  ...["Pellory Ltd", "Wendrick Media", "Ostable Play"].map((o, i) => finding(5 + i, "EMBERLOCK RIFT", o, "Manageable", { write_up: "grouped", jx: ["DE"] })),
+].map((f) => ({ ...f, source: { source_type: "register-vendor", resolved_link: `https://records.example.test${f.owner.registrations[0].uri}` } }));
+const crowdShape = (own) => ({ floors: { in_class_identical_or_near: CROWD.filter((f) => own.includes(f.ordinal)).map((f) => ({ record_id: f.owner.registrations[0].uri, mark_text: f.mark, owner_name: f.owner.name, tier: "identical" })) } });
+
+test("a crowd of the client's own mark stays short, and each right keeps its owner, rating, record and place on the page and in the markdown", () => {
+  for (const product of ["global-preliminary-search", "multi-country-focus-search"]) {
+    const depth = depthFor({ product }), P = runDir(CROWD);
+    try {
+      writeFileSync(P.bandShape, JSON.stringify(crowdShape([3, 4, 5, 6, 7])));
+      assert.deepEqual(keepFloorsWrittenUpInFull(P, P.runDir, depth), []);
+      const plan = planWriteUps(CROWD, depth);
+      assert.deepEqual(plan.cardOrdinals, [1, 2], `${product}: the two the writer wrote up, the serious competitor among them, and no other`);
+      for (const o of plan.cardOrdinals) writeFileSync(P.reportCard(String(o)), "### Full detail\n\n- **Use.** Invented.\n");
+      writeShortEntries(P, plan.entrySingles);
+      assembleReportMd(P, CROWD, plan.assembledOrdinals, { grouped: plan.groupedMembers, byRight: plan.byRight });
+      const md = readFileSync(P.report, "utf8");
+      const html = renderHtml(parseReport(P.report), structuredClone(CROWD), [], { runId: "crowd", framework: FRAMEWORK });
+      for (const f of CROWD) {
+        // Each right's own part of the markdown: its card or entry, or its line in the grouped section.
+        const own = md.split(/^(?=## )/m).find((c) => c.includes(`\n- ord: ${f.ordinal}\n`)) ?? md.split("\n").find((l) => l.startsWith(`- **#${f.ordinal} `)) ?? "";
+        const at = html.indexOf(`id="c${f.ordinal}"`), card = html.slice(at, html.indexOf('id="c', at + 5) < 0 ? undefined : html.indexOf('id="c', at + 5));
+        assert.ok(at > 0, `${product} ${f.ordinal}: not on the page`);
+        for (const [what, text] of [["owner", f.owner.name], ["mark", f.mark], ["conclusion", f.net], ["rating", f.band], ["source", f.source.resolved_link]]) {
+          assert.ok(card.toLowerCase().includes(text.toLowerCase()), `${product} ${f.ordinal}: the page lost its ${what}`);
+          if (f.write_up === "grouped") assert.ok(own.toLowerCase().includes(text.toLowerCase()), `${product} ${f.ordinal}: the markdown lost its ${what}`);
+        }
+      }
+      // One order on both: by rating, then the writer's. The markdown's grouped section follows its cards.
+      const cards = [...html.matchAll(/<div class="card[^"]*" id="c(\d+)"/g)].map((m) => Number(m[1]));
+      assert.deepEqual(cards, [1, 2, 3, 4, 5, 6, 7], product);
+      assert.deepEqual(mdCardOrder(md), cards.filter((o) => plan.assembledOrdinals.includes(o)), product);
+      // For review only: every such right left short, with the ones rated medium or higher marked, another script included.
+      assert.deepEqual(identicalLeftAsEntry(crowdShape([3, 4, 5, 6, 7]), CROWD, plan.entryOrdinals, FRAMEWORK).map((r) => [r.ordinal, r.material]),
+        [[3, true], [4, false], [5, false], [6, false], [7, false]]);
+    } finally { rmSync(P.runDir, { recursive: true, force: true }); }
+  }
+});
+
+test("the review list names the right that is the record, never another owner's use of the same word", () => {
+  const web = { ordinal: 8, mark: "EMBERLOCK RIFT", band: "Moderate", write_up: "grouped", owner: { name: "Orvane Podcast", registrations: [] } };
+  assert.deepEqual(identicalLeftAsEntry(crowdShape([3]), [...CROWD, web], [3, 5, 8], FRAMEWORK).map((r) => r.ordinal), [3]);
+  assert.deepEqual(identicalLeftAsEntry(null, CROWD, [3], FRAMEWORK), [], "no band shape: nothing to list");
+});

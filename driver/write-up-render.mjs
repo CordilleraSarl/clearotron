@@ -26,6 +26,7 @@
 // in an `unknown` group: it renders as a SHORT ENTRY, which is what a group of one renders as anyway.
 // The unacceptable heading is unreachable rather than special-cased.
 import { markDisplay, capFirst } from "./card-frame.mjs";
+import { registrationNumber, renderSourceBullet } from "./report-card-record.mjs";
 
 /** A short entry's own heading. The validators accept exactly this or `### Full detail`, never neither. */
 export const SHORT_ENTRY_HEADING = "### In short";
@@ -42,6 +43,16 @@ const classesOf = (f) =>
   [...new Set((f?.owner?.registrations ?? []).flatMap((r) => r?.classes ?? []).map(String).filter(Boolean))]
     .sort((a, b) => Number(a) - Number(b));
 
+/** The finding's rating, in the framework's own word. "" when it carries none. */
+const bandOfEntry = (f) => String(f?.band ?? "").trim();
+
+/**
+ * Where the reader checks it: the link a full card's Source bullet carries, or, with no link, the registration's own number.
+ * A finding with no full card has no other place in this file for either. "" for a finding with neither.
+ */
+const recordOfEntry = (f) => renderSourceBullet(f).replace(/^- Source: /, "")
+  || (f?.owner?.registrations ?? []).map((r) => registrationNumber(r?.uri)).filter(Boolean).join(", ");
+
 /**
  * A short entry's BODY — what a seat's `### Full detail` would have been, composed code-side instead.
  *
@@ -56,25 +67,32 @@ const classesOf = (f) =>
 export function shortEntryBody(f) {
   const terr = territoriesOf(f);
   const cls = classesOf(f);
+  const band = bandOfEntry(f), record = recordOfEntry(f);
   const facts = [
+    band ? `${band}.` : "",
     terr.length ? `Registered in ${terr.join(", ")}.` : "",
     cls.length ? `Class${cls.length === 1 ? "" : "es"} ${cls.join(", ")}.` : "",
   ].filter(Boolean).join(" ");
   // The net is its own sentence, capitalised, never run on after the facts: the typed `net` is written as
   // a clause and reads as a fragment when it is glued to the end of another one.
   const why = capFirst(netOf(f));
-  return [SHORT_ENTRY_HEADING, facts, why].filter(Boolean).join("\n\n");
+  return [SHORT_ENTRY_HEADING, facts, why, record ? `- Source: ${record}` : ""].filter(Boolean).join("\n\n");
 }
 
-/** One member line, in the grammar `buildReasonedNegativesSection` already ships on both surfaces. */
+/**
+ * One member line, in the grammar `buildReasonedNegativesSection` already ships on both surfaces, with its rating and its
+ * record: a grouped right stays in the report rated, and this line is all this file says about it.
+ */
 export function memberLine(f) {
   const who = String(f?.owner?.name ?? "").trim();
   const cls = classesOf(f);
-  const why = netOf(f);
+  const why = netOf(f), band = bandOfEntry(f), record = recordOfEntry(f);
   return `- **#${f?.ordinal} ${markDisplay(f?.mark)}**`
     + (who ? ` — ${who}` : "")
     + (cls.length ? ` · ${cls.length === 1 ? "class" : "classes"} ${cls.join(", ")}` : "")
-    + (why ? ` · *${why}*` : "");
+    + (band ? ` · ${band}` : "")
+    + (why ? ` · *${why}*` : "")
+    + (record ? ` · ${record}` : "");
 }
 
 /**
