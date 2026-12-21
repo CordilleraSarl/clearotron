@@ -3100,8 +3100,8 @@
           "todos": 0
         },
         "a-short-entry-gives-every-record-and-its-own-link.test.mjs": {
-          "tests": 2,
-          "asserts": 19,
+          "tests": 3,
+          "asserts": 34,
           "skips": 0,
           "todos": 0
         },

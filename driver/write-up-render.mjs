@@ -26,7 +26,7 @@
 // in an `unknown` group: it renders as a SHORT ENTRY, which is what a group of one renders as anyway.
 // The unacceptable heading is unreachable rather than special-cased.
 import { markDisplay, capFirst } from "./card-frame.mjs";
-import { registrationNumber, registrationOfSource, renderSourceBullet } from "./report-card-record.mjs";
+import { recordPath, registrationNumber, registrationOfSource, renderSourceBullet } from "./report-card-record.mjs";
 
 /** A short entry's own heading. The validators accept exactly this or `### Full detail`, never neither. */
 export const SHORT_ENTRY_HEADING = "### In short";
@@ -53,7 +53,7 @@ const bandOfEntry = (f) => String(f?.band ?? "").trim();
  * them. "" for a finding with none.
  */
 function recordOfEntry(f) {
-  const at = (r) => String(r?.uri ?? "").replace(/^https?:\/\/[^/]+/i, ""), same = (a, b) => at(a).toLowerCase() === at(b).toLowerCase();
+  const at = (r) => recordPath(r?.uri), same = (a, b) => at(a).toLowerCase() === at(b).toLowerCase();
   const regs = (f?.owner?.registrations ?? []).filter((r, i, all) => r?.uri && all.findIndex((x) => same(x, r)) === i);
   const number = (r) => registrationNumber(at(r)) || String(r.uri), twice = (r) => regs.filter((x) => number(x) === number(r)).length > 1;
   const bullet = (registrations) => renderSourceBullet({ source: f?.source, owner: { registrations } }).replace(/^- Source: /, "");

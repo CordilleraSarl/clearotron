@@ -342,19 +342,29 @@ export function reportCardWasRecorded(runDir, ordinal) {
   catch { return false; }
 }
 
+/** A record's own path, `/mark/<office>/<id>`, from an address written whole or as that path. PURE. */
+export const recordPath = (uri) => str(uri).replace(/^https?:\/\/[^/]+/i, "").replace(/[?#].*$/, "").replace(/\/+$/, "");
+
 /**
  * The registration a finding's own source link opens, or null where that isn't shown. A finding folded from several records
- * holds all their numbers and one record's link, so the first number is not the link's. The link is a registration's when it
- * ends in that registration's address; a link that names another address is none of theirs. A page addressed another way, an
- * office's own, is a registration's when that number alone, of all the finding cites, stands whole in it. PURE.
+ * holds all their numbers and one record's link, so the first number is not the link's. PURE.
+ *
+ * THE LINK IS READ WHERE IT NAMES ITS RECORD, AND NOWHERE ELSE: a number in a return path or a tracking value is not the page's.
+ * That place is the register's own record path at the end of the address, and the whole path must agree, office included; on
+ * the EUIPO's and the USPTO's own pages, where that office puts the number, and only for a record of that office; on any
+ * other page, its last step. What follows a path, an ordinary query included, neither makes nor breaks the match.
  */
 export function registrationOfSource(finding) {
-  const link = str(finding?.source?.resolved_link), regs = (finding?.owner?.registrations ?? []).filter((r) => str(r?.uri));
-  if (!/^https?:\/\//i.test(link) || !str(finding?.source?.source_type).startsWith("register")) return null;
-  const rest = (v) => str(v).replace(/^https?:\/\/[^/]+/i, "").toLowerCase(), page = rest(link);
-  const address = /\/mark\/[a-z]{2}\/[^/?#]+/.exec(page)?.[0];
-  if (address) return regs.find((r) => rest(r.uri) === address) ?? null;
-  const stands = (n) => n.length > 3 && new RegExp(`(?<![a-z0-9])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9])`).test(page);
-  const named = regs.filter((r) => stands(registrationNumber(rest(r.uri)).toLowerCase()));
-  return new Set(named.map((r) => rest(r.uri))).size === 1 ? named[0] : null;
+  if (!str(finding?.source?.source_type).startsWith("register")) return null;
+  let url, path, hash;
+  try { url = new URL(str(finding?.source?.resolved_link)); path = decodeURIComponent(url.pathname).replace(/\/+$/, "").toLowerCase(); hash = decodeURIComponent(url.hash); } catch { return null; }
+  if (!/^https?:$/.test(url.protocol)) return null;
+  const regs = (finding?.owner?.registrations ?? []).filter((r) => str(r?.uri)), at = (r) => recordPath(r.uri).toLowerCase();
+  const own = /\/mark\/[a-z]{2}\/[^/]+$/.exec(path)?.[0];
+  if (own) return regs.find((r) => at(r) === own) ?? null;
+  const [id, offices] = url.hostname === "euipo.europa.eu" ? [/^#\/?details\/trademarks\/(\d+)(?:[/?&]|$)/.exec(hash)?.[1], ["eu", "em"]]
+    : url.hostname === "tsdr.uspto.gov" ? [/^\/statusview\/sn(\d+)$/.exec(path)?.[1] ?? new URLSearchParams(hash.slice(1)).get("caseNumber"), ["us"]]
+      : [path.split("/").at(-1), null];
+  const named = regs.filter((r) => id && registrationNumber(recordPath(r.uri)).toLowerCase() === id && (!offices || offices.includes(at(r).split("/")[2])));
+  return new Set(named.map(at)).size === 1 ? named[0] : null;
 }

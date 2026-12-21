@@ -36,7 +36,30 @@ test("a link is given to a record only where it is shown to be that record's; ot
   assert.equal(entry([`https://records.example.test${EU}`, GB], VENDOR(EU)), "[Register · 018777001](https://records.example.test/mark/eu/018777001), UK00003555002", "an address written whole");
   assert.equal(entry([EU, GB], { source_type: "register-vendor", resolved_link: "" }), "018777001, UK00003555002"); assert.equal(entry([EU, EU], VENDOR(EU)), `[Register · 018777001](${at(EU).link})`, "one record cited twice is said once");
   assert.equal(entry([], { source_type: "common-law-web", resolved_link: "https://shop.example.test/reef" }), "https://shop.example.test/reef"); assert.equal(registrationOfSource({ owner: {}, source: null }), null);
+  // One of our numbers in another record's return path or tracking value makes the page none of ours, in both short forms and on paper.
+  for (const link of [`https://records.example.test/view?id=77&back=${GB}`, "https://records.example.test/view?id=77&ref=UK00003555002"]) {
+    const got = published([TOP, finding(2, "LANTERN REEF", "Yelden Oy", "Manageable", [EU, GB], { source_type: "register-vendor", resolved_link: link })]), want = `018777001, UK00003555002, [Register](${link})`;
+    assert.ok(got.md.includes(`\n- Source: ${want}\n`), link); assert.ok(memberLine(got.fs[1]).endsWith(` · ${want}`));
+    assert.match(got.row(2), /<div class="ksrc">\/mark\/eu\/018777001 \u00b7 \/mark\/gb\/UK00003555002 \u00b7 <a [^>]*>records\.example\.test<\/a><\/div>/);
+  }
   // On paper a page that is none of the records' stands apart by its site.
   const { row } = published([TOP, finding(2, "LANTERN REEF", "Yelden Oy", "Manageable", [EU, GB], { source_type: "common-law-web", resolved_link: "https://www.shop.example.test/018777001" })]);
   assert.match(row(2), /<div class="ksrc">\/mark\/eu\/018777001 · \/mark\/gb\/UK00003555002 · <a href="https:\/\/www\.shop\.example\.test\/018777001"[^>]*>shop\.example\.test<\/a><\/div>/);
+});
+
+test("a link's record is read from where the link names it, never from a return path or a tracking value", () => {
+  const opens = (link, uris = [GB, "/mark/us/90111222"], source_type = "register-vendor") => registrationOfSource({ owner: { registrations: uris.map((uri) => ({ uri })) }, source: { source_type, resolved_link: link } })?.uri ?? null;
+  const US = "/mark/us/90111222", EM = "/mark/em/018777001", base = "https://records.example.test";
+  // Another record's page, with one of ours somewhere else in the address.
+  for (const link of [`/view?id=77&back=${US}`, "/view?id=77&ref=90111222", `/view#back=${US}`, "/view/77?from=90111222", `/mark/us/77?back=${US}`, `/mark/us/77#${US}`, "/90111222/77", `/view?next=${encodeURIComponent(US)}`, "/mark/gb/90111222"]) assert.equal(opens(base + link), null, link);
+  // Its own page, whatever ordinary query follows.
+  for (const link of [US, `${US}/`, `${US}?lang=en`, `${US}?utm=${GB.split("/").at(-1)}`, `${US}#goods`, `/app${US}?back=${GB}`, "/m/90111222"]) assert.equal(opens(base + link), US, link);
+  // The two offices whose own pages a register may cite: the number where that office's address holds it, and that office's record alone.
+  const euipo = "https://euipo.europa.eu/eSearch/#details/trademarks/018777001";
+  assert.equal(opens(euipo, [GB, EU], "register-euipo"), EU); assert.equal(opens(euipo, [GB, EM], "register-euipo"), EM); assert.equal(opens(euipo, ["/mark/gb/018777001"], "register-euipo"), null, "the same digits at another office");
+  assert.equal(opens("https://euipo.europa.eu/eSearch/?ref=018777001#details/trademarks/017000000", [EU], "register-euipo"), null);
+  for (const tsdr of ["https://tsdr.uspto.gov/statusview/sn90111222", "https://tsdr.uspto.gov/#caseNumber=90111222&caseType=SERIAL_NO&searchType=statusSearch", "https://tsdr.uspto.gov/#caseType=SERIAL_NO&caseNumber=90111222"]) assert.equal(opens(tsdr), US, tsdr);
+  assert.equal(opens("https://tsdr.uspto.gov/#caseNumber=77&ref=90111222"), null); assert.equal(opens("https://tsdr.uspto.gov/statusview/sn90111222", ["/mark/gb/90111222"]), null);
+  // Nothing to open, or nothing to choose between.
+  for (const link of ["", "#", US, "not a link", "javascript:void(0)", `${base}/%E0%A4%A`]) assert.equal(opens(link), null, link); assert.equal(opens(`${base}/m/555`, ["/mark/gb/555", "/mark/ie/555"]), null); assert.equal(opens(base + US, [US], "common-law-web"), null);
 });
