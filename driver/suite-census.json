@@ -4089,6 +4089,12 @@
           "skips": 0,
           "todos": 0
         },
+        "an-owner-is-named-beside-its-mark-in-any-script.test.mjs": {
+          "tests": 2,
+          "asserts": 5,
+          "skips": 0,
+          "todos": 0
+        },
         "an-owner-lookup-that-did-not-answer-is-read-as-one.test.mjs": {
           "tests": 1,
           "asserts": 6,

@@ -43,7 +43,7 @@ import { reportPage } from './page-shell.mjs';
 import { registerRecordView, RECORD_LABELS, registrationsCount } from './register-record.mjs';
 import { recordEntryHtml, registrationNumberLabel, logoFigureHtml, webFigureHtml } from './register-record-html.mjs';
 import { axisTwin, kindsForFollowUp, followUpKindsFrom } from '../follow-up-twins.mjs';   // when a written row stands in for a Follow-up row   // a record entry and a logo, drawn once for both report pages
-import { normalizeRecordUri } from '../registry-fidelity.mjs';   // the register's own record of a cited registration
+import { normalizeRecordUri, sameName } from '../registry-fidelity.mjs';   // the register's own record of a cited registration
 import { readerRowHead } from '../coverage-ledger.mjs';   // an engine-token row head in the reader's words   // the document shell, shared with the knockout template
 import { EVIDENCE_LABEL, USE_EVIDENCE_LABEL, meterEvidence } from './evidence-words.mjs';   // the meters' evidence words, shared with the audit workbook
 import { inlineMarkdown } from '../../shared/inline-markdown.mjs';   // the inline-markdown dialect, shared with the knockout template
@@ -1495,7 +1495,7 @@ function quadrant(findings, recordsByUri = new Map()) {
 // keeps the house sentence case ('Register' / 'Common-law') and never wraps mid-word.
 // What the rights-holders list prints for one conflict, beyond its number and mark: the band chip, the holder where it is
 // not the mark itself, and the country the list groups it under. The chart's dot panel reads the same fields.
-const sameName = (a, b) => String(a || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() === String(b || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+// Whether the holder is the mark itself is `sameName` (registry-fidelity.mjs), the one reading the email's rows use too.
 function keyFields(f, recordsByUri = new Map()) {
   const chip = (FRAMEWORK && f.composite == null) ? (f.band != null ? String(f.band) : '\u2014') : `C${f.composite}`;
   const holder = recordOwner(f, recordsByUri) || f.owner?.name || f.mark;   // doc-31 step 4: bound from the record

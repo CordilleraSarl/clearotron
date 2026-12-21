@@ -1404,3 +1404,16 @@ export function findRegistryArithmeticIssues(text) {
   }
   return out;
 }
+
+/**
+ * Are these two the same name to a reader? Case, spacing, punctuation, symbols and character width aside, in any script:
+ * letters, their marks and digits are what is compared. ONE definition, for the page's list and the email's. It read Latin
+ * letters alone, so any two Cyrillic, Chinese or Arabic names came out empty and counted as the same, and an owner was left
+ * out as if it were the mark. Two empty names are never the same; two made of symbols alone are compared as written. PURE.
+ */
+export function sameName(a, b) {
+  const plain = (v) => String(v ?? "").trim().toLowerCase();
+  const key = (v) => plain(v).replace(/\p{S}+/gu, " ").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+  const x = key(a), y = key(b);
+  return x || y ? x === y : plain(a) !== "" && plain(a) === plain(b);
+}

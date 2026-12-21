@@ -10,7 +10,7 @@
 // under; the classes are the card head's. The email adds no judgement of its own, so it cannot disagree with the report.
 import { listedConflicts, keyCountryOrder, placeCodes, regionCode } from './conflict-countries.mjs';
 import { COMMON_LAW } from './regions.mjs';
-import { REC, ownerDisplayName } from '../registry-fidelity.mjs';
+import { REC, ownerDisplayName, sameName } from '../registry-fidelity.mjs';
 import { REPORT_PAGE as R } from './strings.mjs';
 
 // A band's tone ranks it: the run's own ladder names the tone of each band word. A word the ladder does not hold ranks
@@ -23,8 +23,6 @@ export function toneOfBand(word, bands = []) {
   if (!w) return null;
   return (Array.isArray(bands) ? bands : []).find((b) => String(b?.label ?? '').trim().toLowerCase() === w)?.tone ?? null;
 }
-
-const sameName = (a, b) => String(a || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() === String(b || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 // The holder as the page's list prints it: the saved record's owner, chosen between its Latin and native forms by the
 // shared rule, and otherwise the finding's own owner.
