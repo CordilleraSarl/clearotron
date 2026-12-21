@@ -68,8 +68,6 @@ Crowding is neutral-to-mitigating, but it does not become an active **mitigant**
 
 **Absent any one of the three, the frame is unavailable and volume is neutral context only** — documented in `coverage.read` (per the count-across-owners rule above), never invoked to soften a finding's risk. A bare "the field is crowded so this is lower risk" with no count, no named narrowing, and no surviving-conflict list is exactly the F-4 failure: dilution asserted as a conclusion instead of earned from the evidence. This gates against waving away a real in-class conflict on unquantified crowding.
 
-The calibration of *how much* a properly-earned crowded field caps risk lives in *Crowded field analysis* (under **Firm-wide reasoning discipline**, this file) — the cap is a **ceiling, not a floor**: a crowded field caps any individual holder at the framework's **middle band** *maximum* — it does not amplify, and it does not auto-downgrade on volume alone — **but** a diluted element whose holder is also distinguishable from our use **on its registered scope** (the mark and G&S as registered — never its current presentation) reasons *below* the middle band to the framework's **lowest band**; "caps at the middle band" means "no higher", never "no lower"; and an **active same-field brand in our core classes is not diluted away** — the crowd caps it at the middle band but does not drop it lower. This section gates **whether** the frame applies at all; that section calibrates **how much** once it does.
-
 **Reconcile the population against what you carried (recall honesty).** The `saturation-probe` reports *how many* live marks share the element (the population); the findings carry the *on-point* subset. When the population is large but the carried on-point set is small, **state the gap explicitly** rather than letting the small carried count read as a thin field — e.g. "N live in the element space; M carried as on-point in the applicant's goods — recall here is by field-relevance (closeness to the applicant's goods), not by enumerating the diluted element." Closeness to the applicant's goods decides what is *recorded*; crowding decides only how much *weight* each carries (rule 2, the dominant-element spine). A large population with a small carry is the *expected* shape of a saturated field — but it must be **stated**, never silent, so a reader cannot mistake a recall decision for an empty field, and so an identical-name / identical-goods hit that the population contained but the carry dropped is impossible to hide.
 
 ## Firm-wide reasoning discipline (applies under every framework)
@@ -105,7 +103,7 @@ has reconsidered that proposal against the live rights for the ordered goods** (
 - Similarity of the marks **as wholes** (identical / near-identical / shares dominant element only / distinguished by added matter)
 - Similarity of the goods/services — the co-equal half; unrelated G&S fails the threshold
 - Channels of trade (same stores, same audience?)
-- Strength of the *senior* mark **and** crowded-field dilution of the shared element (a heavily-diluted element caps every individual holder — see *Crowded field analysis*)
+- Strength of the *senior* mark **and** crowded-field dilution of the shared element
 - Evidence of actual confusion
 - Geographic overlap
 
@@ -338,20 +336,10 @@ note it in the narrative** — there is no numeric cutoff; the staff lawyer weig
 - The volume (approximate count)
 - The pattern (what naming convention is crowded)
 - How this affects confusion risk (dilutes distinctiveness of any single mark)
-- Calibration — **the cap is a CEILING, not a FLOOR.** A crowded field caps how high any individual holder
-  can rate: many small, non-enforcing players cannot make a prior owner *likely to win*, so a crowd-capped
-  holder tops out at the framework's **middle band**. It **never sets a minimum.** Where the shared element
-  is genuinely diluted **and** the holder's mark is distinguishable from ours **on its registered scope**
-  (added matter in the mark as registered, a different manner of use, or no real commercial overlap against
-  the G&S as registered), the confusion read reasons *below* the cap to the
-  framework's **lowest band** — "capped" means "no higher", it never means "no lower". Do not pull an
-  over-threshold mark down to the cap and then stop there when the same reasoning that diluted it carries it
-  lower. Never auto-downgrade on crowd volume alone; the crowd is dilution *evidence* for the judgment,
+- Never auto-downgrade on crowd volume alone; the crowd is dilution *evidence* for the judgment,
   never a machine rule.
-  - **Guard (so the ceiling doesn't become a free downgrade):** a crowd does **not** dilute away an *active
-    same-field brand operating in the applicant's core classes* — that holder's own use actually meets ours,
-    so the crowd caps it at the middle band but does **not** drop it lower. An active in-field competitor is
-    a real middle-band conflict, not washed out by volume. The crowd lowers a holder only when that holder's
+  - **Guard:** a crowd does **not** dilute away an *active
+    same-field brand operating in the applicant's core classes* — that holder's own use actually meets ours. The crowd lowers a holder only when that holder's
     *own* use is also weak / distinguishable — judged on its **registered scope** (mark and G&S as
     registered), never on its current presentation / trade dress. And the crowd itself is counted **in that
     conflict's jurisdiction × goods lane** (the three-part precondition above): volume in another

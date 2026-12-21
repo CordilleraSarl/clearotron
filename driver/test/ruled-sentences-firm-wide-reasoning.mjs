@@ -36,6 +36,11 @@ export const FIRM_WIDE_SENTENCES = Object.freeze({
   // The ordinary defences, restored, apply only outside the rules for a registration of the title or its leading word
   // (design, 2026-12-08).
   defencesApplyOnlyOutsideTheTitleRules: "The defences, mitigants and top-band conditions this manual names elsewhere apply only to a registration that does not reproduce the title or its leading word for the same goods or services. For one that does, the rules stated for such a registration govern, and none of those lowers it.",
+  // What makes a crowd count, kept when the place a competitor in one must land was removed (design, 2026-12-21).
+  crowdNeverAutoDowngrades: "Never auto-downgrade on crowd volume alone; the crowd is dilution *evidence* for the judgment, never a machine rule.",
+  crowdDoesNotDiluteAnActiveCompetitor: "a crowd does **not** dilute away an *active same-field brand operating in the applicant's core classes*",
+  crowdIsCountedInTheConflictsLane: "counted **in that conflict's jurisdiction × goods lane**",
+  crowdFrameNeedsAllThree: "**Absent any one of the three, the frame is unavailable",
   // Two rules of the language section the overview is handed whole, kept verbatim (design, 2026-12-18).
   noQuantitativeClaimsFromWebResearch: "No specific quantitative claims from web research.",
   staffLawyerFirmHistoryNote: "Staff lawyer — please check for firm-specific history on",
