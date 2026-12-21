@@ -2962,7 +2962,6 @@ export const STAGES = {
       // ordinary finding at its real tier, IN the overall rating — just flagged as possibly the applicant's own.
       customerUnknown ? `APPLICANT UNKNOWN on this run (the requester named no applicant). Run the clearance normally — do NOT guess the applicant from the mark, and do NOT downrank or exclude anything on that account. For any finding whose mark is IDENTICAL or near-identical to the searched mark in the searched classes, treat it as an ORDINARY adverse finding at its real tier and INCLUDE it in the overall rating, but append the single neutral line "- **Note:** if this is the applicant's own prior filing, disregard." so the reader can discount it. Do NOT use conditional "if unrelated… / if it is the applicant's own…" rating wording, and do NOT state the overall as "computed excluding" anything. Similar-but-distinct marks need no note.` : "",
       job?.commercialFlexibility ? `Commercial flexibility (verbatim from intake — sets the advice posture): ${job.commercialFlexibility}` : "",
-      job?.priorUse ? `Client prior/intended use (verbatim from intake): ${job.priorUse}` : "",
       // P2-C (Round-2 §8a): the synthesis surface gets the SAME campaign-shape facts as the frames — the
       // verdict's launch-shape reasoning must quote the client's stated facts, never re-invent a shape
       // (house-brand attachment / seasonality / scale). Context, never a rule that decides a finding.
