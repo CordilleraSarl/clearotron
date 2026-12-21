@@ -1587,13 +1587,15 @@ function keyPanel(findings, recordsByUri = new Map()) {
 // rating, and every country but the first is closed, which paper does not print. So where the writer left any conflict
 // short on a product that lets it, printing opens the whole index, and the page's own handler closes it again after. It
 // joins on load, after that handler, which first notes what the reader had open. The screen and other products do not change.
-const INDEX_WHOLE_ON_PAPER = `<style>.ksrc{display:none}@media print{.kw{overflow-wrap:anywhere}.kw .cm-mark{white-space:normal}.ksrc{display:block;margin-top:-6px;padding:0 8px 6px 42px;font-size:11px;line-height:1.35;color:var(--slate);overflow-wrap:anywhere}}</style><script>window.addEventListener('load',function(){window.addEventListener('beforeprint',function(){document.querySelectorAll('details.rrow').forEach(function(d){d.open=true;});});});</script>`;
+const INDEX_WHOLE_ON_PAPER = `<style>.ksrc{display:none}@media print{.kw{overflow-wrap:anywhere}.kw .cm-mark{white-space:normal}.keyrow{break-inside:avoid}.ksrc{display:block;break-before:avoid;break-inside:avoid;margin-top:-6px;padding:0 8px 6px 42px;font-size:11px;line-height:1.35;color:var(--slate);overflow-wrap:anywhere}}</style><script>window.addEventListener('load',function(){window.addEventListener('beforeprint',function(){document.querySelectorAll('details.rrow').forEach(function(d){d.open=true;});});});</script>`;
 
 // THAT LINE NAMES ITS SOURCE. On screen the row opens the card, which holds the register record. The export leaves that card
 // out, so on paper a line that said "Register" alone gave the reader nothing to check. Under it, on paper only, stand the
 // numbers the card gives, linked where the card links them: at most RECORD_CAP, then the line that sends the reader to the
 // workbook for all of them. A right found on the web gives its site, linked to the page. No words are added. A long mark or class
 // list wraps there, because a line past the paper's edge is lost.
+// AN ENTRY IS NOT SPLIT OVER A PAGE BREAK: its mark and rating stood at the foot of one page and its owner and numbers at the
+// head of the next. The row keeps together on paper, and its source line keeps with it.
 function paperSource(f, recordsByUri) {
   const link = (href, text) => (hrefAttr(href) ? `<a href="${hrefAttr(href)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>` : esc(text));
   const page = String(f.source?.resolved_link || ''), cited = (f.owner?.registrations || []).filter((r) => r?.uri);

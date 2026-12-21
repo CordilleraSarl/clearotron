@@ -10115,7 +10115,7 @@
         },
         "the-writer-writes-up-what-changes-the-advice-and-groups-the-rest.test.mjs": {
           "tests": 17,
-          "asserts": 75,
+          "asserts": 76,
           "skips": 0,
           "todos": 0
         },

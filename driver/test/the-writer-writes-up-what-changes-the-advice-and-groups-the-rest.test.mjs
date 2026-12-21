@@ -370,6 +370,7 @@ test("on paper a conflict left short names its own source: its register numbers 
     assert.equal(after(4), '<div class="ksrc"><a href="https://www.podcast.example.test/show" target="_blank" rel="noopener noreferrer">podcast.example.test</a></div>');
     assert.match(html({ recordLinks: undefined }), /<div class="ksrc"><a href="https:\/\/records\.example\.test\/mark\/eu\/018000001"[^>]*>\/mark\/eu\/018000001<\/a><\/div>/, "a register with pages of its own is linked as the card links it");
     assert.match(page, /\.ksrc\{display:none\}@media print\{[^<]*\.ksrc\{display:block/, "on paper only");
+    assert.match(page, /@media print\{[^<]*\.keyrow\{break-inside:avoid\}\.ksrc\{display:block;break-before:avoid;break-inside:avoid;/, "an entry and its source line stay on one page");
     assert.doesNotMatch(html({ gradedWriteUps: false }), /ksrc/, "a product that writes every finding in full prints as it did");
   } finally { rmSync(P.runDir, { recursive: true, force: true }); }
 });
