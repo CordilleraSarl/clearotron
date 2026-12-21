@@ -196,7 +196,7 @@ test("the excluded-section list is pinned to the skill's own headings", () => {
   for (const h of selfAudit)
     assert.ok(NOT_A_CORRECTIONS_SECTION_RE.test(h), `the skill has a self-audit section the exclusion does not match: "${h}"`);
   // And a findings section must NOT be excluded, or the guard would eat the flags it exists to keep.
-  for (const h of ["Tier-inversion checks", "Content-model checks", "Overconfident-negative checks"])
+  for (const h of ["Verify-or-defer audit", "Content-model checks", "Overconfident-negative checks"])
     assert.ok(!NOT_A_CORRECTIONS_SECTION_RE.test(h), `"${h}" carries flags and must not be excluded`);
 });
 
