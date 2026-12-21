@@ -324,3 +324,20 @@ test("the review list names the right that is the record, never another owner's 
   assert.deepEqual(identicalLeftAsEntry(crowdShape([3]), [...CROWD, web], [3, 5, 8], FRAMEWORK).map((r) => r.ordinal), [3]);
   assert.deepEqual(identicalLeftAsEntry(null, CROWD, [3], FRAMEWORK), [], "no band shape: nothing to list");
 });
+
+test("on paper every conflict left short keeps its rated line: the index prints whole, on a graded report that has one, and nowhere else", () => {
+  const P = runDir(CROWD);
+  try {
+    const plan = planWriteUps(CROWD, WORLDWIDE);
+    writeShortEntries(P, plan.entrySingles); assembleReportMd(P, CROWD, plan.assembledOrdinals, { grouped: plan.groupedMembers, byRight: plan.byRight });
+    const html = (findings, gradedWriteUps) => renderHtml(parseReport(P.report), structuredClone(findings), [], { runId: "paper", framework: FRAMEWORK, ...(gradedWriteUps == null ? {} : { gradedWriteUps }) });
+    const opens = /'beforeprint',function\(\)\{document\.querySelectorAll\('details\.rrow'\)/, graded = html(CROWD, true);
+    assert.match(graded, opens);
+    // The index holds a line for each: its mark, its owner and its rating. A right in several countries is one line.
+    const rows = [...graded.matchAll(/<a class="keyrow"[\s\S]*?<\/a>/g)].map((m) => m[0]);
+    for (const f of CROWD) assert.ok(rows.some((r) => r.includes(`>${f.ordinal}</span>`) && r.includes(f.mark) && r.includes(f.owner.name) && r.includes(f.band)), `${f.ordinal} has no line in the index`);
+    assert.doesNotMatch(html(CROWD, false), opens, "a product that writes every finding in full prints as it did");
+    assert.equal(html(CROWD, false), html(CROWD, null), "a run with no frozen policy reads the same");
+    assert.doesNotMatch(html(CROWD.map((f) => ({ ...f, write_up: "full" })), true), opens, "nothing left short: nothing to add to the paper");
+  } finally { rmSync(P.runDir, { recursive: true, force: true }); }
+});

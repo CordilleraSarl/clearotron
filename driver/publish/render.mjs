@@ -488,6 +488,7 @@ const isLargeMarker = f => {
 
 // The Rights-holders list's order of countries for this render, set once per page from the conflicts the list shows.
 let KEY_ORDER = [];
+let GRADED_WRITE_UPS = false;   // the product lets the writer leave a finding as a short entry
 
 // What a reader sees beside a conflict for where it stands: every country its register records stand in, in full and
 // in the Rights-holders list's order, so a finding with rights in two countries names both before any record is
@@ -1578,8 +1579,15 @@ function keyPanel(findings, recordsByUri = new Map()) {
       <div class="label">${R.key.title}</div>
       <p class="keyhint">${R.key.hint}</p>
       ${groups}${clBlock}
-    </div>`;
+    </div>${GRADED_WRITE_UPS && findings.some(isGroupedWriteUp) ? INDEX_WHOLE_ON_PAPER : ''}`;
 }
+
+// EVERY CONFLICT KEEPS ONE RATED LINE ON PAPER. A conflict the writer left short folds behind the closed heading and starts
+// unticked, so the export leaves its card out; this index then holds its only line, its mark, owner, classes, source and
+// rating, and every country but the first is closed, which paper does not print. So where the writer left any conflict
+// short on a product that lets it, printing opens the whole index, and the page's own handler closes it again after. It
+// joins on load, after that handler, which first notes what the reader had open. The screen and other products do not change.
+const INDEX_WHOLE_ON_PAPER = `<script>window.addEventListener('load',function(){window.addEventListener('beforeprint',function(){document.querySelectorAll('details.rrow').forEach(function(d){d.open=true;});});});</script>`;
 
 // A5 — common-law/marketplace findings get their OWN report section, OUT of the register
 // region grouping (a marketplace presence is not a jurisdiction; filing it under a pseudo-region
@@ -2858,7 +2866,7 @@ function clearanceContextOf(doc, { recordsByUri = new Map(), logos = new Map(), 
   const asMap = (pairs) => (Array.isArray(pairs) ? new Map(pairs) : null);
   return clearanceContext({ fm: prose.frontMatter ?? {}, secs: prose.sections ?? {}, cards: prose.cards ?? [] }, client.findings ?? [], client.coverage ?? [], {
     demoData, frameworkMethod: framework.method, servedModels: client.servedModels, productName: run.product?.name,
-    depthNote: run.product?.depthNote, scopeBasis: scope.scopeBasis, auditFile: run.auditFile || undefined, runId: run.runId,
+    depthNote: run.product?.depthNote, gradedWriteUps: run.product?.gradedWriteUps === true, scopeBasis: scope.scopeBasis, auditFile: run.auditFile || undefined, runId: run.runId,
     delivery, recordsByUri, contextNotes: client.contextNotes, coverageJudgment: client.coverageJudgment,
     markAssessment: client.markAssessment, fourAnswers: client.fourAnswers, homeHref, chromeHref, issued: run.issued,
     asOf: run.asOf, verdictInfo: verdict.record, framework: framework.manifest, searchedJurisdictions: scope.searchedJurisdictions,
@@ -2875,7 +2883,7 @@ function clearanceContext(parsed, findings = [], coverage = [], opts = {}) {
   if (findings && !Array.isArray(findings)) { opts = findings; findings = []; coverage = []; }  // tolerate legacy (parsed, opts)
   AS_OF = opts.asOf ?? null;   // C2
   VERDICT_INFO = (opts.verdictInfo && opts.verdictInfo.tier != null) ? opts.verdictInfo : null;   // T2 — only an enriched sidecar is an authority
-  KEY_ORDER = [];
+  KEY_ORDER = []; GRADED_WRITE_UPS = opts.gradedWriteUps === true;
   FRAMEWORK = opts.framework ?? null;   // doc 50 — the frozen manifest; null on archived/legacy runs
   FRAMEWORK_METHOD = opts.frameworkMethod ?? null;
   AUDIT_HREF = hrefAttr(opts.auditFile, { relative: true }) || null;

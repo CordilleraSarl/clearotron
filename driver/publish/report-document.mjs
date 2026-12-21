@@ -68,6 +68,8 @@ export function clearanceReportDocument(d, { codename = null, customerKey = null
         stageLabel: orNull(d.stageLabel),
         frozenStageLabel: orNull(d.frozenStageLabel),
         depthNote: orNull(d.depthNote),
+        // Whether this product lets the writer leave a finding as a short entry; the page prints its index whole where one is.
+        gradedWriteUps: Boolean(d.gradedWriteUps),
       },
       provenance: {
         recipe: orNull(pol?.recipe), enqueuedVia: orNull(pol?.enqueuedVia),

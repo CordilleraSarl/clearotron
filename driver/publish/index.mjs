@@ -20,7 +20,8 @@ import { clearanceReportDocument, clearanceReportDataOf, clearanceRatingOf, clea
 import { searchDepthRecord, planTerritoriesOf, caseLawPassRecord, researchServices } from './search-depth.mjs'; import { readRunChoices } from '../engine/run-choices.mjs'; import { searchRecordsPath } from '../engine/mcp/own-search.mjs'; import { bandRecords } from '../named-band.mjs'; import { CASELAW_BRIDGES } from '../engine/mcp/gather-config.mjs';   // how much was read to reach the answer, as counts and tokens; and the case-law sources whose calls the court state reads
 import { parseFrameworkManifest } from '../framework.mjs'; import { readFrozenMethod, FROZEN_METHOD_FILE } from '../framework-method.mjs';
 import { rollupTokens } from '../tokens.mjs';
-import { reportIdentityFor, productCoverageNote, isRegisterOnly } from '../search-policy.mjs';
+import { reportIdentityFor, productCoverageNote, isRegisterOnly, depthFor } from '../search-policy.mjs';
+import { gradedWriteUpRung } from '../write-up-form.mjs';
 import { readRecordArtifacts, bindFindingsToRecords, joinEvidenceStatus } from '../registry-fidelity.mjs';
 import { deliveredFailure } from '../predelivery-lint.mjs';
 import { unrenderableConditions, clientStatement, clientConditions } from '../terminal-clamp.mjs';   // — the conditions that reach no client surface; the cover note's
@@ -1162,7 +1163,9 @@ function readTheProduct({ runDir, searchedJurisdictions, profile }) {
     : noMarketplacesPicked
       ? W.jurisdictionLine.noMarketplaces(regScope)
       : W.jurisdictionLine.withCommonLaw(regScope);
-  return { searchPolicy, registerOnly, noMarketplacesPicked, jurisdiction };
+  // Whether the product lets the writer leave a finding as a short entry; a run with no frozen policy reads as one that does not.
+  const gradedWriteUps = gradedWriteUpRung(depthFor(searchPolicy));
+  return { searchPolicy, registerOnly, noMarketplacesPicked, jurisdiction, gradedWriteUps };
 }
 
 /** Which common-law search terms became findings. */
@@ -1378,7 +1381,7 @@ function clearanceRead(r) {
     logos, webPictures, followUpKinds, runProviderConf, recordOrigin, providerLabel, runOrigins, seniorRights, verdictInfo,
     droppedConditions, undispatchedProbes, withheldFamilies, setAside, framework, frameworkMethod, scopeBasis,
     searchedJurisdictions, registerReach, registerScope, planTerritories, caseLawByOrdinal, caseLawNotice,
-    enforcerSignals, officeLinks, reviewReceipts, clientGate, fetchState, searchPolicy, registerOnly,
+    enforcerSignals, officeLinks, reviewReceipts, clientGate, fetchState, searchPolicy, registerOnly, gradedWriteUps,
     noMarketplacesPicked, jurisdiction, commonLawJoinedTerms, stageLabel, depthNote, productName, publishParts,
     auditParsed, degradedRows, releasedFamilies, served, searchDepth, issuedAt, renderedAt, markName, project,
     organisation, tokenRollup, runDir, reportMd, poolUrl, runId, engineCommit } = r;
@@ -1389,7 +1392,7 @@ function clearanceRead(r) {
     runProviderConf, recordOrigin, providerLabel, runOrigins, seniorRights, verdictInfo, droppedConditions,
     undispatchedProbes, withheldFamilies, setAside, framework, frameworkMethod, scopeBasis, searchedJurisdictions, registerReach, registerScope,
     planTerritories, caseLawByOrdinal, caseLawNotice, enforcerSignals, officeLinks, reviewReceipts, clientGate,
-    fetchState, searchPolicy, registerOnly, noMarketplacesPicked, jurisdiction, commonLawJoinedTerms, stageLabel,
+    fetchState, searchPolicy, registerOnly, gradedWriteUps, noMarketplacesPicked, jurisdiction, commonLawJoinedTerms, stageLabel,
     depthNote, productName, publishParts, auditParsed, degradedRows, releasedFamilies, served, searchDepth, issuedAt,
     renderedAt, markName, project, organisation, tokenRollup,
     // WHICH BUILD produced this, read once for every surface that records it. null off a git checkout.
