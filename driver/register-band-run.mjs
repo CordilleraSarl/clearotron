@@ -47,7 +47,7 @@ import { parseVariantManifestModel } from "./variant-manifest-model.mjs";
 import { validators } from "./verify.mjs";
 import { readWithheldFamilies, releasedFamilyQids } from "./withheld-families.mjs";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 // The plan join's options, one place: the families the reading turn released, the follow-ups the run's

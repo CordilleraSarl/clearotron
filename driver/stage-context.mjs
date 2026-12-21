@@ -591,17 +591,6 @@ export const DISPATCH_EXTRAS = [
     id: "refute-word-crowding", stage: "narrative-refutation",
     reads: (P) => wordCrowdingReads(P),
   },
-  // Whether each placed registration is inside its owner's period to start using it (use-period-block.mjs): placement's
-  // rows, the named band's office and registration date for each, and the reference date's two sources: the order as
-  // accepted, for the date it was placed, else the run's own log, for its start.
-  {
-    id: "synthesis-use-period", stage: "synthesis",
-    reads: (P) => usePeriodReads(P),
-  },
-  {
-    id: "refute-use-period", stage: "narrative-refutation",
-    reads: (P) => usePeriodReads(P),
-  },
   // What the order says about the product and how the name will be used, in its own words (order-words.mjs): files
   // written at intake, before any model ran.
   {
@@ -613,14 +602,6 @@ export const DISPATCH_EXTRAS = [
     reads: (P) => orderWordsReads(P),
   },
 ];
-function usePeriodReads(P) {
-  return [
-    { path: P.placementModel, why: "the placement rows whose registrations the block lists" },
-    { path: P.registerNamedBand, why: "each placed registration's office and registration date" },
-    { path: driverDir(P.runDir, ACCEPTED_ORDER_FILE), why: "the date the order was placed, the reference date where the run kept its order" },
-    { path: P.run, why: "the start of the run that served the order, the reference date otherwise" },
-  ];
-}
 function ownerUseReads(P, { writersChecks }) {
   // Each answer the checks name, file by file, never the research folder: the checks are asked before the writer, so
   // their answers exist before either stage; the folder also holds research the run got later.
