@@ -47,11 +47,13 @@ const classesOf = (f) =>
 const bandOfEntry = (f) => String(f?.band ?? "").trim();
 
 /**
- * Where the reader checks it: the link a full card's Source bullet carries, or, with no link, the registration's own number.
- * A finding with no full card has no other place in this file for either. "" for a finding with neither.
+ * Where the reader checks it: the link a full card's Source bullet carries, or, with no link, the registration's own number,
+ * or, for a right found on the web, the page it was found on. A finding with no full card has no other place in this file for
+ * any of them. "" for a finding with none.
  */
 const recordOfEntry = (f) => renderSourceBullet(f).replace(/^- Source: /, "")
-  || (f?.owner?.registrations ?? []).map((r) => registrationNumber(r?.uri)).filter(Boolean).join(", ");
+  || (f?.owner?.registrations ?? []).map((r) => registrationNumber(r?.uri)).filter(Boolean).join(", ")
+  || (/^https?:\/\//.test(f?.source?.resolved_link ?? "") ? f.source.resolved_link : "");
 
 /**
  * A short entry's BODY — what a seat's `### Full detail` would have been, composed code-side instead.

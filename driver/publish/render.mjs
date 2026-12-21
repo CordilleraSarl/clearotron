@@ -41,7 +41,7 @@ import { logoLockup, BRAND, confPosture, PALETTE, QUADRANT_COLOURS as QC, BAND_S
 import { NAV_CSS } from '../../shared/site-nav.mjs';
 import { reportPage } from './page-shell.mjs';
 import { registerRecordView, RECORD_LABELS, registrationsCount } from './register-record.mjs';
-import { recordEntryHtml, logoFigureHtml, webFigureHtml } from './register-record-html.mjs';
+import { recordEntryHtml, registrationNumberLabel, logoFigureHtml, webFigureHtml } from './register-record-html.mjs';
 import { axisTwin, kindsForFollowUp, followUpKindsFrom } from '../follow-up-twins.mjs';   // when a written row stands in for a Follow-up row   // a record entry and a logo, drawn once for both report pages
 import { normalizeRecordUri } from '../registry-fidelity.mjs';   // the register's own record of a cited registration
 import { readerRowHead } from '../coverage-ledger.mjs';   // an engine-token row head in the reader's words   // the document shell, shared with the knockout template
@@ -1526,7 +1526,7 @@ function keyRow(f, recordsByUri) {
     return `<span class="rcode" title="${escAttr(name)}"><span aria-hidden="true">${esc(c)}</span><span class="vh">${esc(name)}</span></span>`;
   }).join(' ')}</span></span>` : '';
   const t = cardTarget(f.ordinal);
-  return `<a class="keyrow"${t ? ` href="#${t}"` : ''}><span class="kn" style="background:${kn}">${esc(f.ordinal)}</span><span class="kw"><span class="cm-mark">${esc(f.mark)}</span>${countryLine ? '' : `<em>${subParts.join(' · ')}</em>`}</span><span class="kc ${kc}">${chip}</span><span class="arr">→</span>${countryLine}</a>`;
+  return `<a class="keyrow"${t ? ` href="#${t}"` : ''}><span class="kn" style="background:${kn}">${esc(f.ordinal)}</span><span class="kw"><span class="cm-mark">${esc(f.mark)}</span>${countryLine ? '' : `<em>${subParts.join(' · ')}</em>`}</span><span class="kc ${kc}">${chip}</span><span class="arr">→</span>${countryLine}</a>${GRADED_WRITE_UPS && isGroupedWriteUp(f) ? paperSource(f, recordsByUri) : ''}`;
 }
 
 // Rights-holder panel → cross-region groups (§2.3). Findings grouped by jurisdiction (region order = lowest
@@ -1587,7 +1587,25 @@ function keyPanel(findings, recordsByUri = new Map()) {
 // rating, and every country but the first is closed, which paper does not print. So where the writer left any conflict
 // short on a product that lets it, printing opens the whole index, and the page's own handler closes it again after. It
 // joins on load, after that handler, which first notes what the reader had open. The screen and other products do not change.
-const INDEX_WHOLE_ON_PAPER = `<script>window.addEventListener('load',function(){window.addEventListener('beforeprint',function(){document.querySelectorAll('details.rrow').forEach(function(d){d.open=true;});});});</script>`;
+const INDEX_WHOLE_ON_PAPER = `<style>.ksrc{display:none}@media print{.kw{overflow-wrap:anywhere}.kw .cm-mark{white-space:normal}.ksrc{display:block;margin-top:-6px;padding:0 8px 6px 42px;font-size:11px;line-height:1.35;color:var(--slate);overflow-wrap:anywhere}}</style><script>window.addEventListener('load',function(){window.addEventListener('beforeprint',function(){document.querySelectorAll('details.rrow').forEach(function(d){d.open=true;});});});</script>`;
+
+// THAT LINE NAMES ITS SOURCE. On screen the row opens the card, which holds the register record. The export leaves that card
+// out, so on paper a line that said "Register" alone gave the reader nothing to check. Under it, on paper only, stand the
+// numbers the card gives, linked where the card links them: at most RECORD_CAP, then the line that sends the reader to the
+// workbook for all of them. A right found on the web gives its site, linked to the page. No words are added. A long mark or class
+// list wraps there, because a line past the paper's edge is lost.
+function paperSource(f, recordsByUri) {
+  const link = (href, text) => (hrefAttr(href) ? `<a href="${hrefAttr(href)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>` : esc(text));
+  const page = String(f.source?.resolved_link || ''), cited = (f.owner?.registrations || []).filter((r) => r?.uri);
+  const numbers = cited.slice(0, RECORD_CAP).map((r) => {
+    const uri = String(r.uri).toLowerCase(), office = RECORD_LINKS?.get(uri), rec = recordsByUri.get(uri), label = (office ?? officeRecordLink(rec, uri))?.label;
+    return link(office ? office.href : page.toLowerCase().endsWith(uri) ? page : '', (rec ? registrationNumberLabel(rec, label) : label) || r.uri);
+  });
+  if (cited.length > RECORD_CAP) numbers.push(esc(R.cleared.allInWorkbook(cited.length.toLocaleString('en-GB'))));
+  let site = ''; if (!cited.length) { try { site = new URL(page).hostname.replace(/^www\./, ''); } catch { /* no page to name */ } }
+  const line = numbers.length ? numbers.join(' \u00b7 ') : site ? link(page, site) : '';
+  return line ? `<div class="ksrc">${line}</div>` : '';
+}
 
 // A5 — common-law/marketplace findings get their OWN report section, OUT of the register
 // region grouping (a marketplace presence is not a jurisdiction; filing it under a pseudo-region

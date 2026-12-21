@@ -36,6 +36,7 @@ import { depthFor } from "../search-policy.mjs";
 import { parseFrameworkManifest } from "../framework.mjs";
 import { parseReport } from "../publish/parse.mjs";
 import { renderHtml } from "../publish/render.mjs";
+import { memberLine, shortEntryBody } from "../write-up-render.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DEMO_FRAMEWORK = join(HERE, "..", "..", "demo", "global-preliminary-search", "run", "_driver", "framework.json");
@@ -339,5 +340,36 @@ test("on paper every conflict left short keeps its rated line: the index prints 
     assert.doesNotMatch(html(CROWD, false), opens, "a product that writes every finding in full prints as it did");
     assert.equal(html(CROWD, false), html(CROWD, null), "a run with no frozen policy reads the same");
     assert.doesNotMatch(html(CROWD.map((f) => ({ ...f, write_up: "full" })), true), opens, "nothing left short: nothing to add to the paper");
+  } finally { rmSync(P.runDir, { recursive: true, force: true }); }
+});
+
+test("on paper a conflict left short names its own source: its register numbers as the card gives them, or its web page, and a written-up one is unchanged", () => {
+  const P = runDir(CROWD);
+  try {
+    const right = (n, over) => ({ ...CROWD.find((f) => f.write_up === "grouped"), ordinal: n, mark: `QUILLMERE ${n}`, ...over });
+    const regs = (n) => Array.from({ length: n }, (_, i) => ({ uri: `/mark/gb/invented-${i + 1}`, classes: ["9"] }));
+    const register = { source_type: "register-vendor", resolved_link: "" };
+    const findings = [
+      right(1, { write_up: "full", owner: { name: "Osmer Vale", registrations: regs(1) }, source: register }),
+      right(2, { owner: { name: "Tarn Fields", registrations: regs(2) }, source: register }),
+      right(3, { owner: { name: "Yelden Oy", registrations: regs(9) }, source: register }),
+      right(4, { owner: { name: "Orvane Podcast", registrations: [] }, source: { source_type: "common-law-web", resolved_link: "https://www.podcast.example.test/show" } }),
+      right(5, { owner: { name: "Dorne Kits", registrations: [{ uri: "/mark/eu/018000001", classes: ["9"] }] }, source: { source_type: "register-vendor", resolved_link: "https://records.example.test/mark/eu/018000001" } }),
+    ];
+    // An office number with a page, one without, and records the run never fetched, which the card cites by their address.
+    const recordLinks = new Map([["/mark/gb/invented-1", { office: "gb", label: "GB 3000001", href: "https://office.example.test/3000001" }], ["/mark/gb/invented-2", { office: "gb", label: "GB 3000002", href: null, reason: "no-page" }]]);
+    writeShortEntries(P, []); assembleReportMd(P, CROWD, [], { grouped: [], byRight: true });
+    const html = (over = {}) => renderHtml(parseReport(P.report), structuredClone(findings), [], { runId: "paper", framework: FRAMEWORK, gradedWriteUps: true, recordLinks, ...over });
+    const page = html(), after = (n) => page.match(new RegExp(`<a class="keyrow"[^>]*><span class="kn"[^>]*>${n}</span>[\\s\\S]*?</a>(<div class="ksrc">[\\s\\S]*?</div>)?`))?.[1] ?? null;
+    assert.equal(after(1), null, "its card prints whole, record and all");
+    const record = { uri: "/mark/gb/invented-1", office: "gb", applicationNumber: "3000001", registrationNumber: "7770001" };
+    assert.match(html({ recordsByUri: new Map([["/mark/gb/invented-1", record]]) }).match(/<div class="ksrc">[\s\S]*?<\/div>/)[0], />GB 7770001<\/a>/, "the registration number, as the card's own row shows it");
+    assert.match(shortEntryBody(findings[3]), /^- Source: https:\/\/www\.podcast\.example\.test\/show$/m); assert.match(memberLine(findings[3]), / · https:\/\/www\.podcast\.example\.test\/show$/);
+    assert.equal(after(2), '<div class="ksrc"><a href="https://office.example.test/3000001" target="_blank" rel="noopener noreferrer">GB 3000001</a> \u00b7 GB 3000002</div>');
+    assert.equal((after(3).match(/ \u00b7 /g) ?? []).length, 8, "eight numbers, then the line for the rest"); assert.match(after(3), /\/mark\/gb\/invented-8 \u00b7 All 9 in the audit workbook<\/div>$/);
+    assert.equal(after(4), '<div class="ksrc"><a href="https://www.podcast.example.test/show" target="_blank" rel="noopener noreferrer">podcast.example.test</a></div>');
+    assert.match(html({ recordLinks: undefined }), /<div class="ksrc"><a href="https:\/\/records\.example\.test\/mark\/eu\/018000001"[^>]*>\/mark\/eu\/018000001<\/a><\/div>/, "a register with pages of its own is linked as the card links it");
+    assert.match(page, /\.ksrc\{display:none\}@media print\{[^<]*\.ksrc\{display:block/, "on paper only");
+    assert.doesNotMatch(html({ gradedWriteUps: false }), /ksrc/, "a product that writes every finding in full prints as it did");
   } finally { rmSync(P.runDir, { recursive: true, force: true }); }
 });
