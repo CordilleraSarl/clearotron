@@ -4,10 +4,10 @@
 // of the stages that weigh it: the writer and the reviewer of a clearance, the rating and the review of a Knockout
 // (design, 2026-12-09).
 //
-// The fact is computed once (word-crowding.mjs) and written to the run; this module only words it. Each line is data:
-// the word, the column, the question the count came from, the classes it covered, the count per office or for the
-// offices together, and whether it is exact or a lower bound. A column with no count says `not counted` and why, so no
-// absence reads as zero. The heading is design's wording, character for character.
+// The fact is computed once (word-crowding.mjs) and written to the run; this module only words it. Each line is data, one
+// line per question as the run asked it: the question, the classes it covered, whether it is exact or a lower bound, the
+// count per office or for the offices together, and the filings among them that are the word alone. A column with no
+// count says `not counted` and why, so no absence reads as zero. The heading is design's wording, character for character.
 import { readFileSync, rmSync } from "node:fs";
 import { NOT_COMPUTED, NOT_COUNTED, COLUMNS, wordCrowdingFromRun } from "./word-crowding.mjs";
 import { titleNamesOf } from "./title-position.mjs";
@@ -35,28 +35,57 @@ function officeList(offices) {
   }).join(", ");
 }
 
-/** One count, as the line reads it. PURE. */
-export function countLine(c) {
-  const from = `from \`${c.from}\`, ${classesOf(c.classes)}`;
+/** What one count found: its offices or its total, with what bounds it. PURE. */
+function found(c) {
   if (c.what === "records") {
-    const how = c.exact ? "every filing fetched, exact" : `${n(c.fetched)}${c.total != null ? ` of ${n(c.total)}` : ""} filings fetched, a lower bound`;
-    if (!c.offices.length) return `${from}, ${how}: none${c.exact ? "" : " among them"}`;
-    return `${from}, ${how}: ${officeList(c.offices)}${c.exact ? "; none in any other office the question covered" : ""}`;
+    if (!c.offices.length) return `none${c.exact ? "" : " among them"}`;
+    return `${officeList(c.offices)}${c.exact ? "; none in any other office the question covered" : ""}`;
   }
-  if (c.offices) return `${from}, the register's count of any status per office, exact: ${officeList(c.offices)}`;
-  return `${from}, the register's count of any status, the offices it covered together, ${c.exact ? "exact" : "a lower bound: the register answered at least that many"}: ${n(c.total)}`;
+  return c.offices ? officeList(c.offices) : n(c.total);
+}
+/** How one count was made, and whether it is exact. PURE. */
+function how(c) {
+  if (c.what === "records") return c.exact ? "every filing fetched, exact" : `${n(c.fetched)}${c.total != null ? ` of ${n(c.total)}` : ""} filings fetched, a lower bound`;
+  if (c.offices) return "the register's count of any status per office, exact";
+  return `the register's count of any status, the offices it covered together, ${c.exact ? "exact" : "a lower bound: the register answered at least that many"}`;
 }
 
-function cellLines(label, cell) {
-  if (cell?.counts?.length) {
-    if (label === COLUMN_LABEL.marketplace()) {
-      return [`  - ${label}, a lower bound, titles holding the word among the results read: ${cell.counts.map((m) => `${m.platform} ${n(m.titles)} of ${n(m.read)}`).join(", ")}`];
-    }
-    return [`  - ${label}:`, ...cell.counts.map((c) => `    - ${countLine(c)}`)];
+/**
+ * A word's register counts, ONE LINE PER QUESTION AS THE RUN ASKED IT. A question that lists the word's filings counts the
+ * filings that contain it and, among the same filings, the ones that are the word alone: both are on its one line, where each
+ * column had its own and the same questions were printed again under it. Questions whose lines would say the same are named
+ * together on one. No count is dropped, and a column no question filled still says so, with its reason. PURE.
+ */
+export function questionLines(w, classes) {
+  const asked = new Map();
+  const put = (part, cell) => { for (const c of cell?.counts ?? []) {
+    // Two answers to one question are two counts: the key holds what the question counted over, not its name alone.
+    const key = JSON.stringify([c.from, c.classes, c.what, c.fetched ?? null]);
+    asked.set(key, { ...(asked.get(key) ?? { c }), [part]: c });
+  } };
+  put("holding", w.inClasses); put("holding", w.anyClass); put("alone", w.alone);
+  const said = new Map();
+  for (const { c, holding, alone } of asked.values()) {
+    const parts = [holding ? found(holding) : null, alone ? `the word alone: ${found(alone)}` : null].filter(Boolean);
+    const line = `${classesOf(c.classes)}, ${how(c)}: ${parts.join(". Of these, ")}`;
+    said.set(line, [...(said.get(line) ?? []), `\`${c.from}\``]);
   }
+  const lines = [...said].map(([line, from]) => `  - from ${from.join(", ")}, ${line}`);
+  for (const [label, cell] of [[COLUMN_LABEL.inClasses(classes), w.inClasses], [COLUMN_LABEL.anyClass(), w.anyClass], [COLUMN_LABEL.alone(), w.alone]]) if (!cell?.counts?.length) lines.push(notCountedLine(label, cell));
+  return lines;
+}
+
+/** A column with no count: `not counted`, and the reasons the run recorded. PURE. */
+function notCountedLine(label, cell) {
   const why = cell?.notCounted ?? [];
   const shown = why.slice(0, MAX_REASONS).join("; ");
-  return [`  - ${label}: ${NOT_COUNTED}${shown ? ` (${shown}${why.length > MAX_REASONS ? `; and ${why.length - MAX_REASONS} more` : ""})` : ""}`];
+  return `  - ${label}: ${NOT_COUNTED}${shown ? ` (${shown}${why.length > MAX_REASONS ? `; and ${why.length - MAX_REASONS} more` : ""})` : ""}`;
+}
+
+/** The marketplace line. It counts titles, and only those that hold the word as a word of its own, which it says. PURE. */
+function marketplaceLine(cell) {
+  if (!cell?.counts?.length) return notCountedLine(COLUMN_LABEL.marketplace(), cell);
+  return `  - ${COLUMN_LABEL.marketplace()}, a lower bound, titles holding it as a separate word among the results read: ${cell.counts.map((m) => `${m.platform} ${n(m.titles)} of ${n(m.read)}`).join(", ")}`;
 }
 
 /** The block's text from the fact document, or from its absence. PURE. */
@@ -69,10 +98,7 @@ export function wordCrowdingBlock(doc, { why = null } = {}) {
     for (const w of name.words) {
       const inForms = w.forms.length === 1 && w.forms[0] === name.name ? "" : ` (in ${w.forms.map(quoted).join(", ")})`;
       lines.push(`- ${quoted(w.word)}${inForms}:`);
-      lines.push(...cellLines(COLUMN_LABEL.inClasses(name.classes), w.inClasses));
-      lines.push(...cellLines(COLUMN_LABEL.anyClass(), w.anyClass));
-      lines.push(...cellLines(COLUMN_LABEL.alone(), w.alone));
-      lines.push(...cellLines(COLUMN_LABEL.marketplace(), w.marketplace));
+      lines.push(...questionLines(w, name.classes), marketplaceLine(w.marketplace));
     }
   }
   return lines.join("\n");
