@@ -29,7 +29,7 @@ Read the Scope ledger's **reopen triggers**: if a dropped item's stated trigger 
 
 ## The dominant-element gap
 
-Set `dominant_element_gap: true` when the run did not fully enumerate the dominant element — for example the crowd was capped ("top-50 of 257") rather than counted worldwide, or a spine neighbour (the drop-S root, a famous neighbour) was never searched. A saturated element may not be used as a dilution mitigant until it has been enumerated, filtered by goods, worldwide — so an un-enumerated spine is a gap that should block a clean finding. The driver re-checks this flag against the dominant element it holds and forces it true on any spine omission, so do not rely on a `false` to hide one.
+Set `dominant_element_gap: true` when the run did not fully enumerate the dominant element — for example the crowd was capped ("top-50 of 257") rather than counted worldwide, or a spine neighbour (the drop-S root, a famous neighbour) was never searched. The driver re-checks this flag against the dominant element it holds and forces it true on any spine omission, so do not rely on a `false` to hide one.
 
 ## Severity — how the driver acts on each directive
 

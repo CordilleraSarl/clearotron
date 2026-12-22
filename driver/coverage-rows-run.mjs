@@ -7,7 +7,7 @@
 //
 // Moved out of pipeline.mjs unchanged, so that the steps import these instead of having them handed in.
 import { driverDir } from "../shared/driver-dir.mjs";
-import { floorMarkKey, floorTierByMark } from "./band-shape.mjs";
+import { floorMarkKey, floorTierByMark, identicalFloorOrdinals } from "./band-shape.mjs";
 import { CL_STAGES, commonLawCarryEvent, traceCommonLawCarry } from "./commonlaw-carry.mjs";
 import { seatPageCounts, unreviewedCellKeys, webReviewCounts } from "./grid-pages.mjs";   // cells a review was never served, kept as they stand
 import { readCoverageForm } from "./coverage-form-io.mjs";
@@ -36,7 +36,8 @@ import { atomicWrite, readJson } from "./run-record.mjs";
 import { REPORT_PAGE as REPORT_PAGE_STRINGS } from "./publish/strings.mjs";   // the web review row's approved words
 import { writeFindings } from "./stage-freshness.mjs";
 import { paths } from "./stages.mjs";
-import { writeUpForm } from "./write-up-form.mjs";
+import { gradedWriteUpRung, writeUpForm } from "./write-up-form.mjs";
+import { materialBand } from "./framework.mjs";
 import { groupEntries, shortEntryBody } from "./write-up-render.mjs";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
@@ -779,14 +780,16 @@ export function injectUncoveredMarketCoverage(P, runDir, note, ctx = {}) {   // 
 // on a v4 record the merge base is the WORST BAND by the frozen manifest's order. No duplicates leave the
 // file byte-identical; a folded shape that does not validate keeps the record as written.
 /**
- * AN IDENTICAL-TIER FLOOR IS A FULL WRITE-UP ON EVERY SURFACE. The write-up plan already gives it a full card whatever the
- * writer called it, but the card sort on the page and in the markdown reads `write_up` from the record: a floor the
- * writer marked `grouped` kept its card and sorted below the grouped entries. This writes the plan's decision back into
- * findings.json at the seam as `full`, so every reader sorts it as the full write-up it is. Only `grouped` is replaced,
- * only on a floor of tier `identical`; an unreadable record or band shape is left as it was. Returns the ordinals
- * changed. Never throws.
+ * ON A PRODUCT THAT WRITES EVERY FINDING IN FULL, AN IDENTICAL-TIER FLOOR IS SORTED AND SHOWN AS ONE. Every finding there
+ * has a full card whatever the writer called it, but the card sort and the page's fold read `write_up` from the record, so
+ * a floor marked `grouped` would sort below the others and fold. This writes `full` back into findings.json at the seam.
+ * Only `grouped` is replaced, only on a floor of tier `identical`; an unreadable record or band shape is left as it was.
+ *
+ * NEVER ON A GRADED PRODUCT: there the writer chooses between a full write-up and a short entry, at every rating (owner,
+ * 2026-12-21), and nothing in code replaces that choice. Returns the ordinals changed. Never throws.
  */
-export function keepFloorsWrittenUpInFull(P, runDir, note = () => {}) {
+export function keepFloorsWrittenUpInFull(P, runDir, depth, note = () => {}) {
+  if (gradedWriteUpRung(depth)) return [];
   try {
     let shape = null;
     try { shape = JSON.parse(readFileSync(P.bandShape, "utf8")); } catch { shape = null; }
@@ -977,12 +980,10 @@ function orphanAreaLabel(qid, axis, plan) {
  * save, and the cards a run owed stayed the ones the first plan named whatever the record became. One plan, made here
  * from the record as it stands, now serves the first build, the delivery path and every reassembly.
  *
- * The floor tier joins on `mark_text` (floorTierByMark); an absent band shape yields an empty map, and every finding
- * then reads as holding no floor. On one country every form is `full`, so the plan is `fullProseOrdinals` itself.
+ * On one country every form is `full`, so the plan is `fullProseOrdinals` itself.
  */
-export function planWriteUps(findings, depth, bandShape) {   // @internal
-  const floorTiers = floorTierByMark(bandShape);
-  const formOf = (f) => writeUpForm(depth, f, { floorTier: floorTiers.get(floorMarkKey(f?.mark)) ?? null });
+export function planWriteUps(findings, depth) {   // @internal
+  const formOf = (f) => writeUpForm(depth, f);
   const byOrdinal = new Map((findings ?? []).filter((f) => f?.ordinal != null).map((f) => [f.ordinal, f]));
   const proseOrdinals = fullProseOrdinals(findings);
   const cardOrdinals = proseOrdinals.filter((ord) => formOf(byOrdinal.get(ord)) === "full");
@@ -997,6 +998,17 @@ export function planWriteUps(findings, depth, bandShape) {   // @internal
     assembledOrdinals: [...cardOrdinals, ...entrySingles.map((f) => f.ordinal)],
     groupedMembers: groups.flatMap((g) => g.findings),
   };
+}
+
+/**
+ * ANOTHER OWNER'S REGISTRATION OF THE CLIENT'S MARK, LEFT AS A SHORT ENTRY: each by number with its rating, and `material`
+ * where the framework reads that rating as medium risk or higher. For a review of the run, after it. It is a record and
+ * never a trigger: no form, rating, order or word of the report follows from it. PURE.
+ */
+export function identicalLeftAsEntry(bandShape, findings, entryOrdinals, manifest = null) {   // @internal
+  const own = identicalFloorOrdinals(bandShape, findings), entries = new Set(entryOrdinals ?? []);
+  return (findings ?? []).filter((f) => own.has(f.ordinal) && entries.has(f.ordinal))
+    .map((f) => ({ ordinal: f.ordinal, band: f.band ?? null, material: manifest && f.band != null ? materialBand(manifest, f.band) : null }));
 }
 
 /** Each short entry's card file, composed by code from its finding as it stands. No model turn. */

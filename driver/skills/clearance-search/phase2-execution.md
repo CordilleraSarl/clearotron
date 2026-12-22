@@ -202,4 +202,4 @@ the verdict** (the driver decides this in code):
 - **CLEAR** → proceed to delivery.
 - **CONDITIONAL or BLOCKING** → the flags go to one targeted correction and one recheck. The report delivers either way, with unresolved points recorded for the reviewing lawyer.
 
-*(Why this lives between synthesis and delivery: the agent that just composed the narrative cannot reliably refute its own work — tier inversions, confabulated attributions, and overconfident negatives slip through when the same agent both writes and reviews. A fresh-context refutation reading the narrative against the source files catches these before delivery.)*
+*(Why this lives between synthesis and delivery: the agent that just composed the narrative cannot reliably refute its own work — confabulated attributions and overconfident negatives slip through when the same agent both writes and reviews. A fresh-context refutation reading the narrative against the source files catches these before delivery.)*

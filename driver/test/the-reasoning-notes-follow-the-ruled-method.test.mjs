@@ -14,19 +14,17 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BLIND_FRAME_SENTENCES } from "./ruled-sentences-blind-frame.mjs";
 import { FIRM_WIDE_SENTENCES } from "./ruled-sentences-firm-wide-reasoning.mjs";
 
 const DRIVER = join(dirname(fileURLToPath(import.meta.url)), "..");
 const flat = (rel) => readFileSync(join(DRIVER, rel), "utf8").replace(/\s+/g, " ");
-const CROWD = BLIND_FRAME_SENTENCES.untilTheCrowdHasBeen;
+const CROWD = FIRM_WIDE_SENTENCES.untilTheCrowdHasBeen;
 
 test("the dilution frame is earned once the crowd is counted, narrowed by goods and its survivors named", () => {
-  for (const rel of ["skills/clearance-search/firm-wide-reasoning.md", "skills/blind-frame/SKILL.md"]) {
-    const text = flat(rel);
-    assert.ok(text.includes(CROWD), `${rel} does not carry the ruled crowd line`);
-    assert.ok(!text.includes("has been *enumerated*, filtered by goods, worldwide"), `${rel} still asks for a worldwide enumeration`);
-  }
+  // The shared rating manual holds the line; the second reading of the order rates nothing and carries no copy.
+  assert.ok(flat("skills/clearance-search/firm-wide-reasoning.md").includes(CROWD), "the shared manual does not carry the ruled crowd line");
+  for (const rel of ["skills/clearance-search/firm-wide-reasoning.md", "skills/blind-frame/SKILL.md"])
+    assert.ok(!flat(rel).includes("has been *enumerated*, filtered by goods, worldwide"), `${rel} still asks for a worldwide enumeration`);
 });
 
 test("player-made content a lawyer would not raise is set aside with its ground", () => {

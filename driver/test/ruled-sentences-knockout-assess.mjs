@@ -45,9 +45,6 @@ export const ASSESS_SENTENCES = Object.freeze({
   reputationalRiskIsARatedFinding: "A reputational or cultural risk is a rated `findings[]` record here",
   verifiedIdenticalUseNotAMention: "Distinguish a verified identical marketplace use from a thin, unverified web mention. A "
     + "verified identical use receives the applicable evidence assessment. A mere mention follows the marketplace-lead rule",
-  crowdingMitigatesOnlyOnShownCrowd: "Give crowding mitigating weight only when the marketplace evidence you read shows the "
-    + "crowd in the conflict’s goods and territory. State what you counted, how you narrowed it, and which relevant live "
-    + "conflicts remain.",
   degradedMarkMustCarryTrue: "(no research payload on disk) MUST carry `degraded: true` + the doctrine's purple",
   // A partner's or affiliate's right: what it means for the use, and an open permission as a condition (design, 2026-12-04).
   partnerRightInTheFindingsBasis: "When a relevant right appears to belong to the client’s partner or affiliate, explain in "

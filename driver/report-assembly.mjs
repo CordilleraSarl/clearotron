@@ -857,7 +857,9 @@ export function assembleReportMd(P, findings, cardOrdinals, { grouped = [], byRi
   // §8 — the grouped section, a SIBLING of the reasoned negatives in the same line grammar with a
   // different grouping key. The negatives grouping is not extended and not touched. Empty on one country
   // (nothing is graded to an entry there), so the assembled bytes are unchanged for product 4.
-  const groupedSection = grouped.length ? buildGradedEntriesSection(grouped, { byRight }) : "";
+  // Its members run in the one order the cards and the page run in, so a group never lists a lower rating first.
+  const groupedSection = grouped.length
+    ? buildGradedEntriesSection([...grouped].sort((a, b) => compareBlockingPower(a, b, inDispositionMode(findings), manifest)), { byRight }) : "";
   // "LEFT OPEN", the rows the page will draw (left-open-md.mjs), before the cards: the connector serves this file when a
   // reader's assistant asks for the report, and it listed none of them (design, 2026-11-19). Nothing open draws no
   // heading. Assembly-time, like the sections above: no stored report.md is rewritten by this.
@@ -886,7 +888,7 @@ export function assembleReportMd(P, findings, cardOrdinals, { grouped = [], byRi
  * composed again from its finding, and the grouped section built. Returns the plan.
  */
 export function reassembleFromTheRecord(P, findings, depth) {   // @internal
-  const plan = planWriteUps(findings, depth, safeReadJson(P.bandShape));
+  const plan = planWriteUps(findings, depth);
   writeShortEntries(P, plan.entrySingles);
   assembleReportMd(P, findings, plan.assembledOrdinals, { grouped: plan.groupedMembers, byRight: plan.byRight });
   return plan;

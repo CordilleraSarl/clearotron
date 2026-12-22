@@ -153,9 +153,10 @@ export const COMPONENTS = {
 // are the obligation list, not a priority list. (`classifyRecord` returns the FIRST basis that matched,
 // so `basis` under-reports and could not carry the distinction even if we wanted it to.)
 //
-// The one mechanical set that stays load-bearing is the FLOORS — a tier-`identical` floor row, live and
-// in an instructed class, gets a full card in EVERY product. That is an obligation, not a
-// priority, and the ladder does not grade it.
+// The one mechanical set that stays load-bearing is the FLOORS, and what they carry is an obligation to
+// PLACE: every live identical or near-identical mark in an instructed class is placed, rated and kept in
+// the report, or set aside on a stated ground. How long its write-up is on a graded product is the
+// writer's choice, at every rating.
 //
 // `graded` means: the stage is told what kind of report it is writing and grades ITS OWN written output.
 // NO COUNT EVER REACHES AN INSTRUCTION — a number turns judgment back into a rule, and an arithmetic cut

@@ -35,4 +35,16 @@ export const INQUIRY_SENTENCES = Object.freeze({
   // A partner's open authority is a condition, never coexistence (design, 2026-12-04).
   partnerAuthorityNotOnRecord: "Where the partner's authority over the ordered title is not on the record and the evidence shows "
     + "the same market, the risk is real: place it on that evidence and record the authority as the open question.",
+  // Three rules that protect a close neighbour: what never counts against it, and what a drop needs. None names a tier.
+  famousNeighboursCrossFields: "- **Famous-mark neighbours cross fields — don't off-field-filter them.**",
+  carriedRegardlessFieldDivergence: "is carried *regardless of field-divergence*, and even if matter-context flags the owner's core business as "
+    + "off-field.",
+  mitigantNotReasonToDemote: "is a Stage-2 mitigant the digest/synthesis weighs, not a reason to demote it here.",
+  activeSameFieldCoreClasses: "- **Active same-field brand in the core classes — don't down-place on mark-shape alone.**",
+  carryFlagNeverDemoteOnShape: "carry an explicit `active same-field` flag, and never demote it on a mark-shape distinction",
+  phoneticDistanceConfusionInput: "Onset / phonetic distance is a Stage-2 confusion-read input the digest/synthesis weighs",
+  demotionNeedsSurfacedReason: "a demotion needs a real, surfaced reason, never a silent drop on shape.",
+  carryMemberKeepFamily: "carry that member and keep the family as context.",
+  familyDroppedMemberByMember: "a family is dropped member-by-member with a reason",
+  sameFieldNotDownPlaced: "an *active same-field brand in the core classes* is not down-placed on phonetic distance alone",
 });

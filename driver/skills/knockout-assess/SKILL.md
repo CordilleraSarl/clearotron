@@ -57,8 +57,6 @@ clearance field or output, or differs from this manual, this manual governs:
 - Its rule never to drop an identical-mark hit governs filings. Distinguish a verified identical marketplace use from a
   thin, unverified web mention. A verified identical use receives the applicable evidence assessment. A mere mention
   follows the marketplace-lead rule in your message.
-- Give crowding mitigating weight only when the marketplace evidence you read shows the crowd in the conflict’s goods and
-  territory. State what you counted, how you narrowed it, and which relevant live conflicts remain.
 
 ## Calibration rules (they override gut instinct)
 
@@ -75,8 +73,7 @@ clearance field or output, or differs from this manual, this manual governs:
    Below the framework's material bands, keep one overall conclusion unless the distinction changes the
    advice; explain useful goods distinctions in the reasoning. Divide on the requested goods and evidence,
    never to soften a rating.
-2. **Crowded field = diluted risk, not amplified.** Many small, non-enforcing players means any one
-   player's enforcement power is weaker — a crowded field typically caps at the middle band. The
+2. **Crowded field = diluted risk, not amplified.** The
    gating precondition, and what a crowd may and may not do to a band, are in
    `../clearance-search/firm-wide-reasoning.md` → *Volume is not a risk multiplier*; read it there rather
    than from a summary here.
@@ -85,8 +82,7 @@ clearance field or output, or differs from this manual, this manual governs:
 4. **Enforcer profiling matters** at the material bands: portfolio brand? opposition history?
    institutional or individual filer? "No large brands or assertive enforcers" can cap a middle band
    at its "(low)" qualifier.
-5. **Client's prior use mitigates, doesn't eliminate.** Rate the full external landscape first; note
-   the mitigation separately in a purple bullet.
+5. **Client's prior use mitigates, doesn't eliminate.**
 6. **A NAME IS NEVER RATED ABOVE THE WORST CARD ON ITS PAGE.** The page is one judgment: the name's
    band, its basis line, its Why and Why-not boxes and its opening read all have to agree with each
    other and with the cards under them. A reader who sees a band on the name and a milder band on
@@ -127,8 +123,7 @@ Everything below follows from writing only what your evidence supports.
    is clear nor that it is crowded.
 4. **Crowded-field reasoning is about the field you actually screened.** Rule 2 of the calibration
    rules is judgment over the marketplace and common-law evidence in this mark's own payload and its
-   `findings[]` — cite that evidence. It is never a claim about filings, families, or how many marks
-   share a token. `crowdedField: true` means "the payload I read
+   `findings[]` — cite that evidence. `crowdedField: true` means "the payload I read
    shows a crowded field", and if the payload does not show one, it is `false`.
 5. Describe only the activity the held source shows. Attribute a listing’s claim of registration to the
    listing unless a held register record confirms it.

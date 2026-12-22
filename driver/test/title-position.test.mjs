@@ -5,7 +5,7 @@
 // Every name here is invented.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { titleForms, formParts, positionIn, prepareForm, titlePositions, positionOf, POSITIONS, UNLISTED } from "../title-position.mjs";
+import { titleForms, formParts, positionIn, prepareForm } from "../title-position.mjs";
 
 const at = (mark, form) => positionIn(mark, prepareForm(form));
 
@@ -98,39 +98,4 @@ test("a mark in a script the module does not name is unknown, even against a tit
 test("a record with no mark text is unknown, never none", () => {
   assert.equal(at("", "Velkoran Mirrowen"), "unknown");
   assert.equal(at(null, "Velkoran Mirrowen"), "unknown");
-  const doc = titlePositions([{ record_id: "/mark/xx/A1", mark_text: null }], ["Velkoran Mirrowen"]);
-  assert.equal(positionOf(doc, "/mark/xx/a1", "Velkoran Mirrowen"), "unknown");
-});
-
-test("an order with no title computes nothing: every record is unknown", () => {
-  const doc = titlePositions([{ record_id: "/mark/xx/A1", mark_text: "Velkoran" }], []);
-  assert.equal(doc.state, "unknown");
-  assert.deepEqual(doc.records, {});
-  assert.equal(positionOf(doc, "/mark/xx/A1", "Velkoran"), "unknown");
-});
-
-test("no position file at all reads unknown, so older data acquires no false 'none'", () => {
-  assert.equal(positionOf(null, "/mark/xx/A1", "Velkoran Mirrowen"), "unknown");
-  assert.equal(positionOf(undefined, "/mark/xx/A1", "Velkoran Mirrowen"), "unknown");
-  assert.equal(positionOf({}, "/mark/xx/A1", "Velkoran Mirrowen"), "unknown");
-});
-
-test("each form of the title carries its own position; ids are compared without case", () => {
-  const records = [
-    { record_id: "/mark/xx/A1", mark_text: "Velkoran" },
-    { record_id: "/mark/xx/B2", mark_text: "MIRROWEN" },
-    { record_id: "/mark/xx/C3", mark_text: "Saffrel" },
-    { record_id: "/mark/xx/D4", mark_text: "" },
-  ];
-  const doc = titlePositions(records, ["Velkoran: Mirrowen / Mirrowen: Velkoran"]);
-  assert.equal(doc.state, "computed");
-  assert.deepEqual(doc.forms.map((f) => f.form), ["Velkoran: Mirrowen", "Mirrowen: Velkoran"]);
-  assert.deepEqual(doc.records["/mark/xx/a1"].positions, { "Velkoran: Mirrowen": "begins", "Mirrowen: Velkoran": "part" });
-  assert.deepEqual(doc.records["/mark/xx/b2"].positions, { "Velkoran: Mirrowen": "part", "Mirrowen: Velkoran": "begins" });
-  assert.equal(doc.records["/mark/xx/c3"], undefined, "a record that is none in every form is not listed");
-  assert.deepEqual(doc.records["/mark/xx/d4"].positions, { "Velkoran: Mirrowen": "unknown", "Mirrowen: Velkoran": "unknown" });
-  assert.equal(positionOf(doc, "/MARK/XX/A1", "Mirrowen: Velkoran"), "part");
-  assert.equal(positionOf(doc, "/mark/xx/C3", "Velkoran: Mirrowen"), UNLISTED);
-  assert.equal(positionOf(doc, "/mark/xx/A1", "a form the order does not name"), "unknown");
-  for (const r of Object.values(doc.records)) for (const p of Object.values(r.positions)) assert.ok(POSITIONS.includes(p), p);
 });

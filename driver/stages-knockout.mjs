@@ -33,7 +33,6 @@ import { queryKey } from "./connotation-search.mjs";
 import { readMeaningLanguagePlan, languageListText, unlistedMarkets, listSourceClause } from "./scope-languages.mjs";
 import { paths as runPathsOf } from "./run-record.mjs";
 import { KNOCKOUT_OWNER_USE_HEADING, OWNER_USE_NOT_CHECKED, knockoutOwnerUse, ownerUseLine } from "./owner-use.mjs";
-import { knockoutUsePeriodBlock } from "./use-period-block.mjs";
 import { knockoutOrderWordsBlock } from "./order-words.mjs";
 
 // The Knockout's validators by the names its stages declare: the lane's own table, and the three records' own checks.
@@ -591,7 +590,7 @@ export const KO_STAGES = {
     validate: declaredValidator("knockout-assess", KO_VALIDATORS),
     reads: (K) => ({ files: [K.plan, K.instructedScope, ...asRequested(K), ...frozenRules(K), K.registerRecords, K.registerCounts, K.ownerChecks],
       dirs: [K.researchDir], message: true, deck: true }),
-    message: ({ K, job, chunkNo, chunkMarks, chunkTotal, framework, frameworkPath, probeNote, frameworkMethod, registerRecordsFile = null, registerRecordsForm = null, earlierRightsLines = [], earlierRightsFile = null, planFile = null, calibrationExcerpt = null, titlePositionBlock = "", wordCrowdingBlock = "" }) => lines(
+    message: ({ K, job, chunkNo, chunkMarks, chunkTotal, framework, frameworkPath, probeNote, frameworkMethod, registerRecordsFile = null, registerRecordsForm = null, earlierRightsLines = [], earlierRightsFile = null, planFile = null, calibrationExcerpt = null, wordCrowdingBlock = "" }) => lines(
       // The deck path comes from ctx (attachKnockoutFramework resolves it once, on the fresh and the
       // resume path both) — never recomputed here, because "which deck" is one decision.
       reads(["skills/knockout-assess/SKILL.md", frameworkPath, "skills/clearance-search/firm-wide-reasoning.md"].filter(Boolean)),
@@ -657,8 +656,6 @@ export const KO_STAGES = {
           ] : []),
         ].join("\n")
         : "",
-      // Whether each filing held for these names is still inside its owner's period to start using it (use-period-block.mjs).
-      knockoutUsePeriodBlock(K, chunkMarks.map((m) => m.name)),
       // ── THE READ REACHES THE PAGE ────────────────────────────────────────────
       //
       // Until now nothing this seat concluded about an INDIVIDUAL filing could reach a reader. A filing
@@ -678,9 +675,6 @@ export const KO_STAGES = {
       earlierRightsLines.length
         ? (chunkMarks.length > 1 ? [FAMILY_RIGHTS_SENTENCE(earlierRightsFile), ...earlierRightsLines, FAMILY_RIGHTS_ANSWER] : [EARLIER_RIGHTS_SENTENCE(earlierRightsFile), ...earlierRightsLines, EARLIER_RIGHTS_ANSWER]).join("\n")
         : "",
-      // WHERE EACH FILING HANDED TO A NAME SITS IN THAT NAME, after the filings and the earlier rights it positions
-      // (title-position-block.mjs knockoutTitlePositionBlock): the same computed input the writer and the reviewer of a search get.
-      titlePositionBlock || "",
       // How often each word of each name appears on the registers searched (word-crowding-block.mjs), as the search's get it.
       wordCrowdingBlock || "",
       // What the order says about the product and how the name will be used, in its own words (order-words.mjs).
@@ -787,7 +781,7 @@ export const KO_STAGES = {
     //
     // Every block below is the driver's, passed at dispatch, and each has a default, so the message composes on a ctx without them.
     // A heading over no rows would hand the seat an absence dressed as evidence, so each block is left out when it is empty.
-    message: ({ K, frameworkPath = null, digestLines = [], searchedRows = [], setAsideRows = [], sourceLines = [], ownerCheckRows = [], sourceAnswers = [], earlierRightsReview = [], registerTableFile = null, titlePositionBlock = "", wordCrowdingBlock = "" }) => lines(
+    message: ({ K, frameworkPath = null, digestLines = [], searchedRows = [], setAsideRows = [], sourceLines = [], ownerCheckRows = [], sourceAnswers = [], earlierRightsReview = [], registerTableFile = null, wordCrowdingBlock = "" }) => lines(
       // THE CLIENT'S QUESTION LEADS, in the owner's words (ruling 2026-09-24).
       `Does the report answer the client's question: who could object, how strong they are, what the client should do? Are the marks a lawyer would list present, and is each position written from the record that matters?`,
       reads(["skills/knockout-assess/SKILL.md", "skills/clearance-search/firm-wide-reasoning.md", frameworkPath].filter(Boolean)),
@@ -802,7 +796,6 @@ export const KO_STAGES = {
       `MATERIAL DEFECTS COME FIRST. A defect is material when repairing it would change what the client is told: a band the framework and the evidence do not support, including one band where the evidence divides the requested goods, or a division it does not support (\`band\`), a filing or use a lawyer would raise that the answer leaves out (\`missing\`), something set aside against the evidence (\`exclusion\`), scope the request asked for that the answer does not cover, including reasoning that never connects the requested use and the held goods to the conclusion (\`scope\`), or a line that contradicts the record beneath it (\`contradiction\`). Send each as a \`material\` row: \`kind\`, \`mark\` verbatim, the finding's ordinal as \`finding\` where it is about one, and what is wrong and why it matters as \`problem\`. Identify the held evidence behind the defect in rests_on. A defect about scope, the framework, or internal agreement may instead identify the supplied request passage, framework rule, or rated field in problem. Do not invent a filing or URL to justify that defect. A filing held for this order may bear on more than one name, so a defect on one name may rest on a filing held under another, by its held recordId and source. You repair nothing: the step that rated the order answers each row. A rating a lawyer could reasonably reach is not a defect, and neither is a preference about wording.`,
       // What each rating did with the earlier rights it was handed from the order's other names.
       earlierRightsReview.length ? [EARLIER_RIGHTS_REVIEW, ...earlierRightsReview].join("\n") : "",
-      titlePositionBlock || "",
       wordCrowdingBlock || "",
       // What the order says about the product and how the name will be used, in its own words (order-words.mjs).
       knockoutOrderWordsBlock(K),
@@ -815,7 +808,6 @@ export const KO_STAGES = {
       digestLines.length ? [`THE OPINION SUMMARIES, as rated, one block a name. Findings carry their ordinals; their sources are named by record ID or address.`, ...digestLines].join("\n") : "",
       sourceLines.length ? [`THEIR CITED EVIDENCE, each source once, with what this run holds of it and the opinion that cites it:`, ...sourceLines].join("\n") : "",
       ownerCheckRows.length ? [KNOCKOUT_OWNER_USE_HEADING, ...ownerCheckRows].join("\n") : "",
-      knockoutUsePeriodBlock(K),
       searchedRows.length ? [`WHAT WAS SEARCHED, per name: each register question with its count, and what the reading read or left unread:`,
         `The report states each name's register coverage itself. Raise a search here only where a claim on the page depends on it.`, ...searchedRows].join("\n") : "",
       setAsideRows.length ? [`THE WEB LEADS THE RATING SET ASIDE, with its reason for each:`, ...setAsideRows].join("\n") : "",

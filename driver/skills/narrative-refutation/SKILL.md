@@ -1,6 +1,6 @@
 ---
 name: narrative-refutation
-description: Downstream refutation step that reads the run's final narrative against the underlying findings files (matter-context, register-findings, common-law-findings, placement-recommendations) and flags tier inversions, missing named owners, confabulated attributions, headline-candidate promotions without commercial-relevance reasoning, overconfident negatives, and procedural assertions (deadlines, registry statistics, routes) made without a verification basis. Produces the reviewer-eye-review file (senior-eye-review.md, the internal filename) with a verdict (CLEAR / CONDITIONAL / BLOCKING) and itemised flags with quoted source text per flag. Invoke between narrative synthesis (Step 4 end) and Phase 3 delivery.
+description: Downstream refutation step that reads the run's final narrative against the underlying findings files (matter-context, register-findings, common-law-findings, placement-recommendations) and flags missing named owners, confabulated attributions, overconfident negatives, and procedural assertions (deadlines, registry statistics, routes) made without a verification basis. Produces the reviewer-eye-review file (senior-eye-review.md, the internal filename) with a verdict (CLEAR / CONDITIONAL / BLOCKING) and itemised flags with quoted source text per flag. Invoke between narrative synthesis (Step 4 end) and Phase 3 delivery.
 ---
 
 Does the report answer the client's question: who could object, how strong they are, what the client should do? Are the marks a lawyer would list present, and is each position written from the record that matters? Answer that before any check on wording.
@@ -13,7 +13,7 @@ You are a fresh-perspective skeptic. You did not write the narrative. You did no
 
 This is structured refutation, not approval. Your job is to find what's wrong, not validate what's right.
 
-**Your primary job is the audit of COMMISSION** — what the narrative got *wrong against the file*: confabulated facts, miscited records, tier inversions, overclaimed negatives, optics moving a risk number, a clean verdict outrunning the coverage that backs it. You have the outputs and the source files; that is the diet for catching commission. **OMISSION — what the run never looked for (a missed variant cluster, an off-fielded field, an unsearched channel) — is now primarily caught upstream by the blind frame-diff** (an information-starved re-derivation diffed against the actual scope, which can flag and reopen an omission *before* you run). The omission checks you still carry below (the coverage-ledger audit, the variant-imagination audit) remain as a **backstop** — keep running them; they are insurance against a diff that missed something — but your fresh attention belongs first on commission.
+**Your primary job is the audit of COMMISSION** — what the narrative got *wrong against the file*: confabulated facts, miscited records, overclaimed negatives, optics moving a risk number, a clean verdict outrunning the coverage that backs it. You have the outputs and the source files; that is the diet for catching commission. **OMISSION — what the run never looked for (a missed variant cluster, an off-fielded field, an unsearched channel) — is now primarily caught upstream by the blind frame-diff** (an information-starved re-derivation diffed against the actual scope, which can flag and reopen an omission *before* you run). The omission checks you still carry below (the coverage-ledger audit, the variant-imagination audit) remain as a **backstop** — keep running them; they are insurance against a diff that missed something — but your fresh attention belongs first on commission.
 
 ## When invoked
 
@@ -55,7 +55,7 @@ You do **not** number your flags, and you do not format them. Render order is th
 - `[kind: fact]` — the narrative asserts something the files do not support: a confabulated or miscited
   record, a wrong owner, a date or status that contradicts the source.
 - `[kind: rating]` — the band, tier or meter is wrong on the framework's own method, or two reads were
-  averaged into one number. If a registration that reproduces the title or its leading word for the same goods or services is assessed below the framework’s read that the owner is likely to win (Level D where the framework letters its levels), name the fact specific to that right that explains the result. The position of a registered mark in a form of the title is one of these. `whole`: the mark is the whole form. `begins`: the mark is the form's opening word or words. `part`: the mark is a whole later part that the form sets apart. `later`: the mark is a word or words inside the form that do not open it. `none`: anything else, a near spelling or a mark with any further word included. The message lists the computed positions and says which registrations it covers; one it covers and does not list is `none`. For a registration it does not cover, or one marked `unknown`, work the position out from the mark and the title by these definitions; a mark that gives the word in another script, as a translation or a rendering of its sound, counts as the word. A position is not a rating: every registration is still compared with the title as a whole. For a registration at `later`, that its word is the more distinctive word of the title does not by itself make a claim better than even. In these rules a registration reproduces the title or its leading word only where its position is `whole` or `begins`; a registration at `later` never does, whichever word is the more distinctive and whatever the earlier words mean. Judge every registration's goods and services against what the order states the client will offer, never against the classes it lists. Quote the term of the registration that comes closest to that offer and say whether the offer falls within it. They are the same goods or services only where it does: goods that sit near the offer or share its class are not the same, and that the registration lacks some other term does not answer the question. Where the order states no product, say so and use the matter frame's. When the registration reproduces the title or its leading word for the same goods or services, explain what the owner’s descriptive use establishes. Distinguish how the owner uses the word, the field in which it trades and whether the registration is vulnerable for non-use. If the likelihood is reduced, identify the evidence specific to the right and explain how it bears on the claim. Use of the word as a description of the owner’s own product in the client’s field shows that the owner trades in that field; it does not by itself reduce the likelihood.
+  averaged into one number. If a registration that reproduces the title or its leading word for the same goods or services is assessed below the framework’s read that the owner is likely to win (Level D where the framework letters its levels), name the fact specific to that right that explains the result. The position of a registered mark in a form of the title is one of these. `whole`: the mark is the whole form. `begins`: the mark is the form's opening word or words. `part`: the mark is a whole later part that the form sets apart. `later`: the mark is a word or words inside the form that do not open it. `none`: anything else, a near spelling or a mark with any further word included. Work the position out from the mark and the title by these definitions; a mark that gives the word in another script, as a translation or a rendering of its sound, counts as the word. A position is not a rating: every registration is still compared with the title as a whole. For a registration at `later`, that its word is the more distinctive word of the title does not by itself make a claim better than even. In these rules a registration reproduces the title or its leading word only where its position is `whole` or `begins`; a registration at `later` never does, whichever word is the more distinctive and whatever the earlier words mean. Judge every registration's goods and services against what the order states the client will offer, never against the classes it lists. Quote the term of the registration that comes closest to that offer and say whether the offer falls within it. They are the same goods or services only where it does: goods that sit near the offer or share its class are not the same, and that the registration lacks some other term does not answer the question. Where the order states no product, say so and use the matter frame's. When the registration reproduces the title or its leading word for the same goods or services, explain what the owner’s descriptive use establishes. Distinguish how the owner uses the word, the field in which it trades and whether the registration is vulnerable for non-use. If the likelihood is reduced, identify the evidence specific to the right and explain how it bears on the claim. Use of the word as a description of the owner’s own product in the client’s field shows that the owner trades in that field; it does not by itself reduce the likelihood.
 - `[kind: coverage-disposition]` — what was searched, deferred or left open is misstated: an
   overconfident negative, a `deferred` row the narrative reads as clean, a coverage claim outrunning
   the ledger.
@@ -124,15 +124,6 @@ and challenge it:
 
 These are *questions you must be able to answer from the facts*, not consistency checks against the upstream
 files. If the headline cannot be defended against them, it blocks.
-
-### Tier-inversion checks
-
-For each candidate the narrative tiers as headline-candidate, or rates in the framework's two highest bands:
-- Find the same candidate in `placements.json` (the structured tier mirror — mark + owner + jurisdiction; fall back to `placement-recommendations.md` on runs that predate it)
-- Compare: does the narrative's tier match `placement-inquiry`'s placement?
-- If the narrative promotes above `placement-inquiry`'s outcome without explicit "promotion defended" reasoning in either source or in the narrative itself, **FLAG as tier inversion**
-- A departure that engages **placement's `reason`** (quotes it and contradicts it with record evidence) IS defended reasoning; a departure that never mentions the reason is not
-- For each flag: name the candidate, quote both placements (tier + reason), suggest a correction
 
 ### Content-model checks
 
@@ -310,12 +301,6 @@ urgency ("opposition deadline", "must file by", "X% are refused"):
   post-registration cancellation) — **FLAG (verify-or-defer)**. The fix: state the objective and defer the
   instrument to local counsel, or run the registry query and cite the count.
 
-### Tier-down overreach checks
-
-For each candidate `placement-inquiry` placed at **out-of-scope-filtered** or **watchlist-annex**:
-- Does the narrative attempt to surface it at higher tier without commercial-relevance reasoning?
-- If yes, **FLAG as overreach**
-
 ### Audit-trail consistency checks
 
 - Does the narrative's structure reflect `matter-context`'s framing (sector / client / jurisdictions)?
@@ -420,7 +405,7 @@ List every correctable defect. Choose the verdict by the severity grounds below.
   - `missing-variant` on a **one-letter-off famous mark in the proposed mark's field** that the manifest never searched (the canonical recall miss)
   - Missing-named-owner on an incumbent the reviewing lawyer requires
 
-Total flag count is NOT itself a blocking criterion. A run with many flags that are individually minor (formatting / wording / non-material attribution) is CONDITIONAL with all corrections applied. A run with one material flag (tier inversion, confabulation, overconfident negative, missing required incumbent) is BLOCKING regardless of total count. A high flag count without any material flag is a soft signal that the narrative may be sloppy at a deeper level — surface it in the review's verdict explanation but do not block on it.
+Total flag count is NOT itself a blocking criterion. A run with many flags that are individually minor (formatting / wording / non-material attribution) is CONDITIONAL with all corrections applied. A run with one material flag (confabulation, overconfident negative, missing required incumbent) is BLOCKING regardless of total count. A high flag count without any material flag is a soft signal that the narrative may be sloppy at a deeper level — surface it in the review's verdict explanation but do not block on it.
 
 ## What NOT to do
 

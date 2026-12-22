@@ -1173,6 +1173,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-full-write-up-never-puts-one-records-number-on-anothers-link.test.mjs": {
+          "tests": 2,
+          "asserts": 11,
+          "skips": 0,
+          "todos": 0
+        },
         "a-gap-a-guard-finds-closed-gives-back-only-the-result-it-moved.test.mjs": {
           "tests": 6,
           "asserts": 17,
@@ -2277,6 +2283,12 @@
           "skips": 0,
           "todos": 0
         },
+        "a-rating-rule-is-kept-in-one-manual.test.mjs": {
+          "tests": 2,
+          "asserts": 7,
+          "skips": 0,
+          "todos": 0
+        },
         "a-re-run-unit-is-told-why-a-row-is-not-its-to-close.pipeline.test.mjs": {
           "tests": 2,
           "asserts": 9,
@@ -2520,12 +2532,6 @@
         "a-registration-in-another-form-reaches-rating-and-review-as-its-own-record.test.mjs": {
           "tests": 5,
           "asserts": 19,
-          "skips": 0,
-          "todos": 0
-        },
-        "a-registrations-use-period-is-computed-from-its-dates.test.mjs": {
-          "tests": 11,
-          "asserts": 49,
           "skips": 0,
           "todos": 0
         },
@@ -3096,6 +3102,12 @@
         "a-shipped-framework-states-provenance-a-customer-can-read.test.mjs": {
           "tests": 2,
           "asserts": 8,
+          "skips": 0,
+          "todos": 0
+        },
+        "a-short-entry-gives-every-record-and-its-own-link.test.mjs": {
+          "tests": 3,
+          "asserts": 34,
           "skips": 0,
           "todos": 0
         },
@@ -4086,6 +4098,12 @@
         "an-outbox-file-holds-only-the-notice-and-its-routing.test.mjs": {
           "tests": 2,
           "asserts": 28,
+          "skips": 0,
+          "todos": 0
+        },
+        "an-owner-is-named-beside-its-mark-in-any-script.test.mjs": {
+          "tests": 2,
+          "asserts": 5,
           "skips": 0,
           "todos": 0
         },
@@ -6321,6 +6339,12 @@
           "skips": 0,
           "todos": 0
         },
+        "no-manual-says-where-a-competitor-in-a-crowd-must-land.test.mjs": {
+          "tests": 2,
+          "asserts": 5,
+          "skips": 0,
+          "todos": 0
+        },
         "no-notice-gives-a-person-the-runners-words.test.mjs": {
           "tests": 2,
           "asserts": 11,
@@ -6648,6 +6672,18 @@
         "pipeline.resume-line.test.mjs": {
           "tests": 19,
           "asserts": 59,
+          "skips": 0,
+          "todos": 0
+        },
+        "placement-answers-its-question-and-no-row-picks-the-tier.test.mjs": {
+          "tests": 2,
+          "asserts": 3,
+          "skips": 0,
+          "todos": 0
+        },
+        "placement-carries-a-close-neighbour-without-picking-its-tier.test.mjs": {
+          "tests": 2,
+          "asserts": 6,
           "skips": 0,
           "todos": 0
         },
@@ -9627,6 +9663,12 @@
           "skips": 0,
           "todos": 0
         },
+        "the-review-tests-the-reading-not-the-placement-tier.test.mjs": {
+          "tests": 2,
+          "asserts": 3,
+          "skips": 0,
+          "todos": 0
+        },
         "the-reviewer-and-the-prompts-are-given-no-price.test.mjs": {
           "tests": 4,
           "asserts": 11,
@@ -9697,6 +9739,12 @@
           "tests": 5,
           "asserts": 19,
           "skips": 1,
+          "todos": 0
+        },
+        "the-rules-for-a-registration-of-the-title-reach-every-step-that-rates-or-reviews.test.mjs": {
+          "tests": 4,
+          "asserts": 7,
+          "skips": 0,
           "todos": 0
         },
         "the-run-key-is-unique-where-it-is-read.test.mjs": {
@@ -9903,12 +9951,6 @@
           "skips": 2,
           "todos": 0
         },
-        "the-title-position-rides-every-merge-of-the-named-band.test.mjs": {
-          "tests": 2,
-          "asserts": 11,
-          "skips": 0,
-          "todos": 0
-        },
         "the-totals-block-counts-a-step-that-said-nothing.test.mjs": {
           "tests": 4,
           "asserts": 8,
@@ -10065,12 +10107,6 @@
           "skips": 0,
           "todos": 0
         },
-        "the-writer-and-the-reviewer-are-told-where-each-placed-registration-sits-in-the-title.test.mjs": {
-          "tests": 7,
-          "asserts": 24,
-          "skips": 0,
-          "todos": 0
-        },
         "the-writer-and-the-reviewer-reach-the-product-the-client-stated.test.mjs": {
           "tests": 4,
           "asserts": 13,
@@ -10096,8 +10132,8 @@
           "todos": 0
         },
         "the-writer-writes-up-what-changes-the-advice-and-groups-the-rest.test.mjs": {
-          "tests": 13,
-          "asserts": 44,
+          "tests": 17,
+          "asserts": 76,
           "skips": 0,
           "todos": 0
         },
@@ -10132,8 +10168,8 @@
           "todos": 0
         },
         "title-position.test.mjs": {
-          "tests": 14,
-          "asserts": 74,
+          "tests": 11,
+          "asserts": 57,
           "skips": 0,
           "todos": 0
         },
@@ -10522,8 +10558,8 @@
           "todos": 0
         },
         "word-crowding.test.mjs": {
-          "tests": 12,
-          "asserts": 64,
+          "tests": 13,
+          "asserts": 68,
           "skips": 0,
           "todos": 0
         },
@@ -10552,14 +10588,14 @@
           "todos": 0
         },
         "write-up-form.test.mjs": {
-          "tests": 9,
+          "tests": 7,
           "asserts": 13,
           "skips": 0,
           "todos": 0
         },
         "write-up-render.test.mjs": {
-          "tests": 9,
-          "asserts": 22,
+          "tests": 10,
+          "asserts": 26,
           "skips": 0,
           "todos": 0
         },

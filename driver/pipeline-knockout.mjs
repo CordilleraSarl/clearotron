@@ -65,7 +65,6 @@ import { knockoutReviewFile } from "./knockout-review-record.mjs";
 import { chunkBasePath, correctionAnswers, correctionOutcomes, correctionWork, correctionWorkPath, keepChunkBases, knockoutCorrectionFile, movedOutsideScope, readCorrectionWork, restoreChunkBases, rollBackName, sameFinding } from "./knockout-correction-record.mjs";
 import { knockoutAssessSourceDefects } from "./knockout-assess-record.mjs";
 import { EARLIER_RIGHTS_FILE, earlierRights, earlierRightsGroupDoc, earlierRightsGroupFile, earlierRightsLines, earlierRightsOutcome, earlierRightsReviewLines } from "./ko-earlier-rights.mjs";
-import { knockoutTitlePositionBlock } from "./title-position-block.mjs";
 import { deriveKnockoutWordCrowding, wordCrowdingBlockFor } from "./word-crowding-block.mjs";
 import { unresolvedFlags } from "./corrections-feedforward.mjs";
 import { knockoutRegisterChunkFile, knockoutRegisterChunksFile, settledKnockoutReading } from "./knockout-register-record.mjs";
@@ -234,9 +233,7 @@ async function knockoutReviewingPass({ ctx, run, K, merged, plan, chunks, compos
   try {
     await koStage("knockout-review", ctx, {
       msgCtx: { ...reviewEvidenceCtx(run, merged, plan), sourceAnswers: sourceAnswered.map(sourceAnswerLine), earlierRightsReview: earlierRightsReviewLines(rightsOutcome), ...reviewTableCtx(run, K, plan),
-        // The review is handed the same positions the ratings were, for every name it reviews (title-position-block.mjs).
-        titlePositionBlock: knockoutTitlePositionBlock(readJsonOrNull(K.registerRecords), rightsDoc, merged.marks.map((m) => m.name)),
-        // ...and the same counts per word the ratings were (word-crowding-block.mjs), from the file written before them.
+        // The review is handed the same counts per word the ratings were (word-crowding-block.mjs), from the file written before them.
         wordCrowdingBlock: wordCrowdingBlockFor(readJsonOrNull(paths(run.runDir).wordCrowding), merged.marks.map((m) => m.name)) },
     });
   } catch (e) {
@@ -1516,20 +1513,16 @@ export async function knockoutInner(ctx, job, opts = {}) {
           atomicWrite(file, JSON.stringify(earlierRightsGroupDoc(rightsDoc, names), null, 2) + "\n");
           return { earlierRightsLines: lines, earlierRightsFile: file };
         };
-        // WHERE EACH FILING HANDED TO A NAME SITS IN THAT NAME (title-position-block.mjs): the held filings and the earlier rights,
-        // each name its own title. Computed before the rating, from what it is handed.
-        const heldRecords = readJsonOrNull(K.registerRecords);
         // HOW OFTEN EACH WORD OF EACH NAME APPEARS ON THE REGISTERS SEARCHED (word-crowding-block.mjs): written once for every
         // name, from the counts the run holds, before the first rating; each group reads its own names' lines.
         const crowding = deriveKnockoutWordCrowding(run.runDir, registerCounts ?? readJsonOrNull(K.registerCounts), chunks.flat().map((m) => m.name));
-        const positionCtx = (c) => {
-          const block = knockoutTitlePositionBlock(heldRecords, rightsDoc, chunks[c].map((m) => m.name));
+        const countsCtx = (c) => {
           const counts = wordCrowdingBlockFor(crowding, chunks[c].map((m) => m.name));
-          return { ...(block ? { titlePositionBlock: block } : {}), ...(counts ? { wordCrowdingBlock: counts } : {}) };
+          return counts ? { wordCrowdingBlock: counts } : {};
         };
         const assessFailures = [];
         await runBatched(chunks.map((_, c) => c), KO_CONCURRENT_TURNS, async (c) => {
-          try { await koStage("knockout-assess", ctx, { chunkNo: c, msgCtx: { chunkMarks: chunks[c], chunkTotal: chunks.length, framework: ctx.framework, frameworkMethod: ctx.frameworkMethod ?? null, registerRecordsFile: groupRecords.get(c) ?? null, registerRecordsForm: groupForms.get(c) ?? null, planFile: groupPlans.get(c) ?? null, calibrationExcerpt: calibrationExcerptFor(ctx), ...rightsCtx(c), ...positionCtx(c) } }); }
+          try { await koStage("knockout-assess", ctx, { chunkNo: c, msgCtx: { chunkMarks: chunks[c], chunkTotal: chunks.length, framework: ctx.framework, frameworkMethod: ctx.frameworkMethod ?? null, registerRecordsFile: groupRecords.get(c) ?? null, registerRecordsForm: groupForms.get(c) ?? null, planFile: groupPlans.get(c) ?? null, calibrationExcerpt: calibrationExcerptFor(ctx), ...rightsCtx(c), ...countsCtx(c) } }); }
           catch (e) { assessFailures.push({ c, e }); }
         }, { stop: () => assessFailures.some((f) => rateLimited(f) || f.e instanceof RunCancelled) });
         if (assessFailures.length) throw firstFailure(assessFailures);

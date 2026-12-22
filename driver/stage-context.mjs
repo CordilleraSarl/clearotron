@@ -570,16 +570,6 @@ export const DISPATCH_EXTRAS = [
       { path: P.registerFindings, why: "loadCoverageLedger's prose fallback when the machine ledger is absent" },
     ],
   },
-  // Where each placed registration sits in the title, for the writer and for the reviewer. Both files are already what
-  // moves these stages: the positions are written in the same pass as the named band, and placements.json is declared.
-  {
-    id: "synthesis-title-position", stage: "synthesis",
-    reads: (P) => titlePositionReads(P),
-  },
-  {
-    id: "refute-title-position", stage: "narrative-refutation",
-    reads: (P) => titlePositionReads(P),
-  },
   // What each owner does with its mark (owner-use-block.mjs), for the writer and the reviewer: placement's rows and the
   // owner checks asked before the writer, each with its answer; the reviewer's also reads the writer's own use checks from
   // its findings. Neither reads the run's later research answers.
@@ -601,17 +591,6 @@ export const DISPATCH_EXTRAS = [
     id: "refute-word-crowding", stage: "narrative-refutation",
     reads: (P) => wordCrowdingReads(P),
   },
-  // Whether each placed registration is inside its owner's period to start using it (use-period-block.mjs): placement's
-  // rows, the named band's office and registration date for each, and the reference date's two sources: the order as
-  // accepted, for the date it was placed, else the run's own log, for its start.
-  {
-    id: "synthesis-use-period", stage: "synthesis",
-    reads: (P) => usePeriodReads(P),
-  },
-  {
-    id: "refute-use-period", stage: "narrative-refutation",
-    reads: (P) => usePeriodReads(P),
-  },
   // What the order says about the product and how the name will be used, in its own words (order-words.mjs): files
   // written at intake, before any model ran.
   {
@@ -623,14 +602,6 @@ export const DISPATCH_EXTRAS = [
     reads: (P) => orderWordsReads(P),
   },
 ];
-function usePeriodReads(P) {
-  return [
-    { path: P.placementModel, why: "the placement rows whose registrations the block lists" },
-    { path: P.registerNamedBand, why: "each placed registration's office and registration date" },
-    { path: driverDir(P.runDir, ACCEPTED_ORDER_FILE), why: "the date the order was placed, the reference date where the run kept its order" },
-    { path: P.run, why: "the start of the run that served the order, the reference date otherwise" },
-  ];
-}
 function ownerUseReads(P, { writersChecks }) {
   // Each answer the checks name, file by file, never the research folder: the checks are asked before the writer, so
   // their answers exist before either stage; the folder also holds research the run got later.
@@ -654,12 +625,6 @@ function orderWordsReads(P) {
 }
 function wordCrowdingReads(P) {
   return [{ path: P.wordCrowding, why: "wordCrowdingExtra words each title word's counts from it; absent, the block reads not computed" }];
-}
-function titlePositionReads(P) {
-  return [
-    { path: P.titlePosition, why: "titlePositionExtra lists each placed registration's computed position from it; absent, every placed registration is listed unknown" },
-    { path: P.placementModel, why: "the placement rows whose registrations the block lists" },
-  ];
 }
 
 // ── context the driver passes INLINE ─────────────────────────────────────────────────────────────────

@@ -93,3 +93,15 @@ test("the member line is the grammar the reasoned-negatives section already ship
   assert.equal(memberLine(f(12, "ACME", "Acme Holdings", ["FR"], ["25"], "why it is here")),
     "- **#12 ACME** — Acme Holdings · class 25 · *why it is here*");
 });
+
+test("a grouped right and a short entry say their rating and where to check them, in the framework's word and with the record's link", () => {
+  const right = { ...f(12, "ACME", "Acme Holdings", ["FR"], ["25"], "why it is here"), band: "Manageable",
+    source: { source_type: "register-vendor", resolved_link: "https://records.example.test/mark/fr/900012" } };
+  right.owner.registrations[0].uri = "/mark/fr/900012";
+  assert.equal(memberLine(right), "- **#12 ACME** — Acme Holdings · class 25 · Manageable · *why it is here* · [Register · 900012](https://records.example.test/mark/fr/900012)");
+  const body = shortEntryBody(right);
+  assert.match(body, /^Manageable\. Registered in FR\. Class 25\.$/m);
+  assert.match(body, /^- Source: \[Register · 900012\]\(https:\/\/records\.example\.test\/mark\/fr\/900012\)$/m);
+  const unlinked = { ...right, source: { source_type: "register-vendor" } };
+  assert.match(memberLine(unlinked), / · 900012$/, "with no link, the registration's own number stands");
+});

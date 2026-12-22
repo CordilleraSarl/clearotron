@@ -2,7 +2,7 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // write-up-form.mjs — §8/§9: which of the three write-up forms a finding earns.
 //
-// PURE. No IO, and one import: the writer's own grouped call, read from the finding as the findings model defines it.
+// PURE. No IO, and one import: the writer's own call, read from the finding as the findings model defines it.
 // It takes the depth row the run resolved and one finding, and returns a form.
 //
 // ── WHY THIS READS THE DEPTH TABLE RATHER THAN A CATEGORY NAME ────────────────────────────────────
@@ -13,32 +13,26 @@
 // already carries the graded/ungraded answer per product, and the ladder already resolves it once per run
 // through `depthFor`. So the category arrives as the row it produced.
 //
-// ── TWO RULES FROM TWO SECTIONS, AND THEY MUST NOT BE CONFLATED ───────────────────────────────────
+// ── THE WRITER CHOOSES, AT EVERY RATING (owner, 2026-12-21) ───────────────────────────────────────
 //
-// §3's table narrows per-finding NARRATIVE PROSE to `adversarial` findings on worldwide. The CARD rule is
-// separate and stricter: the floors are "one mechanical set [that] stays load-bearing and is not a
-// priority judgment", and the owner's standing non-negotiable is that **a tier-`identical` floor row gets
-// a full card in EVERY product** — the / class (`script-exact`, `alias-exact`, `normalized-equal`
-// all ride inside `identical`). Reading the prose row as the card rule would drop those on worldwide,
-// which is the one outcome this ladder is forbidden to produce.
-//
-// So the full-card predicate is the same on multi-country and worldwide: `adversarial`, plus any
-// tier-`identical` floor. §3's "same, tighter" for worldwide is about how aggressively the remainder
-// GROUPS, not about a different card predicate.
+// On a graded product the writer decides which rights change the advice and are written up in full, and which stay
+// in the report as a rated short entry. Nothing here reads how a mark was matched: another owner's
+// registration of the client's mark was given a full card whatever the writer had chosen, and on a crowded name most of a report's full
+// write-ups were made that way. Such a right is still placed, rated and kept in the report; the declination rules
+// still refuse to drop it. Only the length of its write-up is the writer's.
 //
 // ── WHAT THIS DOES NOT DECIDE ─────────────────────────────────────────────────────────────────────
 //
 // Short entry vs grouped row. That cannot be answered per finding: §8 sets a minimum group size of two
 // and renders a single-member group as a short entry, so it is a property of the population. This returns
 // `full` or `entry`, and the grouping pass turns `entry` into one or the other.
-import { isGroupedWriteUp } from "./findings-model.mjs";
+import { isFullWriteUp, isGroupedWriteUp } from "./findings-model.mjs";
 
 /**
  * The form one finding earns.
  *
  * @param {object|null} depth        the resolved depth row (`depthFor`'s output), or null
  * @param {object|null} finding      a findings.json finding
- * @param {{floorTier?: string|null}} opts  the mark's band-shape floor tier, when it has one
  * @returns {"full"|"entry"}
  */
 /**
@@ -59,24 +53,24 @@ export function gradedWriteUpRung(depth) {
   return rung === "adversarial" || rung === "adversarial+floors";
 }
 
-export function writeUpForm(depth, finding, { floorTier = null } = {}) {
+export function writeUpForm(depth, finding) {
   // UNGRADED IS FULL, and it is the first test on purpose: a run whose depth is missing, malformed, or
   // from a product this build has no row for renders exactly as it does today. Every other branch below
   // can only REMOVE a card, so an unrecognised ladder must never reach them.
   if (!gradedWriteUpRung(depth)) return "full";
 
-  // The owner's standing non-negotiable, and it is tested BEFORE the disposition so that no future
-  // judgment vocabulary can route around it.
-  if (String(floorTier ?? "") === "identical") return "full";
-
   // THE WRITER KEPT IT AND GROUPED IT. A live right that completes the record without changing the advice stays in the
-  // report, rated, in the short-entry or grouped-line form; it never earns a card for that alone. Read after the floor,
-  // so no writer's call can take the identical-tier full card away, and before the disposition, because a grouped
-  // `adversarial` finding is exactly the case the disposition alone used to send to a full card.
+  // report, rated, in the short-entry or grouped-line form; it never earns a card for that alone. Read before the
+  // disposition, because a grouped `adversarial` finding is exactly the case the disposition alone used to send to a
+  // full card.
   if (isGroupedWriteUp(finding)) return "entry";
 
-  // `adversarial` is band 1 — the conflicts genuinely in the way. §8: "A mark judged `adversarial` never
-  // renders below a short entry, in any product", and it earns the full card in every graded product.
+  // THE WRITER SAID FULL. It named the right as changing the advice, so it is written up whatever its disposition: a
+  // partner's or a distinguished right marked `full` was shortened here, which is the same choice overridden the other way.
+  if (isFullWriteUp(finding)) return "full";
+
+  // With no call from the writer, `adversarial`, the conflicts genuinely in the way, earns the full card in every
+  // graded product.
   if (String(finding?.disposition ?? "") === "adversarial") return "full";
 
   // A withdrawn finding never reaches a card at all (fullProseOrdinals filters it upstream); it is not

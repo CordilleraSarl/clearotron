@@ -36,14 +36,14 @@ import { parseFindingsJson, bindRecommendation, sentenceCaseLead, CLIENT_TIER_BY
 import { REC, inPriorityWindow, ownerDisplayName } from '../registry-fidelity.mjs';
 import { registrationSystem } from '../jurisdiction-systems.mjs';
 import { REPORT_PAGE as R, RECORD_LINKS as LINK_WORDS, KNOCKOUT_PAGE } from './strings.mjs';
-import { READ_LEAD_RE } from '../report-card-record.mjs';   // D3 — the dedupe gate and the card's acceptance are ONE predicate
+import { READ_LEAD_RE, registrationOfSource } from '../report-card-record.mjs';   // D3 — the dedupe gate and the card's acceptance are ONE predicate
 import { logoLockup, BRAND, confPosture, PALETTE, QUADRANT_COLOURS as QC, BAND_SOFT, BAND_SOFT_TEXT } from '../../shared/brand.mjs';
 import { NAV_CSS } from '../../shared/site-nav.mjs';
 import { reportPage } from './page-shell.mjs';
 import { registerRecordView, RECORD_LABELS, registrationsCount } from './register-record.mjs';
-import { recordEntryHtml, logoFigureHtml, webFigureHtml } from './register-record-html.mjs';
+import { recordEntryHtml, registrationNumberLabel, logoFigureHtml, webFigureHtml } from './register-record-html.mjs';
 import { axisTwin, kindsForFollowUp, followUpKindsFrom } from '../follow-up-twins.mjs';   // when a written row stands in for a Follow-up row   // a record entry and a logo, drawn once for both report pages
-import { normalizeRecordUri } from '../registry-fidelity.mjs';   // the register's own record of a cited registration
+import { normalizeRecordUri, sameName } from '../registry-fidelity.mjs';   // the register's own record of a cited registration
 import { readerRowHead } from '../coverage-ledger.mjs';   // an engine-token row head in the reader's words   // the document shell, shared with the knockout template
 import { EVIDENCE_LABEL, USE_EVIDENCE_LABEL, meterEvidence } from './evidence-words.mjs';   // the meters' evidence words, shared with the audit workbook
 import { inlineMarkdown } from '../../shared/inline-markdown.mjs';   // the inline-markdown dialect, shared with the knockout template
@@ -488,6 +488,7 @@ const isLargeMarker = f => {
 
 // The Rights-holders list's order of countries for this render, set once per page from the conflicts the list shows.
 let KEY_ORDER = [];
+let GRADED_WRITE_UPS = false;   // the product lets the writer leave a finding as a short entry
 
 // What a reader sees beside a conflict for where it stands: every country its register records stand in, in full and
 // in the Rights-holders list's order, so a finding with rights in two countries names both before any record is
@@ -1494,7 +1495,7 @@ function quadrant(findings, recordsByUri = new Map()) {
 // keeps the house sentence case ('Register' / 'Common-law') and never wraps mid-word.
 // What the rights-holders list prints for one conflict, beyond its number and mark: the band chip, the holder where it is
 // not the mark itself, and the country the list groups it under. The chart's dot panel reads the same fields.
-const sameName = (a, b) => String(a || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() === String(b || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+// Whether the holder is the mark itself is `sameName` (registry-fidelity.mjs), the one reading the email's rows use too.
 function keyFields(f, recordsByUri = new Map()) {
   const chip = (FRAMEWORK && f.composite == null) ? (f.band != null ? String(f.band) : '\u2014') : `C${f.composite}`;
   const holder = recordOwner(f, recordsByUri) || f.owner?.name || f.mark;   // doc-31 step 4: bound from the record
@@ -1525,7 +1526,7 @@ function keyRow(f, recordsByUri) {
     return `<span class="rcode" title="${escAttr(name)}"><span aria-hidden="true">${esc(c)}</span><span class="vh">${esc(name)}</span></span>`;
   }).join(' ')}</span></span>` : '';
   const t = cardTarget(f.ordinal);
-  return `<a class="keyrow"${t ? ` href="#${t}"` : ''}><span class="kn" style="background:${kn}">${esc(f.ordinal)}</span><span class="kw"><span class="cm-mark">${esc(f.mark)}</span>${countryLine ? '' : `<em>${subParts.join(' · ')}</em>`}</span><span class="kc ${kc}">${chip}</span><span class="arr">→</span>${countryLine}</a>`;
+  return `<a class="keyrow"${t ? ` href="#${t}"` : ''}><span class="kn" style="background:${kn}">${esc(f.ordinal)}</span><span class="kw"><span class="cm-mark">${esc(f.mark)}</span>${countryLine ? '' : `<em>${subParts.join(' · ')}</em>`}</span><span class="kc ${kc}">${chip}</span><span class="arr">→</span>${countryLine}</a>${GRADED_WRITE_UPS && isGroupedWriteUp(f) ? paperSource(f, recordsByUri) : ''}`;
 }
 
 // Rights-holder panel → cross-region groups (§2.3). Findings grouped by jurisdiction (region order = lowest
@@ -1578,7 +1579,35 @@ function keyPanel(findings, recordsByUri = new Map()) {
       <div class="label">${R.key.title}</div>
       <p class="keyhint">${R.key.hint}</p>
       ${groups}${clBlock}
-    </div>`;
+    </div>${GRADED_WRITE_UPS && findings.some(isGroupedWriteUp) ? INDEX_WHOLE_ON_PAPER : ''}`;
+}
+
+// EVERY CONFLICT KEEPS ONE RATED LINE ON PAPER. A conflict the writer left short folds behind the closed heading and starts
+// unticked, so the export leaves its card out; this index then holds its only line, its mark, owner, classes, source and
+// rating, and every country but the first is closed, which paper does not print. So where the writer left any conflict
+// short on a product that lets it, printing opens the whole index, and the page's own handler closes it again after. It
+// joins on load, after that handler, which first notes what the reader had open. The screen and other products do not change.
+const INDEX_WHOLE_ON_PAPER = `<style>.ksrc{display:none}@media print{.kw{overflow-wrap:anywhere}.kw .cm-mark{white-space:normal}.keyrow{break-inside:avoid}.ksrc{display:block;break-before:avoid;break-inside:avoid;margin-top:-6px;padding:0 8px 6px 42px;font-size:11px;line-height:1.35;color:var(--slate);overflow-wrap:anywhere}}</style><script>window.addEventListener('load',function(){window.addEventListener('beforeprint',function(){document.querySelectorAll('details.rrow').forEach(function(d){d.open=true;});});});</script>`;
+
+// THAT LINE NAMES ITS SOURCE. On screen the row opens the card, which holds the register record. The export leaves that card
+// out, so on paper a line that said "Register" alone gave the reader nothing to check. Under it, on paper only, stand the
+// numbers the card gives, linked where the card links them: at most RECORD_CAP, then the line that sends the reader to the
+// workbook for all of them. A page that is none of the numbers' own, a right's on the web included, stands after them as its
+// site, linked. No words are added. A long mark or class
+// list wraps there, because a line past the paper's edge is lost.
+// AN ENTRY IS NOT SPLIT OVER A PAGE BREAK: its mark and rating stood at the foot of one page and its owner and numbers at the
+// head of the next. The row keeps together on paper, and its source line keeps with it.
+function paperSource(f, recordsByUri) {
+  const link = (href, text) => (hrefAttr(href) ? `<a href="${hrefAttr(href)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>` : esc(text));
+  const page = String(f.source?.resolved_link || ''), cited = (f.owner?.registrations || []).filter((r) => r?.uri), shown = cited.slice(0, RECORD_CAP), opened = registrationOfSource(f), own = shown.includes(opened) ? opened : null;
+  const numbers = shown.map((r) => {
+    const uri = String(r.uri).toLowerCase(), office = RECORD_LINKS?.get(uri), rec = recordsByUri.get(uri), label = (office ?? officeRecordLink(rec, uri))?.label;
+    return link(office ? office.href : r === own ? page : '', (rec ? registrationNumberLabel(rec, label) : label) || r.uri);
+  });
+  if (cited.length > RECORD_CAP) numbers.push(esc(R.cleared.allInWorkbook(cited.length.toLocaleString('en-GB'))));
+  if (!own && hrefAttr(page)) { try { numbers.push(link(page, new URL(page).hostname.replace(/^www\./, ''))); } catch { /* no page to name */ } }
+  const line = numbers.join(' \u00b7 ');
+  return line ? `<div class="ksrc">${line}</div>` : '';
 }
 
 // A5 — common-law/marketplace findings get their OWN report section, OUT of the register
@@ -2858,7 +2887,7 @@ function clearanceContextOf(doc, { recordsByUri = new Map(), logos = new Map(), 
   const asMap = (pairs) => (Array.isArray(pairs) ? new Map(pairs) : null);
   return clearanceContext({ fm: prose.frontMatter ?? {}, secs: prose.sections ?? {}, cards: prose.cards ?? [] }, client.findings ?? [], client.coverage ?? [], {
     demoData, frameworkMethod: framework.method, servedModels: client.servedModels, productName: run.product?.name,
-    depthNote: run.product?.depthNote, scopeBasis: scope.scopeBasis, auditFile: run.auditFile || undefined, runId: run.runId,
+    depthNote: run.product?.depthNote, gradedWriteUps: run.product?.gradedWriteUps === true, scopeBasis: scope.scopeBasis, auditFile: run.auditFile || undefined, runId: run.runId,
     delivery, recordsByUri, contextNotes: client.contextNotes, coverageJudgment: client.coverageJudgment,
     markAssessment: client.markAssessment, fourAnswers: client.fourAnswers, homeHref, chromeHref, issued: run.issued,
     asOf: run.asOf, verdictInfo: verdict.record, framework: framework.manifest, searchedJurisdictions: scope.searchedJurisdictions,
@@ -2875,7 +2904,7 @@ function clearanceContext(parsed, findings = [], coverage = [], opts = {}) {
   if (findings && !Array.isArray(findings)) { opts = findings; findings = []; coverage = []; }  // tolerate legacy (parsed, opts)
   AS_OF = opts.asOf ?? null;   // C2
   VERDICT_INFO = (opts.verdictInfo && opts.verdictInfo.tier != null) ? opts.verdictInfo : null;   // T2 — only an enriched sidecar is an authority
-  KEY_ORDER = [];
+  KEY_ORDER = []; GRADED_WRITE_UPS = opts.gradedWriteUps === true;
   FRAMEWORK = opts.framework ?? null;   // doc 50 — the frozen manifest; null on archived/legacy runs
   FRAMEWORK_METHOD = opts.frameworkMethod ?? null;
   AUDIT_HREF = hrefAttr(opts.auditFile, { relative: true }) || null;

@@ -68,7 +68,7 @@ const report = (P) => readFileSync(P.report, "utf8");
 const grouped = (md) => (md.split(/^# /m).find((s) => s.startsWith("Also on the register")) ?? "");
 
 test("the plan gives a multi-country record a full card, a grouped pair and a short entry", () => {
-  const plan = planWriteUps(findings(), MULTI, null);
+  const plan = planWriteUps(findings(), MULTI);
   assert.deepEqual(plan.cardOrdinals, [1]);
   assert.deepEqual(plan.groupedMembers.map((f) => f.ordinal).sort(), [2, 3]);
   assert.deepEqual(plan.entrySingles.map((f) => f.ordinal), [4]);
@@ -80,7 +80,7 @@ test("after a late save, the reassembly keeps the grouped lines and the short en
   reassembleFromTheRecord(P, findings(), MULTI);
   const first = report(P);
   for (const mark of ["ODRAVEL", "MARVETTE"]) assert.match(grouped(first), new RegExp(`\\*\\*#[23] ${mark}\\*\\*`), `premise: ${mark} is a grouped line`);
-  assert.ok(first.includes("### In short\n\nRegistered in FR."), "premise: ORVANTE is a short entry");
+  assert.ok(/### In short\n\n\S+\. Registered in FR\./.test(first), "premise: ORVANTE is a short entry");
   // the call the repair made before: every finding owed prose, and no grouped section
   assembleReportMd(P, findings(), fullProseOrdinals(findings()));
   assert.equal(grouped(report(P)), "", "the earlier call kept the grouped section");
@@ -96,7 +96,7 @@ test("after a late save that changes a short entry's sentence, the reassembled r
   writeFileSync(P.findings, JSON.stringify({ ...JSON.parse(synthesisFindings(null)), findings: changed }, null, 2));
   // the call the repair made before composed no short entry, so it kept the one written before the save
   assembleReportMd(P, changed, fullProseOrdinals(changed));
-  assert.ok(report(P).includes("### In short\n\nRegistered in FR. Class 9.\n\nThe invented finding sentence for ORVANTE."),
+  assert.ok(/### In short\n\n\S+\. Registered in FR\. Class 9\.\n\nThe invented finding sentence for ORVANTE\./.test(report(P)),
     "premise: the earlier call did not keep the short entry from before the save");
   reassembleFromTheRecord(P, changed, MULTI);
   assert.ok(report(P).includes("The corrected invented finding sentence for ORVANTE."), "the short entry does not carry the corrected sentence");
@@ -106,7 +106,7 @@ test("after a late save that changes a short entry's sentence, the reassembled r
 test("on a product that grades nothing, the reassembly is byte for byte the call the repair made before", () => {
   const P = run(findings());
   writeFileSync(P.reportCard("2"), "### Full detail\n\n- **Filing:** The invented card for ODRAVEL.\n");
-  assert.deepEqual(planWriteUps(findings(), ONE, null).cardOrdinals, [1, 2, 3, 4], "premise: every finding owed prose is a full card");
+  assert.deepEqual(planWriteUps(findings(), ONE).cardOrdinals, [1, 2, 3, 4], "premise: every finding owed prose is a full card");
   assembleReportMd(P, findings(), fullProseOrdinals(findings()));
   const before = report(P);
   reassembleFromTheRecord(P, findings(), ONE);

@@ -108,7 +108,7 @@ test("a count with no class at all fills `in any class`; the crowd-context pass 
   assert.equal(w.anyClass.counts[0].total, 812);
   assert.equal(w.anyClass.counts[0].classes, null);
   assert.deepEqual(w.inClasses.counts[0].offices.map((o) => [o.office, o.n]), [["EM", 40], ["US", 24]], "the register's own per-office counts, exact");
-  assert.match(wordCrowdingBlock(doc), /in any class:\n {4}- from `crowdctx:all`, any class, the register's count of any status, the offices it covered together, exact: 812/);
+  assert.match(wordCrowdingBlock(doc), /^ {2}- from `crowdctx:all`, any class, the register's count of any status, the offices it covered together, exact: 812$/m);
 });
 
 test("marketplace titles are counted among the results read, per platform, and the general web is not a marketplace", () => {
@@ -146,6 +146,26 @@ test("the block: design's heading, one entry per word, no threshold word, and `n
   assert.doesNotMatch(block, /crowded|saturated|weak|strong word/i);
   assert.match(block, /every filing fetched, exact: EM 1 \(1 live\); none in any other office the question covered/);
   assert.equal(wordCrowdingBlock(null, { why: "the run holds no word-crowding file" }), `${WORD_CROWDING_HEADING}\n- not computed: the run holds no word-crowding file`);
+});
+
+test("the block says each question once: a question's filings and the ones among them that are the word alone share its line, and no line repeats", () => {
+  const same = [rec("a1", "Velkoran", "EM"), rec("a2", "Velkoran Sky", "EM"), rec("a3", "Velkoran", "US", false)];
+  const asked = ["q1", "q2", "q3"].map((q) => entry(q, "default", "Velkoran"));
+  const doc = crowding([...asked, entry("q4", "default", "Velkoran"), entry("q5", "exact", "Velkoran")], [
+    ...asked.map((e) => ({ qid: e.qid, state: "enumerated", total_hits: 3, records: same })),
+    { qid: "q4", state: "enumerated", total_hits: 900, records: same }, { qid: "q5", state: "enumerated", total_hits: 2, records: [same[0], same[2]] }],
+    { marketplace: marketplaceCellsOf([{ cells: [{ platform: "steam", term: "Velkoran", status: "hit", candidates: [{ url: "u1", title: "Velkoran Dawn" }, { url: "u2", title: "Velkorania" }] }] }]) });
+  const word = wordOf(doc, "Velkoran"), lines = wordCrowdingBlock(doc).split("\n"), own = lines.slice(lines.indexOf('- "Velkoran":') + 1, lines.indexOf('- "Mirrowen":'));
+  assert.equal(word.inClasses.counts.length + word.alone.counts.length, 9, "premise: the fact holds nine counts, four of the word and five of the word alone");
+  assert.deepEqual(own, [
+    "  - from `q1`, `q2`, `q3`, classes 9, 41, every filing fetched, exact: EM 2 (2 live), US 1 (0 live); none in any other office the question covered. Of these, the word alone: EM 1 (1 live), US 1 (0 live); none in any other office the question covered",
+    "  - from `q4`, classes 9, 41, 3 of 900 filings fetched, a lower bound: EM 2 (2 live), US 1 (0 live). Of these, the word alone: EM 1 (1 live), US 1 (0 live)",
+    "  - from `q5`, classes 9, 41, every filing fetched, exact: the word alone: EM 1 (1 live), US 1 (0 live); none in any other office the question covered",
+    "  - in any class: not counted (no question in the run asked for this word)",
+    "  - marketplace titles, a lower bound, titles holding it as a separate word among the results read: steam 1 of 2"]);
+  assert.equal(new Set(own).size, own.length);
+  // Every count the fact holds is still on the block: each question named once, each figure on its question's line.
+  for (const q of ["q1", "q2", "q3", "q4", "q5"]) assert.equal(own.join("\n").split(`\`${q}\``).length - 1, 1, `${q} is printed once`);
 });
 
 test("a saved run folder gives the same fact offline, read from the files the run wrote", () => {

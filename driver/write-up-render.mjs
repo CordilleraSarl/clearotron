@@ -26,6 +26,7 @@
 // in an `unknown` group: it renders as a SHORT ENTRY, which is what a group of one renders as anyway.
 // The unacceptable heading is unreachable rather than special-cased.
 import { markDisplay, capFirst } from "./card-frame.mjs";
+import { recordPath, registrationNumber, registrationOfSource, renderSourceBullet } from "./report-card-record.mjs";
 
 /** A short entry's own heading. The validators accept exactly this or `### Full detail`, never neither. */
 export const SHORT_ENTRY_HEADING = "### In short";
@@ -42,6 +43,26 @@ const classesOf = (f) =>
   [...new Set((f?.owner?.registrations ?? []).flatMap((r) => r?.classes ?? []).map(String).filter(Boolean))]
     .sort((a, b) => Number(a) - Number(b));
 
+/** The finding's rating, in the framework's own word. "" when it carries none. */
+const bandOfEntry = (f) => String(f?.band ?? "").trim();
+
+/**
+ * Where the reader checks it: every registration's own number, in the finding's order, the one its link opens written as a full
+ * card's Source bullet writes it. A link not shown to be one of theirs stands apart, last, as does the page a right was found
+ * on. One number held at two offices names them. A finding with no full card has no other place in this file for any of
+ * them. "" for a finding with none.
+ */
+function recordOfEntry(f) {
+  const at = (r) => recordPath(r?.uri), same = (a, b) => at(a).toLowerCase() === at(b).toLowerCase();
+  const regs = (f?.owner?.registrations ?? []).filter((r, i, all) => r?.uri && all.findIndex((x) => same(x, r)) === i);
+  const number = (r) => registrationNumber(at(r)) || String(r.uri), twice = (r) => regs.filter((x) => number(x) === number(r)).length > 1;
+  const bullet = (registrations) => renderSourceBullet({ source: f?.source, owner: { registrations } }).replace(/^- Source: /, "");
+  const opened = registrationOfSource(f), linked = opened ? bullet([{ uri: at(opened) }]) : "", link = String(f?.source?.resolved_link ?? "");
+  const numbers = regs.map((r) => (linked && same(r, opened) ? linked : twice(r) ? `${at(r).split("/")[2].toUpperCase()} ${number(r)}` : number(r)));
+  const apart = linked ? "" : bullet([]) || (/^https?:\/\//.test(link) ? link : "");
+  return [...numbers, apart].filter(Boolean).join(", ");
+}
+
 /**
  * A short entry's BODY — what a seat's `### Full detail` would have been, composed code-side instead.
  *
@@ -56,25 +77,32 @@ const classesOf = (f) =>
 export function shortEntryBody(f) {
   const terr = territoriesOf(f);
   const cls = classesOf(f);
+  const band = bandOfEntry(f), record = recordOfEntry(f);
   const facts = [
+    band ? `${band}.` : "",
     terr.length ? `Registered in ${terr.join(", ")}.` : "",
     cls.length ? `Class${cls.length === 1 ? "" : "es"} ${cls.join(", ")}.` : "",
   ].filter(Boolean).join(" ");
   // The net is its own sentence, capitalised, never run on after the facts: the typed `net` is written as
   // a clause and reads as a fragment when it is glued to the end of another one.
   const why = capFirst(netOf(f));
-  return [SHORT_ENTRY_HEADING, facts, why].filter(Boolean).join("\n\n");
+  return [SHORT_ENTRY_HEADING, facts, why, record ? `- Source: ${record}` : ""].filter(Boolean).join("\n\n");
 }
 
-/** One member line, in the grammar `buildReasonedNegativesSection` already ships on both surfaces. */
+/**
+ * One member line, in the grammar `buildReasonedNegativesSection` already ships on both surfaces, with its rating and its
+ * record: a grouped right stays in the report rated, and this line is all this file says about it.
+ */
 export function memberLine(f) {
   const who = String(f?.owner?.name ?? "").trim();
   const cls = classesOf(f);
-  const why = netOf(f);
+  const why = netOf(f), band = bandOfEntry(f), record = recordOfEntry(f);
   return `- **#${f?.ordinal} ${markDisplay(f?.mark)}**`
     + (who ? ` — ${who}` : "")
     + (cls.length ? ` · ${cls.length === 1 ? "class" : "classes"} ${cls.join(", ")}` : "")
-    + (why ? ` · *${why}*` : "");
+    + (band ? ` · ${band}` : "")
+    + (why ? ` · *${why}*` : "")
+    + (record ? ` · ${record}` : "");
 }
 
 /**

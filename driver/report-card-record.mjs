@@ -160,7 +160,9 @@ export function renderSourceBullet(finding, { registerLabel = "" } = {}) {
   // seat was obeyed — composing nothing is the safe reading either way.
   if (!link || isDeadRecordLink(link) || !type.startsWith("register")) return "";
   const reg = REGISTER_OFFICE[type] || str(registerLabel) || "Register";
-  const id = registrationNumber(finding?.owner?.registrations?.[0]?.uri);
+  // The number is the linked record's own, never the first one held: a finding folded from several records keeps one
+  // record's link beside all of theirs. Where the link isn't shown to be any of them, it stands under the register's name alone.
+  const id = registrationNumber(recordPath(registrationOfSource(finding)?.uri));
   return `- Source: [${reg}${id ? ` · ${id}` : ""}](${link})`;
 }
 
@@ -340,4 +342,31 @@ export function recordReportCard(runDir, received, { boundOrdinal = null, regist
 export function reportCardWasRecorded(runDir, ordinal) {
   try { readFileSync(reportCardCallPaths(runDir, ordinal).payload, "utf8"); return true; }
   catch { return false; }
+}
+
+/** A record's own path, `/mark/<office>/<id>`, from an address written whole or as that path. PURE. */
+export const recordPath = (uri) => str(uri).replace(/^https?:\/\/[^/]+/i, "").replace(/[?#].*$/, "").replace(/\/+$/, "");
+
+/**
+ * The registration a finding's own source link opens, or null where that isn't shown. A finding folded from several records
+ * holds all their numbers and one record's link, so the first number is not the link's. PURE.
+ *
+ * THE LINK IS READ WHERE IT NAMES ITS RECORD, AND NOWHERE ELSE: a number in a return path or a tracking value is not the page's.
+ * That place is the register's own record path at the end of the address, and the whole path must agree, office included; on
+ * the EUIPO's and the USPTO's own pages, where that office puts the number, and only for a record of that office; on any
+ * other page, its last step. What follows a path, an ordinary query included, neither makes nor breaks the match.
+ */
+export function registrationOfSource(finding) {
+  if (!str(finding?.source?.source_type).startsWith("register")) return null;
+  let url, path, hash;
+  try { url = new URL(str(finding?.source?.resolved_link)); path = decodeURIComponent(url.pathname).replace(/\/+$/, "").toLowerCase(); hash = decodeURIComponent(url.hash); } catch { return null; }
+  if (!/^https?:$/.test(url.protocol)) return null;
+  const regs = (finding?.owner?.registrations ?? []).filter((r) => str(r?.uri)), at = (r) => recordPath(r.uri).toLowerCase();
+  const own = /\/mark\/[a-z]{2}\/[^/]+$/.exec(path)?.[0];
+  if (own) return regs.find((r) => at(r) === own) ?? null;
+  const [id, offices] = url.hostname === "euipo.europa.eu" ? [/^#\/?details\/trademarks\/(\d+)(?:[/?&]|$)/.exec(hash)?.[1], ["eu", "em"]]
+    : url.hostname === "tsdr.uspto.gov" ? [/^\/statusview\/sn(\d+)$/.exec(path)?.[1] ?? new URLSearchParams(hash.slice(1)).get("caseNumber"), ["us"]]
+      : [path.split("/").at(-1), null];
+  const named = regs.filter((r) => id && registrationNumber(recordPath(r.uri)).toLowerCase() === id && (!offices || offices.includes(at(r).split("/")[2])));
+  return new Set(named.map(at)).size === 1 ? named[0] : null;
 }

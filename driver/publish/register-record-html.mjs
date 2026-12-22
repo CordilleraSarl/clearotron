@@ -71,13 +71,7 @@ export function recordEntryHtml(rec, { uri = '', jurisdiction = '', receipt = nu
   // escapes the result, as it escapes every label it prints. A record handle (`/mark/us/…`) is an identifier, not a
   // number, and is never rewritten.
   const num = by[L.number];
-  const bare = (t) => String(t ?? '').replace(/[^0-9A-Za-z]/g, '');
-  const appNo = REC.serial(rec), regNo = REC.regNumber(rec);
-  let label = number?.label ?? null;
-  if (label && appNo && regNo && bare(appNo) !== bare(regNo) && bare(label).includes(bare(appNo)) && !bare(label).includes(bare(regNo))) {
-    const loose = new RegExp([...bare(appNo)].join('[^0-9A-Za-z]?'));
-    label = label.replace(loose, () => String(regNo));
-  }
+  const label = registrationNumberLabel(rec, number?.label ?? null);
   const cell = typeof number?.cell === 'function' ? number.cell(label) : '';
   const shown = label ?? number?.fallbackText ?? '';
   const app = num.faint && !bare(shown).includes(bare(num.faint.replace(/^application /, ''))) ? faint(num.faint) : '';
@@ -85,6 +79,15 @@ export function recordEntryHtml(rec, { uri = '', jurisdiction = '', receipt = nu
   const owner = ownerName || by[L.owner].value;
   const ownerHtml = owner ? `${esc(owner)}${faint(by[L.owner].faint)}` : '';
   return `<div class="rr">${row(L.mark, mark)}${row(L.goods, goods)}${row(L.owner, ownerHtml)}${row(L.country, country)}${row(L.status, status)}${row(L.number, `${cell}${app}${receipt ? `<div><i class="receipt">${esc(receipt)}</i></div>` : ''}`)}</div>`;
+}
+
+const bare = (t) => String(t ?? '').replace(/[^0-9A-Za-z]/g, '');
+
+/** An office's label for a record with the registration number in the application number's place, as the row above shows it. PURE. */
+export function registrationNumberLabel(rec, label) {
+  const appNo = REC.serial(rec), regNo = REC.regNumber(rec);
+  if (!label || !appNo || !regNo || bare(appNo) === bare(regNo) || !bare(label).includes(bare(appNo)) || bare(label).includes(bare(regNo))) return label;
+  return label.replace(new RegExp([...bare(appNo)].join('[^0-9A-Za-z]?')), () => String(regNo));
 }
 
 /**

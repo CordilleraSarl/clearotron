@@ -147,7 +147,7 @@ function deadlineClockOf(runDir) {
 
 /** The full cards the record owes as it stands now, in its order. */
 export function owedCardOrdinals(P, depth) {
-  return planWriteUps(readFindingsForReport(P).findings, depth, safeReadJson(P.bandShape)).cardOrdinals;
+  return planWriteUps(readFindingsForReport(P).findings, depth).cardOrdinals;
 }
 
 /**
