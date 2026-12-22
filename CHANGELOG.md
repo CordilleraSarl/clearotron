@@ -4,6 +4,23 @@ What changed in each release of Clearotron, in plain English.
 
 Install or upgrade with `npm install -g clearotron`.
 
+## 0.9.0-beta.4
+
+### New
+
+- The rating instructions no longer set the level of a famous mark close to the name, an active brand in the same field or a competitor in a crowded name before its evidence is weighed; the review no longer questions a rating for sitting above an earlier step's estimate.
+- On worldwide and multi-country reports, the report's writing step now chooses a full write-up or a short entry for each conflict at every rating, so a registration identical to the name searched is no longer always written up in full; one-country reports choose their write-ups as before.
+
+### Fixed
+
+- Where a right covers several registrations, a full write-up now shows the number of the registration its source link opens.
+- The list of rights-holders and the delivery email now name an owner whose name and mark are both in a non-Latin script.
+- In the PDF and the Markdown report, a short entry now shows its register numbers or its web page and its rating where it has one, and the PDF prints the whole list of rights-holders without splitting an entry across pages.
+
+### For operators
+
+- The rating, review and Knockout steps' messages no longer carry a precomputed title position or use period, and give each register count of the name's words once.
+
 ## 0.9.0-beta.3
 
 ### New
