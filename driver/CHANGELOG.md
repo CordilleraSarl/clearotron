@@ -1,5 +1,16 @@
 # clearotron-driver
 
+## 0.9.0-beta.4
+
+### Patch Changes
+
+- Fixed: Where a right covers several registrations, a full write-up now shows the number of the registration its source link opens.
+- Fixed: The list of rights-holders and the delivery email now name an owner whose name and mark are both in a non-Latin script.
+- New: The rating instructions no longer set the level of a famous mark close to the name, an active brand in the same field or a competitor in a crowded name before its evidence is weighed; the review no longer questions a rating for sitting above an earlier step's estimate.
+- Fixed: In the PDF and the Markdown report, a short entry now shows its register numbers or its web page and its rating where it has one, and the PDF prints the whole list of rights-holders without splitting an entry across pages.
+- For operators: The rating, review and Knockout steps' messages no longer carry a precomputed title position or use period, and give each register count of the name's words once.
+- New: On worldwide and multi-country reports, the report's writing step now chooses a full write-up or a short entry for each conflict at every rating, so a registration identical to the name searched is no longer always written up in full; one-country reports choose their write-ups as before.
+
 ## 0.9.0-beta.3
 
 ### Patch Changes
