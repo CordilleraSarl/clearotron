@@ -25,6 +25,8 @@ import { buildConcernRecord, applyReview } from "../concern-record.mjs";
 import { concernRecordForDecision, decisionReading, recordConcernDecisionsCall } from "../concern-record-run.mjs";
 import { codexBandAnswerChars, codexToolAnswerBytes } from "../engine/mcp/codex-config.mjs";
 import { recordGoodsView } from "../record-goods.mjs";
+/** A string made literal inside a regular expression, every special character escaped. */
+const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SERVER = join(HERE, "..", "engine", "mcp", "band-server.mjs");
@@ -218,7 +220,7 @@ test("a group's record read at its first part only still owes its goods; its goo
     for: [JSON.parse(readFileSync(paths(dir).concernRecord, "utf8")).concerns.find((c) => c.concernKey === "group:b").evidence.groups[0].id] };
   const whole = await session([INIT, call(2, { record_id: R.big })], ENV(dir));
   const parts = Number(textOf(whole, 2).match(/^\[band_record part 1\/(\d+)/)?.[1]);
-  assert.match(problemsOf(dir, answer), new RegExp(`1 of the 1 records whose whole goods its lines do not show have not had their goods in the ordered classes read .*\\(${R.big.replace(/\//g, "\\/")} \\(1 of ${parts} parts of its record read\\)\\)`));
+  assert.match(problemsOf(dir, answer), new RegExp(`1 of the 1 records whose whole goods its lines do not show have not had their goods in the ordered classes read .*\\(${escapeRe(R.big)} \\(1 of ${parts} parts of its record read\\)\\)`));
   await session([INIT, call(3, { record_id: R.big, goods: true })], ENV(dir));
   assert.equal(problemsOf(dir, answer), "");
 });

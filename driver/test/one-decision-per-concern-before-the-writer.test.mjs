@@ -85,7 +85,7 @@ test("one owner with several pages is one concern, each page keeping what each h
   // A listing that shares only a host stays its own page, and the meaning row is not a page.
   const all = r.concerns.flatMap((c) => c.evidence.pages.map((p) => p.url));
   assert.ok(all.includes("https://store.example/app/77/Vesper_Lock"));
-  assert.ok(!all.some((u) => u.includes("dictionary.example")), "the meaning section is not a finding page");
+  assert.ok(!all.some((u) => URL.canParse(u) && new URL(u).hostname === "dictionary.example"), "the meaning section is not a finding page");
   // The page the notes could not attribute is its own concern, unverified.
   const mod = r.concerns.find((c) => c.concernKey.startsWith("page:") && /mods\.example/.test(c.concernKey));
   assert.equal(mod.owner.identified, "unverified");

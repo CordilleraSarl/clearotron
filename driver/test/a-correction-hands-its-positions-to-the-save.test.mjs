@@ -173,6 +173,11 @@ test("the first correction and its follow-up hand on the positions; the correcti
   const postRepairCall = /await enforceCorrectionsReachFindings\(([^;]*)\);/.exec(src.slice(postRepairAt, src.indexOf("\n}\n", postRepairAt)))?.[1];
   assert.ok(postRepairCall != null && !/\bcorrection\b/.test(postRepairCall), "the correction after a repair's review hands positions to the follow-up");
   assert.equal(callers.filter((c) => /\bcorrection\b/.test(c)).length, 1, "the first correction does not hand positions to the follow-up");
-  assert.match(src, /const reading = correctionReading\(P\);(?:\s*\/\/[^\n]*|\s*const (?:decidedNow|redecided|runRedecided|owed|handed) = [^\n]*)*\s*const correction = \{ positions: \[\.\.\.reading\.positions, \.\.\.owed\.positions\] \};/,
+  // The lines between reading the positions and handing them on are comments or the named consts, and nothing else.
+  const READ = "const reading = correctionReading(P);";
+  const handAt = src.indexOf("const correction = { positions: [...reading.positions, ...owed.positions] };");
+  const readAt = handAt < 0 ? -1 : src.lastIndexOf(READ, handAt);
+  const between = readAt < 0 ? null : src.slice(readAt + READ.length, handAt).split("\n").map((l) => l.trim()).filter(Boolean);
+  assert.ok(between && between.every((l) => l.startsWith("//") || /^const (?:decidedNow|redecided|runRedecided|owed|handed) = /.test(l)),
     "the positions the correction is handed are not the ones its message names");
 });

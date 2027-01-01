@@ -24,6 +24,8 @@ import { concernAsServed, groupPartAt, lastDecisionSessionNumber, lastPartSlices
 import { filingKind, quoteFound } from "../held-records.mjs";
 import { validators } from "../verify.mjs";
 import { nextDecisionSession } from "../steps/concern-decision.mjs";
+/** A string made literal inside a regular expression, every special character escaped. */
+const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
 const DIRS = [];
 test.after(() => { for (const d of DIRS) rmSync(d, { recursive: true, force: true }); });
@@ -179,7 +181,7 @@ test("a concern is served with the goods of each live record it holds, under its
   const c = concernOf(dir);
   assert.deepEqual(recordsServedWith(c).map((x) => x.uri).sort(), [LIMITED, PLAIN].sort(), "a lapsed filing was served, or a live one was not");
   const s = concernAsServed(dir, record, c, ["9"]);
-  assert.match(s.text, new RegExp(`${idOf(dir, LIMITED)}:\\n\\[goods of ${LIMITED.replace(/\//g, "\\/")}`));
+  assert.match(s.text, new RegExp(`${idOf(dir, LIMITED)}:\\n\\[goods of ${escapeRe(LIMITED)}`));
   assert.match(s.text, /all for use in teaching mathematics in schools/);
   assert.ok(!/before deciding, read the goods/.test(s.text), "the block still asks for a read the batch has served");
   const one = packNextBatch(record, null, () => ({ ...s, bytes: 10 }), 15);
@@ -258,7 +260,7 @@ test("a group too large for one batch comes in parts: each names its nearest fil
   rec2.concerns = rec2.concerns.map((c) => (c.concernKey === "group:b" ? held : c));
   const last = groupPartAsServed(dir, rec2, held, ["9"], groupPartAt(held));
   assert.equal(groupPartAt(held).k, slices.length);
-  for (const s of slices.slice(0, -1)) assert.match(last.text, new RegExp(`${s[0].replace(/\//g, "\\/")} \\(named nearest in part`));
+  for (const s of slices.slice(0, -1)) assert.match(last.text, new RegExp(`${escapeRe(s[0])} \\(named nearest in part`));
   // The last part is made up once the earlier parts have run: what it serves again is counted, and what of its slice does
   // not fit goes into one more part before it, which names its own nearest filing.
   const size = () => 10;
@@ -273,7 +275,7 @@ test("a group too large for one batch comes in parts: each names its nearest fil
   // A return answered in the last part is also served the filing its question names, though its evidence names none.
   const asked = slices[0].at(-1);
   const returned = { ...held, review: { verdict: "returned", question: `the complete goods statement of ${asked} is now held (it was cut when this was decided)`, evidence: [] } };
-  assert.match(groupPartAsServed(dir, rec2, returned, ["9"], groupPartAt(returned)).text, new RegExp(`${asked.replace(/\//g, "\\/")} \\(cited by the review's question\\)`));
+  assert.match(groupPartAsServed(dir, rec2, returned, ["9"], groupPartAt(returned)).text, new RegExp(`${escapeRe(asked)} \\(cited by the review's question\\)`));
 });
 
 test("a run resumed after some batches keeps their decisions, and its next batch is what is left", () => {
