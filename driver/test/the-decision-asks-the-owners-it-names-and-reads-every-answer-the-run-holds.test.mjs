@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { paths } from "../run-record.mjs";
 import { RESEARCH_REPLAY_FILE } from "../research-answers.mjs";
@@ -34,7 +34,7 @@ function runDir(t, { replayAnswers = null } = {}) {
   writeFileSync(P.registerNamedBand, JSON.stringify(BAND));
   writeFileSync(P.searchPolicy, JSON.stringify({ web: { questionPreset: "pro-search" } }));
   if (replayAnswers) {
-    const file = join(d, "..", `${join(d).split("/").pop()}-saved-answers.jsonl`);
+    const file = join(d, "..", `${basename(d)}-saved-answers.jsonl`);
     writeFileSync(file, replayAnswers.map((a) => JSON.stringify(a)).join("\n") + "\n");
     t.after(() => rmSync(file, { force: true }));
     writeFileSync(driverDir(d, RESEARCH_REPLAY_FILE), JSON.stringify({ answersFrom: file }));
