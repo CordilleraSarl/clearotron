@@ -10,7 +10,7 @@ import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DIGEST_DROP_REASON_TOKENS, VERIFY_VALUES, ADJUDICATION_DECISIONS } from "../register-digest-record.mjs";
+import { DIGEST_DROP_REASON_TOKENS, VERIFY_VALUES } from "../register-digest-record.mjs";
 import { STAGES, paths } from "../stages.mjs";
 import { DIGEST_SENTENCES } from "./ruled-sentences-digest.mjs";
 
@@ -45,7 +45,7 @@ test("the tool's value lists are the recorder's, and a drop requires its ground"
   const items = (k) => tool.inputSchema.properties[k].items;
   assert.deepEqual(items("findings_rows").properties.verify.enum, [...VERIFY_VALUES]);
   assert.deepEqual(items("incumbent_rows").properties.verify.enum, [...VERIFY_VALUES]);
-  assert.deepEqual(items("disagreement_resolutions").properties.decision.enum, [...ADJUDICATION_DECISIONS]);
+  assert.equal(tool.inputSchema.properties.disagreement_resolutions, undefined, "the tool still takes a ruling on placement");
   const drop = items("negative_rows");
   assert.deepEqual(drop.properties.ground.enum, [...DIGEST_DROP_REASON_TOKENS]);
   for (const k of ["uri", "drop_reason", "ground"]) assert.ok(drop.required.includes(k), `negative_rows does not require ${k}`);

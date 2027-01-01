@@ -72,7 +72,7 @@ const BASELINE = JSON.parse(readFileSync(join(DRIVER, "partial-payload-baseline.
 // The servers that carry a RETURN PATH. `band`, `fetch` and the register family are excluded by a
 // stated rule: they hand the seat data, they do not receive the seat's artifact. `search_run_artifacts`
 // is excluded on the same rule — it is a scoped READ served on a recording key.
-const SERVERS = Object.freeze(["recording", "coverage", "dispositions", "unit-note", "declination"]);
+const SERVERS = Object.freeze(["recording", "coverage", "dispositions", "unit-note", "declination", "concern"]);
 const IS_RETURN_PATH = (name) => name.startsWith("record_");
 
 /** Ask a server for its real tools/list. Resolves on the response; a timeout FAILS rather than returning []. */
@@ -326,7 +326,7 @@ test("the population is derived, and it is what the servers actually serve", asy
       .map((t) => t.split("__").pop())
       .filter(IS_RETURN_PATH),
   );
-  const OUTSIDE = ["record_coverage", "record_dispositions", "record_coverage_status", "record_unit_note", "record_withheld_families", "record_released_families", "record_declination"];
+  const OUTSIDE = ["record_coverage", "record_dispositions", "record_coverage_status", "record_unit_note", "record_withheld_families", "record_released_families", "record_declination", "record_concern_decisions"];
   for (const t of OUTSIDE) granted.add(t);
 
   assert.deepEqual([...served.keys()].sort(), [...granted].sort(),
@@ -618,6 +618,12 @@ const DECLARES_NONE_BY_DESIGN = Object.freeze({
     + "call. The gate cannot tell a first call from a repair, and the seat is handed this schema once, so a required "
     + "field refused the repair (design, 2026-11-24). acceptKnockoutFrame refuses a first call missing the note, a batch "
     + "field or the names, and the arms in a-knockout-plan-is-repaired-in-two-states.test.mjs drive both states.",
+  record_concern_decisions:
+    "A call is one batch: the decisions of some concerns, the run's own decisions, or both, and the step sends them in "
+    + "batches over several calls. Each batch merges onto the record (applyDecisions() in concern-record.mjs), and the answer "
+    + "names every concern still undecided and whether the run's decisions stand, so `required[]` cannot say which part a "
+    + "batch owes. The stage's validator (validators.concernDecision) refuses the record until every concern and the run's "
+    + "decisions are there.",
   record_knockout_review:
     "What its acceptor demands is a DISJUNCTION — a material defect, or the answer to its question with an "
     + "empty defect list — and `required[]` can only state a conjunction. A repair turn merges onto the "

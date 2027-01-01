@@ -16,14 +16,16 @@ import { buildAudit } from './xlsx.mjs'; import { readDegradedPartRows, degraded
 import { parseFindingsJson, parseFindingsJsonLenient, deriveDisplayVerdict, projectCoverageJudgment, COVERAGE_AREA_STATES } from '../findings-model.mjs';
 import { recordsOfDeliveredPositions } from '../declination-duty.mjs'; import { findingUris } from '../record-carry.mjs';   // — a position a finding delivers is not listed as set aside
 import { readStore, requiredAbsent, nonClosingAbsences } from './publish-inputs.mjs'; import { coverageFormStamp, readCoverageForm } from '../coverage-form-io.mjs'; import { readReleasedFamilies, readWithheldFamilies } from '../withheld-families.mjs'; import { unitLabel } from '../coverage-form.mjs'; import { coverageUnitLabel } from '../coverage-ledger.mjs'; import { recallReceiptForOwnCompany } from '../recall-receipt.mjs';   // — and why an absence did not close; whose recall checks an audit lists
-import { clearanceReportDocument, clearanceReportDataOf, clearanceRatingOf, clearanceWorkbookOf } from './report-document.mjs';   // the run's report as one document, and what it carries
+import { clearanceReportDocument, clearanceReportDataOf, clearanceRatingOf, clearanceWorkbookOf } from './report-document.mjs';
+import { groupEntriesSurface, findingReferences } from './group-entries-surface.mjs';
+import { groupAnswers } from '../register-groups.mjs';   // where the band shape carries the rule of one entry per later group   // the run's report as one document, and what it carries
 import { searchDepthRecord, planTerritoriesOf, caseLawPassRecord, researchServices } from './search-depth.mjs'; import { readRunChoices } from '../engine/run-choices.mjs'; import { searchRecordsPath } from '../engine/mcp/own-search.mjs'; import { bandRecords } from '../named-band.mjs'; import { CASELAW_BRIDGES } from '../engine/mcp/gather-config.mjs';   // how much was read to reach the answer, as counts and tokens; and the case-law sources whose calls the court state reads
 import { parseFrameworkManifest } from '../framework.mjs'; import { readFrozenMethod, FROZEN_METHOD_FILE } from '../framework-method.mjs';
 import { rollupTokens } from '../tokens.mjs';
 import { reportIdentityFor, productCoverageNote, isRegisterOnly, depthFor } from '../search-policy.mjs';
 import { gradedWriteUpRung } from '../write-up-form.mjs';
 import { readRecordArtifacts, bindFindingsToRecords, joinEvidenceStatus } from '../registry-fidelity.mjs';
-import { deliveredFailure } from '../predelivery-lint.mjs';
+import { SEARCHED_FORMS_CHECK, deliveredFailure } from '../predelivery-lint.mjs';
 import { unrenderableConditions, clientStatement, clientConditions } from '../terminal-clamp.mjs';   // — the conditions that reach no client surface; the cover note's
 import { runLog } from '../log.mjs';   // — one line in the run record when one does
 import { PROVIDERS, config } from '../driver.config.mjs';
@@ -658,8 +660,26 @@ export async function readClearanceDocument({ runId, reportMd, auditMd, findings
 export const CLEARANCE_READS = [
   readTheReport, readTheAssessment, readTheRecords, readTheVerdict, readTheChecksNotMade, readTheFramework, readTheScope,
   readTheCaseLaw, readTheEvidence, readTheReviewReceipts, readTheRecordFetches, readTheProduct, readTheCommonLawJoin,
-  readTheProductName, readThePartsAtPublish, readTheSearchDepth, readTheRunRecord,
+  readTheProductName, readThePartsAtPublish, readTheSearchDepth, readTheRunRecord, readTheGroupEntries,
 ];
+
+/**
+ * Where the band shape carries the rule of one entry per later group: every band record with its group, and the findings
+ * that answer it, for the workbook's Register Filings sheet. null on every run without the rule, and on a run whose
+ * assessment was not completed. A store that cannot be read leaves the surface out; it never blocks the report.
+ */
+function readTheGroupEntries({ runDir, reportMd, findings }) {
+  const base = runDir ?? dirname(reportMd);
+  const shape = readStore(base, '_driver/band-shape.json');
+  if (shape.state !== 'read' || shape.value?.groups?.group_entries?.applies !== true || readStore(base, '_driver/not-completed/assessment.json').state !== 'absent') return { groupEntries: null };
+  try {
+    const record = readStore(base, 'concern-record.json').value;   // each group's one answer, and the concern each filing is in
+    const surface = groupEntriesSurface({ shape: shape.value, positions: readStore(base, '_driver/register-positions.json').value?.positions ?? null,
+      decisions: groupAnswers(record, readStore(base, '_driver/register-groups.json').value), records: readStore(base, 'register-named-band.json').value?.enumerated ?? [] });
+    // Each filing's Finding Reference: the findings that answer it, through its own concern, the one it joined, or its group.
+    return { groupEntries: surface && { ...surface, references: Object.fromEntries(findingReferences(record, findings)) } };
+  } catch (e) { console.warn(`[group-entries] not printed: ${String(e?.message ?? e).slice(0, 160)}`); return { groupEntries: null }; }
+}
 
 // A republish from a report directory has no workspace, so the clearance's directory for the run is then the report's.
 // Its issue time carries the zone.
@@ -1082,7 +1102,9 @@ function readTheReviewReceipts({ runDir, reportMd, inputsAbsent, evidenceFlags, 
     // outcome and the text agree perfectly and both are short of a point. It says what happened on the
     // gaps sheet and in the run record now, in the run record's own words, so the borrowed sentence
     // comes off rather than being replaced by a better one (ruled 2026-09-17).
-    lint: (lintSink?.checks ?? []).filter(c => deliveredFailure(c) && c.id !== 'client-condition-dropped')
+    // ONE MORE IS NOT: a line still calling a searched form unsearched after the writer's or the overview's repair
+    // (predelivery-lint.mjs searchedFormsChecks). Its request and its result stay in the run's record; no reader line is added.
+    lint: (lintSink?.checks ?? []).filter(c => deliveredFailure(c) && c.id !== 'client-condition-dropped' && c.id !== SEARCHED_FORMS_CHECK)
       .map(c => ({ id: c.id ?? '', family: c.family ?? '', detail: c.detail ?? '' })),
     engagement: integritySink?.engagement ?? null,
     registryCorrections: Array.isArray(integritySink?.registryCorrections)
@@ -1384,7 +1406,7 @@ function clearanceRead(r) {
     enforcerSignals, officeLinks, reviewReceipts, clientGate, fetchState, searchPolicy, registerOnly, gradedWriteUps,
     noMarketplacesPicked, jurisdiction, commonLawJoinedTerms, stageLabel, depthNote, productName, publishParts,
     auditParsed, degradedRows, releasedFamilies, served, searchDepth, issuedAt, renderedAt, markName, project,
-    organisation, tokenRollup, runDir, reportMd, poolUrl, runId, engineCommit } = r;
+    organisation, tokenRollup, runDir, reportMd, poolUrl, runId, engineCommit, groupEntries } = r;
   return {
     parsed, fm, deliv, dates, issued, asOf, demoData, demoMd, inputsAbsent, findings, coverage, contextNotes,
     quarantined, findingsError, coverageJudgment, markAssessment, actionsRegister, askAnswers, correctionsDoc,
@@ -1394,7 +1416,7 @@ function clearanceRead(r) {
     planTerritories, caseLawByOrdinal, caseLawNotice, enforcerSignals, officeLinks, reviewReceipts, clientGate,
     fetchState, searchPolicy, registerOnly, gradedWriteUps, noMarketplacesPicked, jurisdiction, commonLawJoinedTerms, stageLabel,
     depthNote, productName, publishParts, auditParsed, degradedRows, releasedFamilies, served, searchDepth, issuedAt,
-    renderedAt, markName, project, organisation, tokenRollup,
+    renderedAt, markName, project, organisation, tokenRollup, ...(groupEntries ? { groupEntries } : {}),
     // WHICH BUILD produced this, read once for every surface that records it. null off a git checkout.
     engineCommit,
     // THE REPORT'S LINK, ONE WAY: the portal route the email, the run record and the data file all name. The data file
@@ -1444,7 +1466,7 @@ const CLEARANCE_SHAPE = {
   }),
   keep({ writeRO, copyRO, copyPart }, { doc: { demoMd, findingsKept }, reportMd, auditMd }) {
     // The pool's copy of report.md, marked as demo data where the document says it is (the answer and its argument are
-    // with `demoData` in readClearanceDocument).
+    // with `demoData` in readClearanceDocument). A group's rated finding is among its findings; no group table follows.
     writeRO('report.md', (demoMd ? `${demoMd}\n` : '') + stripInternal(readFileSync(reportMd, 'utf8'), { client: false }));
     // The findings.json the document read, kept beside the report for forensics. A copy that fails leaves the report in
     // place and is recorded, as a data file is (shell.mjs).

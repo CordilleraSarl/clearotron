@@ -2,10 +2,10 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // senior-rights.mjs — "verify the right that matters" (WP-receipts, 2026-07-05 steer).
 //
-// The VENZY reference case: the lead conflict was ONE finding backed by NINE registrations of the same
-// mark (Türkiye, UAE, Saudi, …). The run fetched exactly one leg — the top-scoring UAE 2015 filing —
-// and the report read "verified" while the SENIOR right (the Turkish 2009 registration: earliest
-// priority, the right an opponent would assert first) was never pulled. This module makes seniority a
+// The case it answers: a lead conflict that is ONE finding backed by many registrations of the same mark
+// in several offices. A run that fetches exactly one leg, the top-scoring junior filing, reads "verified"
+// while the SENIOR right (the earliest-priority registration, the right an opponent would assert first)
+// was never pulled. This module makes seniority a
 // CODE decision from data the run already holds — zero new provider calls to identify the senior leg:
 //   - rankClusterLegs: order a finding's registrations by seniority (fetched-record facts first, else
 //     the register-index batch-screen facts, else the finding's own typed hints); dead legs excluded

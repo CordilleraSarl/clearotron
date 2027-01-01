@@ -10,7 +10,9 @@ import { FOLLOW_UP_SEARCH_LIMIT, followUpSearchesSent, readOutstanding } from ".
 import { runRecordLogPath } from "../providers/_shared/ledger-path.mjs";
 import { driverDir, ensureDriverDir } from "../shared/driver-dir.mjs";
 import { bandWithSlicesOut, slicesTakenOutByAxis } from "../shared/slices-taken-out.mjs";
-import { buildBandShape, deriveRegisterPositions } from "./band-shape.mjs";
+import { buildBandShape, deriveRegisterPositions, isLiveRecord, niceClassKey, recordClassKeys, goodsReadText, descriptionsOmitted } from "./band-shape.mjs";
+import { groupEntriesMarker, bFloorLinesWithoutGoods, bGoodsOwed } from "./group-entries.mjs";
+import { productKeyOf } from "./search-policy.mjs";
 import { stagesRefusingBand } from "./band-size.mjs";
 import { planVsExecutedChannels } from "./commonlaw-carry.mjs";
 import { coverageFormStamp, readCoverageForm } from "./coverage-form-io.mjs";
@@ -49,6 +51,7 @@ import { readWithheldFamilies, releasedFamilyQids } from "./withheld-families.mj
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { writeRegisterGroups } from "./register-groups.mjs";
 
 // The plan join's options, one place: the families the reading turn released, the follow-ups the run's
 // safety net did not send, which join as questions not asked rather than missing (follow-up-searches.mjs), and the run's
@@ -733,10 +736,32 @@ export function deriveBandShape(ctx, band) {
       if (!ctx.registerPlan || !(band?.crowds?.length)) return [];
       try { return crowdNarrowing(ctx.registerPlan, blocksByQidOf(readRegisterBands(P, ctx.axes ?? [])), { mainMarkets: mainMarketsOf(ctx) }).rows; } catch { return []; }
     })();
-    const { shape, md } = buildBandShape(band, { crowdNarrowing: endings, targets: targets.slice(0, 64), inScopeClasses, crowdContext, positions, ...shapeGoods, markets: clientMarkets(instructedOrder(P, ctx.job), ctx.profile), territories: orderTerritories(instructedOrder(P, ctx.job), ctx.profile), keysOf: setAsideKeysOf(positions?.positions ?? null), evidenceOf });
+    const territories = orderTerritories(instructedOrder(P, ctx.job), ctx.profile);
+    const { shape, md } = buildBandShape(band, { crowdNarrowing: endings, targets: targets.slice(0, 64), inScopeClasses, crowdContext, positions, ...shapeGoods, markets: clientMarkets(instructedOrder(P, ctx.job), ctx.profile), territories, keysOf: setAsideKeysOf(positions?.positions ?? null), evidenceOf });
+    // ONE ENTRY PER LATER GROUP: a Global preliminary or Multi-country focus search, by the product the run froze, carries the rule in its shape.
+    const keyOfLine = setAsideKeysOf(positions?.positions ?? null);
+    const stateOf = (r) => evidenceOf?.(r)?.state ?? null, lineOfRecord = (r) => keyOfLine(r)?.line ?? null;
+    const individualB = bFloorLinesWithoutGoods({ floors: shape.floors?.in_class_identical_or_near ?? [], stateOf, lineOf: lineOfRecord, groups: shape.groups });
+    const entriesMarker = groupEntriesMarker({
+      product: productKeyOf(ctx.searchPolicy) || null,   // the product the run froze before it searched
+      bFloorLinesWithoutGoods: individualB,
+      bGoodsOwed: bGoodsOwed({ groups: shape.groups, records: band?.enumerated ?? [], lineOf: lineOfRecord, isLive: isLiveRecord, stateOf, individual: individualB,
+        // In the ordered classes as the shape reads them; a class-less record, or an order with no classes, is in.
+        inScope: (r) => { const s = new Set((inScopeClasses ?? []).map(niceClassKey).filter(Boolean)), c = recordClassKeys(r); return !s.size || !c.length || c.some((x) => s.has(x)); },
+        // The line shows this record's goods whole: the quotation is the record's own, neither cut short nor trimmed.
+        shownWhole: (r, line) => {
+          if (!line?.floor_goods || /…$/.test(String(line.floor_goods)) || line.floor_goods_omits === true) return false;
+          const g = shapeGoods?.goods?.of ? shapeGoods.goods.of(r) : null;
+          return Boolean(g) && !descriptionsOmitted(g) && goodsReadText(g) === line.floor_goods;
+        } }),
+    });
+    if (entriesMarker && shape.groups) shape.groups.group_entries = entriesMarker;
     mkdirSync(dirname(P.bandShape), { recursive: true });
     atomicWrite(P.bandShape, JSON.stringify(shape, null, 2) + "\n");
     atomicWrite(P.bandShapeMd, md + "\n");
+    // The register's preparation for the one decision: groups where the product takes them, else every record line by line.
+    try { writeRegisterGroups(P, { shape, positions: positions?.positions ?? null, records: band?.enumerated ?? [], product: productKeyOf(ctx.searchPolicy) || null }); }
+    catch (e) { runLog(P.runDir, { event: "register-groups-failed", fail: String(e?.message ?? e).slice(0, 160) }); }
     const tested = shape.groups?.goods_test ?? { source: "none", words: [] };
     runLog(P.runDir, { event: "band-shape-derived", records: shape.totals.records, crowds: shape.totals.crowds,
       tiers: shape.totals.by_tier, floors: shape.floors.in_class_identical_or_near.length,

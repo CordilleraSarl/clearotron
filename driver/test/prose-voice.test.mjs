@@ -45,7 +45,7 @@ test("the house prose contract reaches every stage that writes reader-facing pro
   }
   // …and not the stages that write machine artifacts — the contract governs prose, and a search or
   // digest stage paying for it on every dispatch buys nothing.
-  for (const s of ["matter-frame", "register-digest", "placement-inquiry"]) {
+  for (const s of ["matter-frame", "register-digest"]) {
     assert.ok(!msg(s).includes(PROSE_VOICE), `${s} writes no reader prose and must not carry the contract`);
   }
 });

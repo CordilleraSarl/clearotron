@@ -62,7 +62,7 @@ import { AWAITS_READING_TURN, awaitsReadingTurn, guardParentQid } from "../provi
 import { asksIdenticalMark, identicalMarkTerms } from "../providers/_shared/follow-up-searches.mjs";
 import { territoryKey } from "./territory-tiers.mjs";
 import { isProviderHardErrorReason, refusedSearchesSentence, refusalCause, REFUSAL_BRACKETS, PROVIDER_HARD_ERROR_PREFIX, PROVIDER_PERMANENT_ERROR_PREFIX } from "./not-searched-sentences.mjs";   // the refused-search sentence and its reading, shared with the audit
-import { formKey, romanizationSpellings, isNonLatinTerm } from "../providers/_shared/script-form.mjs"; import { scriptQuestionsByMarket } from "./registration-scripts.mjs";
+import { formKey, romanizationSpellings, isNonLatinTerm, nativeScriptIndexGap } from "../providers/_shared/script-form.mjs"; import { formsBesideQuestions, scriptQuestionsByMarket, SCRIPT_NOT_READ_REASON, SCRIPT_TOO_LONG_REASON } from "./registration-scripts.mjs";
 
 export const PLAN_SCHEMA_VERSION = 1;
 export const EXPECTED_KINDS = ["enumerate", "count"];
@@ -143,6 +143,20 @@ export function latinQuestionsOfRomanisedForm(plan, entry) {
     if (term != null) out.push({ qid: e.qid, predicate: e.predicate, term: String(term) });
   }
   return out;
+}
+
+/**
+ * The other forms a script question carries in its one call, as the reading turn is shown them, so it sees all that
+ * releasing it asks. `noteOf` gives what the dispatch shows of a form: on a register that searches by romanised form, its
+ * spellings and any Latin question that asks one, for each carried form as for the first. PURE.
+ */
+export function carriedFormsNote(e, noteOf = () => "") {
+  if (!Array.isArray(e?.also) || !e.also.length) return "";
+  const forms = e.also.map((f) => {
+    const note = noteOf({ ...f, qid: e.qid }).replace(/^ · /, "");
+    return `${JSON.stringify(f.term)}${note ? ` (${note})` : ""}`;
+  });
+  return ` · in the same call [${forms.join(", ")}]`;
 }
 
 export const PLAN_PROVENANCE = ["floor", "model", "mark"];
@@ -1030,6 +1044,10 @@ export function withoutHouseElementTerms(entry, house) {
     if (!kept.length) return null;
     return kept.length === entry.terms.length ? entry : { ...entry, terms: kept };
   }
+  if (Array.isArray(entry.also) && entry.also.some((f) => isHouseElementTerm(f?.term, house))) {
+    const also = entry.also.filter((f) => !isHouseElementTerm(f?.term, house)), { also: _also, ...rest } = entry;
+    return withoutHouseElementTerms(also.length ? { ...rest, also } : rest, house);
+  }
   return isHouseElementTerm(entry.term, house) ? null : entry;
 }
 
@@ -1051,7 +1069,7 @@ export function compileRegisterPlan({ manifest, job, form = null, skillVersion =
   const { goodsAnswered, goodsRewritten, goodsOmitted, goodsOmittedReason } = pushGoodsNarrowedSweeps(manifest, caps, push);
   pushFormBandSweeps(manifest, form, caps, push);
   pushCrossClassQuestions({ manifest, addedClassRows, push, markPredicate, literalStamp });
-  const { scriptMarkets, scriptPlan, scriptsSetAside } = pushTransliterationNumeric({ manifest, job, caps, scopeIsWorldwide, regions, frameMarkets, marketList, push, markPredicate });
+  const { scriptMarkets, scriptPlan, scriptsSetAside } = pushTransliterationNumeric({ manifest, job, caps, scopeIsWorldwide, regions, frameMarkets, marketList, push, markPredicate, romanStamp });
 
   // ── THE INCUMBENT'S-CLASSES ANCHOR IS GONE (ruled 2026-09-25) ──────────────────────────────────
   //
@@ -1782,7 +1800,7 @@ function pushCrossClassQuestions({ manifest, addedClassRows, push, markPredicate
 }
 
 /** The transliteration and numeric variants, each script question sent only to the markets that read its script. */
-function pushTransliterationNumeric({ manifest, job, caps, scopeIsWorldwide, regions, frameMarkets, marketList, push, markPredicate }) {
+function pushTransliterationNumeric({ manifest, job, caps, scopeIsWorldwide, regions, frameMarkets, marketList, push, markPredicate, romanStamp }) {
   // ✕ THIS AXIS IS NOT WIDENED BY, AND THAT IS THE KNOWN REMAINDER. The doctrine's
   // strip rule covers the transliteration branch, so a transliteration variant's Value is a root too —
   // but it compiles HERE, where `exact enumerates` is the axis's stated design and the provider indexes
@@ -1813,7 +1831,12 @@ function pushTransliterationNumeric({ manifest, job, caps, scopeIsWorldwide, reg
   const both = instructedMarkets.filter((m) => named.includes(m));
   const listed = canon(marketList?.priorities?.length ? marketList.priorities : marketList?.major);
   const scriptMarkets = instructedMarkets.length ? (both.length ? both : instructedMarkets) : (named.length ? named : (listed.length ? listed : null));
-  const scriptVariants = manifest.variants.filter((v) => v.category === "transliteration" && isNonLatinTerm(v.value));
+  // A FORM THIS REGISTER CANNOT BE ASKED TAKES A QUESTION ONLY WHERE NO OTHER CAN: one the plan language refuses, one with
+  // no romanisation on a register that searches by it, or one longer than the register reads as a mark. Such a form in
+  // first place cost its script the question, and the forms that could have been asked were set aside behind it.
+  const wire = scriptFormsOnTheWire(caps, romanStamp);
+  const inManifestOrder = manifest.variants.filter((v) => v.category === "transliteration" && isNonLatinTerm(v.value));
+  const scriptVariants = [...inManifestOrder.filter((v) => wire.canAsk(v.value)), ...inManifestOrder.filter((v) => !wire.canAsk(v.value))];
   const established = new Map(scriptVariants.filter((v) => Array.isArray(v.established_in) && v.established_in.length)
     .map((v) => [v.value, canon(v.established_in)]));
   // Two forms are one outgoing question only on a register that searches these filings by romanisation alone, and only
@@ -1822,7 +1845,13 @@ function pushTransliterationNumeric({ manifest, job, caps, scopeIsWorldwide, reg
   const sameQuestion = (a, b) => a === b || (caps?.nativeScriptIndex === false && !!romanOf.get(a) && romanOf.get(a) === romanOf.get(b));
   const scriptPlan = scriptMarkets ? scriptQuestionsByMarket(scriptVariants.map((v) => v.value), scriptMarkets, { established, sameQuestion }) : null;
   const scriptAsked = new Map((scriptPlan?.asked ?? []).map((q) => [q.value, q.markets]));
-  const scriptsSetAside = (scriptPlan?.setAside ?? []).map((s) => ({ term: s.value, reason: s.reason, ...(s.markets ? { markets: s.markets } : {}) }));
+  // THE FORMS SET ASIDE FOR WANT OF A QUESTION GO OUT IN THE ONE THEIR SCRIPT HAS (formsBesideQuestions), as many as one
+  // request of this register holds. The question count, its markets and the form that takes it are unchanged. What does
+  // not fit, or cannot be asked, stays set aside with its reason.
+  const beside = new Map([...(scriptPlan ? formsBesideQuestions(scriptPlan) : [])].map(([lead, forms]) => [lead, wire.beside(lead, forms)]));
+  const riding = new Set([...beside.values()].flat());
+  const scriptsSetAside = (scriptPlan?.setAside ?? []).filter((s) => !riding.has(s.value)).map((s) => ({ term: s.value,
+    ...(s.reason === SCRIPT_NOT_READ_REASON ? null : wire.tooLong(s.value)) ?? { reason: s.reason }, ...(s.markets ? { markets: s.markets } : {}) }));
   for (const v of manifest.variants) {
     if (v.category !== "transliteration" && v.category !== "numeric") continue;
     const entry = { axis: "transliteration-numeric", predicate: markPredicate(v.value), term: v.value, expected_kind: "enumerate", provenance: "model", dropIssue: variantTermIssue(v.value) };
@@ -1831,9 +1860,56 @@ function pushTransliterationNumeric({ manifest, job, caps, scopeIsWorldwide, reg
     const markets = isScript && scriptPlan ? scriptAsked.get(v.value) : [];
     // A market this register cannot reach keeps the entry as it was, so its deferral is still disclosed.
     const scoped = markets.length ? resolveRegions(markets, caps).regions.filter((r) => !regions.length || regions.includes(r)) : [];
-    push(scoped.length ? { ...entry, regions: scoped } : entry);
+    const also = (isScript ? beside.get(v.value) ?? [] : []).map((term) => ({ term, ...romanStamp({ predicate: entry.predicate, term }) }));
+    beside.delete(v.value);   // a form the manifest lists twice, once per reading, carries the others once
+    push({ ...entry, ...(also.length ? { also } : {}), ...(scoped.length ? { regions: scoped } : {}) });
   }
   return { scriptMarkets, scriptPlan, scriptsSetAside };
+}
+
+// How much of a request the spellings of one script question may fill on a register that takes the characters. Two of
+// them carry the question in the URL, where a non-Latin letter is six to nine characters once encoded, so their declared
+// width, counted on Latin spellings, is too wide here. The measured limits (providers/euipo/src/capabilities.js, and the
+// 2 to 4 KB the Corsearch width was set by) are above this figure for the clause text each spelling adds.
+const SCRIPT_SPELLINGS_BUDGET = 4000;
+const SCRIPT_SPELLING_OVERHEAD = 24;
+
+/**
+ * What this register can be asked of a script form, and how many forms one request holds. A register that searches by
+ * romanisation is sent each form's romanised spellings; one that indexes the characters is sent the form. PURE.
+ */
+export function scriptFormsOnTheWire(caps, romanStamp) {
+  const romanised = caps?.nativeScriptIndex === false;
+  const spellings = (value) => (romanised ? romanStamp({ predicate: "exact", term: value }).romanizedTerms ?? [] : [value]);
+  const maxWords = caps?.maxMarkWords ?? Infinity, minLength = caps?.rankedMinLength ?? 1;
+  // Why a form is too long to ask, as its row in the plan says it, or null: the words of its longest spelling, and the most.
+  const tooLong = (value) => {
+    const words = Math.max(0, ...spellings(value).map((s) => s.split(/\s+/).length));
+    return words > maxWords ? { reason: SCRIPT_TOO_LONG_REASON, words, max_words: maxWords } : null;
+  };
+  const canAsk = (value) => {
+    const sent = spellings(value);
+    return !variantTermIssue(value) && sent.length > 0 && nativeScriptIndexGap(caps, sent) === null && !tooLong(value);
+  };
+  // A pattern is not one of several exact spellings, and a register with a floor for its lists refuses one below it.
+  const canJoin = (value) => canAsk(value) && !hasAnchoredWildcard(value) && spellings(value).every((s) => [...s].length >= minLength);
+  const beside = (lead, forms) => {
+    if (!canJoin(lead)) return [];
+    const width = planExactOrWidth(caps), sent = new Set(spellings(lead)), taken = new Set([formKey(lead)]), out = [];
+    const cost = (list) => (romanised ? 0 : list.reduce((n, s) => n + encodeURIComponent(s).length + SCRIPT_SPELLING_OVERHEAD, 0));
+    let used = cost([...sent]);
+    for (const form of forms) {
+      if (taken.has(formKey(form)) || !canJoin(form)) continue;
+      const adds = spellings(form).filter((s) => !sent.has(s));
+      if (sent.size + adds.length > width || used + cost(adds) > SCRIPT_SPELLINGS_BUDGET) continue;
+      for (const s of adds) sent.add(s);
+      used += cost(adds);
+      taken.add(formKey(form));
+      out.push(form);
+    }
+    return out;
+  };
+  return { canAsk, tooLong, beside };
 }
 
 /** Sets every widening to wait for the reading turn; the exceptions listed inside run without waiting. */
@@ -2838,6 +2914,9 @@ export function joinPlanToBands(plan, bandBlocksByAxis, { released = new Set(), 
       // WHAT THE TOTAL COUNTS, when the register said: `records`, one per country a mark covers. Every
       // reader of this row reads the count as the register's own number (ruled 2026-10-02).
       ...(typeof b.total_counts === "string" ? { total_counts: b.total_counts } : {}),
+      // The forms a script question carried (formsBesideQuestions): asked with it and answered, or counted and not read.
+      ...(Array.isArray(b.also_asked) ? { also_asked: b.also_asked } : {}),
+      ...(b.also_not_read ? { also_not_read: b.also_not_read } : {}),
       // The register's floor when it answered "at least N" instead of a count: total_hits stays null beside it.
       ...(Number.isFinite(b.total_floor) ? { total_floor: b.total_floor } : {}),
       // An answer the run already held: nothing was sent, and this names the search it came from.

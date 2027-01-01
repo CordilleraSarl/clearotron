@@ -104,39 +104,14 @@ export function markFlushed(queue, ids, flushedAt) {
 // ── THE FUNNEL'S DECLARED EXEMPTIONS ───────────────────────────────────────────────────────────────
 //
 // The header above says the queue is the ONLY path to a non-fresh re-digest. That was written as an
-// unqualified invariant and it is not one: `enforceRecallReconciliation` (pipeline.mjs) has always
-// fired its own pass. An invariant with an undeclared violation is worse than a narrower invariant
-// stated honestly, because the next reader trusts the wrong one — so the exemption is DECLARED here,
-// with the reason, and an arm censuses every dispatch site against this list. Silence between an
-// invariant and a violation is the defect.
-//
-// WHY RECALL-RECONCILE CANNOT MINT — measured on the tree, not reasoned from the design:
-//
-//  1. ORDERING MAKES QUEUEING STRICTLY WORSE. Reconcile runs from inside `runDigest`, after EVERY
-//     pass. `flushDigestQueue` calls `runDigest`, so the LAST flush's own pass re-enters reconcile —
-//     and that flush is guarded by `ctx.digestSettled`, which is set true immediately after it, with
-//     no `flushDigestQueue` call anywhere below it. An item minted there has no flush left to carry
-//     it. Today the correction fires late; queued, it would never fire at all. `markFlushed` receipts
-//     only the items captured BEFORE the pass, so the orphan would sit pending and silent.
-//  2. IT IS NOT THE COST THE FUNNEL BOUNDS. The funnel exists to stop N cold opus passes each
-//     invalidating the back half. Reconcile sends a followup on the digest's own key
-//     (`sessionKey: r.sessionKey`), a fresh session doing scoped unit-level work: the same class the header
-//     already exempts for escalation/envelope/screen-gate, not the full pass it forbids.
-//  3. ITS DURABILITY IS SOLVED ELSEWHERE, NOT MISSING. A queued item survives a crash; so does this,
-//     by a different mechanism — the followup receipt rides the recall-reconciliation artifact
-//     (`carryRecallFollowup`), bounded per unended-set signature by RECALL_FOLLOWUP_MAX, and the
-//     re-derive runs after every pass RAN OR SKIPPED, so a resume re-arms it.
+// unqualified invariant and it is not one, so each exemption is DECLARED here, with the reason, and an arm
+// censuses every dispatch site against this list. Silence between an invariant and a violation is the defect.
+// (The recall reconciliation's own follow-up was one until the one decision answered every filing, and it went.)
 //
 // Each entry names the enclosing function that dispatches, and the reason it is not funnel work.
 // Adding a site without adding an entry fails the census arm; adding an entry without a site fails it
 // too — a stale exemption is the same silence in the other direction.
 export const DIGEST_OWN_PASS_EXEMPTIONS = Object.freeze([
-  Object.freeze({
-    fn: "enforceRecallReconciliation",
-    reason: "warm followup on the digest's own live session, re-derived after every pass; queueing it "
-      + "would orphan the mint the last flush's own pass makes, because digestSettled closes the queue "
-      + "immediately after that flush",
-  }),
   Object.freeze({
     fn: "checkLateBind",
     reason: "customer late-bind re-classification — a warm followup on the digest session driven by an "

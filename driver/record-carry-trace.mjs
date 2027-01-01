@@ -279,6 +279,21 @@ export function deriveRecordCarry(ctx, trigger, { findings = null } = {}) {   //
       try { deliveredFindings = existsSync(P.findings) ? (parseFindingsJsonLenient(readFileSync(P.findings, "utf8")).findings ?? []) : []; }
       catch { deliveredFindings = []; }
     }
+    // A FINDING WRITES ITS CONCERN'S DECISION, and names the records of that concern: a group's finding answers every
+    // record in the group, though its owner block lists the owner's own (concern-record.mjs).
+    // A finding that names no concern key writes the concern holding a record it names.
+    const concerns = new Map((safeReadJson(P.concernRecord)?.concerns ?? []).map((c) => [c.concernKey, c]));
+    const idsOf = (c) => [...(c.evidence?.records ?? []).map((r) => r?.uri), ...(c.evidence?.groups ?? []).flatMap((g) => g?.recordIds ?? [])].filter(Boolean);
+    const concernOf = new Map();
+    for (const c of concerns.values()) for (const u of idsOf(c)) { const n = normalizeRecordUri(u); if (n && !concernOf.has(n)) concernOf.set(n, c); }
+    deliveredFindings = deliveredFindings.map((f) => {
+      const named = (f?.owner?.registrations ?? []).map((r) => normalizeRecordUri(r?.uri ?? r)).filter(Boolean);
+      const written = [...new Set([...(f?.concern_key && concerns.has(f.concern_key) ? [concerns.get(f.concern_key)] : []),
+        ...named.map((u) => concernOf.get(u)).filter(Boolean)])];
+      if (!written.length) return f;
+      const ids = written.flatMap(idsOf);
+      return { ...f, owner: { ...(f.owner ?? {}), registrations: [...(f.owner?.registrations ?? []), ...ids.map((uri) => ({ uri }))] } };
+    });
     const artifact = traceRecordCarry({
       bandRecords: Array.isArray(band?.enumerated) ? band.enumerated : [],
       crowds: Array.isArray(band?.crowds) ? band.crowds : [],

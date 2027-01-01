@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 //
-// What connects a trader to the registered owner, and the dispute type, are kept once: in the base reasoning manual's
-// section on the dispute type. Every step that rates or reviews a rating, on both levels, is told to read that manual in its
+// What connects a trader to the registered owner, and the dispute type, are kept once: in the ruled text's section on the
+// dispute type (clearance-decision/ruled-text.md). Every step that rates or reviews a rating, on both levels, is told to read that manual in its
 // own message, and the Knockout's correction is handed that section whole, so removing the copies takes no sentence from any
 // step. The phase-2 manual's Step 3.5 keeps its copy until that manual's retirement is decided. Read from the manuals and the
 // composed messages; no model is involved.
@@ -11,22 +11,22 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { FIRM_WIDE_SENTENCES } from "./ruled-sentences-firm-wide-reasoning.mjs";
+import { RULED_TEXT_SENTENCES } from "./ruled-sentences-ruled-text.mjs";
 import { STAGES, paths, USE_CHECK_ANSWERS_HELD } from "../stages.mjs";
 import { KO_STAGES, koPaths, disputeTypeExcerptOf, BASE_REASONING_MANUAL, DISPUTE_TYPE_HEADING } from "../stages-knockout.mjs";
 
 const DRIVER = join(dirname(fileURLToPath(import.meta.url)), "..");
 const manual = (rel) => readFileSync(join(DRIVER, "skills", rel), "utf8");
-const BASE = "skills/clearance-search/firm-wide-reasoning.md";
-const CONNECTION = FIRM_WIDE_SENTENCES.rateEachInputOnTheRecord;
-const TYPE = FIRM_WIDE_SENTENCES.disputeTypeOnTheRecordForEveryFramework;
+const BASE = "skills/clearance-decision/ruled-text.md";
+const CONNECTION = RULED_TEXT_SENTENCES.rateEachInputOnTheRecord;
+const TYPE = RULED_TEXT_SENTENCES.disputeTypeOnTheRecordForEveryFramework;
 // Each sentence on its own, so a copy of any one of them is found.
 const sentencesOf = (t) => t.split(/(?<=\.)\s+/).filter(Boolean);
 const MOVED = [...sentencesOf(CONNECTION), ...sentencesOf(TYPE)];
-const said = (m) => /First, read and follow exactly: [^\n]*skills\/clearance-search\/firm-wide-reasoning\.md/.test(String(m));
+const said = (m) => /First, read and follow exactly: [^\n]*skills\/clearance-decision\/ruled-text\.md/.test(String(m));
 
-test("the base manual's dispute-type section opens with what counts as a connection, then the dispute type, word for word", () => {
-  const base = manual("clearance-search/firm-wide-reasoning.md");
+test("the ruled text's dispute-type section opens with what counts as a connection, then the dispute type, word for word", () => {
+  const base = manual("clearance-decision/ruled-text.md");
   assert.ok(base.includes(`### The dispute type, where the framework rates one\n\n${CONNECTION}\n\n${TYPE}\n`));
 });
 
@@ -40,7 +40,7 @@ test("no step's own manual or message carries a copy", () => {
   assert.ok(manual("clearance-search/phase2-execution.md").includes(CONNECTION));
 });
 
-test("every step that rates or reviews a rating, on both levels, is told to read the base manual in its own message", () => {
+test("every step that rates or reviews a rating, on both levels, is told to read the ruled text in its own message", () => {
   const P = paths("/RUN");
   assert.ok(STAGES.synthesis.skillReads.includes(BASE), "the clearance writer");
   assert.ok(said(STAGES["narrative-refutation"].message({ paths: P, job: {}, intakeAsks: [], registerOnly: false, profileSelection: null })), "the clearance review");
@@ -52,7 +52,7 @@ test("every step that rates or reviews a rating, on both levels, is told to read
 
 test("the Knockout's correction is handed the dispute-type section whole, the whole manual only where its heading is missing, and never the rating manual", () => {
   const K = koPaths("/RUN");
-  const base = manual("clearance-search/firm-wide-reasoning.md");
+  const base = manual("clearance-decision/ruled-text.md");
   assert.equal(BASE_REASONING_MANUAL, BASE);
   const section = disputeTypeExcerptOf(base);
   // The section whole: its heading, what counts as a connection and the dispute type, and nothing from the next section.
@@ -70,5 +70,5 @@ test("the Knockout's correction is handed the dispute-type section whole, the wh
     assert.ok(said(fallback), `without the section the correction is not told to read the manual${frameworkPath ? ", with a framework" : ""}`);
     for (const m of [handed, fallback]) assert.ok(!m.includes("skills/knockout-assess/SKILL.md"), "the correction was handed the rating manual");
   }
-  assert.deepEqual(KO_STAGES["knockout-correct"].skillReads, [BASE], "declared: the base manual, whose section the message carries and names, and not the rating manual");
+  assert.deepEqual(KO_STAGES["knockout-correct"].skillReads, [BASE], "declared: the ruled text, whose section the message carries and names, and not the rating manual");
 });

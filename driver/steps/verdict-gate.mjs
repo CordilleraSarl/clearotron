@@ -21,7 +21,7 @@ import { createRepairLedger } from "../repairs.mjs";
 import { isRegisterOnly } from "../search-policy.mjs";
 import { rankClusterLegs, verdictDrivingFindings } from "../senior-rights.mjs";
 import { lines } from "../stages.mjs";
-import { synthesisDutyForRun } from "../synthesis-record.mjs";
+import { readConcernRecord } from "../concern-record-run.mjs";
 import { clauseForDefect, gapPositivelyClosed, jointUnaccounted, orderClausesForLede, terminalClampDecision, verdictWhenTheStepsAreWithdrawn, verdictWithConditionsStanding, verdictWithoutTheClosedGap } from "../terminal-clamp.mjs";
 import { countCitedDefects, parseCorrections, parseVerdict } from "../verify.mjs";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -272,6 +272,21 @@ export async function runVerdictGate({ P, agent, applyVerdictFrontMatter, correc
     applyCoverageFloor();   // the floor any CLEAR meets: the opinion's forward actions, the coverage gaps
   };
 
+  // ON THE ONE-JUDGEMENT ROUTE A RECORD ENDS IN ITS CONCERN'S DECISION. On a graded clearance across several countries or
+  // worldwide every band record sits in one concern, kept on its own or in a register group, and the decision step answers
+  // each concern before the writer (steps/concern-decision.mjs): a finding the writer writes, or a set-aside with its
+  // reason. The recall gate's own account counts those endings (recall-reconciliation.mjs). Here, a record a decided
+  // concern holds is never named as one no placement pass read. The floor's clamp stays armed: the decision is the pass
+  // whose account of the floors the run is held to (stage-dispatch.mjs floorDutyNow reads it from the record), so a floor
+  // in a concern no decision answered is still named.
+  const floorArmed = () => floorDutyArmed(run.runDir);
+  const decidedRecordIds = () => {
+    const record = readConcernRecord(P);
+    return (record?.concerns ?? []).filter((c) => c?.decision).flatMap((c) => [
+      ...(c.evidence?.records ?? []).map((r) => r?.uri),
+      ...(c.evidence?.groups ?? []).flatMap((g) => g?.recordIds ?? []),
+    ]).map((x) => String(x ?? "").trim().toLowerCase()).filter(Boolean);
+  };
   // THE RECALL GATE, DELIVERED AND CLAMPED (the owner's ruling of 2026-10-19: a run is never held). A retrieved record still
   // ending nowhere a reader can see after the run's recovery ships named, in the approved sentence for the same state,
   // counted in records out of the records the gate weighed. A record another clause already names (the writer's duty,
@@ -282,7 +297,7 @@ export async function runVerdictGate({ P, agent, applyVerdictFrontMatter, correc
     const computable = rec?.computable === true;
     // A record the writer's duty or the floor's clamp already names is left to that clause: one record, one sentence.
     // The floor's rows count only where its clamp fires, so a record is never left unnamed by both.
-    const floorNames = floorDutyBlock(safeReadJson(P.floorDuty), { armed: floorDutyArmed(run.runDir) })
+    const floorNames = floorDutyBlock(safeReadJson(P.floorDuty), { armed: floorArmed() })
       ? (safeReadJson(P.floorDuty)?.rows ?? []).filter((r) => r?.disposition !== "accounted").map((r) => String(r?.record_id ?? "").toLowerCase())
       : [];
     const alreadyNamed = new Set([...(duty?.computable === true ? duty.unaccounted : []).map((u) => String(u?.uri ?? "").toLowerCase()), ...floorNames]);
@@ -291,7 +306,8 @@ export async function runVerdictGate({ P, agent, applyVerdictFrontMatter, correc
     const left = refusedRecordsLeftOut(P);
     // A RECORD NO PLACEMENT PASS READ, and that the report does not address, is counted in the same sentence: the band
     // gained it after placement's last pass, and the pass that would have assessed it did not complete.
-    const late = lateRecordsUnaddressed(P, alreadyNamed);
+    // On the one-judgement route a record a decided concern holds was read for that decision (above).
+    const late = lateRecordsUnaddressed(P, new Set([...alreadyNamed, ...decidedRecordIds()]));
     const unended = (computable ? rec.unended ?? [] : []).filter((u) => !(u.candidate_records ?? [u.record_id])
       .some((x) => alreadyNamed.has(String(x).toLowerCase())));
     const weighedIds = new Set(unended.flatMap((u) => u.candidate_records ?? [u.record_id]).map((x) => String(x).toLowerCase()));
@@ -351,8 +367,13 @@ export async function runVerdictGate({ P, agent, applyVerdictFrontMatter, correc
   //
   // NO ERA STAMP, and it needs none: an archived run carries no declination spec, so `owed` is null,
   // the reconcile is `computable:false` and this never blocks. Archive compatibility by construction.
+  //
+  // NOT ON THE ONE-JUDGEMENT ROUTE. On a graded clearance across several countries or worldwide nothing reaches the writer
+  // to decline: every record, group and page sits inside a concern the decision step decided, and a set-aside is a
+  // decision with its reason (steps/concern-decision.mjs). The decision's own check, every concern decided, replaces
+  // this duty there, so no declination list is read; the recall gate beside it still runs.
   const clampOnTheWritersDuty = ({ again = false } = {}) => {
-    const duty = synthesisDutyForRun(run.runDir);
+    const duty = null;
     // THE TWO GAPS STATED ONCE when both name records: the approved sentence, with each record counted once out of the
     // records either required to be assessed (ruled 2026-10-19). The run record keeps each gap's own counts.
     const gap = recallGapNow(duty);
@@ -418,7 +439,7 @@ export async function runVerdictGate({ P, agent, applyVerdictFrontMatter, correc
     // THE PREDICATE IS `floorDutyBlock`, called not copied — it lives in floor-duty.mjs so the arms can
     // DRIVE it. Inline here it could only be pinned by source text, and a source-text pin cannot tell
     // an armed check from one somebody disarmed while leaving its words in place.
-    const block = floorDutyBlock(safeReadJson(P.floorDuty), { armed: floorDutyArmed(run.runDir) });
+    const block = floorDutyBlock(safeReadJson(P.floorDuty), { armed: floorArmed() });
     if (block) {
       // DELIVERS AND CLAMPS. This threw until a live clearance run died at
       // delivery after 5.55 hours on ONE undischarged floor row — the guard's first real catch,
@@ -441,7 +462,7 @@ export async function runVerdictGate({ P, agent, applyVerdictFrontMatter, correc
         // gives: a republished pre-split run has to reach the same sentence from the counts alone.
         clause: clauseForDefect("floor_duty_undischarged", block.undischarged, block.floors),
       });
-    } else if (again && gapPositivelyClosed("floor_duty_undischarged", { floorClosed: floorDutyClosed(safeReadJson(P.floorDuty), { armed: floorDutyArmed(run.runDir) }) }))
+    } else if (again && gapPositivelyClosed("floor_duty_undischarged", { floorClosed: floorDutyClosed(safeReadJson(P.floorDuty), { armed: floorArmed() }) }))
       withdrawClosedGap("floor_duty_undischarged");
     return block;
   };

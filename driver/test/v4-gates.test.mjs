@@ -93,11 +93,14 @@ async function runWithFetcher(recordFetcher, env = {}) {
   for (const [k, v] of Object.entries({
     CLEAROTRON_AI: "anthropic-agent", CLEAROTRON_CLAUDE_PATH: CLAUDE, CLEAROTRON_WORK_DIR: root, CLEAROTRON_REPORTS_DIR: join(root, "pool"),
     CLEAROTRON_MAX_RETRIES: "0", CLEAROTRON_RECOVERY_MAX: "0", MOCK_VERDICT: "CLEAR", MOCK_SKEPTIC: "no flags surfaced",
-    CLEAROTRON_REGISTER_RECORD_LOG: recordLog, MOCK_REPORT_URI: "/mark/us/86272665", ...env,
+    // The finding cites a record the run has not fetched, outside every concern the decision read, so it carries its
+    // concern's key, as a writer handed the decisions writes it: by its evidence it would name no concern.
+    CLEAROTRON_REGISTER_RECORD_LOG: recordLog, MOCK_REPORT_URI: "/mark/us/86272665", MOCK_FINDING_KEY: "owner:mystery owner llc", ...env,
   })) pinEnv(process.env, k, v);
   const { pipeline } = await import(`../pipeline.mjs?bust=${Math.random()}`);
   const res = await pipeline({ ...JOB }, { recordFetcher });
   delete process.env.MOCK_REPORT_URI;
+  delete process.env.MOCK_FINDING_KEY;
   const events = readFileSync(driverDir(res.runDir, "run.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
   const receipt = JSON.parse(readFileSync(driverDir(res.runDir, "predelivery-lint.json"), "utf8"));
   return { res, events, receipt, recordLog };
@@ -221,8 +224,8 @@ test("findingUris: only a registration is a citation, and a finding without one 
   // because this derivation returns nothing whatever it is handed.
   const named = findingUris([
     { ordinal: 1, mark: "A", disposition: "adversarial", owner: { registrations: [{ uri: "/MARK/US/90000001" }] } },
-    { ordinal: 2, mark: "B", owner: { registrations: [{ uri: "/mark/us/90000001" }, { uri: "/mark/tr/2009-53984" }] } },
+    { ordinal: 2, mark: "B", owner: { registrations: [{ uri: "/mark/us/90000001" }, { uri: "/mark/no/2011-04417" }] } },
   ]);
-  assert.deepEqual([...named.keys()], ["/mark/us/90000001", "/mark/tr/2009-53984"], "a citation was dropped, duplicated or left un-normalised");
+  assert.deepEqual([...named.keys()], ["/mark/us/90000001", "/mark/no/2011-04417"], "a citation was dropped, duplicated or left un-normalised");
   assert.equal(named.get("/mark/us/90000001").ordinal, 1, "the first finding to name a record keeps it");
 });

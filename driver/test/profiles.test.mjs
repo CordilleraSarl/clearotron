@@ -461,10 +461,11 @@ test("framework selection is profile-driven in the live message (synthesis + rep
     assert.match(bare, /skills\/clearance-search\/risk-framework\.md/, `${stage}: no profile framework ⇒ the firm-neutral default`);
     assert.doesNotMatch(bare, /risk-framework-demo\.md/, `${stage}: a profile-less run must NOT read a per-customer framework`);
   }
-  // worked-examples is the synthesis depth target and is likewise profile-driven (default ⇒ worked-examples.md).
-  const synCustomer = STAGES["synthesis"].message({ paths: P, job: {}, profile: customerProfile });
+  // worked-examples is the rating step's depth target, the one decision's, and is likewise profile-driven (default ⇒
+  // worked-examples.md).
+  const synCustomer = STAGES["concern-decision"].message({ paths: P, job: {}, profile: customerProfile });
   assert.match(synCustomer, /worked-examples-demo\.md/);
-  const synBare = STAGES["synthesis"].message({ paths: P, job: {}, profile: {} });
+  const synBare = STAGES["concern-decision"].message({ paths: P, job: {}, profile: {} });
   assert.match(synBare, /skills\/clearance-search\/worked-examples\.md/);
   assert.doesNotMatch(synBare, /worked-examples-demo\.md/);
 });

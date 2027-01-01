@@ -120,8 +120,9 @@ export function pointersIn(text, file, known) {
   const out = new Set();
   for (const re of [LINK, TICKED_MD]) {
     for (const m of text.matchAll(re)) {
-      const p = posix.normalize(posix.join(dir, m[1]));
-      if (known.has(p)) out.add(p);
+      // Beside the manual, one folder up, or from the skills root: a judging file names `clearance-search/…` from its own.
+      const p = [posix.join(dir, m[1]), posix.join(dir, "..", m[1]), posix.join("skills", m[1])].map((c) => posix.normalize(c)).find((c) => known.has(c));
+      if (p) out.add(p);
     }
   }
   return out;
@@ -183,13 +184,15 @@ export function runArtifactNames() {
 export function identifierFindingsIn(text, file, { tools, known, artifacts }) {
   const dir = posix.dirname(file);
   const out = new Set();
+  // A bare name that is the text of a link whose target exists names that target: "[`weighing.md`](../clearance-decision/weighing.md)".
+  const linked = new Set([...text.matchAll(LINK)].map((m) => posix.normalize(posix.join(dir, m[1]))).filter((p) => known.has(p)).map((p) => posix.basename(p)));
   for (const [, token] of text.matchAll(TICKED)) {
     if (TOOL_SHAPE.test(token)) {
       if (!tools.has(token) && !NOT_A_TOOL.has(token)) out.add(token);
     } else if (MD_SHAPE.test(token)) {
       // Beside the manual, one folder up (a provider deck names its skill's own files), or from the tree's root.
       const candidates = [posix.join(dir, token), posix.join(dir, "..", token), posix.join("skills", token), token];
-      if (!candidates.some((c) => known.has(posix.normalize(c))) && !artifacts.has(posix.basename(token))) out.add(token);
+      if (!candidates.some((c) => known.has(posix.normalize(c))) && !artifacts.has(posix.basename(token)) && !(!token.includes("/") && linked.has(token))) out.add(token);
     }
   }
   return [...out].sort();

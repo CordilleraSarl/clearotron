@@ -21,7 +21,7 @@ import { followupCtxFor, messageCtxFor } from "../stage-dispatch.mjs";
 import { paths } from "../run-record.mjs";
 import { pinEnv, envFrom } from "../../shared/env-aliases.mjs";
 import { driverDir } from "../../shared/driver-dir.mjs";
-import { FIRM_WIDE_SENTENCES } from "./ruled-sentences-firm-wide-reasoning.mjs";
+import { RULED_TEXT_SENTENCES } from "./ruled-sentences-ruled-text.mjs";
 
 const DRIVER = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SHIPPED = readFileSync(join(DRIVER, BASE_MANUAL), "utf8");
@@ -46,7 +46,8 @@ async function withCompanyCopy(text, fn) {
   const { config } = await import("../driver.config.mjs");
   const root = temp("overview-language-overlay-");
   mkdirSync(join(root, "skills", "clearance-search"), { recursive: true });
-  const own = join(root, "skills", "clearance-search", "firm-wide-reasoning.md");
+  mkdirSync(join(root, "skills", "clearance-decision"), { recursive: true });
+  const own = join(root, "skills", "clearance-decision", "ruled-text.md");
   writeFileSync(own, text);
   const before = process.env.CLEAROTRON_INSTRUCTIONS_DIR;
   process.env.CLEAROTRON_INSTRUCTIONS_DIR = join(root, "skills");
@@ -62,10 +63,11 @@ test("the excerpt is the shared manual's language section, whole and alone, and 
   assert.ok(SECTION, "the shared manual holds the section");
   const start = SHIPPED.indexOf(LANGUAGE_HEADING);
   const next = SHIPPED.slice(start + LANGUAGE_HEADING.length).search(/\n#{1,3} /);
-  const body = SHIPPED.slice(start, start + LANGUAGE_HEADING.length + next).replace(/\s+$/, "");
-  assert.equal(SECTION, `=== MANUAL EXCERPT: firm-wide-reasoning.md, the section "Language discipline" ===\n${body}\n=== END MANUAL EXCERPT ===`);
+  // The section may close the file, as it does in the ruled text: then it runs to the end.
+  const body = SHIPPED.slice(start, next < 0 ? SHIPPED.length : start + LANGUAGE_HEADING.length + next).replace(/\s+$/, "");
+  assert.equal(SECTION, `=== MANUAL EXCERPT: ruled-text.md, the section "Language discipline" ===\n${body}\n=== END MANUAL EXCERPT ===`);
   assert.ok(!/skills\/[A-Za-z0-9._/-]+\.md/.test(SECTION), "the frame names no path an engine would turn into a pointer at the whole manual");
-  assert.ok(SECTION.includes(FIRM_WIDE_SENTENCES.noQuantitativeClaimsFromWebResearch) && SECTION.includes(FIRM_WIDE_SENTENCES.staffLawyerFirmHistoryNote),
+  assert.ok(SECTION.includes(RULED_TEXT_SENTENCES.noQuantitativeClaimsFromWebResearch) && SECTION.includes(RULED_TEXT_SENTENCES.staffLawyerFirmHistoryNote),
     "the web-figure rule and the staff-lawyer note, as released");
   assert.ok(!SECTION.includes("Common-law strength"), "and nothing of the section after it");
 });
@@ -103,7 +105,7 @@ test("a company's copy that is its own outside the section is read whole, as bef
   await withCompanyCopy(`# An invented company's shared manual\n\n## Its rules\n\nOther text.\n\n${LANGUAGE_HEADING}\n\n- This company states its own invented rule on figures.\n\n### A later section\n\nNot this.\n`, async (own) => {
     for (const m of [opening(dispatchCtx()), followup(dispatchCtx())]) {
       assert.ok(m.includes(BASE_MANUAL), "the manual is named whole, so the engine reads the company's copy");
-      assert.ok(!m.includes(SECTION) && !m.includes("=== MANUAL EXCERPT: firm-wide-reasoning.md"), "no section stands in for it");
+      assert.ok(!m.includes(SECTION) && !m.includes("=== MANUAL EXCERPT: ruled-text.md"), "no section stands in for it");
     }
     const sent = inlineManuals(opening(dispatchCtx()), { resolve: (r) => config.resolveSkillPath(r) }).text;
     assert.ok(sent.includes("Other text.") && sent.includes("Not this.") && sent.includes("its own invented rule"), "the company's whole copy is what is sent");
@@ -120,7 +122,7 @@ test("a company's copy without the section is read whole, its own text and never
     }
     const resolve = (r) => config.resolveSkillPath(r);
     assert.ok(inlineManuals(opening(dispatchCtx()), { resolve }).text.includes("left the language section out"), "the company's own text is sent");
-    assert.deepEqual(overviewSectionsMissing(resolve), [{ section: "Language discipline", manual: "firm-wide-reasoning.md", instead: "the whole manual", reason: "no such section" }]);
+    assert.deepEqual(overviewSectionsMissing(resolve), [{ section: "Language discipline", manual: "ruled-text.md", instead: "the whole manual", reason: "no such section" }]);
   });
   assert.equal(languageExcerptFor(() => join(tmpdir(), "no-such-folder-for-this-test", "manual.md")), null, "a manual that cannot be read gives no section");
 });
@@ -129,7 +131,7 @@ test("each manual the overview reads whole is named for the log with why: unread
   const unreadable = () => join(tmpdir(), "no-such-folder-for-this-test", "manual.md");
   assert.deepEqual(overviewSectionsMissing(unreadable), [
     { section: RECORD_LINK_HEADING.replace(/^#+ /, ""), manual: "synthesis-rules.md", instead: "the whole manual", reason: "cannot be read" },
-    { section: "Language discipline", manual: "firm-wide-reasoning.md", instead: "the whole manual", reason: "cannot be read" }]);
+    { section: "Language discipline", manual: "ruled-text.md", instead: "the whole manual", reason: "cannot be read" }]);
   const m = STAGES["report-overview"].message({ ...messageCtxFor("report-overview", dispatchCtx()), recordLinkExcerpt: null, languageExcerpt: null });
   const reads = m.split("\n").find((l) => l.startsWith("First, read and follow exactly: ")) ?? "";
   assert.ok(reads.startsWith(`First, read and follow exactly: ${WRITER_MANUAL}, ${BASE_MANUAL}, `), "both read whole come first, where they stood before the sections");

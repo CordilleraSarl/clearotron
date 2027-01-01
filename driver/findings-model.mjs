@@ -192,6 +192,7 @@ export const CLIENT_TIER_BY_COMPOSITE = { 1: "LOW", 2: "MANAGEABLE", 3: "MEDIUM"
 import { bandIndex, bandTone, worstBand, aboveLowestBand, normalizeBand } from "./framework.mjs";
 import { checkRatingInputs } from "./framework-method.mjs";
 import { carriesEngineWords } from "./terminal-clamp.mjs";   // the one test of what a client's condition may carry
+import { normalizeRecordUri } from "../providers/_shared/record-uri.mjs";   // a filing matched by its record number, as the delivery check reads it
 const BADGE_BY_TONE = { severe: "l4", high: "l4", medium: "l3", low: "l2", minimal: "l2" };
 const GAUGE_BY_TONE = { severe: 4, high: 3, medium: 2, low: 1, minimal: 1 };
 /** The zero-banded-findings display word: a clean v4 run has NO rated conflicts — "Low" is not a band. */
@@ -733,7 +734,22 @@ const FINDING_KEYS_V6 = [...FINDING_KEYS_V4, "off_field_ground"];
 // like `ruled_out` before it: `rating_withdrawn_ground` (see RATING_WITHDRAWN_GROUNDS). No archived document carries it.
 // A second OPTIONAL key joined it the same way: `write_up` (see WRITE_UP_FORMS). Absent is the full write-up every
 // earlier record had, so an archived document parses and renders unchanged.
-const FINDING_KEYS_V7 = [...FINDING_KEYS_V6, "rating_withdrawn_ground", "write_up"];
+// A third OPTIONAL key, `concern_key`: on the one-judgement route, the concern whose decision the finding writes. Absent
+// on every other route and in every archived document, which parse and render unchanged.
+// A fourth OPTIONAL key, `weighed_sources`: the records and pages the concern's decision cites for or against that none of
+// the finding's other fields rests on. Engine-facing: no surface renders it.
+const FINDING_KEYS_V7 = [...FINDING_KEYS_V6, "rating_withdrawn_ground", "write_up", "concern_key", "weighed_sources"];
+/** The writer's save's refusal of a same-owner registration left off the owner's list, and its words to the writer. */
+export const SAME_OWNER_UNLISTED = "finding_same_owner_registration_unlisted";
+export const SAME_OWNER_UNLISTED_WHY = "each is a filing joined into this finding's concern as held by the same owner on the register, "
+  + "and weighed by its decision: list it in owner.registrations";
+/** The record numbers a refusal's words name in full: a finding they belong to has been asked (synthesis-record.mjs `sameOwnerAskFor`). */
+export function sameOwnerRecordsIn(reason) {
+  const out = [];
+  for (const m of String(reason ?? "").matchAll(new RegExp(`${SAME_OWNER_UNLISTED}:[^:\\s]*:(.*?) \\(each is`, "g")))
+    out.push(...m[1].split(", ").map((x) => x.trim()).filter(Boolean));
+  return out;
+}
 // which dispositions carry a band on v4: a rated conflict needs one; off-field IS the unrated
 // commercial-awareness home ("a conflict the entity clearly wins with no material risk is not a rated
 // conflict" — doc 50); withdrawn tolerates a stale band (forensic record, renders nowhere).
@@ -914,6 +930,10 @@ export const FINDING_FIELDS = Object.freeze({
     + "grouped: the finding stays in the report, rated as it is. On a worldwide or multi-country search, a grouped finding keeps its rating and uses "
     + "the short entry without a separate card-writing session. A one-country search writes every finding in full. "
     + "Use grouped for a live right that does not change the advice. A right that changes the advice is written up in full." },
+  concern_key: { type: "string", about: "OPTIONAL. On a search whose decisions block lists concerns: the key of the concern whose decision this finding "
+    + "writes, exactly as the block prints it in brackets. One finding per decided finding; absent on every other search." },
+  weighed_sources: { type: "array", items: { type: "string" }, about: "OPTIONAL. Each record or page the decision cites for or against this "
+    + "conflict that none of the fields above rests on, by its record number or address. Naming it here says only that the decision weighed it." },
 });
 /** The keys every newly written finding carries: the dispatch's checklist. The tool's schema explains the rest. */
 export const FINDING_KEYS_ALWAYS = Object.freeze(Object.keys(FINDING_FIELDS).filter((k) => FINDING_FIELDS[k].always));
@@ -967,7 +987,9 @@ export function parseFindingsJson(raw, opts = {}) {
     method: "method" in opts ? (opts.method ?? null) : undefined,
     // — null means the caller named no provider, and the record-URL gate stays inactive. An empty
     // ARRAY is a real answer ("this provider publishes no per-record page") and is not the same thing.
-    recordOrigins: Array.isArray(opts.recordOrigins) ? opts.recordOrigins : null, foreignLinks: Array.isArray(opts.recordOrigins) ? [] : null };
+    recordOrigins: Array.isArray(opts.recordOrigins) ? opts.recordOrigins : null, foreignLinks: Array.isArray(opts.recordOrigins) ? [] : null,
+    weighedBy: typeof opts.weighedBy === "function" ? opts.weighedBy : null,
+    sameOwnerJoined: typeof opts.sameOwnerJoined === "function" ? opts.sameOwnerJoined : null };
   onlyKeys(doc, topKeysFor(mode), (k) => `findings_key_unknown:${short(k)}`);
   if (mode.v4) {
     if (typeof doc.rated_under_framework !== "string" || !doc.rated_under_framework.trim())
@@ -987,13 +1009,25 @@ export function parseFindingsJson(raw, opts = {}) {
   if (findings.length === 0 && coverage.length === 0)
     throw new Error("findings_empty: the record carries no findings AND no coverage areas — at least one is required");
 
+  // EVERY INDEPENDENT PROBLEM, WHEN THE CALLER COLLECTS (`findingsProblems`). The checks above are gates: each one past
+  // the first depends on it, so they throw in either mode. From here each finding, coverage row, context note and action,
+  // and each record-wide section, is checked on its own, and a caller passing `collect` gets the first problem of every
+  // one of them, in the order a throwing parse meets them. Without `collect` this throws at the first, exactly as before.
+  const collect = Array.isArray(opts.collect) ? opts.collect : null;
+  const each = (fn, fallback = null) => {
+    if (!collect) return fn();
+    try { return fn(); } catch (e) { collect.push(String(e?.message ?? e)); return fallback; }
+  };
   const seenOrdinals = new Set();
-  const outFindings = findings.map((f, idx) => validateFinding(f, idx, seenOrdinals, mode)); throwForeignLinks(mode);
-  const outCoverage = coverage.map((c) => validateCoverage(c));
-  const outContextNotes = contextNotes.map((n) => validateContextNote(n));
-  const outActions = validateActionsList(doc.actions, outFindings);
+  const outFindings = findings.map((f, idx) => each(() => validateFinding(f, idx, seenOrdinals, mode)));
+  each(() => throwForeignLinks(mode));
+  const outCoverage = coverage.map((c) => each(() => validateCoverage(c)));
+  const outContextNotes = contextNotes.map((n) => each(() => validateContextNote(n)));
+  // An action naming a finding that failed its own check names a finding the record carries: its ordinal is known as sent.
+  const ordinalsKnown = collect ? findings.map((f, i) => outFindings[i] ?? (isPlainObject(f) ? { ordinal: f.ordinal } : null)).filter(Boolean) : outFindings;
+  const outActions = each(() => validateActionsList(doc.actions, ordinalsKnown, collect ? each : null));
 
-  return {
+  const parsed = {
     schemaVersion,
     ratedUnderFramework: mode.v4 ? doc.rated_under_framework : null,
     findings: outFindings,
@@ -1003,13 +1037,28 @@ export function parseFindingsJson(raw, opts = {}) {
     // behind the verdict clamp). It was validated by onlyKeys above but previously DROPPED here — so the reason
     // never reached the reader (report/audit). Carry it through as the single source of truth; the raw shape is
     // re-checked defensively by the pipeline's readCoverageJudgment / the reader before use.
-    coverageJudgment: validateCoverageJudgmentRows(doc.coverage_judgment),
-    corrections: validateCorrections(doc.corrections),
-    markAssessment: validateMarkAssessment(doc.mark_assessment),
+    coverageJudgment: each(() => validateCoverageJudgmentRows(doc.coverage_judgment)),
+    corrections: each(() => validateCorrections(doc.corrections)),
+    markAssessment: each(() => validateMarkAssessment(doc.mark_assessment)),
     actions: outActions,
-    askAnswers: validateAskAnswersList(doc.ask_answers),
-    fourAnswers: validateFourAnswers(doc.four_answers),
+    askAnswers: each(() => validateAskAnswersList(doc.ask_answers)),
+    fourAnswers: each(() => validateFourAnswers(doc.four_answers)),
   };
+  if (collect?.length) throw new Error(collect[0]);
+  return parsed;
+}
+
+/**
+ * Every independent problem a submission carries, each as `parseFindingsJson` words it: [] when it parses. A gate the rest
+ * depends on (the JSON itself, its top-level shape, the framework it is rated under) is the one problem named, as nothing
+ * past it can be checked; past the gates, the first problem of each finding, coverage row, context note and action, and of
+ * each record-wide section, in the order a parse meets them. The first entry is always what `parseFindingsJson` throws. PURE.
+ */
+export function findingsProblems(raw, opts = {}) {
+  const collect = [];
+  try { parseFindingsJson(raw, { ...opts, collect }); }
+  catch (e) { return collect.length ? collect : [String(e?.message ?? e)]; }
+  return collect;
 }
 
 // PR-9 — coverage_judgment stays a deliberately-loose passthrough object (archived shapes must keep
@@ -1166,12 +1215,12 @@ function validateAssessmentField(v, field, what) {
 // an ARRAY validated per entry by validateAction. Ordinal references are cross-checked against the
 // document's OWN findings (the parser has them in hand — an action naming a finding that does not exist
 // is a half-applied correction, exactly like withdrawn_reason on a live finding).
-function validateActionsList(actions, findings) {
+function validateActionsList(actions, findings, each = null) {
   if (actions == null) return null;
   if (!Array.isArray(actions)) throw new Error("findings_actions_invalid (actions must be a JSON ARRAY of { id, kind, text, ordinals } objects)");
   const knownOrds = new Set((findings ?? []).map((f) => f.ordinal));
   const seenIds = new Set();
-  return actions.map((a, idx) => validateAction(a, idx, seenIds, knownOrds));
+  return actions.map((a, idx) => (each ? each(() => validateAction(a, idx, seenIds, knownOrds)) : validateAction(a, idx, seenIds, knownOrds)));
 }
 
 /**
@@ -1370,9 +1419,11 @@ const foldKey = (s) => {
   return latin || (t ? `raw:${t.normalize("NFKC").toLowerCase()}` : "");
 };
 
+// ON THE ONE-JUDGEMENT ROUTE THE CONCERN IS ALREADY THE UNIT. A finding that names its concern folds only with a finding
+// of the same concern, which carries the same decided band, so the fold picks no band; two concerns of one owner, split by
+// the deciding step for two distinct risks, stay two findings. A finding with no concern key folds as before.
 const consolidationKey = (f) =>
-  `${foldKey(f?.owner?.name)}` +
-  `|${foldKey(f?.mark)}` +
+  (f?.concern_key ? `concern:${f.concern_key}` : `${foldKey(f?.owner?.name)}|${foldKey(f?.mark)}`) +
   (f?.disposition === "withdrawn" ? `|~withdrawn~${f?.ordinal ?? ""}` : "");
 
 export function consolidateFindings(findings, manifest = null) {
@@ -1515,6 +1566,34 @@ function validateFinding(f, idx, seenOrdinals, mode = { v4: false, manifest: nul
     throw new Error(`finding_rating_withdrawn_ground_invalid:${short(f.rating_withdrawn_ground)} (rating_withdrawn_ground, when present, must be one of: ${RATING_WITHDRAWN_GROUNDS.join(", ")})`);
   if (f.rating_withdrawn_ground != null && f.disposition !== "withdrawn")
     throw new Error(`finding_rating_withdrawn_ground_orphan:${ord} (rating_withdrawn_ground is only valid when disposition is "withdrawn")`);
+  if (f.concern_key != null && (typeof f.concern_key !== "string" || !f.concern_key.trim()))
+    throw new Error(`finding_concern_key_invalid (concern_key, when present, is the concern's key as the decisions block prints it)`);
+  // THE SOURCES THE DECISION WEIGHED, named where no other field rests on them. Each entry is a record or page this finding's
+  // concern's decision cites for or against: the caller that holds the decisions passes the test (`weighedBy`), and an entry
+  // it does not pass is refused by name. Without the decisions, on a republish or a run with no concern record, the shape
+  // alone is checked.
+  if (f.weighed_sources !== undefined) {
+    if (!Array.isArray(f.weighed_sources) || f.weighed_sources.some((s) => typeof s !== "string" || !s.trim()))
+      throw new Error(`finding_weighed_sources_invalid:${ord} (weighed_sources is a list of record numbers or page addresses)`);
+    if (typeof mode?.weighedBy === "function") {
+      const outside = f.weighed_sources.filter((s) => !mode.weighedBy(f.concern_key ?? null, s));
+      if (outside.length) throw new Error(`finding_weighed_source_not_weighed:${ord}:${outside.slice(0, 4).map((s) => String(s).replace(/\s+/g, " ").trim().slice(0, 160)).join(", ")}`
+        + `${outside.length > 4 ? ` and ${outside.length - 4} more` : ""} (each entry is a record or page this finding's concern's decision cites for or against)`);
+    }
+  }
+  // A FILING THE REGISTER SHOWS HELD BY THIS OWNER, JOINED INTO THE CONCERN AND WEIGHED BY ITS DECISION, IS LISTED
+  // AMONG THE OWNER'S REGISTRATIONS, where the reader sees it (weighed-sources.mjs `sameOwnerJoinedWeighed`). Named only in
+  // `weighed_sources`, or nowhere, it reached no reader, and the delivery check said so only after the writer had gone. The
+  // writer's own save passes the test (`sameOwnerJoined`) and refuses it by record number, so the writer lists it; nothing
+  // is added for the writer and nothing is removed. A rebuild of a record the run holds is the driver's, and no seat could
+  // act on a refusal there, so it passes no test.
+  if (typeof mode?.sameOwnerJoined === "function") {
+    const recKey = (u) => String(normalizeRecordUri(u) || u || "").toLowerCase();
+    const listed = new Set((Array.isArray(f.owner?.registrations) ? f.owner.registrations : []).map((r) => recKey(r?.uri ?? r)).filter(Boolean));
+    const unlisted = mode.sameOwnerJoined(f.concern_key ?? null).filter((x) => !listed.has(recKey(x.uri)));
+    // Every one is named: the finding is asked once, so a number left out here would never be asked for.
+    if (unlisted.length) throw new Error(`${SAME_OWNER_UNLISTED}:${ord}:${unlisted.map((x) => x.uri).join(", ")} (${SAME_OWNER_UNLISTED_WHY})`);
+  }
   if (f.write_up != null && !WRITE_UP_FORMS.includes(f.write_up))
     throw new Error(`finding_write_up_invalid:${short(f.write_up)} (write_up, when present, must be one of: ${WRITE_UP_FORMS.join(", ")})`);
 
@@ -2802,7 +2881,9 @@ export function validateFindingForSave(f, opts = {}) {
   const schemaVersion = FINDINGS_SCHEMA_VERSION;
   const mode = { v4: schemaVersion >= 4, v5: schemaVersion >= 5, v6: schemaVersion >= 6, v7: schemaVersion >= 7, manifest: opts.manifest ?? null,
     method: "method" in opts ? (opts.method ?? null) : undefined,
-    recordOrigins: Array.isArray(opts.recordOrigins) ? opts.recordOrigins : null, foreignLinks: Array.isArray(opts.recordOrigins) ? [] : null };
+    recordOrigins: Array.isArray(opts.recordOrigins) ? opts.recordOrigins : null, foreignLinks: Array.isArray(opts.recordOrigins) ? [] : null,
+    weighedBy: typeof opts.weighedBy === "function" ? opts.weighedBy : null,
+    sameOwnerJoined: typeof opts.sameOwnerJoined === "function" ? opts.sameOwnerJoined : null };
   const out = validateFinding(f, 0, new Set(), mode);
   throwForeignLinks(mode);
   return out;

@@ -31,6 +31,7 @@ import { KO_STAGES, koPaths } from "../stages-knockout.mjs";
 import { CROWD_DOC } from "../stages.mjs";
 import { beginAnswerMemory } from "../../providers/_shared/answer-memory.mjs";
 import { REGISTER_SENTENCES } from "./ruled-sentences-register.mjs";
+import { IDENTICAL_MARK_SENTENCES } from "./ruled-sentences-identical-mark.mjs";
 
 const CLARIVATE = capabilitiesFor("clarivate");
 const NAME = "QUILLBRAE";
@@ -738,13 +739,21 @@ test("the manual carries the clearance's reading rule word for word, narrows the
   const manual = read("knockout-register-read/SKILL.md");
   // The clearance's reading rule is in the shared register manual. Its headings sit a level higher there, and the words match.
   const spine = read("clearance-register/SKILL.md");
+  // The method both state is one file, which the reader is handed right after its own manual, and both manuals point to it.
+  const method = read("clearance-register/read-the-identical-mark-first.md");
+  assert.ok(method.includes(IDENTICAL_MARK_SENTENCES.listYouHaveReadAnswers), "the method file lost the rule that a read list answers its crowd");
+  const handed = KO_STAGES["knockout-register-read"].skillReads;
+  assert.equal(handed[handed.indexOf("skills/knockout-register-read/SKILL.md") + 1], "skills/clearance-register/read-the-identical-mark-first.md", "the reader is not handed the method file after its manual");
+  assert.match(manual, /\]\(\.\.\/clearance-register\/read-the-identical-mark-first\.md\)/, "the reader's manual does not point to the method file");
+  assert.match(spine, /\]\(read-the-identical-mark-first\.md\)/, "the shared manual does not point to the method file");
   const headed = (text, heading) => text.split("\n").some((l) => /^#+ /.test(l) && l.replace(/^#+ /, "") === heading.replace(/^#+ /, ""));
   for (const heading of [REGISTER_SENTENCES.readTheIdenticalMarkFirst])
     assert.ok(headed(manual, heading) && spine.includes(heading), heading);
   // The crowd-size paragraph has one home, which the reader is handed beside its own manual.
   assert.ok(KO_STAGES["knockout-register-read"].skillReads.includes(CROWD_DOC), "the reader is not handed the crowd-size paragraph");
   assert.doesNotMatch(manual, /Fifty\? Read them all\. A few hundred\?/, "the reader's manual carries its own copy of the crowd-size paragraph again");
-  const step = (text) => text.slice(text.indexOf("3. Still a crowd?"), text.indexOf(REGISTER_SENTENCES.listYouHaveReadAnswers));
+  const last = REGISTER_SENTENCES.stillCrowdAfterStepThe;
+  const step = (text) => text.includes(last) ? text.slice(text.indexOf("3. Still a crowd?"), text.indexOf(last) + last.length) : "";
   assert.ok(step(manual).length > 0);
   assert.equal(step(manual), step(spine), "the market steps drifted from the clearance's");
   assert.match(manual, /Use the provider's supported OR form\. Read that list\.\n2\. Still a crowd\? Split the goods question by its dominant goods terms/);

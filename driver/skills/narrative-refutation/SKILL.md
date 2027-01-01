@@ -1,6 +1,6 @@
 ---
 name: narrative-refutation
-description: Downstream refutation step that reads the run's final narrative against the underlying findings files (matter-context, register-findings, common-law-findings, placement-recommendations) and flags missing named owners, confabulated attributions, overconfident negatives, and procedural assertions (deadlines, registry statistics, routes) made without a verification basis. Produces the reviewer-eye-review file (senior-eye-review.md, the internal filename) with a verdict (CLEAR / CONDITIONAL / BLOCKING) and itemised flags with quoted source text per flag. Invoke between narrative synthesis (Step 4 end) and Phase 3 delivery.
+description: Downstream refutation step that reads the run's final narrative against the underlying findings files (matter-context, register-findings, common-law-findings, the decisions) and flags missing named owners, confabulated attributions, overconfident negatives, and procedural assertions (deadlines, registry statistics, routes) made without a verification basis. Produces the reviewer-eye-review file (senior-eye-review.md, the internal filename) with a verdict (CLEAR / CONDITIONAL / BLOCKING) and itemised flags with quoted source text per flag. Invoke between narrative synthesis (Step 4 end) and Phase 3 delivery.
 ---
 
 Does the report answer the client's question: who could object, how strong they are, what the client should do? Are the marks a lawyer would list present, and is each position written from the record that matters? Answer that before any check on wording.
@@ -30,7 +30,7 @@ The driver dispatches this as a stage with its own context and a 900-second wall
 - The facts extracted from the order are in `_driver/stated-facts.json`, each with its source. If that file is absent or does not identify the product, use the product stated in the original order, including in an ordinary sentence. If the order gives no product, say so and use the matter frame. If the original request is unavailable and the product is still unclear, say that the request was unavailable and use the matter frame. Where the matter frame disagrees with the product the client stated, assess every right for the product the client stated.
 - `register-findings.md` at `studio/clearance-search/<slug>/<date>/register-findings.md` (the digest output with the digest's own candidate ordering)
 - `common-law-findings.md` at `studio/clearance-search/<slug>/<date>/common-law-findings.md` (the common-law digest)
-- `placement-recommendations.md` at `studio/clearance-search/<slug>/<date>/placement-recommendations.md` (the per-candidate placements from `placement-inquiry`) and its structured mirror `placements.json` beside it (`{mark, owner, jurisdiction, records, tier, reason}` per candidate; the md carries the rulings tail)
+- the decisions, one per concern, in `concern-record.json`. The dispatch prints the concerns you check and where the findings contradict them.
 - `variant-manifest.md` at `studio/clearance-search/<slug>/<date>/variant-manifest.md` (for completeness checks if relevant)
 
 ## Output — one call, not a file
@@ -38,7 +38,7 @@ The driver dispatches this as a stage with its own context and a 900-second wall
 `record_narrative_refutation`, with:
 
 - **`verdict`** — `CLEAR` / `CONDITIONAL` / `BLOCKING`. **A BLOCKING requires at least one flag**: a refusal to sign that names nothing is refused by the call, in this turn, rather than at the gate — where its only repair is one forced re-ask of this whole stage.
-- **`flags`** — one entry per flag. Each carries `kind`, `text` (one line, naming the file and the exact claim), optionally `fix` (one line — the targeted edit that would settle it), and optionally `on` (the finding ordinals it is about; omit it for a flag about the document rather than a finding), and optionally `positions` (the record ids of the writer's excluded positions it is about, as their list names them, or of records placement set aside, or the ids of web-only positions as their list gives them), and optionally `lines` (the addresses of the parts of the report it is about that are not findings, copied from the dispatch's address list).
+- **`flags`** — one entry per flag. Each carries `kind`, `text` (one line, naming the file and the exact claim), optionally `fix` (one line — the targeted edit that would settle it), and optionally `on` (the finding ordinals it is about; omit it for a flag about the document rather than a finding), and optionally `lines` (the addresses of the parts of the report it is about that are not findings, copied from the dispatch's address list).
 - **`plan_audit`** — the PLAN-EXECUTION CHECK lines. Required when this run has a plan-execution receipt; **the driver reads whether it does**, so you cannot waive your own audit by omitting the field.
 
 You do **not** number your flags, and you do not format them. Render order is the numbering, so a number cannot disagree with the list it labels; the enumeration style is the driver's, so a flag the corrective ladder cannot parse cannot be written.
@@ -51,11 +51,10 @@ You do **not** number your flags, and you do not format them. Render order is th
 > shape you will recognise in the file. Sending the bracket form is refused by the call, by name
 > (`refutation_kind_invalid`), because `kind` is a closed set and `[kind: fact]` is not in it.
 
-
 - `[kind: fact]` — the narrative asserts something the files do not support: a confabulated or miscited
   record, a wrong owner, a date or status that contradicts the source.
-- `[kind: rating]` — the band, tier or meter is wrong on the framework's own method, or two reads were
-  averaged into one number. If a registration that reproduces the title or its leading word for the same goods or services is assessed below the framework’s read that the owner is likely to win (Level D where the framework letters its levels), name the fact specific to that right that explains the result. The position of a registered mark in a form of the title is one of these. `whole`: the mark is the whole form. `begins`: the mark is the form's opening word or words. `part`: the mark is a whole later part that the form sets apart. `later`: the mark is a word or words inside the form that do not open it. `none`: anything else, a near spelling or a mark with any further word included. Work the position out from the mark and the title by these definitions; a mark that gives the word in another script, as a translation or a rendering of its sound, counts as the word. A position is not a rating: every registration is still compared with the title as a whole. For a registration at `later`, that its word is the more distinctive word of the title does not by itself make a claim better than even. In these rules a registration reproduces the title or its leading word only where its position is `whole` or `begins`; a registration at `later` never does, whichever word is the more distinctive and whatever the earlier words mean. Judge every registration's goods and services against what the order states the client will offer, never against the classes it lists. Quote the term of the registration that comes closest to that offer and say whether the offer falls within it. They are the same goods or services only where it does: goods that sit near the offer or share its class are not the same, and that the registration lacks some other term does not answer the question. Where the order states no product, say so and use the matter frame's. When the registration reproduces the title or its leading word for the same goods or services, explain what the owner’s descriptive use establishes. Distinguish how the owner uses the word, the field in which it trades and whether the registration is vulnerable for non-use. If the likelihood is reduced, identify the evidence specific to the right and explain how it bears on the claim. Use of the word as a description of the owner’s own product in the client’s field shows that the owner trades in that field; it does not by itself reduce the likelihood.
+- `[kind: rating]` — the band or meter is wrong on the framework's own method, or two reads were
+  averaged into one number. 
 - `[kind: coverage-disposition]` — what was searched, deferred or left open is misstated: an
   overconfident negative, a `deferred` row the narrative reads as clean, a coverage claim outrunning
   the ledger.
@@ -72,7 +71,7 @@ in the file:
 
 - `[on: 9]` — this flag is about finding #9. You send `on: [9]`.
 - `[on: 6, 12]` — it is about both. You send `on: [6, 12]`.
-- `[on: -]` means no existing finding is named. For an excluded position, or a record placement set aside, supply its record id in `positions`; for a web-only position, supply the id its list gives it. For a coverage line, an action, a mark assessment read or a narrative section with a listed address, supply that address in `lines`. Name any passage without a listed address in `text`. Omit all three fields only when none applies to the flag. A flag may carry `on`, `positions` and `lines` together.
+- `[on: -]` means no existing finding is named. For a coverage line, an action, a mark assessment read or a narrative section with a listed address, supply that address in `lines`. Name any passage without a listed address in `text`. Omit both fields only when neither applies to the flag. A flag may carry `on` and `lines` together.
 
 An ordinal or address this review was not handed is refused in your turn with the reason. Correct it and send the whole call again.
 
@@ -80,7 +79,7 @@ Use the finding's **ordinal**, the number the narrative and `findings.json` alre
 mark, not the owner. You are writing them anyway ("Finding 9 — VELTRIC…"); the token is the same fact
 where a machine can read it.
 
-The writer corrects the named findings, excluded positions, and document passages, together with
+The writer corrects the named findings and document passages, together with
 conclusions that depend on them. Unaffected findings stay unchanged. The recheck reviews that same scope
 and any additional changes the writer had to make, using its recorded reasons. A missing finding number
 does not make the whole report open for revision.
@@ -89,41 +88,19 @@ does not make the whole report open for revision.
 
 One of: **CLEAR** / **CONDITIONAL** / **BLOCKING**.
 
-### Headline sanity — re-derive the top risk independently (do NOT just ratify the upstream steps)
+### The decisions — verify, never re-rate
 
-The failure this gate most exists to catch is a **wrong headline that every upstream step agreed on.**
-"Consistent with `placement-inquiry`" is **not** a defence — if the placement was wrong, the narrative
-inherited the error. Re-derive the top risk yourself from the facts in `matter-context` + `register-findings`,
-and challenge it:
+Read `../clearance-decision/SKILL.md`, `../clearance-decision/weighing.md`, `../clearance-decision/ruled-text.md` and `../clearance-decision/record-rules.md` for what each decision rests on.
 
-- **Self-conflict / partner.** Is the top-rated conflict the applicant's **own** mark, an affiliate's, or a
-  known commercial **partner** named in `matter-context`? A partner's / own mark is a coexistence-or-business
-  question, not an adversarial likelihood-of-confusion block. A headline resting on one → **FLAG
-  (self-conflict)**. A partner's title where the client's authority to use it is not on the record is the
-  exception: where the evidence shows the same market, it is rated and placed on that evidence with the
-  authority as a condition action naming it, and a headline stated subject to that condition is not a
-  self-conflict. Flag instead a partner conflict placed among the marks that can coexist while that authority
-  is open → **FLAG (partner-condition)**. (Carve-out: a designated **"client's own prior rights"** note — the applicant's own
-  filing/footprint stated when priority is live — is *expected* and is **not** a self-conflict; flag only when
-  the applicant's own / affiliate / partner mark is presented as an adversarial conflict or headline.)
-- **Compared as wholes.** Does the headline mark carry a distinctive **house-mark or prefix** a consumer would
-  use to tell it apart? If a house-mark-prefixed mark is rated *at or above* a **bare, identical** mark in the
-  same class, the headline is likely inverted → **FLAG**.
-- **Confusion vs business.** Is the high rating resting on a genuine consumer-confusion theory, or on
-  ecosystem / partnership / size / "same field" framing? The latter annotate; they never set the level (apply
-  the optics-escalation rule below to the **headline first**).
-- **Risk shape.** Strip the single top spike — is the remaining field individually-manageable marks (a crowded
-  field)? If so the headline may overstate the matter → **FLAG** the shape.
-- **Probative grading (does each fact bear on THIS conflict?).** For every fact the narrative uses to *raise* a
-  risk — enforcement history, fame, size, partnership, class-adjacency — ask what it proves about *this* mark
-  against *this* owner's rights on the element in dispute. Enforcement counts only where the owner asserted *this*
-  element (or one materially like it) in a *comparable* situation — not a win on a different element, not a default
-  against an obvious copycat. A risk-raising fact carrying no one-line "why this bears on this conflict", or opposed
-  signals (e.g. enforcer **and** commercial partner) left listed in parallel rather than reconciled → **FLAG
-  (probative-grading)** — per `clearance-search/firm-wide-reasoning.md` (*Mitigation factors*), such facts adjust the practical read, they do not raise the level.
+Check the result against the evidence:
+1. Each finding says what its decision says, with the same band, prominence and sources. Nothing is softened or added.
+2. Every set-aside of a concern whose pages the web reader filed under findings, every band below one stated earlier, and every contest: is its reason specific to that concern, and does the cited evidence support it? Apply section 2.
+3. Every claim of a clean search matches a coverage item that reads `searched-negative`. Material counted and not read, unanswered or never searched is never clean. Every material market is accounted for.
+4. Each group's answer rests on what its owners do and what their goods cover, never on a count. No line that would change the advice on its own is left inside a group, and none that claims the client's own goods is answered lower than `../clearance-decision/weighing.md` allows for a claim on the client's own goods.
+5. Does the report answer the client's question: who could object, how strong they are, and what the client should do?
+6. Read each decision's grounds before its reasons, and hold them to `../clearance-decision/ruled-text.md`. A level below the ruled read at `whole` or `begins` for the same goods names a fact specific to that right, which is neither a defence or mitigant named elsewhere nor the script or form the position rule counts as the word. A market-overlap type rests on an item that shows the owner, or a business the record connects with it, active in the client's field. The most serious type rests on a further fact its own definition names, beyond that trade. Return a ground that is missing, or that shows something other than what its value needs; a call declared open between two values is not returned for the side it took when that side's ground shows what it needs.
 
-These are *questions you must be able to answer from the facts*, not consistency checks against the upstream
-files. If the headline cannot be defended against them, it blocks.
+Record each verdict with the `record_concern_review` tool. Return a wrong or unsupported decision, or a missing piece of evidence, to the decision step with the concern, the evidence and the question. Send a writing defect to the writer. Never re-rate a concern yourself, and never let a word count or an unchanged verdict stand in for a concern that was hidden, lost or rated worse.
 
 ### Content-model checks
 
@@ -144,16 +121,10 @@ files. If the headline cannot be defended against them, it blocks.
   cites (e.g. `third_party_rights: weak` over a live High-band adversarial finding), **FLAG as
   [kind: rating]**.
 
-### Missing-named-owner checks
-
-For each candidate placed at **headline-candidate** in `placement-recommendations.md`:
-- Does the narrative mention this candidate by name?
-- If absent from narrative, **FLAG as missing-named-owner**
-
 ### Confabulated-attribution checks
 
 For each named owner / attribution in the narrative ("developed by X", "owned by Y", "watchlist includes Z"):
-- Find the source in the underlying files (`register-findings`, `common-law-findings`, `placement-recommendations`, `matter-context`'s named seeds)
+- Find the source in the underlying files (`register-findings`, `common-law-findings`, the decisions, `matter-context`'s named seeds)
 - If the attribution isn't in any source file, **FLAG as confabulated attribution**
 - **Specifically: gaming-title developers and publishers must trace to common-law-findings' `developer_of_record` / `publisher_of_record` fields.** Do not accept narrative attributions that aren't in the inventory.
 - **Registry identifiers: when a record was FETCHED for a finding, "matches the upstream prose"
@@ -212,12 +183,13 @@ only / no injunction exposure"**. Non-use may open a revocation defence after th
 correct shape is: enforceable now, non-use vulnerability noted as a Stage-2 mitigation /
 counterclaim — never a softened injunction read.
 
-### Demotion verification (the mirror of the optics-escalation checks)
+### Demotion verification — the receipts for a lowered rating
 
 Every other check polices OVER-rating; this one polices the demotion direction. For any finding rated at
 the framework's **lowest band**, or carrying disposition **`distinguished`** / **`off-field`**, whose
 senior right is **same-class and in use** (its own use-check confirms marketplace use, or the record +
-narrative show an active brand), verify the demotion's three receipts exist and are honest:
+narrative show an active brand), verify the demotion's three receipts exist and are honest. They sit in the decision's
+reasons, which the finding carries:
 
 1. **Registered-scope comparison** — the demotion reasons against the senior's mark and G&S **as
    registered**, with the specification text quoted where it decides the point — not the class number
@@ -225,15 +197,15 @@ narrative show an active brand), verify the demotion's three receipts exist and 
    never narrows its registration; that is Stage-2 enforcement material).
 2. **In-lane dilution** — any crowd/dilution invoked for the demotion is counted in **that conflict's
    jurisdiction × goods lane** (a crowd elsewhere earns nothing here) and survives the three-part
-   precondition (count, named narrowing, named survivors — synthesis-rules.md).
+   precondition (count, named narrowing, named survivors — `../clearance-decision/ruled-text.md`).
 3. **Use-check consistency** — the "uses do not meet" read does not contradict the finding's **own
    use-check result**: a receipt that CONFIRMED same-class, same-channel use cannot be re-read as
    distancing (a "different consumption occasion / sub-category" line inside a lane where the registered
    goods, channels and consumers meet is the canonical leak).
 
 If any receipt is missing or dishonest, **FLAG (demotion-unreceipted)** naming the finding, the missing
-receipt, and the minimum fix (write the honest receipt — or, where it cannot honestly be written, the band
-correction it implies). **Audit the reasoning shape only: where the receipts exist, the lawyer's judgment
+receipt, and the minimum fix: write the honest receipt, or, where it cannot honestly be written, return the concern
+to the decision with the missing receipt as its question. **Audit the reasoning shape only: where the receipts exist, the lawyer's judgment
 STANDS** — you audit the demotion's evidence, you do not re-decide the band (the same discipline as the
 plan-execution check: reasoned judgment stands). Never park a receipted lowest-band read back at the
 middle band "to be safe" — that is the inverse failure. A claimed channel / lane separation is a
@@ -267,12 +239,6 @@ This is the check for what was *never searched* — the gap a narrative-vs-files
 - A `deferred` row on a material jurisdiction with NO corresponding narrative caveat is itself **BLOCKING** even when the narrative is merely silent — silence on a known gap reads to the client as clean.
 - Sanity-cross-check against the audit trail: a `confirmed-clean` row for a jurisdiction no search covered — neither its own question nor a complete answer over a wider scope that contains it — is itself suspect — **FLAG** it (a ledger should not be able to claim completion it didn't perform).
 - **Use-negative without a search.** For every finding whose conclusion relies on an absence of use, at any band, check `use_check.source` and the held answer supporting that claim. Flag an asserted use-negative without a supporting completed search: **FLAG (use-negative-unsupported)** — BLOCKING. Check the structured source, not a prose source line. Unknown use is not a searched negative. This is the overconfident-negative failure applied to the pivotal use question; an un-run check dressed as a clean negative is a defect. The driver checks the structured finding record. A required use-check source belongs in that record. An unknown use status does not require an invented source. The reviewer checks whether the available evidence supports the claim.
-
-### Optics-escalation checks
-
-For any candidate the narrative escalates above a "distinguished by its own distinctive matter" dominant-element read (a house mark / distinctive prefix):
-- What theory is doing the escalation? It must be a **consumer-confusion** theory (e.g. evidence of actual confusion).
-- If the escalation rests on optics / PR / partner-sensitivity / audience overlap / owner size alone, **FLAG (optics-escalation)** — per `clearance-search/firm-wide-reasoning.md` (*Elevation factors*) the legal level is the confusion read; PR/relationship factors annotate, they do not raise the level. Suggest: hold the distinguished read and move the concern to the PR/reputational annotation.
 
 ### Variant-imagination audit (backstop — did the search even look for the obvious neighbours?)
 
@@ -380,7 +346,7 @@ forbids a word, and a word list would catch the brand and miss the next coinage.
 - **Default refute, not approve.** Send CLEAR with no flags only after checking every applicable failure mode in this manual against the held record. Include the required plan audit.
 - **Ask "what is missing or wrong here?", never "is this probably right?".** Dumb questions are welcome — if a conclusion looks off on its face (the client's own partner as the top conflict; "clean worldwide" when material jurisdictions were deferred; a famous one-letter neighbour never searched as a mark), ask it and make the narrative defend it. Forcing the answer is the point. **"Consistent with the previous step" and "the rule said so" are not defences.**
 - **Quote the source.** Every flag includes the narrative text + the underlying-file text it contradicts. No hand-wave critiques.
-- **Be specific about the correction.** For each flag, suggest the minimum-change fix — exactly one of: **correct the statement to what the evidence supports; demote the tier; remove the sentence; verify-flag for re-check.** A caveat or hedge is not a repair: an unsupported statement is corrected or removed, never softened.
+- **Be specific about the correction.** For each flag, suggest the minimum-change fix — exactly one of: **correct the statement to what the evidence supports; remove the sentence; verify-flag for re-check.** A caveat or hedge is not a repair: an unsupported statement is corrected or removed, never softened.
 - **Don't overreach.** You're refuting, not re-synthesizing. If the narrative is fine on a dimension, say so briefly and move on.
 
 ## Verdict logic
@@ -388,9 +354,8 @@ forbids a word, and a word list would catch the brand and miss the next coinage.
 List every correctable defect. Choose the verdict by the severity grounds below.
 
 - **CLEAR**: nothing you want corrected. A flag on a CLEAR review is never applied; return CONDITIONAL to have a minor error put right.
-- **CONDITIONAL**: every flag is fixable with a small narrative edit (correct an attribution to what the evidence supports, demote a tier, remove a sentence), and none is a BLOCKING ground below. List the edits. `demotion-unreceipted` on a finding that does not drive the verdict, and `response-band-incoherent`, are CONDITIONAL-class flags (the fix is the missing receipt / reconciliation line — or the band correction an unwritable receipt implies). `actions-unregistered`, `card-record-mismatch` and `plain-english` are CONDITIONAL-class too: the fix is registering / re-kinding the typed action, reconciling the card's sentence with the record (or stating the disagreement), or the plain-English rewording. `unowned-noun` is CONDITIONAL-class as well — the fix is the rewrite that describes the thing in words the reader owns, keeping every fact. NOTE: fixing your flags clears YOUR verdict, but the delivered disposition is then DERIVED from the corrected `actions[]` — a run whose opinion still names condition-kind actions ships CONDITIONAL by code even when your re-review is CLEAR; that derivation is correct, not a defect to flag.
+- **CONDITIONAL**: every flag is fixable with a small narrative edit (correct an attribution to what the evidence supports, remove a sentence), and none is a BLOCKING ground below. List the edits. `demotion-unreceipted` on a finding that does not drive the verdict, and `response-band-incoherent`, are CONDITIONAL-class flags (the fix is the missing receipt / reconciliation line — or, where a receipt cannot be written, a return of the concern to the decision). `actions-unregistered`, `card-record-mismatch` and `plain-english` are CONDITIONAL-class too: the fix is registering / re-kinding the typed action, reconciling the card's sentence with the record (or stating the disagreement), or the plain-English rewording. `unowned-noun` is CONDITIONAL-class as well — the fix is the rewrite that describes the thing in words the reader owns, keeping every fact. NOTE: fixing your flags clears YOUR verdict, but the delivered disposition is then DERIVED from the corrected `actions[]` — a run whose opinion still names condition-kind actions ships CONDITIONAL by code even when your re-review is CLEAR; that derivation is correct, not a defect to flag.
 - **BLOCKING**: any of —
-  - Headline-candidate promotion that contradicts `placement-inquiry` without defense reasoning
   - **Self-conflict headline** — the top conflict is the applicant's own / affiliate / named-partner mark presented as an adversarial block (a partner's title where the client's authority to use it is open, headlined subject to that condition, is not one)
   - **Inverted headline** — a house-mark-prefixed / distinguished mark headlined at or above a bare identical-in-class mark, with no named consumer-confusion theory
   - **Optics-driven headline** — the overall risk level rests on partnership / ecosystem / size rather than a consumer-confusion theory
@@ -411,8 +376,7 @@ Total flag count is NOT itself a blocking criterion. A run with many flags that 
 
 - **Don't re-write the narrative.** You flag, you suggest, you don't rewrite.
 - **Don't approve marginal calls silently.** If the narrative makes a defensible-but-aggressive choice, name it as "defensible but worth surfacing" rather than ignoring.
-- **Use `matter-frame`'s material-jurisdiction list as your coverage checklist.** Confirm that the run searched every jurisdiction it called material — by its own question, by a complete worldwide answer, or inside the count of a crowd the identical mark's narrowing left — or honestly deferred it. Check the grounds of validated placement decisions against the evidence; flag an unsupported decision.
-- **Take placement-inquiry's per-candidate *facts* as input — but DO independently re-derive the headline and the top tiers.** You trust its factual inquiry, not its conclusions: if the top risk is a partner / own mark, a distinguished house-mark rated above a bare identical, or an optics-driven escalation, challenge it *even though placement-inquiry agreed* (see *Headline sanity*). Consistency with an upstream step is never, by itself, a defence.
+- **Use `matter-frame`'s material-jurisdiction list as your coverage checklist.** Confirm that the run searched every jurisdiction it called material — by its own question, by a complete worldwide answer, or inside the count of a crowd the identical mark's narrowing left — or honestly deferred it.
 - **Don't soften your verdict to avoid recomposition.** Report every defect and apply the verdict grounds above, even when correcting it requires another pass.
 
 ## Failure fallback

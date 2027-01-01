@@ -88,8 +88,10 @@ test("the tool serves each key with its type and text, on a saved finding and on
   const row = tool.inputSchema.properties.findings_patch.items;
   assert.equal(saved.description, "One complete finding object, as the findings record carries it. It takes the keys below and no others.");
   for (const [k, f] of Object.entries(FINDING_FIELDS)) {
-    assert.deepEqual(saved.properties[k], { type: f.type, description: f.about }, `save_findings.${k}`);
-    if (k !== "ordinal") assert.deepEqual(row.properties[k], { type: f.type, description: f.about }, `findings_patch.${k}`);
+    // An array key is served with its items, as the field declares them.
+    const want = { type: f.type, ...(f.items ? { items: f.items } : {}), description: f.about };
+    assert.deepEqual(saved.properties[k], want, `save_findings.${k}`);
+    if (k !== "ordinal") assert.deepEqual(row.properties[k], want, `findings_patch.${k}`);
   }
   assert.match(row.properties.ordinal.description, /^For an existing finding, use its current ordinal\./, "the patch row lost its own ordinal");
   assert.equal(saved.required, undefined, "a finding key is refused at the schema, where no call file is kept");

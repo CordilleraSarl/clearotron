@@ -6,7 +6,7 @@
 // record the same way: two readers of one log must not disagree about which row is the record's.
 
 // WP-receipts W2 (the VENZY join defect): meter sources sometimes arrive as FULL provider URLs
-// (https://tm.corsearch.com/mark/ae/229552) while the record set keys on /mark/ paths — without
+// (https://tm.corsearch.com/mark/no/2011-04417) while the record set keys on /mark/ paths — without
 // normalization a genuinely FETCHED record demotes to "assumed" at render, with a false integrity
 // flag on top. Same broad id shape as pipeline.mjs CITED_URI_RE.
 export function normalizeRecordUri(src) {

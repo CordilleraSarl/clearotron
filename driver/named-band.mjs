@@ -150,6 +150,18 @@ export function parseNamedBand(raw) {
         ...(b.deferred === true ? { deferred: true } : {}),
       });
     }
+    // THE FORMS A SCRIPT QUESTION CARRIED AND COULD NOT READ (`also_not_read`, providers/_shared/execute-plan.mjs) are a
+    // crowd like any other: counted with the question and not read. The block's own state is its first form's, asked again
+    // on its own, so without this the later steps saw that answer and nothing of the rest. The count is of every form
+    // together, and `fetched` is what was read of it. A wider question the register refused was never answered, and the
+    // stamp that says so of a refused slice says it here.
+    const left = b.also_not_read;
+    if (left && typeof left === "object" && Array.isArray(left.forms) && left.forms.length) {
+      crowds.push({ query: String(left.query ?? "").trim(), total_hits: countOrNull(left.total_hits),
+        fetched: Array.isArray(b.records) ? b.records.length : Number(b.fetched) || 0, sample: [],
+        reason: `${left.error === true ? "not read" : "counted and not read"}: ${left.forms.length} other form(s) of this script, asked with the first; the first was then asked on its own. ${String(left.reason ?? "")}`.slice(0, 400),
+        ...(b.qid ? { qid: String(b.qid) } : {}), ...(left.error === true ? { error: true } : {}) });
+    }
   }
   return { enumerated, crowds };
 }

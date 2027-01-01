@@ -60,14 +60,24 @@ const MEANING_RE = /reputational|connotation/i;
  * subsection inside it is left out. Returns the normalised address → the address as printed. PURE.
  */
 export function notesMarkedPages(notesText) {
+  return parseFindingsSurfaces(findingsSectionLines(notesText).map((r) => r.line).join("\n")).urls;
+}
+
+/**
+ * The lines of the web notes' findings section, each with the subsection heading it sits under: the walk
+ * `notesMarkedPages` makes, with the heading kept, so a page can carry the label the notes filed it under.
+ * The same anchor, fallback and meaning rules; one walk, so the two can never disagree on what the section
+ * holds. PURE.
+ */
+export function findingsSectionLines(notesText) {
   const text = String(notesText ?? "");
   const anchored = /<!--\s*clearotron:section\s*=\s*findings\s*-->/i.test(text);
-  let inFindings = false, inMeaning = false, level = 0;
+  let inFindings = false, inMeaning = false, level = 0, heading = null;
   const kept = [];
   for (const ln of text.split("\n")) {
     const a = ln.match(SECTION_ANCHOR_RE);
     if (a) {
-      if (anchored) { inFindings = a[1].toLowerCase() === "findings"; inMeaning = false; }
+      if (anchored) { inFindings = a[1].toLowerCase() === "findings"; inMeaning = false; heading = null; }
       continue;
     }
     const h = ln.match(HEADING_RE);
@@ -77,15 +87,15 @@ export function notesMarkedPages(notesText) {
       if (!anchored) {
         // The one level-1 heading is the file's title ("# Common-law findings — <mark>"), never a section.
         if (hashes.length === 1) { inFindings = false; inMeaning = false; continue; }
-        if (/\bfindings?\b/i.test(title)) { inFindings = true; level = hashes.length; inMeaning = MEANING_RE.test(title); continue; }
+        if (/\bfindings?\b/i.test(title)) { inFindings = true; level = hashes.length; inMeaning = MEANING_RE.test(title); heading = null; continue; }
         if (inFindings && hashes.length <= level) { inFindings = false; inMeaning = false; continue; }
       }
-      if (inFindings) inMeaning = MEANING_RE.test(title);
+      if (inFindings) { inMeaning = MEANING_RE.test(title); heading = title.trim(); }
       continue;
     }
-    if (inFindings && !inMeaning) kept.push(ln);
+    if (inFindings && !inMeaning) kept.push({ line: ln, heading });
   }
-  return parseFindingsSurfaces(kept.join("\n")).urls;
+  return kept;
 }
 
 /**

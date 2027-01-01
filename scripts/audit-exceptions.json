@@ -4,8 +4,8 @@
     {
       "advisory": "GHSA-2756-j7rr-9464",
       "package": "unzipper",
-      "reason": "The advisory is a path check an archive can slip past when unzipper extracts it to disk. unzipper reaches this product only through exceljs's streaming workbook reader, which this product never uses; exceljs's ordinary reader uses JSZip, and this product writes workbooks and reads back only its own. The fixed release, 0.12.4, sits outside the range exceljs 4.4.0 asks for, and pinning it sends the npm that ships with Node.js 22 into a dependency-resolution loop.",
-      "until": "2026-12-31"
+      "reason": "The advisory is a path check an archive can slip past when unzipper extracts it to disk; unzipper 0.12.4 and earlier are affected and 0.12.5 is patched. The bundled exceljs 4.4.0 still asks for ^0.10.11, so this product still ships unzipper 0.10.14. unzipper reaches this product only through exceljs's streaming workbook reader, which this product never uses; exceljs's ordinary reader uses JSZip, and this product writes workbooks and reads back only its own. Re-read on 2026-12-31: 0.12.5 can arrive only through an override, and no override passes both installers this project uses. An exact pin resolves with npm 10.9 but npm 12, which packs the release, refuses it as an override of a bundled package (EBUNDLEOVERRIDE); a range packs with npm 12 but npm 10.9's npm install and npm ci never finish resolving it.",
+      "until": "2027-01-31"
     }
   ]
 }

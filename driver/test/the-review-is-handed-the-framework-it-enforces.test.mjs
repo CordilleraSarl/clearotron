@@ -6,7 +6,7 @@
 // The review's manual judges a rating on the framework's own method and at its lowest band. On a test run
 // with Codex, a review that was handed no framework searched folders outside its run for one. So the review
 // reads the run's own resolved framework (the file the writer reads, a customer's own where the profile
-// names one), the shared reasoning, and on a pharma matter the field module its standing lines enforce. It
+// names one), the ruled text, and on a pharma matter the field module its standing lines enforce. It
 // does not read the writer's level-specific rules or its worked examples.
 //
 // Four routes open a review session: the full review, the recheck after a correction (a follow-up of the
@@ -33,7 +33,7 @@ const { messageCtxFor } = await import("../pipeline.mjs");
 const DEF = STAGES["narrative-refutation"];
 const FRAMEWORK = "skills/clearance-search/risk-framework-invented-owner.md";
 const CUSTOM = { frameworkPath: FRAMEWORK, workedExamplesPath: "skills/clearance-search/worked-examples-invented-owner.md" };
-const SHARED = "skills/clearance-search/firm-wide-reasoning.md";
+const SHARED = "skills/clearance-decision/ruled-text.md";
 const PHARMA = "skills/clearance-search/field-doctrine-pharma.md";
 const HOUSE = "skills/clearance-search/risk-framework.md";
 const WRITER_ONLY = ["skills/clearance-search/synthesis-rules.md", CUSTOM.workedExamplesPath];
@@ -66,7 +66,7 @@ test("the sentence is the approved one, word for word, and the review lists it a
   assert.equal(DEF.standing[0], REVIEW_APPLIES_THE_SUPPLIED_FRAMEWORK);
 });
 
-test("the review reads the customer's framework and the shared reasoning, never the house default or the writer's own rules", () => {
+test("the review reads the customer's framework and the ruled text, never the house default or the writer's own rules", () => {
   const reads = resolveSkillReads("narrative-refutation", { profile: CUSTOM, job: {} });
   assert.ok(reads.includes(FRAMEWORK) && reads.includes(SHARED), reads.join(", "));
   assert.ok(!reads.includes(HOUSE), "the house default stands in for the customer's framework");
@@ -78,13 +78,13 @@ test("the review reads the customer's framework and the shared reasoning, never 
   assert.ok(resolveSkillReads("narrative-refutation", { profile: null, job: {} }).includes(HOUSE));
 });
 
-test("every route that opens a review session names the customer's framework and the shared reasoning, and states the sentence once", () => {
+test("every route that opens a review session names the customer's framework and the ruled text, and states the sentence once", () => {
   const all = routes({ profile: CUSTOM, job: {} });
   assert.ok(all.length >= 5, `only ${all.length} routes composed`);
   for (const { label, message } of all) {
     const refs = skillRefsIn(message);
     assert.ok(refs.includes(FRAMEWORK), `${label}: the customer's framework is not named`);
-    assert.ok(refs.includes(SHARED), `${label}: the shared reasoning is not named`);
+    assert.ok(refs.includes(SHARED), `${label}: the ruled text is not named`);
     assert.ok(!refs.includes(HOUSE), `${label}: the house default is named in its place`);
     assert.equal(message.split(REVIEW_APPLIES_THE_SUPPLIED_FRAMEWORK).length - 1, 1, `${label}: the sentence is not stated exactly once`);
   }

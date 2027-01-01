@@ -129,40 +129,6 @@ test("the offered list puts the notes' pages after the records, and the spec hol
   } finally { rmSync(runDir, { recursive: true, force: true }); }
 });
 
-test("the synthesis instructions print the pages after the records, continuing the positions", () => {
-  const base = {
-    paths: { findings: "/run/findings.json" }, job: {}, customerUnknown: false, profile: null,
-    intakeAsks: [], enforcerSignals: null, framework: null, jxAim: null, registerOnly: false,
-    crowdContext: null, dispatchBlocks: {},
-  };
-  const text = String(STAGES.synthesis.message({ ...base, findingsSurface: [RECORD, PAGE_A, PAGE_B] }));
-  assert.match(text, /the register digest carried 1 position\(s\) onto your findings surface, and the web notes marked 2 page\(s\) as candidates or conflicts\./);
-  assert.match(text, /A page you do not mention is counted as a defect of this run\./);
-  assert.ok(text.includes("End each position and page on your list with a finding, or with a declination whose reason is a fact about that position or page."));
-  assert.match(text, /you cite a record or page by its POSITION in the list below/);
-  const list = text.slice(text.indexOf("The records on your findings surface, by position:"));
-  assert.match(list, /\n {2}0\. SAMPLE — Sample Holdings SA \[sheet-2\] \/mark\/eu\/tm_sample-1\n/);
-  assert.match(list, /\nThe pages the web notes marked as candidates or conflicts, continuing the same positions:\n {2}1\. https:\/\/store\.example\/app\/12\/Near_Title\/\n {2}2\. https:\/\/store\.example\/publisher\/north/);
-  const recordsOnly = String(STAGES.synthesis.message({ ...base, findingsSurface: [RECORD] }));
-  assert.doesNotMatch(recordsOnly, /web notes marked|A page you do not mention/, "a run with no pages reads as before");
-  const tool = readFileSync(new URL("../engine/mcp/declination-server.mjs", import.meta.url), "utf8");
-  assert.ok(tool.includes("every page the web notes marked as a candidate or conflict"), "the tool names the same pages");
-  assert.doesNotMatch(tool, /web notes surfaced/);
-});
-
-test("the findings step's own words about a declination say record or page, as the tool's fields do", () => {
-  const base = {
-    paths: { findings: "/run/findings.json" }, job: {}, customerUnknown: false, profile: null,
-    intakeAsks: [], enforcerSignals: null, framework: null, jxAim: null, registerOnly: false,
-    crowdContext: null, dispatchBlocks: {},
-  };
-  const text = String(STAGES.synthesis.message({ ...base, findingsSurface: [RECORD, PAGE_A] }));
-  assert.ok(text.includes("on why THIS record or page does not earn a line"));
-  assert.ok(text.includes("the rules do not let you omit the record or page."));
-  assert.doesNotMatch(text, /THIS record does not earn|omit the record\./);
-  assert.match(groundsProblem("too short", "duplicate"), /too short to say anything about this record or page\./);
-});
-
 test("what synthesis set aside reaches the audit workbook's coverage tab, with the AI's own ground", async () => {
   const runDir = mkdtempSync(join(tmpdir(), "page-workbook-"));
   const book = join(runDir, "audit.xlsx");

@@ -65,6 +65,10 @@ export const RESULT_NOUN_FIELDS = Object.freeze([
     why: "the model's answer to a defect, `changed` or `stands`, and the driver's own reading of a defect beside it, both read back and never returned by a call being logged" },
   { file: "driver/engine/mcp/recording-server.mjs", noun: "outcome", sites: 1, atWriteSite: 0, verdict: "out-of-scope",
     why: "a tool schema's description of the field a defect's answer carries" },
+  { file: "driver/engine/mcp/concern-server.mjs", noun: "outcome", sites: 1, atWriteSite: 0, verdict: "out-of-scope",
+    why: "a tool schema's field: a concern's decision, a finding or a set-aside, never what a call returned" },
+  { file: "driver/search-coverage.mjs", noun: "executed", sites: 1, atWriteSite: 0, verdict: "result",
+    why: "the plan-execution receipt's executed questions, read back by qid to say whether each form was searched" },
   { file: "driver/engine/mcp/own-search.mjs", noun: "outcome", sites: 19, atWriteSite: 0, verdict: "result",
     why: "what became of each dictated search, read from the program's own tool records: a failed, pooled or capped "
       + "record, no record at all, the results it returned and whether each was on the site asked for. A literal the "
@@ -112,10 +116,10 @@ export const RESULT_NOUN_FIELDS = Object.freeze([
     why: "counts off the union" },
   { file: "driver/register-digest-run.mjs", noun: "settled", sites: 2, atWriteSite: 1, verdict: "result",
     why: "counts off the union" },
-  { file: "driver/stage-dispatch.mjs", noun: "settled", sites: 1, atWriteSite: 1, verdict: "result",
-    why: "counts off the union" },
   { file: "driver/steps/overview-and-cards.mjs", noun: "settled", sites: 2, atWriteSite: 2, verdict: "result",
     why: "counts off the doubt ledger" },
+  { file: "driver/steps/returned-decisions.mjs", noun: "settled", sites: 7, atWriteSite: 1, verdict: "result",
+    why: "the end the correction of returned decisions reached, read off the judged record (`end === \"settled\"`), never a call returning" },
   { file: "driver/run-attachments.mjs", noun: "verified", sites: 1, atWriteSite: 1, verdict: "result",
     why: "a measured state rather than a call returning. The house-element ownership row's `verified: receipt.verified`, which the verifier sets only where a returned register record matched the client's own name AND was live AND carried an instructed class; the lookup CALL returning is a separate field on the same receipt (`reason`), and an unanswered lookup writes this false" },
   { file: "driver/steps/verdict-gate.mjs", noun: "verified", sites: 3, atWriteSite: 1, verdict: "result",

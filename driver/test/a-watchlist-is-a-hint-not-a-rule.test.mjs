@@ -18,12 +18,17 @@ const skill = (rel) => readFileSync(join(dirname(fileURLToPath(import.meta.url))
 test("no manual lets a watchlist carry a finding, or an off-field sector exclude one", () => {
   const digest = skill("clearance-register/digest.md");
   const synthesis = skill("clearance-search/synthesis-rules.md");
+  const decision = skill("clearance-decision/SKILL.md");
   const frame = skill("matter-frame/SKILL.md");
-  assert.ok(digest.includes(DIGEST_SENTENCES.stepApplyWatchlists) && synthesis.includes("## Watchlist findings")
-    && frame.includes("### Off-field sectors"), "guard: the manuals were read");
+  assert.ok(digest.includes(DIGEST_SENTENCES.stepApplyWatchlists) && frame.includes("### Off-field sectors"), "guard: the manuals were read");
+  // The decision carries or sets aside each concern, so the hint is stated where it decides; the digest keeps its own.
+  assert.ok(decision.includes("A watchlist flag on an owner (an aggressive enforcer, a major brand owner, a competitor) is a hint to read that concern closely; the concern is decided like any other."),
+    "the decision's manual does not say a watchlist flag is a hint");
+  assert.ok(digest.includes(DIGEST_SENTENCES.watchlistStatusIsHint), "the digest no longer says a watchlist is a hint");
   for (const carried of [/always include/, /regardless of relevance-gate/, /override the gate/, /can only ever ADD a finding/, /exists to \*guarantee\*/])
     assert.doesNotMatch(digest, carried, `the digest lets a watchlist carry a finding: ${carried}`);
-  for (const carried of [/automatic inclusion/, /regardless of legal-test/])
-    assert.doesNotMatch(synthesis, carried, `synthesis lets a watchlist carry a finding: ${carried}`);
+  for (const [name, text] of [["synthesis", synthesis], ["the decision", decision]])
+    for (const carried of [/automatic inclusion/, /regardless of legal-test/, /always include/, /override the gate/])
+      assert.doesNotMatch(text, carried, `${name} lets a watchlist carry a finding: ${carried}`);
   assert.doesNotMatch(frame, /categorically excluded from headline risk/, "the frame lets an off-field sector exclude a finding");
 });

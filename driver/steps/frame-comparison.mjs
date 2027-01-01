@@ -9,13 +9,14 @@ import { verifyRegisterDirectiveClose } from "../close-verify.mjs";
 import { pendingItems } from "../digest-queue.mjs";
 import { countedOnLists, heldAnswers, refuseCountedOnList, refuseHeldQuestions } from "../engine/mcp/held-answers.mjs";
 import { mintSupplementalEntries, withRejected } from "../engine/mcp/supplemental.mjs";
-import { addedClassBound, alreadyAttemptedReopen, applyDominantBackstop, deriveDirectiveRemedy, firingDirectives, firingDirectivesLenient, jurisdictionScopeFlags, parseFrameDiff, partitionFiring, remedyProposals, reopenKey } from "../frame-diff-model.mjs";
+import { addedClassBound, alreadyAttemptedReopen, applyDominantBackstop, deriveDirectiveRemedy, firingDirectives, firingDirectivesLenient, jurisdictionScopeFlags, parseFrameDiff, partitionFiring, latinKeysOf, remedyProposals, reopenKey } from "../frame-diff-model.mjs";
 import { boundDominantElementFrom } from "../frame-diff-record.mjs";
 import { canonicalJurisdictionCode } from "../jurisdiction-codes.mjs";
 import { note, runLog } from "../log.mjs";
 import { bandBytesOf, deriveNamedBand, joinOptions, mechanicalFormGapDirectives, readRegisterBands, reaskFollowUpErrors, refreshSupplementalExecution, remergeIfBandsMoved } from "../register-band-run.mjs";
 import { loadCoverageLedger } from "../register-digest-run.mjs";
-import { atomicWrite, readJson } from "../run-record.mjs";
+import { atomicWrite, paths as runPaths, readJson } from "../run-record.mjs";
+import { parseVariantManifestModel } from "../variant-manifest-model.mjs";
 import { blocksByQidOf, foldSupplementalEntries, joinPlanToBands, pendingRequiredQids, refuseWithheldFamilies, searchedJurisdictionsFromPlan, withheldFamilyTwins } from "../register-plan.mjs";
 import { registerCapabilities } from "../register-unreachable.mjs";
 import { accountRemedyTerms, domClosedOverAccounted, remedyAccountingEvent } from "../remedy-accounting.mjs";
@@ -395,6 +396,10 @@ export async function runFrameComparison({ P, axes, ctx, dispatchPlanQids, flush
           const allMinted = [];
           const allRejected = [];
           let rejectedN = 0;
+          // The Latin keys the run's own validated variant manifest holds, so a local-script remedy term goes to the mint
+          // with its romanisation (remedyProposals). No readable manifest: no keys, and the reopen asks as before.
+          let latinKeys = null;
+          try { latinKeys = latinKeysOf(parseVariantManifestModel(readFileSync(runPaths(run.runDir).variantManifestModel, "utf8"))); } catch { latinKeys = null; }
           for (const d of regDirectives) {
             const key = reopenKey(d);
             const remedy = deriveDirectiveRemedy(d, { dominantElement: dominantEl, inScope, ...classBound });
@@ -415,7 +420,7 @@ export async function runFrameComparison({ P, axes, ctx, dispatchPlanQids, flush
             }
             directiveIntended.set(key, remedy.nice_classes);
             const base = { nice_classes: remedy.nice_classes, regions: remedy.regions, rationale: `frame-reopen ${d.layer}: ${String(d.observation ?? "").slice(0, 120)}` };
-            const proposals = remedyProposals(remedy, d, base);
+            const proposals = remedyProposals(remedy, d, base, latinKeys);
             const { minted, rejected } = mintSupplementalEntries(a, proposals, {
               existingQids, perCall: proposals.length,
               axisMax: ctx.registerPlan.entries.length + allMinted.length + proposals.length, existingCount: 0,

@@ -1,7 +1,7 @@
 # mcp-server/test — the interrogation server's suite
 
 The `*.test.mjs` files, the `_fixture.mjs` that builds a synthetic run-dir for the read-projection ones, and
-`fixtures/` — two byte-faithful excerpts of real artifacts, identities substituted (see `fixtures/README.md`).
+`fixtures/` — an invented report in the shape of a delivered one (see `fixtures/README.md`).
 Offline by construction: no network, no credentials, no model. What-if is exercised with injected fakes for the
 shelling `runExperiment` and `compareCmd`, so no gateway is touched and the compute engine's native dependencies are
 never loaded.

@@ -71,7 +71,8 @@ test("only a form set aside because its market already had its script question i
 
 test("a rationale that calls a form the local name, without established_in, does not move the script question", () => {
   // Recognition is not evidence: the market's question stays with the first form in its script, and the form the model
-  // recognised is set aside, ready to be recorded if the run's research later quotes it.
+  // recognised goes out with it, on a register whose request holds both. Elsewhere it is set aside, ready to be recorded
+  // if the run's research later quotes it.
   const manifest = { schema_version: 1, mark: "VELTRIS", dominant_element: "VELTRIS", elements: [{ value: "VELTRIS", kind: "distinctive" }],
     variants: [{ value: "VELTRIS", category: "core" },
       { value: PHONETIC, category: "transliteration", romanization: "WEI ER TE LI SI" },
@@ -81,7 +82,10 @@ test("a rationale that calls a form the local name, without established_in, does
     const plan = compileRegisterPlan({ manifest, job: { jobKey: "t", classes: ["9"], jurisdictions: ["CN"] }, capabilities: PROVIDER_CAPABILITIES[id], frameMarkets: ["CN"] });
     const han = plan.entries.filter((e) => e.axis === "transliteration-numeric" && /\p{Script=Han}/u.test(String(e.term ?? "")));
     assert.deepEqual(han.map((e) => e.term), [PHONETIC], `${id}: the recognised form took the question`);
-    assert.deepEqual(plan.scripts_set_aside, [{ term: LOCAL, reason: SCRIPT_ALREADY_ASKED_REASON }], id);
+    const carries = typeof PROVIDER_CAPABILITIES[id].nativeScriptIndex === "boolean" && PROVIDER_CAPABILITIES[id].offices.translate("CN") != null;
+    if (han[0].also) assert.deepEqual([han[0].also.map((f) => f.term), plan.scripts_set_aside], [[LOCAL], undefined], id);
+    else assert.deepEqual(plan.scripts_set_aside, [{ term: LOCAL, reason: SCRIPT_ALREADY_ASKED_REASON }], id);
+    if (carries) assert.ok(han[0].also, `${id}: the recognised form was left out of the market's one request`);
   }
 });
 

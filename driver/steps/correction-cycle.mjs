@@ -5,11 +5,16 @@
 //
 // One phase of a run, moved out of pipelineInner unchanged. It must not import pipeline.mjs back, so what it shares with
 // that module lives in the modules beside it, which it imports.
+import { afterWriter, redecideReturned } from "./concern-decision.mjs";
+import { readConcernRecord, redecidedForWriter, redecidedRunForWriter, returnedConcernKeys, runReturnedWith, withHeldChecks } from "../concern-record-run.mjs";
+import { markOwedHanded, owedForTheWriter } from "./owed-findings.mjs";
+import { correctForTheRecheckReturns } from "./returned-decisions.mjs";
 import { buildCorrectionsApplied, correctionsAppliedTable, scopeDrift } from "../corrections-feedforward.mjs";
-import { planAuditExtra, prepareDeclinationSpec } from "../dispatch-extras.mjs";
+import { planAuditExtra } from "../dispatch-extras.mjs";
 import { ownerUseExtra } from "../owner-use-block.mjs";
 import { evidenceClaimTable, evidenceClaimViolations } from "../evidence-claim-invariant.mjs";
 import { parseFindingsJsonLenient } from "../findings-model.mjs";
+import { readOkRecordUris } from "../recall-reconciliation.mjs";
 import { note, runLog } from "../log.mjs";
 import { nextRefutationSeq, settleRecheckSave } from "../narrative-refutation-record.mjs";
 import { signoffPatch, writeRunStatus } from "../progress.mjs";
@@ -17,13 +22,13 @@ import { recordSynthesisSeam } from "../record-carry-trace.mjs";
 import { atomicWrite, driverDir, readJson } from "../run-record.mjs";
 import { modelRecordPath } from "../record-fold.mjs";
 import { repairFollowup } from "../repair-composers.mjs";
-import { CORRECTIONS_DELIVERED_FILE, CORRECTIVE_RECHECK_FILE, correctiveCycleSettledDecision, removalRepairedRow, restoredFindingsTable, snapshotFindingsForCorrections } from "../repair-review-run.mjs";
+import { CORRECTIONS_DELIVERED_FILE, CORRECTIVE_RECHECK_FILE, correctiveCycleSettledDecision, recheckConcerns, removalRepairedRow, restoredFindingsTable, snapshotFindingsForCorrections } from "../repair-review-run.mjs";
 import { partsDrift, writeReviewAddresses } from "../review-addresses.mjs";
 import { asPartNotCompleted, must, stage, writerExclusionBlock } from "../stage-dispatch.mjs";
 import { lastAcceptedCall } from "../synthesis-record.mjs";
 import { shaOf } from "../stage-freshness.mjs";
 import { parseVerdict } from "../verify.mjs";
-import { correctionNamedLines, correctionNamedOrdinals, correctionNamedSet, correctionReading, correctionRows, correctionsExtra, enforceCorrectionsReachFindings, recordCorrectionsBasis, repairUnnamedRemovals, rollbackCorrectivePass } from "./corrections.mjs";
+import { correctionNamedLines, correctionNamedOrdinals, correctionNamedSet, correctionReading, correctionRows, correctionsExtra, enforceCorrectionsReachFindings, recordCorrectionsBasis, REDECIDED_AFTER_RETURN, repairUnnamedRemovals, rollbackCorrectivePass, RUN_REDECIDED_AFTER_RETURN } from "./corrections.mjs";
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 
 export async function runCorrectionCycle({ ctx, run, P, verdict, firstRef, synthesisKey, synthesisModel, synthesisThinking }) {
@@ -61,22 +66,37 @@ export async function runCorrectionCycle({ ctx, run, P, verdict, firstRef, synth
   let correctionsApplied = null;   // — the driver's flag-by-flag observation, shared by both legs
   let evidenceViolations = [];     // — claims that moved against their own evidence, carried to the recheck
   let correctionsScope = null;     // — the declared per-finding scope, and whether the pass held to it
+  let recheckNarratives = null;    // — the narrative either side of the pass, so the recheck can tell a change to its Coverage section
   let recheckRecords = [];         // — the records before and after the pass, so the recheck can name a finding either holds
   let correctiveRollback = null;   // T3b — set when the corrective pass failed and the last good findings came back
   let correctiveRepair = null;     // — set when the driver put back a removal no flag named
-  if (!correctiveCycleSettled && (verdict === "CONDITIONAL" || verdict === "BLOCKING")) {   // T3: the quarantine path is terminal now — the corrective pass always runs
+  // A concern the review returned to the deciding step is a correction too, whatever the verdict: it is decided again,
+  // alone, before the writer's corrective pass rewrites what changed (steps/concern-decision.mjs).
+  const returned = returnedConcernKeys(readConcernRecord(P));
+  // The run's own decisions returned (a flag about an answer's token, the coverage judgement or the name) go back the same way.
+  const runBack = runReturnedWith(readConcernRecord(P));
+  if (!correctiveCycleSettled && (verdict === "CONDITIONAL" || verdict === "BLOCKING" || returned.length || runBack)) {   // T3: the quarantine path is terminal now — the corrective pass always runs
     const preCorrective = snapshotFindingsForCorrections(P, run.runDir);                     // A1
-    // — re-prepared, not reused. The findings surface cannot move between these two passes today
-    // (nothing writes placements.json or register-findings.md between them — checked), so this rewrites
-    // the same list. It is here anyway, because the alternative is an invariant a future change breaks
-    // silently: if the surface ever did move, the corrective's `row_index` would point into the previous
-    // pass's list and a declination would land on the wrong record.
-    prepareDeclinationSpec(ctx, P);
+    // Nothing reaches the writer to decline: every filing and page sits in a decided concern. What the review returned is
+    // decided again first.
+    ctx.findingsSurface = [];
+    await redecideReturned(ctx, returned, { runQuestion: runBack });
     // THE CORRECTION RIDES ITS OWN DISPATCH: the excluded positions its flags name go to the writer's save with this
     // dispatch, its retries and the follow-up below, and with no other. The message names the same positions.
     const reading = correctionReading(P);
-    const correction = { positions: reading.positions };
-    const correctivePass = await stage("synthesis", ctx, { force: true, followup: correctionsExtra(P, ctx.depth, ctx.framework, reading), correction, sessionKey: synthesisKey, model: synthesisModel, thinking: synthesisThinking, trigger: "corrective" });
+    // THE CORRECTION IS HANDED THE DECISIONS IT MUST CARRY. The concerns decided again go to it as they now stand, as the
+    // correction after the review of a repair is handed them (steps/corrections.mjs), and so does every decided finding the
+    // findings record has no finding for: a concern the first decision set aside and the re-decision made a finding among
+    // them. Its save may add a finding for each of those (`correction` below).
+    const decidedNow = readConcernRecord(P);
+    const redecided = returned.length ? redecidedForWriter(withHeldChecks(P, decidedNow), returned) : "";
+    const runRedecided = runBack ? redecidedRunForWriter(decidedNow) : "";
+    const owed = owedForTheWriter(P, { shown: returned });
+    const handed = (redecided ? `\n${REDECIDED_AFTER_RETURN}\n${redecided}\n` : "") + (runRedecided ? `\n${RUN_REDECIDED_AFTER_RETURN}\n${runRedecided}\n` : "") + owed.text;
+    const correction = { positions: [...reading.positions, ...owed.positions] };
+    const correctivePass = await stage("synthesis", ctx, { force: true, followup: correctionsExtra(P, ctx.depth, ctx.framework, reading, { decided: Boolean(redecided) }) + handed, correction, sessionKey: synthesisKey, model: synthesisModel, thinking: synthesisThinking, trigger: "corrective" });
+    if (owed.keys.length) markOwedHanded(P, owed.keys, "corrective", { ok: Boolean(correctivePass.ok) });
+    afterWriter(ctx);   // the corrected findings against the decisions, for the recheck
     // half one — the corrective pass rewrites findings.json under a closed minimal-edit contract,
     // so it is the pass most likely to change one record's fate. Its own account, at its own moment; the
     // winner rule in record-discard.mjs lets this carry cancel an earlier discard.
@@ -133,7 +153,8 @@ export async function runCorrectionCycle({ ctx, run, P, verdict, firstRef, synth
           + (repaired.leftRemoved.length ? `. ${repaired.leftRemoved.length} removal(s) the reviewer DID name stay removed.` : "")
           + " The reviewer re-reads the repaired document before it ships.");
       }
-      await enforceCorrectionsReachFindings(ctx, P, preCorrective, { synthesisKey, synthesisModel, synthesisThinking, correction });   // A1 freshness gate
+      await enforceCorrectionsReachFindings(ctx, P, preCorrective, { synthesisKey, synthesisModel, synthesisThinking, correction, handed });   // A1 freshness gate
+      afterWriter(ctx);   // the re-emitted findings and answers against the decisions, for the recheck
     }
     // — WHAT THE DRIVER OBSERVED, flag by flag, written before the recheck is dispatched. The
     // recheck's whole cost is re-reading two documents to work out whether its own corrections landed;
@@ -166,7 +187,12 @@ export async function runCorrectionCycle({ ctx, run, P, verdict, firstRef, synth
         let demotions = [];
         try { demotions = readJson(P.basisDerivation)?.rows ?? []; }
         catch { /* no derivation record — stated below, never inferred as "clean" */ }
-        const ec = evidenceClaimViolations({ before: preDoc?.findings, after: postDoc?.findings, demotions });
+        // A read any step has logged backs the stamp, one made since the demotion included, as it does for the derivation
+        // itself. A log that cannot be read shows no read, so every re-stamped demotion is still reported.
+        let readSet = new Set();
+        try { readSet = readOkRecordUris(readFileSync(P.readingLog, "utf8")); } catch { /* no reads logged */ }
+        const ec = evidenceClaimViolations({ before: preDoc?.findings, after: postDoc?.findings, demotions,
+          wasRead: (uri) => readSet.has(uri) });
         evidenceViolations = ec.violations;
         runLog(run.runDir, { event: "evidence-claim-invariant", violations: ec.violations.length,
           byArm: ec.violations.reduce((a, v) => ({ ...a, [v.arm]: (a[v.arm] ?? 0) + 1 }), {}),
@@ -192,6 +218,7 @@ export async function runCorrectionCycle({ ctx, run, P, verdict, firstRef, synth
       let narrativeBefore = null;
       try { narrativeBefore = preCorrective?.base?.accepted ? JSON.parse(preCorrective.base.accepted)?.params?.narrative ?? null : null; }
       catch { narrativeBefore = null; }
+      recheckNarratives = { before: narrativeBefore, after: lastAcceptedCall(run.runDir)?.narrative ?? null };
       correctionsScope = { ...correctionsScope,
         lines: partsDrift(rows, preDoc, postDoc, { narratives: { before: narrativeBefore, after: lastAcceptedCall(run.runDir)?.narrative ?? null } }) };
       atomicWrite(P.correctionsApplied, JSON.stringify({ ts: new Date().toISOString(), verdict,
@@ -263,6 +290,8 @@ export async function runCorrectionCycle({ ctx, run, P, verdict, firstRef, synth
             narrative: P.narrative, findings: modelRecordPath(run.runDir, P.findings), seniorEyeReview: P.seniorEyeReview,
             correctionsScope, appliedTable, restoredTable, evidenceTable, planAuditCarry,
             writerExclusions: writerExclusionBlock(P, { review: "later", named: correctionsScope?.positions ?? [] }),
+            // The decisions the correction touched, or the step fails by name (repair-review-run.mjs).
+            concernReview: recheckConcerns(P, { before: recheckRecords[0] ?? null, after: recheckRecords[1] ?? null, named: correctionsScope?.named ?? [], narratives: recheckNarratives }),
             reviewAddresses: writeReviewAddresses(run.runDir, { records: [...recheckRecords, lastAcceptedCall(run.runDir)?.findings],
               narratives: [lastAcceptedCall(run.runDir)?.narrative], seq0: recheckSeq0 }),
           }),
@@ -317,6 +346,24 @@ export async function runCorrectionCycle({ ctx, run, P, verdict, firstRef, synth
       renameSync(`${correctiveCyclePath}.tmp`, correctiveCyclePath);
       runLog(run.runDir, { event: "corrective-cycle-receipt", entryVerdict: correctiveEntryVerdict, verdict });
     } catch (e) { note(`corrective-cycle receipt write failed (non-fatal — the cycle may re-fire on a resume): ${String(e?.message || e).slice(0, 100)}`); }
+  }
+  // A RETURN THE RECHECK MADE IS DECIDED AGAIN HERE, as the first review's are before the correction, and so is one a
+  // resumed run still holds. A return that cannot be decided again is the assessment not completed (steps/concern-decision.mjs
+  // decide). The writer is then handed the new decisions in one correction, here, before the report is built from it
+  // (steps/returned-decisions.mjs). Where it carried them and no decision moved beyond its band, nothing reviews it; where
+  // a decision moved beyond its band, the review of a repair at the delivery check reads the findings it touched; where
+  // it did not carry them, the delivery check hands them to the writer as before.
+  {
+    const held = readConcernRecord(P);
+    const back = returnedConcernKeys(held), runBack = runReturnedWith(held);
+    if (back.length || runBack) {
+      await redecideReturned(ctx, back, { runQuestion: runBack });
+      runLog(run.runDir, { event: "concerns-redecided-after-recheck", concerns: back.length, run: Boolean(runBack) });
+      // The correction rewrites the cycle's receipt itself, whatever its end, so a resume does not fire the first
+      // correction again over a narrative it wrote.
+      await correctForTheRecheckReturns(ctx, P, run, { keys: back, runBack: Boolean(runBack),
+        ref: { key: synthesisKey, model: synthesisModel, thinking: synthesisThinking } });
+    }
   }
   return { verdict, correctiveEntryVerdict, correctiveCycleSettled, correctiveRecheckOk };
 }

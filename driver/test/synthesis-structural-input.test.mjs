@@ -99,13 +99,14 @@ function fixtureRun() {
 test("synthesis declares EXACTLY its inputs, and the plan-execution receipt + coverage ledger are two of them", () => {
   const P = paths("/RUN");
   const sorted = (a) => [...new Set(a)].sort();
-  const COMMON = [P.registerFindings, P.placement, P.placementModel, P.placementDecisions, P.registerNamedBand, P.matterContext,
-    P.variantManifest, P.skepticFlags, P.frameReopenReceipt, P.crowdContext, P.crowdContextMd,
+  const COMMON = [P.registerFindings, P.registerNamedBand, P.matterContext,
+    P.variantManifest, P.skepticFlags, P.frameReopenReceipt,
     P.planExecution, P.registerCoverageLedger, P.statedFacts, P.inboundRequest];
 
   for (const registerOnly of [false, true]) {
     const declared = stageInputs("synthesis", P, { axes: REGISTER_AXES, registerOnly });
-    const expected = registerOnly ? COMMON : [...COMMON, P.commonLaw];
+    // The concern record: on the one-decision route the writer writes from its decisions (stage-freshness.mjs projects it).
+    const expected = registerOnly ? [...COMMON, P.concernRecord] : [...COMMON, P.concernRecord, P.commonLaw];
     assert.deepEqual(sorted(declared), sorted(expected),
       `stageInputs[synthesis] (registerOnly=${registerOnly}) is the staleness graph AND what --experiment copies`);
   }
@@ -402,10 +403,11 @@ test("review: the stale-repair re-dispatch of synthesis carries the structural b
     "and over the same ledger");
   assert.match(repaired, /DISPATCH RECORD — the REGISTER layer's, authoritative and driver-written/,
     "and its prompt's claim about what it carries is true, exactly as the fresh pass's is");
-  // The list of records the seat must answer is re-read from the findings that moved, not left out.
-  const DECLINATIONS = /DECLINATIONS \(MANDATORY\): the register digest carried \d+ position\(s\)/;
-  assert.match(fresh, DECLINATIONS, "the fresh pass carries the list, so the repair owes it too");
-  assert.match(repaired, DECLINATIONS, "the repair re-dispatch carries the list the recorder holds it to");
+  // Neither pass is handed a list of records to decline: every filing sits in a decided concern, and both carry the decisions.
+  const DECLINATIONS = /DECLINATIONS \(MANDATORY\)/;
+  assert.doesNotMatch(fresh, DECLINATIONS, "the fresh pass is handed a list to decline");
+  assert.doesNotMatch(repaired, DECLINATIONS, "the repair re-dispatch is handed a list to decline");
+  for (const pass of [fresh, repaired]) assert.match(pass, /THE DECISIONS \(one per concern/, "a pass of the writer is not handed the decisions");
   // The original justification for withholding was that a repair must not carry a different prompt from
   // the pass it repairs. It had it backwards, and the sizes say so: withholding is what made them differ.
   assert.ok(repaired.length >= fresh.length - 200,
@@ -471,13 +473,15 @@ test("a findings surface that empties between passes removes the list the earlie
   assert.equal(ctx.findingsSurface, undefined, "and the prompt carries no list");
 });
 
-test("the stale-repair and corrective passes both rebuild the list before they dispatch synthesis", () => {
+// Nothing reaches the writer to decline: every filing sits in a decided concern, so each pass of the writer empties the
+// list before it dispatches rather than rebuilding it, and the corrective pass decides what the review returned first.
+test("the stale-repair and corrective passes both empty the list before they dispatch synthesis", () => {
   const src = driverSource("pipeline.mjs");
-  assert.match(src, /synthesis: async \(ctx\) => \{ await askNamedOwners\(ctx\.paths\.runDir\); prepareDeclinationSpec\(ctx, ctx\.paths\); return repairStage\("synthesis"\)\(ctx\); \}/,
-    "the stale-repair arm rebuilds it, after asking the owners a repeated placement named, so an emptied surface empties its list");
+  assert.match(src, /synthesis: async \(ctx\) => \{\s*ctx\.findingsSurface = \[\];\s*return repairStage\("synthesis"\)\(ctx\);\s*\}/,
+    "the stale-repair arm empties the list before the writer runs again");
   const corrective = src.slice(onlyAt(src, "const preCorrective = snapshotFindingsForCorrections("),
     onlyAt(src, 'trigger: "corrective" });'));
-  // Between the two, only the reading of the review its message and its positions are composed from.
-  assert.match(corrective, /prepareDeclinationSpec\(ctx, P\);\s*\n(?:\s*\/\/[^\n]*\n)*\s*const reading = correctionReading\(P\);\s*\n\s*const correction = \{ positions: reading\.positions \};\s*\n\s*const correctivePass = await stage\("synthesis"/,
-    "the corrective pass rebuilds it immediately before its dispatch");
+  assert.match(corrective, /ctx\.findingsSurface = \[\];\s*\n\s*await redecideReturned\(ctx, returned, \{ runQuestion: runBack \}\);\s*\n(?:\s*\/\/[^\n]*\n)*\s*const reading = correctionReading\(P\);/,
+    "the corrective pass empties it, and decides what the review returned, immediately before its dispatch");
+  assert.ok(!/(?<!function )prepareDeclinationSpec\(ctx/.test(src), "a pass still builds a list for the writer to decline");
 });

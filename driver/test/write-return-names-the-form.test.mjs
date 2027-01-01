@@ -114,11 +114,12 @@ test("EVERY driver-written form is wired into a writeReturn call", (t) => {
   // seat fills, and wiring one into a closing line would tell a seat to write a file nobody reads.
   // The typed transports shrank this population on purpose: the dispositions paths went with B, and the
   // coverage form's path went with the register-digest conversion (statuses ride record_coverage into a
-  // `_driver/` accumulator no closing line may name). placement-form is the one seat-filled form left.
-  const declared = [...src.matchAll(/^\s{4}(\w*(?:Form|Dispositions|DispositionsHalf))\s*:/gm)].map((m) => m[1])
-    .filter((f) => !/^commonLawDispositions/.test(f));
-  assert.ok(declared.length >= 1,
-    `expected the declared forms from paths(), found ${JSON.stringify(declared)} — the reader is broken, not the wiring`);
+  // `_driver/` accumulator no closing line may name). The placement form went with placement's stage: no seat fills a form.
+  const read = [...src.matchAll(/^\s{4}(\w*(?:Form|Dispositions|DispositionsHalf))\s*:/gm)].map((m) => m[1]);
+  // The reader still finds the paths it sets aside, so an empty list below is the tree, not a broken reader.
+  assert.ok(read.some((f) => /^commonLawDispositions/.test(f)), `the reader found no form paths at all: ${JSON.stringify(read)}`);
+  // No seat fills a form now. A form declared again is new work for a seat, and it must reach a closing line below.
+  const declared = read.filter((f) => !/^commonLawDispositions/.test(f) && f !== "placementForm");
 
   const calls = [...src.matchAll(/writeReturn\([^)]*\)[^)]*\)/g)].map((m) => m[0]);
   // 19 -> 16: the three send stages each closed with a `writeReturn(<their receipt>)`, and all
@@ -137,7 +138,8 @@ test("EVERY driver-written form is wired into a writeReturn call", (t) => {
   // the floor is lowered by that one rather than re-fitted to the current count.
   // 14 -> 13: common-law's second `writeReturn(P.commonLaw)` went with the branch that ordered a hand-written grid
   // program for a run with no spec. The stage still closes with one, on the only branch it has now.
-  assert.ok(calls.length >= 13, `expected every dispatch's closing call, found ${calls.length}`);
+  // 13 -> 12: placement's `writeReturn(P.placement, [P.placementForm])` went with its stage.
+  assert.ok(calls.length >= 12, `expected every dispatch's closing call, found ${calls.length}`);
 
   const unwired = declared.filter((f) => !calls.some((c) => c.includes(`P.${f}`)));
   assert.deepEqual(unwired, [],
@@ -152,7 +154,7 @@ test("the form-bearing seats are wired, and the coverage form is UNCONDITIONAL",
   assert.ok(src.includes("writeReturn(P.commonLawHalf(half))"), "meaning lane, halves — bare");
   assert.ok(!src.includes("[P.commonLawDispositions]") && !src.includes("[P.commonLawDispositionsHalf(half)]"),
     "no dispatch may name the retired dispositions file as a checked form");
-  assert.ok(src.includes("writeReturn(P.placement, [P.placementForm])"), "placement seat");
+  assert.ok(!src.includes("[P.placementForm]"), "a dispatch still names the placement form, which went with its stage");
   // Typed transport (the register-digest coverage conversion — B's pattern one lane over): the digest
   // seat is NOT form-bearing any more. Statuses ride `record_coverage` into the `_driver/` accumulator,
   // the seat-facing form copy is dead, and the closing line is the BARE shape and must stay it — a form

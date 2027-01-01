@@ -2,7 +2,7 @@
   The depth target for per-finding reasoning and the executive summary. Reproduce this depth,
   structure and practical-risk reasoning; do not fill in a template. The band vocabulary these
   examples calibrate under is stated in risk-framework.md, and the reasoning discipline in
-  firm-wide-reasoning.md.
+  ../clearance-decision/weighing.md.
 -->
 
 # Clearotron synthesis — gold-standard worked examples
@@ -44,7 +44,7 @@ Notice across all three:
   investigations would be needed"*: **reproduce the judgment, not that grammar.** In prose the same point is
   *"the Irish position turns on local examination practice this run could not reach"*; the ask itself is
   typed into the `actions` register, which code renders.
-- Risk labels: the **band word of the framework in force** — for these examples the house default deck ([`risk-framework.md`](risk-framework.md)): **Very High / High / Moderate / Manageable**, each set by the deck's likelihood-of-winning Legal position (prior owner very likely to win, no credible defences → Very High; likely to win, some credible defences but success not expected → High; likely to win, reasonable defences available → Moderate; prior rights owner likely to lose, good defences → Manageable — note that High and Moderate now share one legal sentence and are separated by defence strength and commercial overlap). A conflict the company clearly wins with no material risk is **not a rated conflict** and carries no band word. A short plain-words practical descriptor may follow the band in parentheses; numerals and letter codes never appear. The firm-wide reasoning discipline lives in [`firm-wide-reasoning.md`](firm-wide-reasoning.md).
+- Risk labels: the **band word of the framework in force** — for these examples the house default deck ([`risk-framework.md`](risk-framework.md)): **Very High / High / Moderate / Manageable**, each set by the deck's likelihood-of-winning Legal position (prior owner very likely to win, no credible defences → Very High; likely to win, some credible defences but success not expected → High; likely to win, reasonable defences available → Moderate; prior rights owner likely to lose, good defences → Manageable — note that High and Moderate now share one legal sentence and are separated by defence strength and commercial overlap). A conflict the company clearly wins with no material risk is **not a rated conflict** and carries no band word. A short plain-words practical descriptor may follow the band in parentheses; numerals and letter codes never appear. The firm-wide reasoning discipline lives in [`weighing.md`](../clearance-decision/weighing.md) and [`ruled-text.md`](../clearance-decision/ruled-text.md).
 
 ### Two calibration moves at the Manageable ↔ Moderate line (read as the move, not a rule)
 

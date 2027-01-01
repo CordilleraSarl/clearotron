@@ -158,6 +158,9 @@ export function clearanceReportDocument(d, { codename = null, customerKey = null
       sections: d.parsed?.secs ?? {},
       cards: d.parsed?.cards ?? [],
     },
+    // Where the band shape carries the rule of one entry per later group: every band record with its group and the findings
+    // that answer it, for the workbook's Register Filings sheet alone.
+    ...(d.groupEntries ? { groupEntries: d.groupEntries } : {}),
   };
 }
 
@@ -168,7 +171,7 @@ export function clearanceReportDocument(d, { codename = null, customerKey = null
 export function clearanceReportDataOf(doc) {
   const fm = doc.prose.frontMatter;
   const { run, scope, verdict, client } = doc;
-  return clearanceReportData({
+  const data = clearanceReportData({
     runId: run.runId, codename: run.codename, matter: fm.matter, markName: run.markName, title: fm.title,
     customerKey: run.customerKey || 'generic', issued: run.issued, url: run.url, auditFile: run.auditFile,
     // The stage label REGISTRY-FIRST: today's registry's label, the one report.html renders, so a republished
@@ -183,6 +186,8 @@ export function clearanceReportDataOf(doc) {
     jurisdiction: scope.jurisdiction, searchedJurisdictions: scope.searchedJurisdictions, scopeBasis: scope.scopeBasis,
     caption: fm.overall_caption || null, assessmentNotCompleted: verdict.assessmentNotCompleted,
   });
+  // A group's rated finding is among the findings; the published data schema carries no group table, so none is added.
+  return data;
 }
 
 /**
@@ -233,6 +238,7 @@ export function clearanceWorkbookOf(doc) {
       recordLinks: client.recordLinks?.byUri ? new Map(client.recordLinks.byUri) : null,
       assessmentNotCompleted: verdict.assessmentNotCompleted, registerReach: scope.registerReach, registerScope: scope.registerScope,
       localScripts: scope.searchDepth?.counts?.localScripts ?? null, followUpKinds: client.followUpKinds,
+      ...(doc.groupEntries ? { groupEntries: doc.groupEntries } : {}),
     },
     audit: reviewer.audit,
     title: doc.prose.frontMatter.title,

@@ -48,7 +48,7 @@
 /** The 16 stages of STAGES in stages.mjs. Kept here so a stage added there fails this file's own test. */
 export const ALL_STAGES = [
   "matter-frame", "clearance-variants", "blind-frame", "common-law", "common-law-half", "register-unit",
-  "placement-inquiry", "register-digest", "skeptic", "frame-diff", "synthesis", "case-law",
+  "register-digest", "skeptic", "frame-diff", "concern-decision", "synthesis", "case-law",
   "narrative-refutation", "doubt-closure", "report-overview", "report-card",
 ];
 
@@ -64,8 +64,8 @@ const CL = ["common-law", "common-law-half"];
  */
 export const VOCABULARY = [
   // ── the shared helpers: one token, many stages, different owners per stage ─────────────────────────
-  { token: "too_short", stages: ALL_STAGES.filter((s) => !["blind-frame", "doubt-closure", "narrative-refutation"].includes(s)), site: "driver/verify.mjs nonEmpty" },
-  { token: "missing", stages: ["matter-frame", "clearance-variants", "common-law", "common-law-half", "placement-inquiry", "register-digest", "doubt-closure", "report-overview", "report-card"], site: "driver/verify.mjs needs, needsSectionsLabeled" },
+  { token: "too_short", stages: ALL_STAGES.filter((s) => !["blind-frame", "doubt-closure", "narrative-refutation", "concern-decision"].includes(s)), site: "driver/verify.mjs nonEmpty" },
+  { token: "missing", stages: ["matter-frame", "clearance-variants", "common-law", "common-law-half", "register-digest", "doubt-closure", "report-overview", "report-card"], site: "driver/verify.mjs needs, needsSectionsLabeled" },
 
   // ── common-law / common-law-half ───────────────────────────────────────────────────────────────────
   { token: "declared_unavailable", stages: CL, site: "driver/verify.mjs declaredUnavailableGate" },
@@ -129,8 +129,6 @@ export const VOCABULARY = [
   { token: "registerdigest_instructed_incomplete", stages: ["register-digest"], site: "driver/register-digest-record.mjs acceptRegisterDigest — every instructed check carries ask AND answer" },
   { token: "registerdigest_relied_records_invalid", stages: ["register-digest"], site: "driver/register-digest-record.mjs acceptRegisterDigest — an answer's `records` is a list of held record uris" },
   { token: "registerdigest_relied_record_unknown", stages: ["register-digest"], site: "driver/register-digest-record.mjs acceptRegisterDigest — a record an answer relies on is one this run's band carries" },
-  { token: "registerdigest_adjudication_invalid", stages: ["register-digest"], site: "driver/register-digest-record.mjs acceptRegisterDigest — one bare token of ADOPTED/OVERRODE" },
-  { token: "registerdigest_adjudication_incomplete", stages: ["register-digest"], site: "driver/register-digest-record.mjs acceptRegisterDigest — an override quotes the reason it contradicts" },
   { token: "registerdigest_nothing_judged", stages: ["register-digest"], site: "driver/register-digest-record.mjs acceptRegisterDigest — a digest that ends no record has not read the band" },
   // The batching members, added with the batched accounting itself.
   { token: "registerdigest_batch_unknown", stages: ["register-digest"], site: "driver/register-digest-record.mjs acceptRegisterDigest — a batch number this run's split does not hold" },
@@ -156,7 +154,7 @@ export const VOCABULARY = [
   { token: "plan_execution_unreadable", stages: ["register-digest", "narrative-refutation"], site: "driver/verify.mjs validators.registerFindings, validators.seniorEyeReview" },
 
   // ── matter-frame / clearance-variants / blind-frame / frame-diff ──────────────────────────────────────
-  { token: "stagecontracts_invalid", stages: ["matter-frame", "clearance-variants", "placement-inquiry", "case-law"], site: "driver/verify.mjs validators.matterContext, validators.variantManifest, validators.placement, validators.caseLaw" },
+  { token: "stagecontracts_invalid", stages: ["matter-frame", "clearance-variants", "case-law"], site: "driver/verify.mjs validators.matterContext, validators.variantManifest, validators.placement, validators.caseLaw" },
   { token: "meaning_angles_missing", stages: ["matter-frame"], site: "driver/verify.mjs validators.matterContext" },
   { token: "frame_scope_missing", stages: ["matter-frame"], site: "driver/verify.mjs validators.matterContext" },
   { token: "variantmodel_romanization_missing", stages: ["clearance-variants"], site: "driver/verify.mjs validators.variantManifest" },
@@ -211,14 +209,13 @@ export const VOCABULARY = [
   { token: "band_block_unplanned", stages: ["register-unit"], site: "driver/verify.mjs validators.registerUnit" },
   { token: "named_band_", stages: ["register-unit"], site: "driver/verify.mjs validators.registerUnit", family: "driver/named-band.mjs", dynamic: "D3" },
 
-  // ── placement-inquiry ──────────────────────────────────────────────────────────────────────────────
-  { token: "placementmodel_missing", stages: ["placement-inquiry"], site: "driver/verify.mjs validators.placement" },
-  { token: "placement_unjudged", stages: ["placement-inquiry"], site: "driver/verify.mjs placementAccountVerdict" },
-  { token: "placement_register_unrendered", stages: ["placement-inquiry"], site: "driver/verify.mjs placementAccountVerdict" },
-  { token: "placement_form_unreadable", stages: ["placement-inquiry"], site: "driver/verify.mjs placementAccountVerdict" },
-  { token: "placement_floors_without_fate", stages: ["placement-inquiry"], site: "driver/verify.mjs placementSaidBackVerdict" },
-  { token: "placement_refused", stages: ["placement-inquiry"], site: "driver/verify.mjs placementSaidBackVerdict" },
-  { token: "placement", stages: ["placement-inquiry"], site: "driver/verify.mjs validators.placement → checkSiblingJson → checkJson", family: "driver/placement-model.mjs (`placement_*` and `placements_*`)", dynamic: "D3" },
+  // ── concern-decision: the one decision per concern, judged on completeness only ──────────────────────
+  { token: "concern_record_unparseable", stages: ["concern-decision"], site: "driver/verify.mjs validators.concernDecision" },
+  { token: "concern_record_invalid", stages: ["concern-decision"], site: "driver/verify.mjs validators.concernDecision" },
+  { token: "concern_undecided", stages: ["concern-decision"], site: "driver/verify.mjs validators.concernDecision" },
+  { token: "concern_group_unread", stages: ["concern-decision"], site: "driver/verify.mjs validators.concernDecision" },
+  { token: "concern_run_decisions_missing", stages: ["concern-decision"], site: "driver/verify.mjs validators.concernDecision" },
+  { token: "concern_part_nearest_missing", stages: ["concern-decision"], site: "driver/verify.mjs validators.concernDecision" },
 
   // ── case-law / narrative-refutation ────────────────────────────────────────────────────────────────
   { token: "caselaw_ledger_missing", stages: ["case-law"], site: "driver/verify.mjs validators.caseLaw" },
@@ -270,7 +267,7 @@ export function normalizeFailToken(raw) {
 export const ARM1_EXEMPTIONS = [
   {
     token: "stagecontracts_invalid",
-    stages: ["matter-frame", "clearance-variants", "placement-inquiry", "case-law"],
+    stages: ["matter-frame", "clearance-variants", "case-law"],
     symbol: { file: "driver/verify.mjs", names: ["matterContext"] },
     reason: "The artifact is DRIVER-written (pipeline.mjs recordStageContract → _driver/stage-contracts.json). A corrupt one is a code or filesystem fault, and `validators.matterContext` in verify.mjs says so in its own comment. Pinning it on a model element would be the exact inversion #850 forbids — a mechanical failure wearing a model's name.",
   },
@@ -428,7 +425,7 @@ export const TRIPWIRE_OUT_OF_SCOPE = [
   },
   {
     prefix: "knockout_",
-    site: "driver/findings-model.mjs:2432 validateKnockoutFinding, for `knockout_finding_*` and `knockout_findings_*`",
+    site: "driver/findings-model.mjs:2559 validateKnockoutFinding, for `knockout_finding_*` and `knockout_findings_*`",
     reason: "The knockout lane's parser. knockout-frame and knockout-assess live in driver/stages-knockout.mjs, not in STAGES, so they carry no E1 declaration and are outside this partition. RECORDED AS A GAP: #850 audits both stages, and an E1 declaration for the knockout lane is not in this scaffolding.",
   },
   {
@@ -565,6 +562,8 @@ export const COVERED_SOURCES = [
   "disposition-union.mjs", "record-origins.mjs",
   // The door to a run's files. It mints no token today; reading it means a parser added there is seen.
   "run-record.mjs",
+  // The batch a deciding session was handed, which the decision's check reads beside its record. It mints no token.
+  "decision-batches.mjs",
   // What the web review was served: `grid_pages_unread` is minted there, in pagesUnreadReason.
   "grid-pages.mjs",
   // B — verify.mjs reaches the typed transport's audit and its path resolver, so the tripwire reads both.
@@ -573,7 +572,7 @@ export const COVERED_SOURCES = [
   "disposition-call-audit.mjs", "disposition-tool.mjs",
   "repair-contract.mjs", "coverage-ledger.mjs", "register-plan.mjs", "coverage-form.mjs",
   "coverage-form-io.mjs", "register-taint.mjs", "tool-calls.mjs", "findings-model.mjs",
-  "placement-model.mjs", "case-law-ledger.mjs", "framework.mjs", "framework-method.mjs", "named-band.mjs",
+  "case-law-ledger.mjs", "framework.mjs", "framework-method.mjs", "named-band.mjs",
   "blind-frame-model.mjs", "frame-diff-model.mjs", "variant-manifest-model.mjs",
   // Conversion 2 — verify.mjs reaches matterFrameWasRecorded (the recorded-vs-dictated discriminator the
   // two matter-frame guard rulings key on), so the tripwire must read this module's token literals too.
@@ -592,10 +591,6 @@ export const COVERED_SOURCES = [
   // tripwire must read this module's token literals too. Without it the accounting family could grow a
   // member that no vocabulary row covers and nothing would notice, which is this list's whole subject.
   "register-digest-record.mjs",
-  // verify.mjs reaches `placementRenderAccount`, the placement pass's own account of what it recorded, and
-  // that module names the parser tokens it sorts rows by. It mints none of its own: every token it carries
-  // is placement-model.mjs's, passed through, so the `placement` family row already covers them.
-  "placement-form.mjs",
 ];
 
 /**

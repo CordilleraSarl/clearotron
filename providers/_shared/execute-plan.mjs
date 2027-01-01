@@ -137,6 +137,17 @@ const lc = (v) => String(v ?? "").trim().toLowerCase();
  *          register holds (resolution dedupes an exact match, so the swept list does not grow and the
  *          absence of growth is not evidence of failure). false when nothing register-side backed it.
  */
+/**
+ * Whether an answer to an entry falls under the owner floor (item 32): an owner-scoped entry, an enumerated answer with no
+ * record, and a resolution attempt the provider reported that produced no register-side styling. PURE.
+ */
+export function ownerFloorHolds(e, parsed) {
+  const ownerEntry = Boolean(e?.predicate === "owner" || e?.owner || (Array.isArray(e?.owners) && e.owners.length));
+  const emptyEnumerate = parsed?.state === "enumerated"
+    && !(Array.isArray(parsed.records) ? parsed.records.length : (parsed.total_hits ?? 0));
+  return ownerEntry && emptyEnumerate && parsed.owner_resolution != null && !ownerNameResolved(parsed.owner_resolution);
+}
+
 export function ownerNameResolved(res) {
   if (!res || typeof res !== "object") return false;
   // The documented additive-invariant fallback: the expanded stack was rejected on the wire and the
@@ -374,6 +385,28 @@ export function makeExecutePlan(deps) {
   const search = guardToolCall(rawSearch, "search");
   const enumerate = guardToolCall(rawEnumerate, "enumerate");
 
+  // The question with the forms it carries (`also`), as one request: every spelling each form would have been sent as on
+  // its own, by this provider's own builder, beside the question's. A form this register's index cannot hold is left
+  // out, as it would be refused alone. Null when the entry carries none that can be asked, or is not a listing.
+  // `asked` is the same question in words: each form, with the spellings it was sent as where those are not the form.
+  const spelled = (term, sent) => (sent.length === 1 && sent[0] === term ? term : `${term} (${sent.join(", ")})`);
+  const besideQuery = (e, query, plan) => {
+    if (!Array.isArray(e?.also) || e.expected_kind === "count") return null;
+    const names = [...queryMarkTerms(e, query)], forms = [], asked = [spelled(e.term, names)];
+    for (const f of e.also) {
+      if (typeof f?.term !== "string" || !f.term.trim()) continue;
+      const one = { ...e, term: f.term, romanizedTerms: f.romanizedTerms };
+      const sent = queryMarkTerms(one, buildEntryQuery(one, predicateParams(one), plan));
+      if (!sent.length || nativeScriptIndexGap(capabilities, sent)) continue;
+      forms.push(f.term);
+      asked.push(spelled(f.term, sent));
+      names.push(...sent);
+    }
+    if (!forms.length) return null;
+    const { name: _name, names: _names, ...rest } = query;
+    return { forms, asked, query: { ...rest, names: [...new Set(names)], whole: true } };
+  };
+
   return async function executePlan(auth, params, tctx) {
     const planPath = String(params?.plan_path ?? "");
     const axis = String(params?.axis ?? "").trim();
@@ -475,7 +508,8 @@ export function makeExecutePlan(deps) {
     const sentKeyOf = (e) => {
       try {
         const query = withPlanRegions(buildEntryQuery(e, predicateParams(e), plan), plan);
-        return createHash("sha256").update(JSON.stringify({ provider: capabilities?.id ?? null, kind: e?.expected_kind === "count" ? "count" : "enumerate", query }))
+        const also = besideQuery(e, query, plan)?.query.names;
+        return createHash("sha256").update(JSON.stringify({ provider: capabilities?.id ?? null, kind: e?.expected_kind === "count" ? "count" : "enumerate", query, ...(also ? { also } : {}) }))
           .digest("hex").slice(0, 16);
       } catch { return null; }   // a question that cannot be built is not matched to any answer
     };
@@ -720,10 +754,39 @@ export function makeExecutePlan(deps) {
       // (its own mid-loop degrade) — detect that shape too, or a 502 ships indistinguishable from a crowd.
       const providerErrored = (p) => !p || typeof p !== "object" || !p.state
         || (p.state === "incomplete" && /provider error/i.test(String(p.reason ?? "")));
-      const runEnumerate = async () => {
-        const rr = await enumerate(auth, { ...query, in_scope_classes: query.nice_classes }, tctx);
+      const runEnumerate = async (q = query) => {
+        const rr = await enumerate(auth, { ...q, in_scope_classes: q.nice_classes }, tctx);
         try { return { r: rr, parsed: JSON.parse(rr?.text ?? "") }; } catch { return { r: rr, parsed: null }; }
       };
+      // THE FORMS A SCRIPT QUESTION CARRIES ARE ASKED WITH IT, IN ONE REQUEST (register-plan.mjs, formsBesideQuestions),
+      // and only a complete answer to all of them stands for all of them. When that answer is too large to read, refused
+      // or fails, the question is asked in its first form alone, exactly as it was before it carried any, so carrying
+      // the others can never cost the search that was already made. The block says which forms were asked, or which were
+      // not read and how many records they counted together. It is asked once: the plain question behind it is its retry.
+      const together = besideQuery(e, query, plan);
+      let beside = {};
+      if (together) {
+        const { parsed: all } = await runEnumerate(together.query);
+        // The owner floor below holds for the question with its forms as for the question alone: an empty answer on an owner
+        // the register never resolved is an unverified gap, whatever forms rode with it.
+        if (all?.state === "enumerated" && ownerFloorHolds(e, all)) {
+          const coveredBy = Array.isArray(e.covered_by) && e.covered_by.length ? e.covered_by : null;
+          blocks.push({ ...all, ...base, query: describeEntry({ ...e, term: undefined, terms: [e.term, ...together.forms] }), state: "incomplete",
+            total_hits: null, deferred: true, also_asked: together.forms, ...(coveredBy ? { covered_by: coveredBy } : {}),
+            reason: unresolvedOwnerEnumerateReason(e.term ?? (e.terms ?? [])[0] ?? e.owner, coveredBy) });
+          stateByQid.set(e.qid, "incomplete");
+          return;
+        }
+        if (all?.state === "enumerated") {
+          blocks.push({ ...all, ...base, query: describeEntry({ ...e, term: undefined, terms: [e.term, ...together.forms] }), state: all.state, also_asked: together.forms });
+          stateByQid.set(e.qid, all.state);
+          return;
+        }
+        const failed = providerErrored(all);
+        beside = { also_not_read: { forms: together.forms, query: describeEntry({ ...e, term: undefined, terms: together.asked }),
+          total_hits: !failed && Number.isFinite(all.total_hits) ? all.total_hits : null, ...(failed ? { error: true } : {}),
+          reason: clipProviderText(all?.reason ?? "the register gave no usable answer", 240) } };
+      }
       let { r, parsed } = await runEnumerate();
       // A question that timed out on both halves of its regions, or on the one region a split came down to,
       // is not asked again here: a smaller question already did not answer, so the retry would only repeat
@@ -742,7 +805,7 @@ export function makeExecutePlan(deps) {
         // A question that timed out at the gateway, after its one in-tool retry or as a stall, is deferred like a stall,
         // so no rung of the repair ladder sends it again; the envelope close asks it once (timedOutBefore, above).
         const timedOut = stalled(parsed) || parsed?.gateway_timeout === true || isGatewayTimeout(detail);
-        blocks.push({ state: "incomplete", ...base,
+        blocks.push({ state: "incomplete", ...base, ...beside,
           total_hits: parsed?.total_hits ?? 0, fetched: parsed?.fetched ?? 0, sample: (parsed?.sample ?? []).slice(0, 5),
           error: true, ...(gap || timedOut ? { deferred: true } : {}), ...(timedOut ? { gateway_timeout: true } : {}),
           reason: refusedBeforeSendingReason(detail)
@@ -764,10 +827,7 @@ export function makeExecutePlan(deps) {
       // when the provider actually reported a resolution attempt that produced nothing register-side.
       // A resolved-and-empty sweep is a real negative and stays one — this must not turn every quiet
       // owner into a caveat.
-      const ownerEntry = Boolean(e?.predicate === "owner" || e?.owner || (Array.isArray(e?.owners) && e.owners.length));
-      const emptyEnumerate = parsed.state === "enumerated"
-        && !(Array.isArray(parsed.records) ? parsed.records.length : (parsed.total_hits ?? 0));
-      if (ownerEntry && emptyEnumerate && parsed.owner_resolution != null && !ownerNameResolved(parsed.owner_resolution)) {
+      if (ownerFloorHolds(e, parsed)) {
         const coveredBy = Array.isArray(e.covered_by) && e.covered_by.length ? e.covered_by : null;
         blocks.push({ ...parsed, ...base, state: "incomplete", total_hits: null, deferred: true,
           ...(coveredBy?.length ? { covered_by: coveredBy } : {}),
@@ -775,7 +835,7 @@ export function makeExecutePlan(deps) {
         stateByQid.set(e.qid, "incomplete");
         return;
       }
-      blocks.push({ ...parsed, ...base, state: parsed.state });
+      blocks.push({ ...parsed, ...base, ...beside, state: parsed.state });
       stateByQid.set(e.qid, parsed.state);
     };
 
@@ -940,10 +1000,14 @@ export function makeExecutePlan(deps) {
       .filter((b) => b?.term_counts && Object.values(b.term_counts).some(isUnresolvedCount))
       .map((b) => [b.qid, Object.fromEntries(Object.entries(b.term_counts).map(([t, v]) => [t,
         v?.disposition === "crowd" ? `crowd ${Number.isFinite(v.total_floor) ? moreThan(v.total_floor) : v.total_hits}` : v?.disposition === "error" ? "error" : (v?.total_hits ?? "error")]))]));
+    // THE FORMS A SCRIPT QUESTION CARRIED AND COULD NOT READ, with the count they made together, in the reply for the
+    // same reason: the first form's answer is complete, and nothing else would say the others were left.
+    const alsoNotRead = Object.fromEntries(blocks.filter((b) => b?.also_not_read).map((b) => [b.qid, { forms: b.also_not_read.forms, total_hits: b.also_not_read.total_hits }]));
     return { type: "text", text: JSON.stringify({
       written: outPath, blocks: blocks.length + preserved.length, executed: blocks.length, preserved: preserved.length, skipped,
       states: Object.fromEntries([...stateByQid].filter(([q]) => !seeded.has(q))),
       ...(Object.keys(spellingCounts).length ? { spelling_counts: spellingCounts } : {}),
+      ...(Object.keys(alsoNotRead).length ? { also_not_read: alsoNotRead } : {}),
       ...(refused.length ? { outstanding: refused } : {}),
       ...(notReached.length ? { not_reached: notReached } : {}),
     }, null, 2) };

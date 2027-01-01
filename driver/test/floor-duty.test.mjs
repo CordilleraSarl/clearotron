@@ -16,7 +16,7 @@
 import { test } from "node:test";
 import { driverSource, onlyAt } from "./driver-source.mjs";
 import assert from "node:assert/strict";
-import { reconcileFloorDuty, floorDutyEvent, FLOOR_DUTY_SCHEMA_VERSION, armFloorDuty, floorDutyArmed, FLOOR_DUTY_STAMP, floorDutyBlock, floorDutyBlocksSkip, FLOOR_DUTY_STAGE } from "../floor-duty.mjs";
+import { reconcileFloorDuty, floorDutyEvent, FLOOR_DUTY_SCHEMA_VERSION, armFloorDuty, floorDutyArmed, FLOOR_DUTY_STAMP, floorDutyBlock } from "../floor-duty.mjs";
 import { readFileSync, mkdtempSync, rmSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { driverDir } from "../../shared/driver-dir.mjs";
@@ -366,70 +366,6 @@ test("tracker 1988 the floor DELIVERS AND CLAMPS at the site, and no longer thro
     "the floor block throws again — a terminal guard that withholds is the defect tracker 1988 removed, and it "
     + "cost a client a whole report on a one-record gap");
 });
-// ── AN UNDISCHARGED DUTY MAKES THE OUTPUT UNFIT TO SKIP ────────────────────────
-//
-// Two parts of the engine disagreed about "valid" for one placement pass. On resume the stage skipped —
-// output present, own validator satisfied — while the delivery floor called that same pass's duty
-// undischarged. The seat was never dispatched again, so the duty became permanently undischargeable and
-// the run travelled every remaining stage toward a failure it was doomed to on resume. One measured run
-// spent 5.55 hours reaching a verdict it could not deliver.
-//
-// The predicate must BLOCK the skip in exactly that state, and fail OPEN in every other — it may cost a
-// re-run of one stage and must never be the reason a resume cannot proceed.
-const dutyRun = (artifact, { arm = true } = {}) => {
-  const dir = mkdtempSync(join(tmpdir(), "floor-duty-skip-"));
-  // `_driver/` unconditionally: armFloorDuty creates it, and the UNARMED case must still be able to place
-  // an artifact beside it — otherwise the fixture cannot build the very state it is testing.
-  mkdirSync(driverDir(dir, "."), { recursive: true });
-  if (arm) armFloorDuty(dir);
-  if (artifact) writeFileSync(driverDir(dir, "floor-duty.json"), JSON.stringify(artifact, null, 2) + "\n");
-  return dir;
-};
-const UNDISCHARGED = { computable: true, undischarged_by_seat: 1,
-  totals: { floors: 45, named_without_ground: 0, unanswerable: 0 },
-  rows: [{ disposition: "unanswered", mark: "PROBEMARK", record_id: "/mark/em/PROBE" }] };
-const DISCHARGED = { computable: true, undischarged_by_seat: 0, totals: { floors: 45 }, rows: [] };
-
-test("an armed run with an undischarged duty must NOT skip its placement pass", () => {
-  const dir = dutyRun(UNDISCHARGED);
-  assert.equal(floorDutyBlocksSkip(dir, FLOOR_DUTY_STAGE), true,
-    "the pass whose duty is undischarged was reusable as 'present and valid' — that is the gap a parked "
-    + "run falls into, and the seat never gets dispatched again to discharge it");
-  rmSync(dir, { recursive: true, force: true });
-});
-
-test("it fails OPEN on every unknown — unarmed, absent, unreadable, not-computable, discharged", () => {
-  // The safety argument, driven rather than asserted. This may only ever COST a stage re-run; a resume
-  // that cannot proceed because a duty artifact was unreadable would be a worse defect than the one
-  // being fixed.
-  const cases = [
-    ["duty discharged", dutyRun(DISCHARGED)],
-    ["not computable", dutyRun({ computable: false, reason: "no band-shape.json" })],
-    ["artifact absent", dutyRun(null)],
-    ["armed but artifact unreadable", (() => { const d = dutyRun(null); writeFileSync(driverDir(d, "floor-duty.json"), "{ not json"); return d; })()],
-    ["NOT armed, duty undischarged", dutyRun(UNDISCHARGED, { arm: false })],
-  ];
-  for (const [why, dir] of cases) {
-    assert.equal(floorDutyBlocksSkip(dir, FLOOR_DUTY_STAGE), false, `blocked the skip when ${why} — must fail open`);
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("it speaks for ONE stage — the duty is placement's, and no other stage is re-run by it", () => {
-  // Without this the predicate could block every stage on a run with an outstanding floor, turning a
-  // one-stage re-run into a whole-pipeline one.
-  const dir = dutyRun(UNDISCHARGED);
-  for (const other of ["register-digest", "synthesis", "case-law", "narrative-refutation"])
-    assert.equal(floorDutyBlocksSkip(dir, other), false, `${other} was re-run by a duty that is not its own`);
-  assert.equal(floorDutyBlocksSkip(dir, FLOOR_DUTY_STAGE), true, "…while the stage that owns it still blocks");
-  rmSync(dir, { recursive: true, force: true });
-});
-
-// THE SKIP CONDITION ITSELF IS HELD BY A RESUME NOW, not by reading this file's source. A pin on the condition's text
-// once caught the predicate computed, logged and then ignored by the branch it governs; the same defect now fails
-// a-placement-pass-whose-floor-duty-is-undischarged-runs-again-on-a-resume.pipeline.test.mjs, which parks a run after its
-// placement pass, leaves the recorded duty undischarged, and requires the resume to dispatch the pass again.
-//
 // What stays here is the one thing no run shows: that pipeline.mjs forms no judgement of its own about the duty.
 test("pipeline.mjs never reads the duty artifact's internals: the shared predicate is the only judge", () => {
   assert.ok(!/undischarged_by_seat/.test(driverSource("pipeline.mjs")),

@@ -119,8 +119,9 @@ test("happy path: CLEAR verdict → full sequence, delivered + archived", async 
   const idx = (s) => order.findIndex((x) => x.startsWith(s));
   assert.ok(idx("matter-frame") < idx("clearance-variants"), "matter-frame before variants");
   assert.ok(idx("clearance-variants") < idx("common-law"), "variants before gather");
-  assert.ok(idx("register-digest") > idx("placement-inquiry"), "digest after placement");
-  assert.ok(idx("placement-inquiry") > idx("register-unit:primary-sweep"), "placement after units");
+  // No run dispatches placement: the register write-up follows the units, and the one decision follows the write-up.
+  assert.ok(idx("register-digest") > idx("register-unit:primary-sweep"), "digest after units");
+  assert.ok(idx("concern-decision") > idx("register-digest") && idx("concern-decision") < idx("synthesis"), "the decision between the digest and the writer");
   assert.ok(idx("skeptic") < idx("synthesis"), "skeptic before synthesis");
   assert.ok(idx("synthesis") < idx("narrative-refutation"), "synthesis before refutation");
   // delivery (B1): report-overview (LLM shell) + report-card (LLM, one per finding) → assemble/audit/publish
@@ -173,10 +174,10 @@ test("happy path: CLEAR verdict → full sequence, delivered + archived", async 
   // gathered evidence with a CLEAN diff (no directives) on the happy path — no reopen, no clamp, CLEAR.
   assert.ok(order.includes("blind-frame"), "blind-frame ran (sibling of the gather)");
   assert.ok(idx("clearance-variants") < idx("blind-frame"), "blind-frame after variants");
-  // the frame settles BEFORE placement dispatches, so placement runs once on the settled frame.
-  assert.ok(idx("frame-diff") < idx("placement-inquiry"), "frame-diff settles the frame before placement");
-  assert.ok(idx("placement-inquiry") < idx("register-digest") && idx("register-digest") < idx("synthesis"),
-    "placement → digest → synthesis order is unchanged below the frame seam");
+  // the frame settles BEFORE the band is read, so the decision reads it once on the settled frame.
+  assert.ok(idx("frame-diff") < idx("register-digest"), "frame-diff settles the frame before the band is read");
+  assert.ok(idx("register-digest") < idx("concern-decision") && idx("concern-decision") < idx("synthesis"),
+    "digest → decision → synthesis order below the frame seam");
   assert.ok(events.some((e) => e.event === "frame-diff" && e.firing === 0), "clean frame-diff: zero firing directives");
   assert.ok(!events.some((e) => e.event === "frame-reopen"), "no reopen on a clean diff");
   assert.ok(!events.some((e) => e.event === "stage" && e.trigger === "frame-reopen"), "no frame-reopen re-digest on a clean diff");
@@ -302,17 +303,19 @@ test("frame-omission: a firing frame-diff fires a supplemental sweep BEFORE plac
   // pre-enumeration band, and had to dispatch placement a SECOND time or the delivery-freshness gate
   // would refuse the report. That second dispatch was 204K output tokens / ~46 min of wall-clock across
   // two passes on the 2026-08-02 R2 run. The frame now settles first, so placement dispatches once.
-  const placementDispatches = events.filter((e) => e.event === "stage" && e.stage === "placement-inquiry" && e.ok !== false);
-  assert.equal(placementDispatches.length, 1,
-    `placement-inquiry dispatches exactly once on a REOPENING run: ${JSON.stringify(placementDispatches.map((e) => e.trigger ?? null))}`);
-  assert.ok(!events.some((e) => e.event === "stage" && e.stage === "placement-inquiry" && e.trigger === "frame-reopen"),
-    "the frame-reopen placement refresh is gone");
+  // No run dispatches placement now; the one decision, which reads the band in its place, runs once: a session per batch of
+  // concerns, then one for the run's own decisions, and no concern is decided again.
+  const decisionDispatches = events.filter((e) => e.event === "stage" && e.stage === "concern-decision" && e.ok !== false);
+  const batches = events.filter((e) => e.event === "concern-decision-batch");
+  assert.ok(batches.length >= 1 && decisionDispatches.length === batches.length + 1 && !events.some((e) => e.event === "concerns-redecided"),
+    `the decision runs once on a REOPENING run: ${JSON.stringify({ batches: batches.length, dispatches: decisionDispatches.map((e) => e.trigger ?? null) })}`);
+  assert.ok(!events.some((e) => e.event === "stage" && e.stage === "placement-inquiry"), "placement was dispatched");
   assert.ok(!events.some((e) => e.event === "frame-reopen-placement-refresh"), "…and so is its receipt event");
   // the sweep lands BEFORE placement, which is what makes the second dispatch unnecessary rather than
   // merely deleted — placement reads the enumerated band on its one and only pass.
   const reopenIdx = events.findIndex((e) => e.event === "frame-reopen");
-  const placementIdx = events.findIndex((e) => e.event === "stage" && e.stage === "placement-inquiry");
-  assert.ok(reopenIdx >= 0 && reopenIdx < placementIdx, "the reopen's sweeps land before placement dispatches");
+  const decisionIdx = events.findIndex((e) => e.event === "stage" && e.stage === "concern-decision");
+  assert.ok(reopenIdx >= 0 && reopenIdx < decisionIdx, "the reopen's sweeps land before the decision dispatches");
   // and the reopen buys NO digest pass of its own on a fresh run. The queue is not settled at the frame
   // seam, because there are no prior findings to reconcile against — the digest has not run yet — and
   // settling it there would strand escalation's and envelope's later mints and park the run. Whatever
@@ -326,7 +329,7 @@ test("frame-omission: a firing frame-diff fires a supplemental sweep BEFORE plac
     assert.ok(!(f.triggers ?? []).includes("frame-reopen"), `no flush carries a frame-reopen section: ${JSON.stringify(f)}`);
   assert.ok(!events.some((e) => e.event === "stage" && e.stage === "register-digest" && e.trigger === "frame-reopen"),
     "the legacy inline frame-reopen re-digest is gone");
-  assert.ok(!events.some((e) => e.event === "delivery-stale-blocked"), "delivery is not stale-blocked — placement is fresh vs the enumerated band");
+  assert.ok(!events.some((e) => e.event === "delivery-stale-blocked"), "delivery is not stale-blocked — the decision is fresh vs the enumerated band");
   // the dominant-element gap was not closed (no dominant-element-severity directive) → clamp CLEAR→CONDITIONAL
   assert.ok(events.some((e) => e.event === "coverage-floor-clamp" && e.frameGap === true), "the unclosed dominant-element gap clamped the verdict");
   assert.equal(res.verdict, "CONDITIONAL", "clamped verdict delivered (never withheld)");
@@ -397,10 +400,11 @@ test("zero semantics: a settled frame, a frame nobody asked about, and a swept r
   // …and wherever the question IS asked, it is answered BEFORE the one placement dispatch
   for (const { events } of [clean, reopened]) {
     const fdIdx = events.findIndex((e) => e.event === "frame-diff");
-    const plIdx = events.findIndex((e) => e.event === "stage" && e.stage === "placement-inquiry");
-    assert.ok(fdIdx >= 0 && plIdx > fdIdx, "the frame settles before placement dispatches");
-    assert.equal(events.filter((e) => e.event === "stage" && e.stage === "placement-inquiry" && e.ok !== false).length, 1,
-      "exactly one placement dispatch");
+    const plIdx = events.findIndex((e) => e.event === "stage" && e.stage === "concern-decision");
+    assert.ok(fdIdx >= 0 && plIdx > fdIdx, "the frame settles before the decision dispatches");
+    assert.equal(events.filter((e) => e.event === "stage" && e.stage === "concern-decision" && e.ok !== false).length,
+      events.filter((e) => e.event === "concern-decision-batch").length + 1, "one decision: a session per batch, then the run's own");
+    assert.ok(!events.some((e) => e.event === "concerns-redecided"), "a concern was decided again");
   }
 });
 

@@ -11,7 +11,7 @@
     "machine-trailer",
     "in-a-string"
   ],
-  "total": 796,
+  "total": 777,
   "files": {
     "driver/contract-dictation-registry.mjs": [
       0,
@@ -47,7 +47,7 @@
       0,
       0,
       0,
-      42
+      40
     ],
     "driver/contract-vocabulary.mjs": [
       0,
@@ -203,7 +203,7 @@
       0,
       0,
       0,
-      90
+      82
     ],
     "driver/steps/correction-cycle.mjs": [
       0,
@@ -251,7 +251,7 @@
       0,
       0,
       0,
-      60
+      58
     ],
     "driver/test/a-bare-territory-per-provider.test.mjs": [
       0,
@@ -941,7 +941,7 @@
       0,
       0,
       0,
-      2,
+      0,
       0,
       0,
       0,
@@ -1333,18 +1333,6 @@
       0,
       3
     ],
-    "driver/test/exit1-artifact-rescue.test.mjs": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      1
-    ],
     "driver/test/experiment-context.test.mjs": [
       0,
       0,
@@ -1406,18 +1394,6 @@
       3
     ],
     "driver/test/free-tier-credential-sites.test.mjs": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      2
-    ],
-    "driver/test/freeze-example-run.test.mjs": [
       0,
       0,
       0,
@@ -2332,7 +2308,7 @@
     "driver/test/render-frozen.test.mjs": [
       0,
       0,
-      1,
+      0,
       0,
       0,
       0,
@@ -2366,18 +2342,6 @@
       1
     ],
     "driver/test/repair-contract.test.mjs": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      1
-    ],
-    "driver/test/repair-digest.test.mjs": [
       0,
       0,
       0,

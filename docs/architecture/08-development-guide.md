@@ -178,7 +178,7 @@ What to know before editing:
   clearance-variants (+ `transliteration-scripts.md`), blind-frame, clearance-common-law (every grid seat),
   clearance-register spine + `unit.md` *xor* `digest.md` (mode-routed — a unit must never read
   digest doctrine and vice versa) + the active provider's `providers/<name>.md`,
-  placement-inquiry, `phase2-execution.md` §skeptic (that one section only), frame-diff,
+  `phase2-execution.md` §skeptic (that one section only), frame-diff, the one decision per concern,
   synthesis (synthesis-rules + per-profile framework + worked examples + conditionally
   `field-doctrine-pharma.md` for pharma-shaped matters — a code predicate), case-law-citation,
   narrative-refutation, and delivery-contract for the two report stages.

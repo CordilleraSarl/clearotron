@@ -95,7 +95,8 @@ for (const engine of Object.keys(ENGINES)) {
     for (const label of WRITERS) {
       const composed = customMessage(label);
       const wire = await wireOf(engine, label, {}, composed);
-      if (label === "synthesis") assert.ok(composed.includes(CUSTOM_EXAMPLES) && wire.includes("worked-examples-zephyr.md"), "premise: the custom examples were named");
+      // The worked examples are the one decision's to read now, never the writer's: the prose rules still arrive once.
+      if (label === "synthesis") assert.ok(!composed.includes(CUSTOM_EXAMPLES), "the writer is still handed the worked examples the decision reads");
       assert.ok(wire.includes("report-prose.md ==="), `${label}: the rulebook was not carried`);
       for (const p of MANUAL_PARAGRAPHS[PROSE]) assert.equal(count(wire, p), 1, `${label}: ${p.slice(0, 40)}`);
     }

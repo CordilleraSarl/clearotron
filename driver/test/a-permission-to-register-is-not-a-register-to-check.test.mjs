@@ -8,7 +8,8 @@
 // register. "Confirm you hold written permission to use and register the mark" asks for a private document no search
 // can show: "register" is the verb the permission grants. That step raises no flag, starts no repair, and is delivered
 // as the writer wrote it. Every step that asks the reader to check a register, a registry or an office record is
-// still flagged, "register" as a noun after "and" or "to" included, and its repair runs as before.
+// still flagged, "register" as a noun after "and" or "to" included. Its repair is the writer's, whose actions register
+// holds the step: the writer restates it, and the step is delivered restated with the check passing.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, chmodSync, readFileSync, rmSync } from "node:fs";
@@ -18,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { pinEnv, envFrom } from "../../shared/env-aliases.mjs";
 import { driverDir } from "../../shared/driver-dir.mjs";
 import { actionsReachabilityChecks } from "../predelivery-lint.mjs";
-import { REGISTER_STEPS } from "./mock-stage-fixtures.mjs";
+import { REGISTER_STEPS, RESTATED_STEPS } from "./mock-stage-fixtures.mjs";
 
 // Both readings: the typed register of steps, and the rendered section of a run without one.
 const fromRegister = (text) => actionsReachabilityChecks({ actionsRegister: [{ id: 1, kind: "consent", text, ordinals: [] }], findings: [] })[0].pass;
@@ -73,21 +74,21 @@ const ENGINES = {
   claude: { CLEAROTRON_AI: "anthropic-agent", CLEAROTRON_CLAUDE_PATH: CLAUDE },
   codex: { CLEAROTRON_AI: "openai-agent", CLEAROTRON_CODEX_PATH: CODEX, CLEAROTRON_AI_BILLING: "api-key", CODEX_API_KEY: "sk-codex-dummy" },
 };
-const RESET = ["CLEAROTRON_CLAUDE_PATH", "CLEAROTRON_CODEX_PATH", "CLEAROTRON_AI_BILLING", "CODEX_API_KEY", "MOCK_VERDICT", "MOCK_SKEPTIC", "MOCK_ACTIONS"];
+const RESET = ["CLEAROTRON_CLAUDE_PATH", "CLEAROTRON_CODEX_PATH", "CLEAROTRON_AI_BILLING", "CODEX_API_KEY", "MOCK_VERDICT", "MOCK_SKEPTIC", "MOCK_ACTIONS", "MOCK_ACTIONS_REPAIR"];
 
-async function deliver(engine, actions) {
+async function deliver(engine, actions, extra = {}) {
   const root = mkdtempSync(join(tmpdir(), "clearotron-register-step-"));
   TEMP_DIRS.push(root);
   for (const k of RESET) delete process.env[k];
   for (const [k, v] of Object.entries({ ...ENGINES[engine], CLEAROTRON_WORK_DIR: root, CLEAROTRON_REPORTS_DIR: join(root, "pool"),
-    CLEAROTRON_MAX_RETRIES: "0", CLEAROTRON_RECOVERY_MAX: "0", MOCK_VERDICT: "CONDITIONAL", MOCK_SKEPTIC: "no flags surfaced", MOCK_ACTIONS: actions })) pinEnv(process.env, k, v);
+    CLEAROTRON_MAX_RETRIES: "0", CLEAROTRON_RECOVERY_MAX: "0", MOCK_VERDICT: "CONDITIONAL", MOCK_SKEPTIC: "no flags surfaced", MOCK_ACTIONS: actions, ...extra })) pinEnv(process.env, k, v);
   const { pipeline } = await import(`../pipeline.mjs?bust=${Math.random()}`);
   const res = await pipeline({ ...JOB });
   const events = readFileSync(driverDir(res.runDir, "run.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
   const receipt = JSON.parse(readFileSync(driverDir(res.runDir, "predelivery-lint.json"), "utf8"));
   const { runId } = JSON.parse(readFileSync(join(res.runDir, "status.json"), "utf8"));
   const page = readFileSync(join(root, "pool", runId, "report.html"), "utf8");
-  return { res, receipt, page, repairs: events.filter((e) => e.event === "stage" && e.trigger === "lint-repair").map((e) => e.stage) };
+  return { res, events, receipt, page, repairs: events.filter((e) => e.event === "stage" && e.trigger === "lint-repair").map((e) => e.stage) };
 }
 
 for (const engine of Object.keys(ENGINES)) {
@@ -99,10 +100,15 @@ for (const engine of Object.keys(ENGINES)) {
     assert.equal(res.ok, true, JSON.stringify(res));
   });
 
-  test(`${engine}: a step asking the reader to check the register is still flagged, and its repair runs as before`, async () => {
-    const { res, receipt, repairs } = await deliver(engine, "check-the-register");
-    assert.ok(receipt.failures.includes("actions-reachability"), "a register check was no longer flagged");
-    assert.deepEqual(repairs, ["report-overview"], "the repair this flag starts changed");
+  test(`${engine}: a step asking the reader to check the register is still flagged, and the writer's repair corrects it`, async () => {
+    const { res, events, receipt, page, repairs } = await deliver(engine, "check-the-register", { MOCK_ACTIONS_REPAIR: "restate" });
+    assert.ok(receipt.initialFailures.includes("actions-reachability"), "a register check was no longer flagged");
+    const targets = events.find((e) => e.event === "report-repair-targets");
+    assert.deepEqual([targets?.record, targets?.overview], [["actions-reachability"], []], "the step's fault was not placed in the writer's record");
+    assert.deepEqual(repairs, ["synthesis"], "the repair did not go to the writer alone");
+    assert.ok(receipt.repaired.includes("synthesis"), JSON.stringify(receipt.repaired));
+    assert.ok(!receipt.failures.includes("actions-reachability"), "the delivery check still finds the step after the writer's correction");
+    assert.ok(page.includes(RESTATED_STEPS[0]) && !page.includes(REGISTER_STEPS["check-the-register"]), "the delivered page does not carry the corrected step");
     assert.equal(res.ok, true, JSON.stringify(res));
   });
 }

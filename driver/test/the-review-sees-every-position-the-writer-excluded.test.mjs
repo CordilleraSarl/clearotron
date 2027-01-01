@@ -74,72 +74,6 @@ test("the full review is told every position the writer excluded, at every tier,
   assert.ok(!lines.join("\n").includes("/mark/eu/a1"), "a position a finding delivers is not an exclusion");
 });
 
-test("the full review's message carries the ruled paragraph and the list after placement's decisions", (t) => {
-  const P = seedRun(t);
-  const ctx = messageCtxFor("narrative-refutation", { paths: P });
-  const text = String(STAGES["narrative-refutation"].message({ intakeAsks: [], job: {}, registerOnly: false, profileSelection: null, ...ctx }));
-  assert.ok(text.includes(`(by design, never an outage).\n(none)\n${WRITER_EXCLUSIONS_STANDARD}\n- QZORVAK — Gamma SA (/mark/eu/c1)`),
-    "the paragraph does not sit between placement's decisions and the writer's exclusions");
-  assert.ok(text.includes("The writer's exclusions are listed after them, under their own standard."));
-  assert.equal(text.split(WRITER_EXCLUSIONS_STANDARD).length - 1, 1, "the paragraph is printed once");
-});
-
-test("\"none\" is said only when every position ends in a finding; a record that cannot be read is never \"none\"", (t) => {
-  const block = (P) => writerExclusionBlock(P);
-  const at = (P) => String(STAGES["narrative-refutation"].message({ intakeAsks: [], job: {}, registerOnly: false, profileSelection: null, ...messageCtxFor("narrative-refutation", { paths: P }) }));
-  // Every position delivered: the absent ledger is the answer.
-  const all = seedRun(t, { declined: [], ledger: false });
-  writeFileSync(all.findings, synthesisFindings(all.runDir).replaceAll("/mark/us/90000001", "/mark/eu/a1")
-    .replace(/"registrations":\s*\[/, "\"registrations\": [{\"uri\": \"/mark/eu/c1\"}, {\"uri\": \"/mark/eu/d1\"}, {\"uri\": \"/mark/eu/e1\"}, "));
-  assert.equal(block(all).state, "none");
-  assert.ok(at(all).includes(`${WRITER_EXCLUSIONS_STANDARD}\n(none)\n`));
-  // No ledger, and positions with no finding: the record does not hold those decisions.
-  const missing = seedRun(t, { ledger: false });
-  assert.equal(block(missing).state, "unreadable");
-  assert.ok(at(missing).includes(WRITER_EXCLUSIONS_UNREAD) && !at(missing).includes(`${WRITER_EXCLUSIONS_STANDARD}\n(none)`));
-  // A ledger that will not parse.
-  const corrupt = seedRun(t);
-  writeFileSync(declinationCallPaths(corrupt.runDir, 0).ledger, "{ not json");
-  assert.equal(block(corrupt).state, "unreadable");
-  // A findings file that will not parse.
-  const nofindings = seedRun(t);
-  writeFileSync(nofindings.findings, "{ not json");
-  assert.equal(block(nofindings).state, "unreadable");
-});
-
-test("a later review is told what changed and what its flags named, then every other exclusion for reference, each once", (t) => {
-  const P = seedRun(t);
-  writerExclusionBlock(P, { review: "full" });
-  const later = writerExclusionBlock(P, { review: "later" });
-  assert.deepEqual(ids(later.lines), [], "an unchanged later review was given a decision to check");
-  assert.deepEqual(ids(later.reference), ["/mark/eu/c1", "/mark/eu/d1", "/mark/eu/e1"], "an unchanged later review was not given the accepted exclusions, a floor's among them");
-  // The corrective pass re-grounds d1; e1 is untouched.
-  appendDeclinations(P.runDir, [{ uri: "/mark/eu/d1", reason: "dissimilar-mark", grounds: "Read aloud, the endings differ for a buyer of controllers." }]);
-  const after = writerExclusionBlock(P, { review: "later" });
-  assert.deepEqual(ids(after.lines), ["/mark/eu/d1"]);
-  assert.deepEqual(ids(after.reference), ["/mark/eu/c1", "/mark/eu/e1"], "a position was listed twice, or a settled one went missing");
-  assert.ok(after.lines[0].endsWith("Read aloud, the endings differ for a buyer of controllers."));
-  // Each entry for reference carries the recorded grounds and ids, as the full review read them.
-  assert.ok(after.reference[1] === "- ZORVA — Epsilon BV (/mark/eu/e1): placement: watchlist-annex — a shared root, live for unrelated software; excluded by the writer as unrelated-goods: Software for logistics, which the client does not sell.", after.reference[1]);
-  // A flag named e1: it is listed for the recheck though it did not change.
-  assert.ok(writerExclusionBlock(P, { review: "later", named: ["/mark/eu/e1"] }).lines.some((l) => l.includes("(/mark/eu/e1)")));
-  // A finding now delivers e1: the later review is told its exclusion ended, and never that nothing changed.
-  writeFileSync(P.findings, synthesisFindings(P.runDir).replaceAll("/mark/us/90000001", "/mark/eu/e1").replace(/"registrations":\s*\[/, "\"registrations\": [{\"uri\": \"/mark/eu/a1\"}, "));
-  const ended = writerExclusionBlock(P, { review: "later" });
-  assert.ok(ended.lines.includes("- ZORVA — Epsilon BV (/mark/eu/e1): excluded at the full review, now delivered as a finding"), ended.lines.join(" | "));
-  assert.ok(!writerExclusionLinesOf(ended).includes(WRITER_EXCLUSIONS_UNCHANGED));
-  // With nothing changed, the later review is told the full review's list stands, then the exclusions for reference.
-  const plain = seedRun(t);
-  writeFileSync(plain.bandShape, JSON.stringify({ floors: { in_class_identical_or_near: [] } }));
-  writerExclusionBlock(plain, { review: "full" });
-  const text = String(repairFollowup("narrative-refutation:post-repair-review", { findings: "/run/findings.json", changes: [], resting: [],
-    renumbered: false, coverageChanged: false, evidence: {}, registerOnly: false, job: {}, skepticFlags: "/run/sf.md", frameReopenReceipt: "/run/fr.json",
-    floorDecisions: [], writerExclusions: writerExclusionBlock(plain, { review: "later" }) }));
-  assert.ok(text.includes(`${WRITER_EXCLUSIONS_STANDARD}\n${WRITER_EXCLUSIONS_UNCHANGED}\n${WRITER_EXCLUSIONS_REFERENCE}\n- QZORVAK — Gamma SA (/mark/eu/c1)`),
-    "an unchanged later review read \"(none)\" or nothing, or was not given the exclusions for reference");
-  for (const id of ["/mark/eu/c1", "/mark/eu/d1", "/mark/eu/e1"]) assert.equal(text.split(`(${id}`).length - 1, 1, `${id} is not listed exactly once`);
-});
-
 test("a flag names an excluded position by any of its record ids; one the list does not give is refused", (t) => {
   const P = seedRun(t);
   writerExclusionBlock(P, { review: "full" });
@@ -301,39 +235,6 @@ test("changed goods wording, with the same classes, status and completeness, rea
   assert.deepEqual(relisted(P), ["/mark/eu/d1", "/mark/eu/e1"], "a newly held record did not reach the exclusion that rests on it");
 });
 
-test("after a changed shared conclusion both later reviews see a dependent exclusion under another owner, with its grounds, and can name it", (t) => {
-  const P = seedRun(t);
-  writeBand(P, BAND);
-  writerExclusionBlock(P, { review: "full" });
-  // The finding on Alpha Ltd's record is rewritten. No exclusion is Alpha Ltd's, so the same-owner trigger reopens
-  // none, and e1 (Epsilon BV) is not a decision the later review checks.
-  writeFileSync(P.findings, synthesisFindings(P.runDir).replaceAll("/mark/us/90000001", "/mark/eu/a1").replace(/"band":\s*"[A-Za-z]+"/, "\"band\": \"LOW\""));
-  assert.ok(!relisted(P).includes("/mark/eu/e1"), "guard: the exclusion under another owner was counted changed");
-  // Both later reviews start fresh, and both are given e1 with its recorded ground, under the reference sentence.
-  const e1 = "- ZORVA — Epsilon BV (/mark/eu/e1): placement: watchlist-annex — a shared root, live for unrelated software; excluded by the writer as unrelated-goods: Software for logistics, which the client does not sell.";
-  const recheck = String(repairFollowup("narrative-refutation:verdict-recheck", { narrative: "/run/narrative.md", findings: "/run/findings.json", seniorEyeReview: "/run/senior-eye-review.md",
-    correctionsScope: { scoped: true, named: [1], moved: [], unbound: [] }, appliedTable: "", restoredTable: "", evidenceTable: "", planAuditCarry: "",
-    writerExclusions: writerExclusionBlock(P, { review: "later" }) }));
-  const postRepair = String(repairFollowup("narrative-refutation:post-repair-review", { findings: "/run/findings.json", changes: [], resting: [],
-    renumbered: false, coverageChanged: false, evidence: {}, registerOnly: false, job: {}, skepticFlags: "/run/sf.md", frameReopenReceipt: "/run/fr.json",
-    floorDecisions: [], writerExclusions: writerExclusionBlock(P, { review: "later" }) }));
-  for (const [name, text] of [["the recheck", recheck], ["the review after a repair", postRepair]]) {
-    const ref = text.indexOf(`${WRITER_EXCLUSIONS_REFERENCE}\n`);
-    assert.ok(ref >= 0 && text.indexOf(e1) > ref, `${name} is not given the dependent exclusion with its grounds for reference`);
-    assert.equal(text.split("(/mark/eu/e1)").length - 1, 1, `${name} lists the dependent exclusion more than once`);
-  }
-  // The later review reads that e1's exclusion depends on the changed conclusion and names it: it is accepted, and the
-  // corrective pass is told the position and its row.
-  const rec = recordRefutation(P.runDir, { verdict: "CONDITIONAL", flags: [
-    { kind: "rating", text: "narrative.md keeps ZORVA excluded on the reading of the controller market the rewritten finding withdrew", positions: ["/mark/eu/e1"] },
-  ] });
-  assert.ok(rec.written, `a later review could not name an exclusion it was not shown: ${rec.refused}`);
-  prepareDeclinationSpec({ paths: P }, P);
-  const rows = correctionRows(P, readFileSync(P.seniorEyeReview, "utf8"));
-  assert.deepEqual(rows.map((r) => r.positions), [["/mark/eu/e1"]]);
-  assert.ok(correctionsExtra(P).includes("THE EXCLUDED POSITIONS ITS FLAGS ARE ABOUT: ZORVA — Epsilon BV (/mark/eu/e1)"), "the corrective pass was not told the dependent position");
-});
-
 test("an unrelated change leaves settled exclusions alone: a delivered record's goods, another record's body, and the same body fetched again", (t) => {
   const P = seedRun(t);
   writeBand(P, BAND);
@@ -391,28 +292,6 @@ test("a later review re-reads a decision whose placement reason, evidence or sam
   assert.deepEqual([...changedFindingOwners(undefined, [{ ordinal: 1, owner: "Delta AG", fp: "c" }])], [], "a record with no findings kept touched an owner");
 });
 
-test("the review's manual states the targets as ruled: positions beside on, the document flag's passage, and no all-or-nothing", () => {
-  const manual = readFileSync(new URL("../skills/narrative-refutation/SKILL.md", import.meta.url), "utf8").replace(/\s+/g, " ");
-  for (const ruled of [
-    REFUTATION_SENTENCES.andOptionallyPositionsTheRecord,
-    REFUTATION_SENTENCES.identifyWhatEachFlagAbout,
-    REFUTATION_SENTENCES.meansExistingFindingNamedFor,
-    REFUTATION_SENTENCES.theWriterCorrectsTheNamed,
-  ]) assert.ok(manual.includes(ruled), `the manual does not carry: ${ruled.slice(0, 60)}…`);
-  assert.ok(!/Either every flag has one|a partial set buys nothing|the absence is the statement/.test(manual), "the all-or-nothing paragraph is still in the manual");
-  assert.ok(!/EVERY FLAG CARRIES WHICH FINDING IT IS ABOUT|it is about the document, not a finding/.test(manual), "the manual still says every flag names a finding");
-});
-
-test("the review after a repair is told to name a writer's exclusion by a record id in positions", (t) => {
-  const P = seedRun(t);
-  writerExclusionBlock(P, { review: "full" });
-  const text = String(repairFollowup("narrative-refutation:post-repair-review", { findings: "/run/findings.json", changes: [], resting: [],
-    renumbered: false, coverageChanged: false, evidence: {}, registerOnly: false, job: {}, skepticFlags: "/run/sf.md", frameReopenReceipt: "/run/fr.json",
-    floorDecisions: [], writerExclusions: writerExclusionBlock(P, { review: "later" }) }));
-  assert.ok(text.includes("For a finding, put its number from the list below in `on`. For a writer's exclusion, put a record id from its entry in `positions`. For a coverage line, an action, a mark assessment read or a narrative section with a listed address, put that address in `lines`. For anything else,"),
-    "the review after a repair is not told the clause as ruled");
-});
-
 // ── THE RESEARCH THE RUN OBTAINED AFTER THE FULL REVIEW (design, 2026-10-30) ─────────────────────────────────────────
 // Research answers count as an exclusion's evidence where its ground depends on them. No record links an answer to an
 // exclusion, so a later review is handed every answer the run did not hold at the full review, and judges the
@@ -421,18 +300,6 @@ const WRITER = "clearance-acme-run-amber-fox-synthesis";
 const REVIEW = "clearance-acme-run-amber-fox-narrative-refutation";
 const answer = (P, ts, session, task, text) => writeFileSync(driverDir(P.runDir, "research-answers.jsonl"),
   `${JSON.stringify({ ts, session, task, text })}\n`, { flag: "a" });
-
-test("the full review's message is unchanged: every exclusion as a decision to check, no reference sentence, no research line", (t) => {
-  const P = seedRun(t);
-  answer(P, "2026-10-30T08:00:00.000Z", WRITER, "Is QZORVAK in use for game controllers in the EU?", "Yes: sold online since 2024.");
-  const ctx = messageCtxFor("narrative-refutation", { paths: P });
-  const text = String(STAGES["narrative-refutation"].message({ intakeAsks: [], job: {}, registerOnly: false, profileSelection: null, ...ctx }));
-  assert.ok(!text.includes(WRITER_EXCLUSIONS_REFERENCE), "the full review was given the reference sentence");
-  assert.ok(!text.includes("RESEARCH THIS RUN OBTAINED AFTER THE FULL REVIEW"), "the full review was told of research obtained after it");
-  assert.ok(text.includes(`${WRITER_EXCLUSIONS_STANDARD}\n- QZORVAK — Gamma SA (/mark/eu/c1)`) && text.includes("\n- ZORVA — Epsilon BV (/mark/eu/e1)"));
-  for (const id of ["/mark/eu/c1", "/mark/eu/d1", "/mark/eu/e1"]) assert.equal(text.split(`(${id}`).length - 1, 1, `${id} is not listed exactly once`);
-  assert.ok(!existsSync(join(P.runDir, RESEARCH_AFTER_REVIEW_MD)));
-});
 
 test("every review is handed the writer's research as a file, never a review's own question, and no file where there is none", (t) => {
   const P = seedRun(t);
@@ -531,32 +398,6 @@ test("the ledger records the findings a ground cites, in the writer's numbering,
   assert.deepEqual(ledger.find((d) => d.uri === "/mark/eu/e1").cites, [1, 3, 4]);
   assert.ok(!("cites" in ledger.find((d) => d.uri === "/mark/eu/d1")), "a class number after a hash sign was read as a finding");
   assert.ok(!("cites" in ledger.find((d) => d.uri === "/mark/eu/c1")), "a ground citing nothing carries a link");
-});
-
-test("when a finding an exclusion's ground cites changes, both later reviews check that exclusion and its entry names the finding", (t) => {
-  const P = seedRun(t);
-  citing(P, "Logistics software; the class 9 reading is carried as finding 1.");
-  writerExclusionBlock(P, { review: "full" });
-  assert.deepEqual(relisted(P), [], "guard: unchanged, the later review checks no decision");
-  // Finding 1 is Alpha Ltd's, another owner's: the same-owner trigger reopens nothing, the cited number does.
-  writeFileSync(P.findings, synthesisFindings(P.runDir).replaceAll("/mark/us/90000001", "/mark/eu/a1").replace(/"band":\s*"[A-Za-z]+"/, "\"band\": \"LOW\""));
-  const later = writerExclusionBlock(P, { review: "later" });
-  assert.deepEqual(ids(later.lines), ["/mark/eu/e1"], "the exclusion resting on the changed finding is not a decision the review checks");
-  assert.ok(later.lines[0].endsWith("Logistics software; the class 9 reading is carried as finding 1.; that ground cites finding 1, which changed after the full review"), later.lines[0]);
-  assert.deepEqual(ids(later.reference), ["/mark/eu/c1", "/mark/eu/d1"], "the exclusion was listed twice, or another left the reference block");
-  for (const key of ["narrative-refutation:verdict-recheck", "narrative-refutation:post-repair-review"]) {
-    const text = String(repairFollowup(key, { narrative: "/run/narrative.md", findings: "/run/findings.json", seniorEyeReview: "/run/senior-eye-review.md",
-      correctionsScope: { scoped: true, named: [1], moved: [], unbound: [] }, appliedTable: "", restoredTable: "", evidenceTable: "", planAuditCarry: "",
-      changes: [], resting: [], renumbered: false, coverageChanged: false, evidence: {}, registerOnly: false, job: {}, skepticFlags: "/run/sf.md", frameReopenReceipt: "/run/fr.json",
-      floorDecisions: [], writerExclusions: writerExclusionBlock(P, { review: "later" }) }));
-    assert.ok(text.indexOf("that ground cites finding 1, which changed after the full review") < text.indexOf(WRITER_EXCLUSIONS_REFERENCE), `${key}: the exclusion is not before the reference sentence`);
-    assert.equal(text.split("(/mark/eu/e1)").length - 1, 1, `${key}: the exclusion is listed more than once`);
-  }
-  // A ledger written before the link was recorded is read from the ground itself, to the same answer.
-  const at = declinationCallPaths(P.runDir, 0).ledger;
-  const doc = JSON.parse(readFileSync(at, "utf8"));
-  writeFileSync(at, JSON.stringify({ ...doc, declinations: doc.declinations.map(({ cites, ...d }) => d) }));
-  assert.deepEqual(ids(writerExclusionBlock(P, { review: "later" }).lines), ["/mark/eu/e1"], "an older ledger's ground was not read for its finding");
 });
 
 test("a ground citing a finding that did not change stays for reference, and the fold's renumbering is not a change", (t) => {

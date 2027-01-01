@@ -209,7 +209,7 @@ export function trace(run, target, { depth = 2, shallow = false } = {}) {
   if (resolved.kind === "unknown") {
     return {
       runId: run.runId, target,
-      error: `Could not resolve target "${target}". Try a stage (${STAGE_ORDER.join(", ")}), an artifact (report, audit, narrative, registerFindings, commonLaw, placement, …), a finding id (F1, NR1, AT1), or "verdict".`,
+      error: `Could not resolve target "${target}". Try a stage (${STAGE_ORDER.join(", ")}), an artifact (report, audit, narrative, registerFindings, commonLaw, …), a finding id (F1, NR1, AT1), or "verdict".`,
     };
   }
 

@@ -6,12 +6,10 @@
 // restore of the record that passed, and the saves and withdrawals the verdict gate makes.
 //
 // Moved out of pipeline.mjs unchanged, so that the steps import these instead of having them handed in.
-import { askNamedOwners } from "./clearance-owner-checks.mjs";
-import { composeDispatchExtra, prepareDeclinationSpec } from "./dispatch-extras.mjs";
+import { composeDispatchExtra } from "./dispatch-extras.mjs";
 import { note, runLog } from "./log.mjs";
 import { nextRefutationSeq, readAcceptedReviewSince } from "./narrative-refutation-record.mjs";
 import { placementFloorDecisionLines } from "./placement-decisions.mjs";
-import { recordPlacementPass } from "./placement-pass-record.mjs";
 import { foldAfterSave, modelRecordPath, readFold, snapshotFold } from "./record-fold.mjs";
 import { runDigest } from "./register-digest-run.mjs";
 import { repairFollowup } from "./repair-composers.mjs";
@@ -20,11 +18,17 @@ import { writeReviewAddresses } from "./review-addresses.mjs";
 import { atomicWrite } from "./run-record.mjs";
 import { stage, writerExclusionBlock } from "./stage-dispatch.mjs";
 import { writeFindings } from "./stage-freshness.mjs";
+import { formsBlock, readConcernContradictions, readConcernRecord, renderContradiction, renderReviewEntry, runDecisionsLine } from "./concern-record-run.mjs";
+import { reviewEntry } from "./concern-record.mjs";
+import { StageFailure } from "./run-outcome.mjs";
+import { redecideStale } from "./steps/concern-decision.mjs";
 import { paths } from "./stages.mjs";
 import { acceptSynthesis, driverReadsFor, lastAcceptedCall, restoreSynthesisBase, snapshotSynthesisBase } from "./synthesis-record.mjs";
+import { readStepNamesHanded, stepNamesTrace } from "./step-names-handed.mjs";   // a step naming a party no finding identifies
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
+import { SEARCHED_FORMS_CHECK } from "./predelivery-lint.mjs";   // a repair handed a line calling searched forms unsearched is reviewed with the forms
 
 // AD-2 A1 (E2E-R2, recovery granularity) — is the corrective cycle already SETTLED for the bytes on
 // disk? Pure decision over the completion receipt + the current shas so it tests offline. Settled
@@ -56,6 +60,20 @@ const repairStage = (name) => (ctx) => {
   return stage(name, ctx, { force: true, trigger: "stale-repair", ...(text ? { extra: text } : {}) });
 };
 
+// THE ONE DECISION TAKEN AGAIN FOR WHAT MOVED (steps/concern-decision.mjs `redecideStale`). A decision that cannot be
+// completed in the delivery check is reported as a failed repair, never thrown: the run still delivers. The record it
+// rebuilt is kept, so each concern whose evidence moved stays without a decision, and a later pass decides it again
+// (concern-record-run.mjs carryDecisions).
+async function redecideTheStale(ctx) {
+  try {
+    const keys = await redecideStale(ctx);
+    return { ok: true, redecided: keys };
+  } catch (e) {
+    note(`stale-repair: the decision could not be taken again (${String(e?.message ?? e).slice(0, 120)}); the concerns whose evidence moved stay undecided until a later pass decides them`);
+    return { ok: false, fail: "concern_redecision_failed" };
+  }
+}
+
 export const UPSTREAM_STALE_REPAIR = {
   "register-digest": (ctx) => runDigest(ctx, { force: true, trigger: "stale-repair" }),
   // A-4 rides here: declaring plan-execution.json on stageInputs.skeptic is only safe once a stale
@@ -78,36 +96,20 @@ export const UPSTREAM_STALE_REPAIR = {
   // is read from. Skipped, the repair was dispatched with no DECLINATIONS block at all, while the
   // recorder still held the seat to the list the fresh pass had written: the order missing from the
   // prompt, and enforced against records the digest may since have moved.
-  // The owners a repeated placement pass named are asked before the writer runs again, as on its first dispatch
-  // (clearance-owner-checks.mjs): answers the run holds are reused, so only a newly named owner costs a question.
-  synthesis: async (ctx) => { await askNamedOwners(ctx.paths.runDir); prepareDeclinationSpec(ctx, ctx.paths); return repairStage("synthesis")(ctx); },
+  // There is no list to re-prepare: the writer declines nothing, so its list stays empty as on its first dispatch
+  // (steps/synthesis.mjs).
+  synthesis: async (ctx) => {
+    ctx.findingsSurface = [];
+    return repairStage("synthesis")(ctx);
+  },
+  // THE ONE DECISION, WHEN WHAT IT WAS BUILT FROM MOVED. On a graded clearance across several countries or worldwide the
+  // concern record is rebuilt from its inputs, a concern whose evidence is unchanged keeps its decision, and each other
+  // concern is decided again before the writer re-runs on the decisions (steps/concern-decision.mjs `redecideStale`).
+  // A decision that cannot be completed here is reported as a failed repair, never thrown: the run still delivers.
+  "concern-decision": (ctx) => redecideTheStale(ctx),
   // — composed NEITHER of its two declared blocks; see the dispatcher comment above.
   "narrative-refutation": repairStage("narrative-refutation"),
-  // — placement declares register-named-band.json and the per-axis register-units/*.md, and the
-  // escalation recheck, the skeptic escalation and the envelope close all rewrite those AFTER it. On a
-  // resume where placement skips as LEGITIMATELY fresh (no kill involved — removed the wall route,
-  // not the exposure) it joins ctx.skippedStages and therefore deliveryPathStages, one of those arms moves
-  // its inputs, and the delivery precondition read it stale with no in-pass remedy. The run parked.
-  //
-  // Ruled to option 1. It costs ONE placement dispatch on affected resumes — 87k + 113k output tokens,
-  // ~27 minutes for the second, and removing that dispatch is what was for, so this is a cost
-  // decision rather than a mechanical fix. The other side is now measured: the same rule fired on a
-  // different pair with no entry and cost 496,327 output tokens, 43 dispatches of which 33 were repeats,
-  // and 1h29m — a third of that run's output and 29% of its wall clock. One targeted re-dispatch
-  // to avoid re-deriving everything downstream is the cheaper side by a wide margin, and the safer one.
-  //
-  // settleOneShotStamp IS REFUSED HERE, and this is the part most likely to be got wrong in a hurry.
-  // Blessing frame-diff's stamp is safe because nothing consumes the diff by the time the gate asks.
-  // Placement is the opposite: placement.md and placements.json are declared inputs of register-digest,
-  // synthesis and narrative-refutation, all of which run after the mutation. Blessing placement's stamp
-  // would hide staleness from three live consumers — the exact thing the freshness gate exists to catch.
-  // Same defect shape, opposite correct answer.
-  //
-  // A bare stage() is right here, unlike register-digest above: placement has no machine-ledger sibling a
-  // re-run could leave outvoting its prose, and it is re-runnable by contract (no one-shot receipt — the
-  // assertReceiptSettled call ahead of its normal dispatch settles the plan receipt, which is already
-  // settled by the time the delivery gate asks).
-  "placement-inquiry": async (ctx) => recordPlacementPass(ctx, await stage("placement-inquiry", ctx, { force: true, trigger: "stale-repair" }), "stale-repair"),
+
   // frame-diff is DELIBERATELY ABSENT and must stay absent. It is one-shot by contract (no in-process
   // re-diff), so an entry here would re-dispatch a stage the design says runs once, for a model call
   // that cannot change anything: nothing declares frame-diff's outputs as a stage input, so by the time
@@ -315,7 +317,10 @@ export function postRepairScope(runDir, P, s2, { staleRepaired = [], baseKept = 
   const changed = changedContent(before, after);
   if (changed.whole) return { mode: "whole", why: changed.why };
   if (isEmptyChange(changed)) return { mode: "none", why: "repair-changed-no-content" };
-  return { mode: "narrowed", changed, after, findingOnly: queuedForTheRecordOnly(s2) };
+  // What the repair did with each step that named a party no finding identifies, from the record before and after it:
+  // kept in the review's own record, beside the steps it lists, for whoever audits the run (step-names-handed.mjs).
+  const uncardedSteps = stepNamesTrace(before?.findings, after?.findings, readStepNamesHanded(runDir));
+  return { mode: "narrowed", changed, after, findingOnly: queuedForTheRecordOnly(s2), ...(uncardedSteps.length ? { uncardedSteps } : {}) };
 }
 
 /**
@@ -379,7 +384,119 @@ const scopeRecord = (scope, items) => ({
     lines: scope.changed.lines.map((l) => ({ area: l.area, change: l.change })),
     sections: scope.changed.sections.map((x) => x.title), registers: scope.changed.registers.map((r) => r.label) },
   items: items.map((i) => ({ kind: i.kind, role: i.role, label: i.label, ...(i.delivered != null ? { delivered: i.delivered } : {}) })),
+  ...(scope.uncardedSteps?.length ? { uncardedSteps: scope.uncardedSteps } : {}),
 });
+
+// ── WHAT A NARROWED REVIEW SEES OF THE DECISIONS, on the one-decision route ─────────────────────────────────────────
+// The review after a delivery-check repair, and the recheck after a correction, read only what changed, so each is shown
+// the decisions those changes touched and no others: the decision of every concern a changed finding carries (by its
+// `concern_key`; a joined concern by the concern it joined), shown as the full review's list shows an entry whether or
+// not it was surfaced; the run's own decisions where the change reached them; and the writer-against-decisions
+// contradictions on those concerns and those with no concern. A surfaced concern the change did not touch stands as the
+// full review left it. Handed the full review's whole list, a narrowed review would rule again on every surfaced concern;
+// handed the contradictions alone, it could not check them against the decision they should match.
+// A NARROWED REVIEW IS NEVER COMPOSED WITHOUT ITS DECISIONS: where the record cannot be read, or a concern it must show
+// holds no decision, the step fails by name before a seat is dispatched. A finding whose key is in no concern is not that
+// case: it is the `not-in-record` contradiction, shown with the others.
+export const concernKeyOf = (f) => (typeof f?.concern_key === "string" && f.concern_key.trim() ? f.concern_key.trim() : null);
+
+/**
+ * The decisions a narrowed review is shown, for the concern keys a change touched. `run` shows the run's own decisions.
+ * `undecided` names each key whose concern (or the concern it joined) holds no decision; `unreadable` is true without a
+ * record. Either fails the step (`decisionsForNarrowedReviewOrFail`). PURE.
+ * @returns {{ text: string, shown: string[], undecided: string[], unreadable: boolean }}
+ */
+export function decisionsForNarrowedReview(record, contradictions = [], { keys = [], run = false, forms = false, changeWord = "change" } = {}) {   // @internal
+  if (!record || !Array.isArray(record.concerns)) return { text: "", shown: [], undecided: [], unreadable: true };
+  const byKey = new Map(record.concerns.map((c) => [c.concernKey, c]));
+  const asked = [...new Set((keys ?? []).filter(Boolean))];
+  const shown = new Map(), undecided = [];
+  for (const k of asked) {
+    const c = byKey.get(k);
+    if (!c) continue;   // in no concern: the `not-in-record` contradiction says so
+    const held = c.decision?.outcome === "joined" ? byKey.get(c.decision.into) ?? null : c;
+    if (!held?.decision || held.decision.outcome === "joined") { undecided.push(k); continue; }
+    shown.set(held.concernKey, held);
+  }
+  const linked = (Array.isArray(contradictions) ? contradictions : [])
+    .filter((x) => !x?.concernKey || asked.includes(x.concernKey) || shown.has(x.concernKey));
+  const text = [
+    `THE CONCERNS THIS ${changeWord.toUpperCase()} TOUCHED (${shown.size}), each with its decision:`,
+    ...[...shown.values()].flatMap((c) => renderReviewEntry(reviewEntry(c))),
+    // The forms the coverage judgement was decided on ride with it, and with a change that touched coverage (`forms`).
+    ...(run ? ["", runDecisionsLine(record)] : []),
+    ...((run || forms) && formsBlock(record) ? [...(run ? [] : [""]), formsBlock(record)] : []),
+    "", `WRITER AGAINST DECISIONS (${linked.length}):`, ...linked.map(renderContradiction),
+  ].join("\n");
+  return { text, shown: [...shown.keys()], undecided, unreadable: false };
+}
+
+/** The concern keys the changed findings carry, before and after the change. PURE. */
+export const keysOfChangedFindings = (findings = []) => [...new Set((findings ?? []).flatMap((f) => [concernKeyOf(f?.before), concernKeyOf(f?.after)]).filter(Boolean))];
+
+/**
+ * The block above as this run holds it, or a failure: the step is not composed when the record cannot be read or a
+ * concern it must show holds no decision, and the run log names the file or the keys. IMPURE (reads the run, logs, throws).
+ */
+export function decisionsForNarrowedReviewOrFail(P, { keys, run, forms = false, changeWord, trigger }) {   // @internal
+  const r = decisionsForNarrowedReview(readConcernRecord(P), readConcernContradictions(P), { keys, run, forms, changeWord });
+  if (r.unreadable || r.undecided.length) {
+    runLog(P.runDir, { event: "narrowed-review-without-decisions", trigger, ...(r.unreadable ? { file: P.concernRecord } : { undecided: r.undecided }) });
+    throw new StageFailure("narrative-refutation", r.unreadable ? "concern_record_unreadable" : "concern_undecided", undefined,
+      { failClass: "deterministic", detail: r.unreadable ? P.concernRecord : r.undecided.join(", ") });
+  }
+  runLog(P.runDir, { event: "narrowed-review-decisions", trigger, shown: r.shown, run: Boolean(run), forms: Boolean(run || forms) });
+  return r.text;
+}
+
+/**
+ * Whether a change touched what the report says was searched, by the scope's own reading (repair-scope.mjs): a coverage row
+ * (`coverageChanged`), the coverage judgement, or the narrative's Coverage section. A change that cannot be compared reads as
+ * one that did. `before` and `after` are accepted-call params, { findings, narrative }. PURE.
+ */
+export function coverageTouched(before, after) {
+  let c;
+  try { c = changedContent(before, after); } catch { return true; }
+  if (c.whole) return true;
+  return listForReview(c, []).coverageChanged || c.registers.some((r) => r.kind === "coverage-judgment") || c.sections.some((s) => s.key === "coverage");
+}
+
+/**
+ * The recheck after a correction: the concerns the review's flags named (by the findings they name), the concerns it
+ * returned or sent back for rewrite, the concerns whose findings the correction moved, and the run's own decisions if the
+ * review returned them. `before` and `after` are the findings records either side of the correction, in the numbering
+ * the flags use. IMPURE (reads the run, logs, throws).
+ */
+export function recheckConcerns(P, { before = null, after = null, named = [], narratives = null } = {}) {
+  const byOrdinal = (doc) => new Map((Array.isArray(doc?.findings) ? doc.findings : []).map((f) => [String(f?.ordinal), f]));
+  const b = byOrdinal(before), a = byOrdinal(after);
+  const keys = new Set();
+  for (const o of new Set([...b.keys(), ...a.keys()])) {
+    if (JSON.stringify(b.get(o) ?? null) === JSON.stringify(a.get(o) ?? null)) continue;
+    for (const k of [concernKeyOf(b.get(o)), concernKeyOf(a.get(o))]) if (k) keys.add(k);
+  }
+  for (const o of named ?? []) for (const k of [concernKeyOf(b.get(String(o))), concernKeyOf(a.get(String(o)))]) if (k) keys.add(k);
+  const record = readConcernRecord(P);
+  for (const c of record?.concerns ?? []) if (c.review?.verdict === "returned" || c.review?.verdict === "rewrite") keys.add(c.concernKey);
+  // A correction that touched coverage is rechecked with the forms it was decided on; one that did not stays narrow.
+  const forms = coverageTouched({ findings: before, narrative: narratives?.before ?? null }, { findings: after, narrative: narratives?.after ?? null });
+  return decisionsForNarrowedReviewOrFail(P, { keys: [...keys], run: record?.runReview?.verdict === "returned", forms, changeWord: "correction", trigger: "verdict-recheck" });
+}
+
+/**
+ * The review after a repair: the concerns its changed findings carry, and the run's own decisions where the repair changed
+ * a coverage line, the coverage judgement or the four answers, or where the coverage judgement or the four answers rest
+ * on a change. IMPURE (reads the run, logs, throws).
+ */
+function repairReviewConcerns(P, changed, resting, { handed = [] } = {}) {
+  const RUN_KINDS = new Set(["coverage-judgment", "four-answers"]);
+  const run = Boolean((changed?.lines ?? []).length || (changed?.registers ?? []).some((r) => RUN_KINDS.has(r?.kind))
+    || (resting ?? []).some((r) => RUN_KINDS.has(r?.kind)));
+  // A coverage line or the judgement already shows the run's decisions, and the forms with them; the Coverage section too,
+  // and any repair handed a line that called searched forms unsearched, wherever that line was.
+  const forms = Boolean((handed ?? []).includes(SEARCHED_FORMS_CHECK) || (changed?.sections ?? []).some((s) => s?.key === "coverage"));
+  return decisionsForNarrowedReviewOrFail(P, { keys: keysOfChangedFindings(changed?.findings), run, forms, changeWord: "repair", trigger: "post-repair-review" });
+}
 
 /**
  * The narrowed review. Keeps the whole review aside first, so whatever this one writes, the run can put the
@@ -389,6 +506,8 @@ const scopeRecord = (scope, items) => ({
  */
 export async function runPostRepairReview(ctx, P, run, scope) {
   const runDir = run.runDir;
+  // The decisions this repair touched, or a failure before anything is kept aside or dispatched.
+  const concernReview = repairReviewConcerns(P, scope.changed, restingOn(scope.changed, scope.after), { handed: scope.handed });
   const kept = existsSync(P.seniorEyeReview) ? readFileSync(P.seniorEyeReview, "utf8") : null;
   if (kept != null) atomicWrite(reviewBeforeRepairPath(runDir), kept);
   const putBack = () => {
@@ -405,6 +524,8 @@ export async function runPostRepairReview(ctx, P, run, scope) {
   const changedInputs = changedInputsOf(scope.changed, { narrative: P.narrative, findings: P.findings });
   const message = repairFollowup("narrative-refutation:post-repair-review", {
     findings: P.findings, ...list, registerOnly: Boolean(ctx.registerOnly), job: ctx.job ?? {},
+    decisions: P.concernRecord,   // each finding is checked against its concern's decision
+    concernReview,
     skepticFlags: P.skepticFlags, frameReopenReceipt: P.frameReopenReceipt, floorDecisions: placementFloorDecisionLines(P),
     writerExclusions: writerExclusionBlock(P, { review: "later" }),
     // The record after the repair, and each changed finding by its ordinal, so a finding the repair removed is nameable.

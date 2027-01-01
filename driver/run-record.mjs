@@ -186,6 +186,11 @@ export function paths(runDir) {
     // entry per decision, with its ground, the records it covers and its exceptions. Driver-written after every
     // placement pass, with no clock in it, so it changes only when a decision does; both stages declare it.
     placementDecisions: p(driverRel("placement-decisions.json")),
+    // — the one judgement per concern on a graded clearance across several countries or worldwide: the evidence
+    // arranged by concern, the decision on each, the writer's write-up choice and the review's verdict
+    // (concern-record.mjs). Driver-written; the three steps reach it only through their record tools.
+    concernRecord: p("concern-record.json"),
+    registerGroups: p(driverRel("register-groups.json")),   // the register's preparation for the one decision (register-groups.mjs writeRegisterGroups)
     // — the driver's own flag-by-flag account of the corrective pass: which findings each reviewer
     // flag names, and whether any of them actually moved. Handed to the recheck as data so it argues
     // with evidence rather than re-reading two documents to re-derive what the driver already knows.

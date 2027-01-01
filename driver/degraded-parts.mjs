@@ -411,6 +411,12 @@ export const STORE_PARTS = {
   "common-law-grid.json": "marketplaceWeb",
   "_driver/not-completed/assessment.json": "findings",
   "_driver/not-completed/assessment-coverage.json": "coverage",
+  // Each later group's entry and the register filings listed with their group, where the band shape carries the rule:
+  // the shape, the lines its records sit on, the register's groups and each group's one answer from the decisions.
+  "_driver/band-shape.json": "register",
+  "_driver/register-positions.json": "register",
+  "_driver/register-groups.json": "register",
+  "concern-record.json": "register",
 };
 
 /** The stores no row describes honestly, each with its reason. */

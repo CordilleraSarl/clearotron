@@ -9,7 +9,8 @@
 import { driverDir } from "../../shared/driver-dir.mjs";
 import { correctionTargets } from "../corrections-delivered.mjs";
 import { REPORT_LINE_KEY, REPORT_LINE_LABEL, answersLeftBehind, buildCorrectionsApplied, correctionScope, correctionsWorklist, flaggedPositions, linesOf, reportLines } from "../corrections-feedforward.mjs";
-import { prepareDeclinationSpec } from "../dispatch-extras.mjs";
+import { afterWriter } from "./concern-decision.mjs";   // each writer pass on the one-judgement route, checked against the decisions
+import { markOwedHanded, owedForTheWriter } from "./owed-findings.mjs";   // the decided findings the record has no finding for
 import { parseFindingsJsonLenient } from "../findings-model.mjs";
 import { note, runLog } from "../log.mjs";
 import { listedAddresses, listedExclusionPositions, readAcceptedFlags } from "../narrative-refutation-record.mjs";
@@ -19,18 +20,21 @@ import { properNameCandidates } from "../predelivery-lint.mjs";
 import { recordSynthesisSeam } from "../record-carry-trace.mjs";
 import { atomicWrite } from "../run-record.mjs";
 import { foldAfterSave, modelRecordPath, restoreFold } from "../record-fold.mjs";
-import { extractRulingsTail } from "../register-digest-run.mjs";
 import { normalizeRecordUri } from "../registry-fidelity.mjs";
 import { repairFollowup } from "../repair-composers.mjs";
 import { CORRECTIONS_DELIVERED_FILE, postRepairCorrectionsPath, postRepairStatePath, recordFromTheSaves, removalRepairedRow, reviewAfterRepairPath, snapshotFindingsForCorrections } from "../repair-review-run.mjs";
 import { NARRATIVE_PROSE, anyRenumbered, sectionText } from "../repair-scope.mjs";
-import { asPartNotCompleted, must, reviewExclusionsPaths, safeReadJson, stage, stageCharter } from "../stage-dispatch.mjs";
+import { asPartNotCompleted, must, reviewExclusionsPaths, safeReadJson, stage } from "../stage-dispatch.mjs";
 import { writeFindings } from "../stage-freshness.mjs";
 import { paths } from "../stages.mjs";
 import { lastAcceptedCall, rebaseSynthesis, restoreSynthesisBase, snapshotSynthesisBase } from "../synthesis-record.mjs";
 import { parseCorrections } from "../verify.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { readConcernRecord } from "../concern-record-run.mjs";
+import { coveredFindingLabels } from "../returned-decisions.mjs";
+// The writer's own record, in the numbering its correction is told, or null.
+const readModelFindings = (runDir, P) => { try { return JSON.parse(readFileSync(modelRecordPath(runDir, P.findings), "utf8")); } catch { return null; } };
 
 /**
  * — `depth` IS A PARAMETER because the corrective pass re-emits the WHOLE narrative and was the
@@ -120,7 +124,6 @@ function withPositionLabels(scope, P) {
  */
 export function correctionReading(P) {   // @internal
   const review = existsSync(P.seniorEyeReview) ? readFileSync(P.seniorEyeReview, "utf8") : "";
-  const rulingsTail = extractRulingsTail(existsSync(P.placement) ? readFileSync(P.placement, "utf8") : "");
   // — THE FLAGS ARRIVE AS A TYPED WORKLIST, not only as a wall of prose. The reviewer already
   // declares each flag's kind and taught it all four; the first run after that deployed came back
   // with four kinds populated across twelve lines. The raw review still rides below — this is a better
@@ -164,7 +167,7 @@ export function correctionReading(P) {   // @internal
   // declaration, never assumed on its behalf. The positions the flags named ride either way, with their rows.
   const named = flaggedPositions(rows);
   const scope = withLineLabels(withPositionLabels({ ...correctionScope(rows), ...(named.length ? { positions: named } : {}) }, P), rows, P);
-  return { review, rulingsTail, worklist, scope, positions: named };
+  return { review, worklist, scope, positions: named };
 }
 
 // A1 (F1): a correction must reach EVERY surface the client sees. The narrative alone is
@@ -178,8 +181,8 @@ export function correctionReading(P) {   // @internal
 // E2E-R2 dispatch history proves both halves: one corrective dispatch passed with no re-read, and
 // another made 7 targeted edits precisely when the tail was in front of it).
 
-export function correctionsExtra(P, depth = null, framework = null, reading = correctionReading(P)) {   // @internal
-  const { review, rulingsTail, worklist, scope } = reading;
+export function correctionsExtra(P, depth = null, framework = null, reading = correctionReading(P), { decided = false } = {}) {   // @internal
+  const { review, worklist, scope } = reading;
   // THE RUNG RIDES THE CORRECTIVE RE-EMISSION, byte-identically with the fresh dispatch. Appended rather
   // than threaded through `repairFollowup`'s fields so both dispatches carry the SAME STRING from the
   // SAME function, and an arm can compare them without knowing how either is assembled.
@@ -187,10 +190,10 @@ export function correctionsExtra(P, depth = null, framework = null, reading = co
   // numbering; from the delivery seam on, findings.json is the folded record, renumbered. So while a fold is in force,
   // a correction re-armed on a later pass is handed the writer's record (record-fold.mjs), as the lint's repair is: a
   // number read off the folded record names another finding there, and the next one after it a finding already held.
+  // A band is its concern's decision, and a flag about a band returns to it (repair-composers.mjs DECIDED_BANDS).
   return repairFollowup("synthesis:corrective", {
-    narrative: P.narrative, findings: modelRecordPath(P.runDir, P.findings), placement: P.placement,
-    rulingsTail, scope, worklist, review,
-  }) + stageCharter("synthesis", depth, framework);
+    narrative: P.narrative, findings: modelRecordPath(P.runDir, P.findings), scope, worklist, review, decided,
+  });
 }
 
 /**
@@ -536,27 +539,39 @@ async function recoverFromFailedCorrection(ctx, Pv, runDir, pre, pass, { baseBef
  * flag named, the follow-up when a correction missed the findings — on a view of the run's paths that points at
  * the review after the repair, and records what each flag led to beside the first correction's record.
  */
-export async function runPostRepairCorrection(ctx, P, run, { rec, items, points, grounds = false, whole = false, synthesisRef }) {
+// The decisions the review of a repair returned, decided again before its one correction (steps/delivery.mjs): the writer
+// carries them as they now stand.
+export const REDECIDED_AFTER_RETURN = "THESE CONCERNS WERE DECIDED AGAIN after the review returned them. Each finding they cover carries its concern's decision as it stands now, its band included:";
+export const RUN_REDECIDED_AFTER_RETURN = "THE RUN'S OWN DECISIONS WERE SENT AGAIN after the review returned them. Each answer in `four_answers` carries its token as it stands now:";
+export async function runPostRepairCorrection(ctx, P, run, { rec, items, points, grounds = false, whole = false, synthesisRef, redecided = "", runRedecided = "", redecidedKeys = [] }) {
   const runDir = run.runDir;
   const Pv = { ...P, seniorEyeReview: reviewAfterRepairPath(runDir), correctionsApplied: postRepairCorrectionsPath(runDir), reviewFlags: rec.flags };
-  const named = [...new Set(points.filter((x) => x.target.kind !== "none").map((x) => x.target.label))];
+  const named = [...new Set([...points.filter((x) => x.target.kind !== "none").map((x) => x.target.label),
+    // Each finding a decision taken again covers is an item too, in the numbering of the writer's record.
+    ...(redecided ? coveredFindingLabels(readConcernRecord(P), readModelFindings(runDir, P), redecidedKeys) : [])])];
   const rows = rec.flags.map((f, i) => ({ n: i + 1, kind: f.kind, text: f.text, fix: f.fix ?? null, ordinals: flagOrdinals(f) }));
   const review = readFileSync(Pv.seniorEyeReview, "utf8");
-  const rulingsTail = extractRulingsTail(existsSync(P.placement) ? readFileSync(P.placement, "utf8") : "");
+  // Every decided finding the record has no finding for, that no pass was handed before, rides this correction too, and
+  // its save may add each (steps/owed-findings.mjs). The concerns decided again are named, not shown twice.
+  const owed = owedForTheWriter(P, { shown: redecidedKeys });
   // The writer's own record, in the numbering of the items and of the patch, while the delivery fold is in force.
   const followup = repairFollowup("synthesis:post-repair-corrective", {
-    narrative: P.narrative, findings: modelRecordPath(runDir, P.findings), placement: P.placement, rulingsTail,
-    items: named, renumbered: anyRenumbered(items), worklist: correctionsWorklist(rows, { afterRepair: true }), review, whole,
-  });
+    narrative: P.narrative, findings: modelRecordPath(runDir, P.findings),
+    items: named, renumbered: anyRenumbered(items), worklist: correctionsWorklist(rows, { afterRepair: true }), review, whole, decided: Boolean(redecided),
+  }) + (redecided ? `\n${REDECIDED_AFTER_RETURN}\n${redecided}\n` : "") + (runRedecided ? `\n${RUN_REDECIDED_AFTER_RETURN}\n${runRedecided}\n` : "")
+    + owed.text;
   const before = lastAcceptedCall(runDir);
   // What stood before the correction, held before it can alter any of it: the files as they are, for a pass that
   // fails with no trusted state to restore, and the trusted state itself.
   const baseBefore = snapshotSynthesisBase(runDir);
   const findingsBefore = (() => { try { readFileSync(Pv.findings); return true; } catch { return false; } })();
   const pre = trustedStateBeforeCorrection(Pv, runDir, before);
-  prepareDeclinationSpec(ctx, P);
-  const pass = await stage("synthesis", ctx, { force: true, followup: followup + stageCharter("synthesis", ctx.depth, ctx.framework), sessionKey: synthesisRef.key,
-    model: synthesisRef.model, thinking: synthesisRef.thinking, trigger: "post-repair-corrective" });
+  // Nothing reaches the writer to decline: every filing and page sits in a decided concern.
+  ctx.findingsSurface = [];
+  const pass = await stage("synthesis", ctx, { force: true, followup: followup, sessionKey: synthesisRef.key,
+    model: synthesisRef.model, thinking: synthesisRef.thinking, trigger: "post-repair-corrective",
+    ...(owed.positions.length ? { correction: { positions: owed.positions } } : {}) });
+  if (owed.keys.length) markOwedHanded(P, owed.keys, "post-repair-corrective", { ok: Boolean(pass.ok) });
   recordSynthesisSeam(ctx, pass, "post-repair-corrective");
   const rollback = pass.ok ? null : await recoverFromFailedCorrection(ctx, Pv, runDir, pre, pass, { baseBefore, findingsBefore });
   if (rollback) {
@@ -571,6 +586,7 @@ export async function runPostRepairCorrection(ctx, P, run, { rec, items, points,
     if (repaired) runLog(runDir, removalRepairedRow(repaired));
     await enforceCorrectionsReachFindings(ctx, Pv, pre, { synthesisKey: synthesisRef.key, synthesisModel: synthesisRef.model, synthesisThinking: synthesisRef.thinking });
   }
+  afterWriter(ctx);   // the findings as this correction leaves them, against the decisions; a no-op off the route
   let applied = null;
   try {
     const preDoc = pre ? parseFindingsJsonLenient(pre.model?.raw ?? pre.raw) : null;
@@ -591,7 +607,7 @@ export async function runPostRepairCorrection(ctx, P, run, { rec, items, points,
     note(`[post-repair] the observation of the correction could not be built (${String(e?.message ?? e).slice(0, 100)}) — its points print as not checked`);
     runLog(runDir, { event: "post-repair-fix-pass", handed: rows.length, ok: Boolean(pass.ok), rolledBack: Boolean(rollback), observation: false });
   }
-  return { ran: true, ok: Boolean(pass.ok), rollback, applied };
+  return { ran: true, ok: Boolean(pass.ok), wrote: pass.wrote ?? null, owedKeys: owed.keys, rollback, applied };
 }
 
 // `resume.correction` is the first correction's (see its dispatch), handed on by that caller alone: the correction after
@@ -635,7 +651,8 @@ export async function enforceCorrectionsReachFindings(ctx, P, pre, resume) {
     trigger: "corrective-findings",
     ...(resume.correction ? { correction: resume.correction } : {}),
     // The writer's own record while a fold is in force, as the correction's own message names it (`correctionsExtra`).
-    followup: repairFollowup("synthesis:corrective-findings", { findings: modelRecordPath(run.runDir, P.findings), named, seniorEyeReview: P.seniorEyeReview, adds: Boolean(resume.correction) }) + stageCharter("synthesis", ctx.depth, ctx.framework),
+    // The decisions the correction was handed ride its re-emit, which is the same correction asked again.
+    followup: repairFollowup("synthesis:corrective-findings", { findings: modelRecordPath(run.runDir, P.findings), named, seniorEyeReview: P.seniorEyeReview, adds: Boolean(resume.correction) }) + (resume.handed ?? ""),
   });
   if (readState().stale) {
     runLog(run.runDir, { event: "corrective-findings-stale", named });
@@ -668,7 +685,7 @@ async function answerFollowsCorrection(ctx, P, pre, resume) {
   await stage("synthesis", ctx, {
     force: true, sessionKey: resume.synthesisKey, model: resume.synthesisModel, thinking: resume.synthesisThinking,
     trigger: "corrective-answers",
-    followup: repairFollowup("synthesis:corrective-answers", { findings: modelRecordPath(run.runDir, P.findings), answers }) + stageCharter("synthesis", ctx.depth, ctx.framework),
+    followup: repairFollowup("synthesis:corrective-answers", { findings: modelRecordPath(run.runDir, P.findings), answers }),
   });
   const still = leftBehind();
   runLog(run.runDir, { event: "corrective-answers-after", answers: still });

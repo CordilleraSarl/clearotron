@@ -234,6 +234,30 @@ export function restampStage(runDir, label, absPath, { project = null } = {}) {
   } catch { return miss; /* best-effort — a miss just means the delivery gate stays as strict as today */ }
 }
 
+/** The entry a stage's stamp holds for one input file, or null. Never throws. */
+export function stampEntryFor(runDir, label, absPath) {
+  return (readStamp(runDir, label)?.inputs ?? []).find((e) => e?.path === absPath) ?? null;
+}
+
+/**
+ * A DECISION A TURN WAS NOT HANDED STAYS OWED. Puts back an entry the stage's stamp held for one input before a turn that
+ * did not carry what that input now says, so the stage reads stale on it, as it did before the turn, and whatever hands
+ * that input to the stage still runs. Only that one entry moves; the rest of the stamp is the turn's. Returns whether the
+ * entry was put back. Best-effort; never throws.
+ */
+export function holdStampEntry(runDir, label, entry) {
+  if (!entry?.path) return false;
+  try {
+    const p = stampPath(runDir, label);
+    if (!existsSync(p)) return false;
+    const doc = readJson(p);
+    let held = false;
+    for (const [i, e] of (doc?.inputs ?? []).entries()) if (e?.path === entry.path) { doc.inputs[i] = { ...entry }; held = true; }
+    if (held) atomicWrite(p, JSON.stringify(doc, null, 2) + "\n");
+    return held;
+  } catch { return false; }
+}
+
 /** Drop a stage's stamp (used when its output is invalidated outright). */
 export function clearStamp(runDir, label) {
   try { unlinkSync(stampPath(runDir, label)); } catch { /* absent is fine */ }
@@ -349,6 +373,18 @@ export function reconcileStamps(runDir, inputsFor, exclude = null, { project = n
 // narrowing the declaration would let a card be repaired ahead of its stale upstream, which is the one
 // thing item 15a exists to prevent, and dependency-repair.test.mjs pins that edge.
 export function projectStageInput(label, absPath) {
+  // THE WRITER AND THE REVIEW READ THE DECISIONS, AND WRITE THEIR OWN ENTRIES BESIDE THEM. Both declare the concern record
+  // (one decision per concern, on its route) and both write to it, the writer's write-up choices after its stage returns.
+  // Their stamp is therefore taken on the decisions alone: the run's own decisions and each concern's decision, never the
+  // writer's or the review's entries, so a stage does not read stale against what it wrote itself.
+  if (typeof label === "string" && ["synthesis", "narrative-refutation"].includes(label.split(":")[0])
+    && basename(String(absPath ?? "")) === "concern-record.json") {
+    try {
+      const doc = JSON.parse(readFileSync(absPath, "utf8"));
+      const decisions = (doc?.concerns ?? []).map((c) => [c?.concernKey ?? null, c?.decision ?? null]);
+      return createHash("sha256").update(JSON.stringify([doc?.run ?? null, decisions])).digest("hex").slice(0, 12);
+    } catch { return null; }
+  }
   if (typeof label !== "string" || !label.startsWith("report-card:")) return null;
   if (basename(String(absPath ?? "")) !== "findings.json") return null;
   const ord = Number(label.slice("report-card:".length));

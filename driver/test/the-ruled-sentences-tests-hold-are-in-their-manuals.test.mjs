@@ -17,8 +17,8 @@ import { COMMON_LAW_SENTENCES } from "./ruled-sentences-common-law.mjs";
 import { GRID_SENTENCES } from "./ruled-sentences-common-law-grid.mjs";
 import { VARIANTS_SENTENCES } from "./ruled-sentences-variants.mjs";
 import { ASSESS_SENTENCES } from "./ruled-sentences-knockout-assess.mjs";
-import { INQUIRY_SENTENCES } from "./ruled-sentences-placement-inquiry.mjs";
 import { REGISTER_SENTENCES } from "./ruled-sentences-register.mjs";
+import { IDENTICAL_MARK_SENTENCES } from "./ruled-sentences-identical-mark.mjs";
 import { REFUTATION_SENTENCES } from "./ruled-sentences-narrative-refutation.mjs";
 import { RECIPES_SENTENCES } from "./ruled-sentences-register-recipes.mjs";
 import { PHASE2_SENTENCES } from "./ruled-sentences-phase2-execution.mjs";
@@ -28,7 +28,9 @@ import { MATTER_FRAME_SENTENCES } from "./ruled-sentences-matter-frame.mjs";
 import { BLIND_FRAME_SENTENCES } from "./ruled-sentences-blind-frame.mjs";
 import { CORSEARCH_SENTENCES } from "./ruled-sentences-corsearch.mjs";
 import { SIGNA_SENTENCES } from "./ruled-sentences-signa.mjs";
-import { FIRM_WIDE_SENTENCES } from "./ruled-sentences-firm-wide-reasoning.mjs";
+import { RULED_TEXT_SENTENCES } from "./ruled-sentences-ruled-text.mjs";
+import { RECORD_RULES_SENTENCES } from "./ruled-sentences-record-rules.mjs";
+import { WEIGHING_SENTENCES } from "./ruled-sentences-weighing.mjs";
 import { KO_FRAME_SENTENCES } from "./ruled-sentences-knockout-frame.mjs";
 import { GATHERED, manualPins, heldStrings, namesManual } from "../../scripts/count-manual-pins.mjs";
 import { skipReason } from "../../shared/tracked-files.mjs";
@@ -41,8 +43,8 @@ const FIXTURES = {
   "driver/skills/clearance-common-law/grid.md": GRID_SENTENCES,
   "driver/skills/clearance-variants/SKILL.md": VARIANTS_SENTENCES,
   "driver/skills/knockout-assess/SKILL.md": ASSESS_SENTENCES,
-  "driver/skills/placement-inquiry/SKILL.md": INQUIRY_SENTENCES,
   "driver/skills/clearance-register/SKILL.md": REGISTER_SENTENCES,
+  "driver/skills/clearance-register/read-the-identical-mark-first.md": IDENTICAL_MARK_SENTENCES,
   "driver/skills/narrative-refutation/SKILL.md": REFUTATION_SENTENCES,
   "driver/skills/clearance-register/register-recipes.md": RECIPES_SENTENCES,
   "driver/skills/clearance-search/phase2-execution.md": PHASE2_SENTENCES,
@@ -52,7 +54,9 @@ const FIXTURES = {
   "driver/skills/blind-frame/SKILL.md": BLIND_FRAME_SENTENCES,
   "driver/skills/clearance-register/providers/corsearch.md": CORSEARCH_SENTENCES,
   "driver/skills/clearance-register/providers/signa-questions.md": SIGNA_SENTENCES,
-  "driver/skills/clearance-search/firm-wide-reasoning.md": FIRM_WIDE_SENTENCES,
+  "driver/skills/clearance-decision/ruled-text.md": RULED_TEXT_SENTENCES,
+  "driver/skills/clearance-decision/record-rules.md": RECORD_RULES_SENTENCES,
+  "driver/skills/clearance-decision/weighing.md": WEIGHING_SENTENCES,
   "driver/skills/knockout-frame/SKILL.md": KO_FRAME_SENTENCES,
 };
 // Strings a test that reads a manual uses for its own purpose, which the manual happens to share word for word: an example
@@ -60,6 +64,10 @@ const FIXTURES = {
 const COINCIDENT = {
   "driver/skills/clearance-register/digest.md": { "driver/test/coverage-form-seat-axis.test.mjs": 2 },
   "driver/skills/clearance-search/phase2-execution.md": {
+    "driver/test/a-search-that-did-not-answer-is-never-recorded-as-one-that-found-nothing.test.mjs": 1,
+  },
+  // the no-result value itself, which the use-check contract quotes and the test feeds the record as its input
+  "driver/skills/clearance-decision/record-rules.md": {
     "driver/test/a-search-that-did-not-answer-is-never-recorded-as-one-that-found-nothing.test.mjs": 1,
   },
   "driver/skills/matter-frame/SKILL.md": {

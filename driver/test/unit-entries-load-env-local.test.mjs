@@ -50,8 +50,7 @@ export function unitEntries(files, readFn) {
       if (!m) continue;
       // THE PREFIX IS ONE OF THREE FORMS, AND KEYING ON ONE OF THEM SHRANK THIS CORPUS TO NOTHING.
       //
-      // This read `/cordillera\.ch-trademark\/(.+\.mjs)$/` — the directory the working home was cut
-      // from. Every unit that migrated to `${CLEAROTRON_CHECKOUT_DIR}` stopped matching it, silently, so
+      // This read a pattern keyed on the name of the directory the working home was cut from. Every unit that migrated to `${CLEAROTRON_CHECKOUT_DIR}` stopped matching it, silently, so
       // the corpus had been shrinking one unit at a time and would have hit ZERO the moment the last one
       // converted. It did: the anti-vacuity assertion below is what caught it, on the change that
       // finished the migration. A selector keyed on a name that is being retired selects less every day

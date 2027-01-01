@@ -13,7 +13,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildBandShape, deriveRegisterPositions } from "../band-shape.mjs";
-import { buildPlacementForm, buildSelectionIndex, parsePlacementForm, setAsideGrounds, setAsideKeysOf, ownerFates, SET_ASIDE_GROUP_CONTRACT } from "../placement-form.mjs";
+import { buildSelectionIndex, parsePlacementForm, setAsideGrounds, setAsideKeysOf, ownerFates } from "../placement-form.mjs";
 import { unionPlacementForm } from "../placement-union.mjs";
 import { reconcileFloorDuty, SET_ASIDE_TIER } from "../floor-duty.mjs";
 import { goodsWordCounter, goodsWordsMatched } from "../record-goods.mjs";
@@ -46,9 +46,8 @@ function fixture() {
 }
 const parsed = (u) => parsePlacementForm(JSON.stringify(u.form)).set_aside;
 
-test("the form carries the group row's contract, and the shape's lines are what a row is checked against", () => {
-  const { input, shape } = fixture();
-  assert.deepEqual(buildPlacementForm(input).set_aside_group_contract, SET_ASIDE_GROUP_CONTRACT);
+test("the shape's lines are what a group row is checked against", () => {
+  const { shape } = fixture();
   assert.deepEqual(["a", "b", "c", "d"].map((g) => shape.groups[g].lines), [1, 2, 0, 1]);
   assert.deepEqual([shape.groups.rest.lines, shape.groups.no_goods.lines], [3, 1]);
 });

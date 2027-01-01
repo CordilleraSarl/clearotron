@@ -65,6 +65,21 @@ const RECOVERY = "recovery";
 // counts only in one state, and a list gives each state its own kind: a summary event and a skip carry
 // a failure and a designed case under one name, told apart by their fields.
 export const COUNTED_EVENTS = {
+  // the one decision per concern: a grouping that failed, a step that went without its decisions, and a concern decided
+  // again because the review returned it or its evidence moved, and a return no decision answered before the report
+  "register-groups-failed": FAILED, "dispatch-without-decisions": FAILED, "narrowed-review-without-decisions": FAILED,
+  "concerns-redecided": REPAIR, "concerns-redecided-for-goods": REPAIR, "concerns-redecided-after-repair-review": REPAIR,
+  "concerns-redecided-after-recheck": REPAIR, "concern-return-unanswered": FAILED,
+  // a returned concern the writer never wrote, and a terminal correction that changed what lay outside its scope: each
+  // leaves the assessment stated as not completed
+  "concern-return-not-written": FAILED, "terminal-correction-outside-scope": FAILED,
+  // a repair the delivery check sent for a fault, whose turn wrote nothing, so the fault still stands
+  "lint-repair-wrote-nothing": FAILED,
+  // code keeps what the writer's save would have dropped: an answer the record holds to an instruction the save left
+  // unanswered, and a step the verdict's class rests on
+  "held-answers-kept": REPAIR, "step-kept-for-verdict": REPAIR,
+  // a decided finding the writer left out: the delivery check's one repair for it, and one still missing before the report
+  "owed-findings-recovery": REPAIR, "decided-finding-undelivered": FAILED,
   // a step, stage, check or gate that failed
   "asks-failed": FAILED, "band-shape-failed": FAILED, "band-truth-gate": FAILED, "basis-derivation-failed": FAILED,
   "basis-derivation-shortfall": FAILED, "basis-derivation-unwritable": FAILED, "commonlaw-carry-failed": FAILED,
@@ -157,7 +172,7 @@ export const COUNTED_EVENTS = {
   "remedy-accounting": { kind: FAILED, when: (e) => e.computable === false },
   // asked or run again, where no dispatch records it
   "connotation-reissue": REASK, "plan-qids-missing": REASK, "plan-qids-deferred-suspect": REASK,
-  "screen-gate-violation": REASK, "stage-floor-duty-rerun": REASK, "lane-wedge-retry": RETRY, "verdict-write-retried": RETRY,
+  "screen-gate-violation": REASK, "lane-wedge-retry": RETRY, "verdict-write-retried": RETRY,
   // code changed an answer it did not accept
   "band-truth-rebuilt": REPAIR, "client-condition-dropped": REPAIR, "common-law-downgrade-clamp": REPAIR,
   "commonlaw-channels-unstated": REPAIR, "commonlaw-channels-unusable": REPAIR,
@@ -196,6 +211,14 @@ export const COUNTED_EVENTS = {
 // Run-log events that do not count, by why. Every name the product writes is here or above.
 export const NOT_COUNTED_EVENTS = {
   "what the run does whatever the first answer was: telemetry, receipts, derivations, plans and designed skips": [
+    "installation-copies", "recall-reconciliation-deferred-to-decision", "narrowed-review-decisions", "stage-retired-on-route", "owed-findings-handed",
+    // the decision's batches, its view of the run's own decisions, a register group's parts as they are made up, and the
+    // owed findings kept in the writer's stamp: how the one decision is served, whatever any answer was
+    "concern-decision-batch", "run-decisions-view", "group-part-added", "group-last-part-over-batch", "writer-decisions-kept-owed",
+    // returned decisions restated as they stood, with nothing to correct; and what a save did with the names a repair was
+    // handed, beside the reference check that counts the step
+    "returned-decisions-restated", "uncarded-step-names",
+    "concerns-decided", "concern-record-built", "concern-record-rebuilt", "writer-against-decisions",
     "answer-memory", "asks", "audit", "axes", "axis-from-plan", "band-borderline", "band-shape-derived", "basis-derivation",
     "blind-frame-skipped", "case-law-decision", "case-law-trigger", "channel-coverage", "closure-partition",
     "common-law-candidates", "common-law-merged", "common-law-path", "common-law-supp-folded", "web-review-coverage", 
@@ -243,7 +266,7 @@ export const NOT_COUNTED_EVENTS = {
     // one stage of it.
     "knockout-plain-language", "knockout-sweep-total", "level-scope-note",
     "named-band-merged", "named-band-remerged", "late-evidence", "one-shot-stamp-settled", "order-probe", "output-snapshot", "owner-screen-derived",
-    "placement-borderline", "placement-form-written", "plan-execution", "plan-execution-census",
+    "placement-borderline", "plan-execution", "plan-execution-census",
     "plan-execution-refresh", "plan-qids-deferred",
     // the review after a delivery-check repair: its record, the record of its one correction, a reviewer queued
     // for a change to the findings record only, and a repair that saved the same values again (no review run)
@@ -261,7 +284,7 @@ export const NOT_COUNTED_EVENTS = {
     "verdict-recomputed-steps-withdrawn", "whatif-settled-on-archive", "word-crowding-derived", "write-up-forms",
   ],
   "a note about the answer's content that changes nothing in the run; the quality read judges it": [
-    "audit-not-built-no-findings", "recall-reconciliation-unended-delivered", "late-evidence-no-digest-work", "changed-decision-unread-delivered", "ranking-changed-unread-delivered", "late-evidence-unassessed-delivered",
+    "audit-not-built-no-findings", "recall-reconciliation-unended-delivered", "late-evidence-no-digest-work", "changed-decision-unread-delivered", "ranking-changed-unread-delivered",
     "ask-closure-mark-owed", "classifier-gap", 
     "connotation-addressed-not-discharged", "connotation-ruling-drift", "default-territory-unrecognized", "delivery-flags", "meaning-language-gap",
     "enforcer-signals", "findings-actions-legacy", "findings-schema-legacy", "floor-duty-undischarged",
@@ -272,7 +295,10 @@ export const NOT_COUNTED_EVENTS = {
   ],
   "the twin of an incident counted under another record — its dispatch, its repair, its clamp or its failure": [
     // a save refused once and taken as sent on its repeat: the refusal is the session's, counted there
-    "partner-condition-kept-on-repeat", "unordered-title-kept-on-repeat",
+    "partner-condition-kept-on-repeat", "unordered-title-kept-on-repeat", "asks-unjoined-kept-on-repeat",
+    // the writer's correction of returned decisions, whose dispatch is counted by its reason; and the names a repair of the
+    // writer's steps is handed, kept for the repair the delivery check counts
+    "returned-decisions-correction", "step-names-handed",
     "assessment-not-completed-delivery", "part-completed", "overview-not-completed-delivery", "review-not-completed-delivery",
     "core-artifact-restored", "searches-not-completed-delivery", "unit-not-completed-delivery", "unit-product-fault",
     "action-reemit", "ask-answer-reemit", "authority-write-denied", "connotation-remedy", "corrections-applied",
@@ -303,6 +329,16 @@ export const NOT_COUNTED_EVENTS = {
 
 // Names older records carry that the product no longer writes, so no census can find them.
 export const RETIRED_EVENTS = ["known-conflicts-read", "known-conflicts-upsert", "known-conflicts-upsert-skipped",
+  // what the reader that cut manuals by heading logged; every step now reads its manuals whole (installation-copies.mjs)
+  "judging-route-reading",
+  // placement's pass for late evidence, and the digest's own recall follow-up: the one decision answers every filing,
+  // a late one included, so neither runs now
+  "late-evidence", "late-evidence-failed", "late-evidence-no-digest-work", "recall-reconciliation-followup-exhausted",
+  "recall-reconciliation-unended",
+  // placement's rulings tail, handed to the reading step until placement was retired
+  "digest-rulings-tail",
+  // placement's stage, removed with its form, its floor-duty re-run and its late-record clamp
+  "stage-floor-duty-rerun", "placement-form-written", "late-evidence-unassessed-delivered",
   "recall-regression", "register-recall-probes", "register-recall-refused",
   // the knockout's second web question, which the grid replaced; a knockout delivered before it still
   // carries the event, and it is still counted above
@@ -321,20 +357,25 @@ export const COUNTED_TRIGGERS = {
   // the blind frame or the form oracle named what the first frame and sweep missed
   "frame-reopen": REASK,
   "frame-reopen-retry": RETRY, "grid-ledger": REASK, "intake-asks-followup": REASK, "lint-repair": REPAIR,
-  "plan-join": REASK, "plan-join-fresh": REASK, "schema-downlevel": REASK, "stale-repair": REPAIR, "late-evidence": REPAIR,
+  "plan-join": REASK, "plan-join-fresh": REASK, "schema-downlevel": REASK, "stale-repair": REPAIR,
   // the review after a delivery-check repair re-reads what that repair changed; its one correction applies the
   // flags that review raised
   "post-repair-review": REPAIR, "post-repair-corrective": REASK,
+  // the recheck returned concerns, so the writer corrects the report on the decisions taken again
+  "recheck-returns": REASK,
   "stale-repair-entry": REPAIR, "taint-rerun": REASK, "verdict-recheck": REASK,
 };
-// The two reasons built at run time: a recall reconciliation re-asking the digest, and a flush retried.
-export const TRIGGER_FAMILIES = [[/^recall-reconcile-./, REASK], [/-retry$/, RETRY]];
+// The reason built at run time: a flush retried.
+export const TRIGGER_FAMILIES = [[/-retry$/, RETRY]];
 export const NOT_COUNTED_TRIGGERS = {
   "a first dispatch, or one the run makes whatever the first answer was": ["fresh", "skip", "late-bind", "experiment",
     "xcheck-decide"],
   "the digest folding in re-runs, each counted where it was dispatched": ["settlement-flush", "late-flush"],
   "a follow-up message's composer or section, never a dispatch reason": ["digest-flush", "draft-carry", "envelope-close",
-    "frame-reopen-directive", "recall-reconcile", "settled-coverage-facts"],
+    "frame-reopen-directive", "settled-coverage-facts"],
+  // steps/concern-decision.mjs recordDecisionSeam: the decision's record-trace rows say whether a record ended at the first
+  // decision or at one taken again; the decision's own dispatch is counted where it is logged
+  "which pass of the decision a record-trace row comes from, never a dispatch reason": ["decided", "redecided"],
 };
 
 // Stage records written into a run after it delivered, by their own dispatcher: a what-if memo asked of an
@@ -343,7 +384,7 @@ export const OUTSIDE_THE_RUN = ["whatif-memo"];
 
 // An event that re-runs its stage through the stage runner, so the re-run is also a second fresh
 // dispatch of the same label: the event names it and the dispatch is not listed again.
-const NAMES_A_FRESH_DISPATCH = new Set(["lane-wedge-retry", "stage-floor-duty-rerun"]);
+const NAMES_A_FRESH_DISPATCH = new Set(["lane-wedge-retry"]);
 
 // A native-language unit that did not run for a reason the design gives. Any other cause, a degraded or
 // deferred unit, a throw or a corrupt fixture among them, is a failure. The first pattern is the retired

@@ -245,12 +245,14 @@ test("PR-8 e2e: band tools wired per stage, register dropped from synthesis, sha
   const allowedOf = (c) => { const i = c.argv.indexOf("--allowedTools"); return i >= 0 ? (c.argv[i + 1] || "") : ""; };
 
   const digest = stageCall(/register DIGEST mode/);
-  const placement = stageCall(/placement-inquiry[\\/]SKILL\.md/);
+  // The one decision reads the band in placement's place: no run dispatches placement.
+  const decision = stageCall(/RECORD with the `record_concern_decisions` tool/);
   const synthesis = stageCall(/MACHINE FINDINGS \(MANDATORY\)/);
   const refutation = stageCall(/Adversarially refute the narrative/);
-  assert.ok(digest && placement && synthesis && refutation, "all four band-consuming stages ran");
+  assert.ok(digest && decision && synthesis && refutation, "all four band-consuming stages ran");
+  assert.ok(!claudeCalls.some((c) => /placement-inquiry[\\/]SKILL\.md/.test(c.prompt || "")), "placement was dispatched");
 
-  // grants: digest/placement = band only; refutation = band + perplexity since; synthesis =
+  // grants: digest = band only; the decision and the refutation = band + perplexity; synthesis =
   // perplexity + band. NO live register on any of them — that is the invariant this block protects, and
   // it is asserted for every one of the four rather than folded into the "band only" phrasing.
   //
@@ -258,8 +260,8 @@ test("PR-8 e2e: band tools wired per stage, register dropped from synthesis, sha
   // `perplexity_research` probe, and on a delivered production run it ran nineteen minutes unable to make
   // the call, with nothing recording a denial. Third place this grant was pinned; the other two are
   // engine.gather.test.mjs and contract-dictation.test.mjs. All three read the same grant table.
-  const BAND_ONLY = new Set(["register-digest", "placement-inquiry"]);
-  for (const [name, c] of [["register-digest", digest], ["placement-inquiry", placement], ["narrative-refutation", refutation]]) {
+  const BAND_ONLY = new Set(["register-digest"]);
+  for (const [name, c] of [["register-digest", digest], ["concern-decision", decision], ["narrative-refutation", refutation]]) {
     const cfg = mcpOf(c);
     assert.ok(cfg?.mcpServers?.band, `${name} mounts the band server`);
     assert.ok(!cfg.mcpServers.register, `${name} must not mount the live register server`);
@@ -299,7 +301,7 @@ test("PR-8 e2e: band tools wired per stage, register dropped from synthesis, sha
 
   // prompts stopped naming the raw band path (it stays a declared stage INPUT for freshness/machine
   // checks — but judgment is never pointed at the file again); they teach the band tools instead
-  for (const [name, c] of [["register-digest", digest], ["placement-inquiry", placement], ["synthesis", synthesis]]) {
+  for (const [name, c] of [["register-digest", digest], ["concern-decision", decision], ["synthesis", synthesis]]) {
     assert.ok(!(c.prompt || "").includes("register-named-band.json"), `${name} prompt no longer names the raw band path`);
     assert.match(c.prompt || "", /band_shape/, `${name} prompt teaches the band tools`);
   }
@@ -315,11 +317,12 @@ test("PR-8 e2e: band tools wired per stage, register dropped from synthesis, sha
   assert.ok(existsSync(join(res.runDir, "band-shape.md")), "the readable mirror exists for whole-file reads");
   assert.ok(events.some((e) => e.event === "band-shape-derived"), "derivation is on the run record");
 
-  // the audit renders # Reading audit — the mock engine made no MCP calls, so the section shows the
-  // honest zero rather than hiding the silence
+  // the audit renders # Reading audit. The mock engine makes no MCP calls, but its decision logs the reads a real step must
+  // make of its records' goods before it decides, so the section shows those reads; an empty log's honest zero is
+  // audit-from-spine.test.mjs's
   const audit = readFileSync(join(res.runDir, "audit.md"), "utf8");
   assert.ok(audit.includes("# Reading audit"), "audit.md carries the reading audit section");
-  assert.match(audit, /no band lookups recorded this run/, "an unread band is disclosed, never hidden");
+  assert.match(audit, /lookup\(s\): band_record ×\d+/, "the decision's reads are disclosed, never hidden");
 });
 
 // PR-8 unit: with a register-owned intake ask, the digest dictation answers from the BAND and routes

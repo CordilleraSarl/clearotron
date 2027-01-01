@@ -17,7 +17,8 @@ import { DISPATCH_SUFFIX } from "./dispatch-record.mjs";
 import { config, resolveModel } from "./driver.config.mjs";
 import { citedFindingNumbers } from "./finding-citations.mjs";
 import { blankForeignRecordLinks, parseFindingsJsonLenient, salvageRepairTargets } from "./findings-model.mjs";
-import { floorDutyArmed, floorDutyBlock, floorDutyBlocksSkip, reconcileFloorDuty } from "./floor-duty.mjs";
+import { reconcileFloorDuty } from "./floor-duty.mjs";
+import { decisionFloorInputs, decisionsForWriter, readConcernContradictions, readConcernRecord, reviewBlock, withHeldChecks, writerFormsBlock } from "./concern-record-run.mjs";   // the one-decision route: placement retired, floors answered by the decision
 import { FOREIGN_HOST_TOKEN, recordBlanking } from "./foreign-record-links.mjs";
 import { draftCarryEligible, saidBackOnly, toolWrittenArtifact } from "./gateway.mjs";
 import { GOODS_EVIDENCE_AS_WRITTEN_FILE, GOODS_EVIDENCE_FILE, heldBodiesOf } from "./goods-evidence.mjs";
@@ -25,10 +26,8 @@ import { note, runLog } from "./log.mjs";
 import { nextRefutationSeq, REVIEW_EXCLUSIONS_FILE } from "./narrative-refutation-record.mjs";
 import { classifyPlacement, entryUris, parseCarrySurfaces } from "./placement-carry.mjs";
 import { placementFloorDecisionLines, placementSetAsideGrounds, placementSetAsideLines } from "./placement-decisions.mjs";
-import { readPlacementForm, readPlacementFormInput, writePlacementForm } from "./placement-form-io.mjs";
 import { parsePlacementsJson } from "./placement-model.mjs";
 import { undeliveredWebPositions } from "./web-positions.mjs";   // the web-only positions a review may name
-import { unionPlacementForm } from "./placement-union.mjs";
 import { bandRecordUri, findingUris } from "./record-carry.mjs";
 import { modelRecordPath } from "./record-fold.mjs";
 import { activeRecordOrigins } from "./record-origins.mjs";
@@ -43,7 +42,7 @@ import { atomicWrite } from "./run-record.mjs";
 import { clearedSignatures, dispatchRows } from "./seat-attempts.mjs";
 import { projectStageInput, readStamp, stageStaleness, writeFindings, writeStamp } from "./stage-freshness.mjs";
 import { keepPriorOutput, runLaneStage } from "./stage-runner.mjs";
-import { assertEffectiveTier, axisTier, chainEntries, composeFollowup, inquiryRungDirective, paths, REGISTER_ENUMERATE_TOOL, stageInputs, stageOrdinal, STAGES, thinkingFor } from "./stages.mjs";
+import { assertEffectiveTier, axisTier, chainEntries, composeFollowup, paths, REGISTER_ENUMERATE_TOOL, stageInputs, stageOrdinal, STAGES, thinkingFor } from "./stages.mjs";
 import { dictatedPaths, findStrayArtifacts, findStrayInTree, findStrayMatterSiblings, matterSiblings, treeSnapshot } from "./stray-artifacts.mjs";
 import { handSavedFindings, lastAcceptedCall } from "./synthesis-record.mjs";
 import { runOrderedTitles } from "./report-overview-record.mjs";
@@ -56,13 +55,11 @@ export const safeReadJson = (p) => { try { return JSON.parse(readFileSync(p, "ut
 
 /**
  * The floors reconciled against the band shape and the placements now on disk: `{artifact, placements}`, or
- * `{reason}` when they cannot be. Read, never written: `deriveFloorDuty` writes a pass's account from it, and a
- * resumed run's skip reads it (`floorDutyOwedNow`).
+ * `{reason}` when they cannot be. Read, never written: `deriveFloorDuty` writes a pass's account from it.
  */
 export function floorDutyNow(P) {
   const notComputable = (reason) => ({ reason });
   if (!existsSync(P.bandShape)) return notComputable("no band-shape.json — the floors are not on disk to check against");
-  if (!existsSync(P.placementModel)) return notComputable("no placements.json (a run predating the structured placement mirror)");
   let floors, placements;
   try {
     const shape = JSON.parse(readFileSync(P.bandShape, "utf8"));
@@ -73,22 +70,19 @@ export function floorDutyNow(P) {
     if (!Array.isArray(slice)) return notComputable("band-shape.json carries no floors.in_class_identical_or_near array");
     floors = slice;
   } catch (e) { return notComputable(`band-shape.json unreadable: ${String(e?.message ?? e).slice(0, 80)}`); }
+  // ON THE ONE-DECISION ROUTE the floors are answered by the decision, not by a placement pass, which does not run there:
+  // a floor is placed when its concern is a finding and set aside, with the decision's reason, when its concern is set
+  // aside (concern-record-run.mjs decisionFloorInputs). A concern record exists on that route alone.
+  if (!existsSync(P.placementModel)) {
+    const decided = decisionFloorInputs(P);
+    if (!decided) return notComputable("no placements.json (a run predating the structured placement mirror)");
+    return { artifact: reconcileFloorDuty({ floors, placements: decided.placements, setAsideGroundOf: decided.groundOf }), placements: decided.placements, by: "decision" };
+  }
   try { placements = parsePlacementsJson(readFileSync(P.placementModel, "utf8")).placements; }
   catch (e) { return notComputable(`placements.json unparseable: ${String(e?.message ?? e).slice(0, 80)}`); }
   return { artifact: reconcileFloorDuty({ floors, placements, setAsideGroundOf: placementSetAsideGrounds(P) }), placements };
 }
 
-/**
- * DOES PLACEMENT OWE FLOORS ON THE SHAPE NOW ON DISK? A resumed run derives the band shape afresh, and one derived
- * since the last placement pass can owe more than that pass's floor-duty artifact says: a floor the new shape adds,
- * or a crowded (b) whose row no longer stands. Read from the artifact alone, placement skipped, the duty was derived
- * again straight after it, and the report shipped clamped with the step never asked. Read here as well, placement
- * runs again, and its dispatch-time union tells the step what changed. False where nothing can be reconciled.
- */
-export function floorDutyOwedNow(P, name) {   // @internal — driven by its test with a run's own files
-  if (name !== "placement-inquiry" || !floorDutyArmed(P.runDir)) return false;
-  try { return Boolean(floorDutyBlock(floorDutyNow(P).artifact, { armed: true })); } catch { return false; }
-}
 
 /**
  * — THE SAME SET, PRINTED FORWARD INSTEAD OF READ BACKWARD.
@@ -632,22 +626,7 @@ function clearanceDispatch(def, name, ctx, opts) {
         : stageStaleness(P.runDir, label, declaredInputs());
     },
     reusable: (freshness) => {
-      // ── — AN UNDISCHARGED FLOOR DUTY IS PART OF "VALID" ──────────────────────────
-      //
-      // The stage's own validator and the delivery floor disagreed about one placement pass, and a parked run
-      // fell into the gap: on resume the stage skipped as "present and valid" while the floor called that same
-      // pass's duty undischarged. The seat was never dispatched again, so the duty became permanently
-      // undischargeable and the run spent every remaining stage travelling toward a failure it was already
-      // doomed to. Reconciled toward the stricter side — the predicate lives in floor-duty.mjs and is CALLED,
-      // never copied, so the two judgements cannot drift apart again.
-      const dutyBlocksSkip = !forced && (floorDutyBlocksSkip(P.runDir, name) || floorDutyOwedNow(P, name));
-      if (dutyBlocksSkip) {
-        note(`[${label}] NOT skipped — its floor duty is undischarged, so its output is not valid to reuse; `
-          + "re-running so the seat can place the outstanding floor(s) or name them with a ground "
-          + "(the placement form unions, so nothing already answered is lost)");
-        runLog(P.runDir, { event: "stage-floor-duty-rerun", stage: label });
-      }
-      if (!forced && !dutyBlocksSkip && !freshness.stale && out && existsSync(out) && outputStands(def, out)) return true;
+      if (!forced && !freshness.stale && out && existsSync(out) && outputStands(def, out)) return true;
       return false;
     },
     reused: () => {
@@ -665,32 +644,6 @@ function clearanceDispatch(def, name, ctx, opts) {
       // holds the artifact to, BEFORE the model runs, so a crash mid-stage still re-validates the partial
       // output under the rules it is being minted under. See recordStageContract's doc block.
       if (def.contract) recordStageContract(P.runDir, name, def.contract);
-      // — THE PLACEMENT FORM IS ON DISK BEFORE THE SEAT IS ASKED ANYTHING, and it is written at the SAME
-      // choke point every dispatch funnels through: the main path, the stale-repair path and the frame-reopen
-      // path all reach the seat through here, and three separate pre-dispatch writes would be three chances
-      // to disagree about what the seat was handed.
-      //
-      // ORDER MATTERS AND IT IS THE FAIL-CLOSED WAY ROUND (the lesson): the era stamp lands first, above,
-      // so a form write that fails leaves a stamp saying a form was required and no form to fill — a named,
-      // loud state — rather than no stamp at all, which would silently disarm the whole arm on exactly the
-      // run it governs.
-      //
-      // A re-dispatch re-unions rather than blanking: the prior accumulator is the input, so the seat opens
-      // the file already holding every tier it has placed so far, and a cold retry starts from the work
-      // rather than from nothing. That is the R1 cure, one dispatch earlier than the wall rescue.
-      if (name === "placement-inquiry" && def.contract?.placementForm) {
-        try {
-          const input = readPlacementFormInput(P.runDir);
-          const priorForm = readPlacementForm(P.runDir);
-          const u = unionPlacementForm({ rows: priorForm.rows, set_aside: priorForm.set_aside }, null, input);
-          writePlacementForm(P.runDir, u.form);
-          runLog(P.runDir, { event: "placement-form-written", trigger, rows: u.total,
-            settled: u.settled, carried: u.carried, seatRows: u.seat_rows, unresolved: u.unresolved, setAside: u.set_aside,
-            selectable: u.form.generated_from?.selectable_records ?? null });
-        } catch (e) {
-          note(`placement-form write failed: ${e.message} — the stamp is already armed, so the absence is loud rather than silent`);
-        }
-      }
     },
     // PR-4 (compute-don't-author, D5) — the prior output lands in _history/<ts>-<trigger>/ before every in-place
     // overwrite (corrective / followup / escalation / frame-reopen / lint-repair / verdict-recheck / coverage-closure /
@@ -742,6 +695,7 @@ function clearanceRunStageOptions({ def, name, ctx, opts, out, tier, label, mode
   const carry = (opts.followup == null && opts.freshMessage == null && out)
     ? planDraftCarry(ctx, label, out, def) : null;
   const patch = opts.followup ?? opts.freshMessage ?? carry?.message ?? null;
+  if (patch == null) decisionsBeforeDispatch(name, ctx, P);
   const message = patch != null
     ? composeFollowup(name, followupCtxFor(name, ctx), {
       followup: patch,
@@ -760,6 +714,8 @@ function clearanceRunStageOptions({ def, name, ctx, opts, out, tier, label, mode
       // The review holds no set-asides, and its context records the exclusions its full review was shown, so a
       // follow-up of it does not build one: that would move the record the reviews after it are compared with.
       decisions: NARROW_REPAIR_TRIGGERS.has(trigger) || name === "narrative-refutation" ? null : (messageCtxFor(name, ctx)?.placementSetAsides ?? null),
+      // Every correction of the writer is handed the forms its first session was, read from the record as it stands.
+      forms: name === "synthesis" ? writerFormsNow(P) : null,
     })
     : (def.message(messageCtxFor(name, ctx)) + (opts.extra ? `\n\n${opts.extra}` : ""));
   // A section of a rating manual the overview is not handed, because the copy the engine resolves cannot be read, has no such
@@ -1061,6 +1017,31 @@ export async function asPartNotCompleted(part, fn) {
   }
 }
 
+/** The record's forms block for a correction of the writer, "" where there is no record or no forms. NEVER THROWS. */
+function writerFormsNow(P) {
+  try { const r = readConcernRecord(P); return r ? writerFormsBlock(r) : ""; } catch { return ""; }
+}
+
+/**
+ * ON THE ONE-DECISION ROUTE THE WRITER AND THE REVIEW ARE NEVER SENT THEIR MESSAGE WITHOUT THE DECISIONS: the writer writes
+ * them and the review checks them. Where the run holds them in ctx (steps/concern-decision.mjs), they ride as they are;
+ * where it does not, as on a resume, they are read from the record; where the record cannot be read, the step fails by
+ * name before a seat is dispatched, and the run log names the file. A narrowed review checks its own (repair-review-run.mjs).
+ * IMPURE (reads the record, logs, throws).
+ */
+function decisionsBeforeDispatch(name, ctx, P) {
+  if (name !== "synthesis" && name !== "narrative-refutation") return;
+  const held = name === "synthesis" ? ctx.concernDecisions : ctx.concernReview;
+  if (held) return;
+  const record = readConcernRecord(P);
+  if (!record) {
+    runLog(P.runDir, { event: "dispatch-without-decisions", stage: name, file: P.concernRecord });
+    throw new StageFailure(name, "concern_record_unreadable", undefined, { failClass: "deterministic", detail: P.concernRecord });
+  }
+  if (name === "synthesis") ctx.concernDecisions = decisionsForWriter(withHeldChecks(P, record));
+  else ctx.concernReview = reviewBlock(record, readConcernContradictions(P));
+}
+
 export function must(r, name) {
   //: the ladder's own count rides the throw — the stage knew the exact number, the catch would
   // otherwise have to read it back out of a prose reason.
@@ -1107,7 +1088,7 @@ export async function quarantineSynth(r, ctx, name) {
           const followup = repairFollowup("synthesis:finding-reemit", { findings: ctx.paths.findings, quarantined: lenient.quarantined });
           const rr = await stage(name, ctx, { force: true, sessionKey: r.sessionKey, model: r.model,
             thinking: r.thinking, trigger: "finding-reemit",
-            followup: followup + stageCharter(name, ctx.depth, ctx.framework) });
+            followup });
           ledger.record("finding-corrective-reemit", targetKey, rr.ok ? "ok" : `failed: ${rr.fail}`, { max: reemitMax });
           if (rr.ok) return rr;
         }
@@ -1145,7 +1126,7 @@ export async function quarantineSynth(r, ctx, name) {
           const followup = repairFollowup("synthesis:action-reemit", { findings: ctx.paths.findings, bad });
           const rr = await stage(name, ctx, { force: true, sessionKey: r.sessionKey, model: r.model,
             thinking: r.thinking, trigger: "action-reemit",
-            followup: followup + stageCharter(name, ctx.depth, ctx.framework) });
+            followup });
           ledger.record("action-corrective-reemit", actionKey, rr.ok ? "ok" : `failed: ${rr.fail}`, { max: actionReemitMax });
           if (rr.ok) return rr;
         }
@@ -1175,7 +1156,7 @@ export async function quarantineSynth(r, ctx, name) {
           const followup = repairFollowup("synthesis:ask-answer-reemit", { findings: ctx.paths.findings, bad });
           const rr = await stage(name, ctx, { force: true, sessionKey: r.sessionKey, model: r.model,
             thinking: r.thinking, trigger: "ask-answer-reemit",
-            followup: followup + stageCharter(name, ctx.depth, ctx.framework) });
+            followup });
           ledger.record("ask-answer-corrective-reemit", askKey, rr.ok ? "ok" : `failed: ${rr.fail}`, { max: askReemitMax });
           if (rr.ok) return rr;
         }
@@ -1233,27 +1214,6 @@ export async function runBatched(items, limit, fn) {
   return results;
 }
 
-/**
- * — THE CHARTER: the depth directive a stage family's every dispatch must carry.
- *
- * The architecture's delivery rule: the directive is composed ONCE per run and rides every dispatch of
- * that family — fresh, corrective, re-dispatch — with the inclusion asserted at the call site.
- *
- * WHY A FOLLOWUP DISPATCH NEEDS IT AT ALL. A dispatch with no `sessionKey` is a fresh turn: the driver
- * rebuilds the whole message from `STAGES.<name>.message`, and the directive is in there. A dispatch
- * WITH a `sessionKey` sends its followup in place of that message — so it inherits nothing the
- * message builder produces. That is not a theoretical gap: it is how the delivered narrative came from
- * a pass carrying no directive at all while the fresh pass carried one.
- *
- * Composed from the same function the fresh dispatch uses, so the two are the same string rather than
- * two texts that agree today.
- */
-export function stageCharter(stageName, depth) {   // @internal
-  // SYNTHESIS CARRIES NO DEPTH RUNG ANY MORE: its per-finding write-up rules contradicted the synthesis call, which records
-  // sections only (design, 2026-11-06). The placement inquiry's rung still rides every dispatch of that stage.
-  const directive = stageName === "placement-inquiry" ? inquiryRungDirective(depth) : "";
-  return directive ? `\n\n${directive}` : "";
-}
 
 // Copy a stage's about-to-be-overwritten output (+ its per-stage telemetry) into _history/<ts>-<reason>/ so a
 // prior result is NEVER lost and stays comparable. Returns the snapshot dir (or null if there was no output). The copy
@@ -1315,4 +1275,4 @@ export function foreignRecordLinksBlanked(r, ctx, name) {   // exported for its 
  * strict parse. They are not told placement's set-asides with the order to check each ground (ruled 2026-10-19); every
  * other follow-up of the reading step and the writer is.
  */
-export const NARROW_REPAIR_TRIGGERS = new Set(["lint-repair", "finding-reemit", "action-reemit", "ask-answer-reemit"]);   // @internal — driven by its test
+export const NARROW_REPAIR_TRIGGERS = new Set(["lint-repair", "finding-reemit", "action-reemit", "ask-answer-reemit", "recheck-returns"]);   // @internal — driven by its test

@@ -12,9 +12,6 @@
 // line is invented.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
 import { buildBandShape, deriveRegisterPositions, CROWDED_GROUP_RECORDS, withoutPlacementOrders, A_CROWDS_ROW_COVERS_A_READ_FLOOR,
   FLOOR_GOODS_SHOWN } from "../band-shape.mjs";
 import { setAsideKeysOf, setAsideGrounds, buildSelectionIndex, parsePlacementForm, servedLines, groupRowCoversFloorLine,
@@ -22,9 +19,7 @@ import { setAsideKeysOf, setAsideGrounds, buildSelectionIndex, parsePlacementFor
 import { unionPlacementForm } from "../placement-union.mjs";
 import { reconcileFloorDuty } from "../floor-duty.mjs";
 import { goodsWordCounter, goodsWordsMatched } from "../record-goods.mjs";
-import { INQUIRY_SENTENCES } from "./ruled-sentences-placement-inquiry.mjs";
 
-const DRIVER = join(dirname(fileURLToPath(import.meta.url)), "..");
 const LONG = "printers, printer cartridges, ink for printers, toner for photocopiers and laser printers, paper feeders for printers, "
   + "printer stands and cases, printing plates, print heads";
 const rec = (i) => ({ record_id: `/mark/eu/c${i}`, mark_text: "QZORVAK", owner_name: `Owner ${String(i).padStart(4, "0")} Ltd`, classes: ["9"], status: "registered", jurisdictions: ["EU"] });
@@ -79,10 +74,7 @@ test("a crowded (b) says its row covers a floor once read, and each floor line s
   assert.ok(long.endsWith("…") && long.length <= FLOOR_GOODS_SHOWN + 1, `the goods were not cut short: ${long}`);
 });
 
-test("the placement manual and the group contract carry the five sentences", () => {
-  const manual = readFileSync(join(DRIVER, "skills", "placement-inquiry", "SKILL.md"), "utf8").replace(/\s+/g, " ");
-  assert.ok(manual.includes(INQUIRY_SENTENCES.coversFloorOnlySuchCrowd));
-  assert.ok(manual.includes(INQUIRY_SENTENCES.onlyCrowdRowThousandRecords));
+test("the group contract carries its sentences", () => {
   assert.ok(SET_ASIDE_GROUP_CONTRACT.when.includes("It covers a floor only in such a crowd in (b), and only once you have read the floor's line; a floor among the lines the goods test could not place, like any other floor, is placed or set aside by name."));
   assert.ok(SET_ASIDE_GROUP_CONTRACT.unresolved.includes("or a group with lines you have not read (its first page, in a crowd outside (a), and in (b) every floor),"));
 });

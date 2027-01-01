@@ -40,7 +40,7 @@ const ALLOWED = {
   ],
   "xlsx.mjs": [
     // the workbook validator's own findings, which no client reads
-    "expected 4 tabs, got {…} ({…})",
+    "expected {…} tabs, got {…} ({…})",
     "missing tab \"{…}\"",
     "banned vocab \"{…}\" in {…}",
     "tab name \"{…}\"",

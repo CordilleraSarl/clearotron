@@ -24,7 +24,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildSelectionIndex, buildPlacementForm, renderPlacementsJson, omittedFromRender,
+import { buildSelectionIndex, renderPlacementsJson,
   selectionOf, formRowKey, rowIsSettled } from "../placement-form.mjs";
 import { unionPlacementForm } from "../placement-union.mjs";
 import { parsePlacementsJson } from "../placement-model.mjs";
@@ -39,15 +39,6 @@ const INPUT = {
 };
 const SEAT_ROW = { kind: "seat", mark: "Novapulse Labs", owner: "Novapulse Labs LLC", jurisdiction: "US",
   records: [], tier: "watchlist-annex", reason: "unregistered marketplace use, no register leg" };
-
-test("the form the seat opens has NO pre-written rows — a row exists because it was selected", () => {
-  const form = buildPlacementForm(INPUT);
-  assert.deepEqual(form.rows, [],
-    "3,489 driver rows for 82 placements is not a form — and with nothing pre-written there is no such "
-    + "thing as a pre-written row left untiered, which is the issue's second question dissolving");
-  assert.ok(form.select_row_contract && form.seat_row_contract, "both contracts ride as DATA on every pass");
-  assert.equal(form.generated_from.selectable_records, 4, "US/EU/CH from the position + the uncovered JP floor");
-});
 
 test("selecting ONE record of a family selects the family, and the driver fills every field", () => {
   const u = unionPlacementForm(null, [{ select: "/mark/eu/E1", tier: "headline-candidate", reason: "identical mark, same class" }], INPUT);
@@ -114,18 +105,6 @@ test("a selection the fold does not hold is REPORTED BY ID, never silently dropp
   assert.equal(u.unresolved, 1);
   assert.deepEqual(u.form.unresolved, [{ select: "/mark/xx/NOPE", tier: "watchlist-annex", why: "the band holds no record with this id" }]);
   assert.equal(u.total, 0, "and it mints no row — an id that resolves to nothing has no candidate behind it");
-});
-
-test("an untiered selected row is COUNTED, not merely omitted", () => {
-  // `renderPlacementsJson` drops unsettled rows, which alone is the silent-vanish the issue named. The
-  // count is the other half — and it is deliberately NOT a key on placements.json, whose shape is a
-  // contract four consumers read (397 archived entries carry exactly the same seven keys).
-  const u = unionPlacementForm(null, [{ select: "/mark/jp/J9", tier: null, reason: null }], INPUT);
-  assert.equal(renderPlacementsJson(u.form).placements.length, 0);
-  const omitted = omittedFromRender(u.form);
-  assert.equal(omitted.length, 1);
-  assert.equal(omitted[0].select, "/mark/jp/J9");
-  assert.deepEqual(omitted[0].missing, ["tier", "reason"], "and it says WHAT is missing, not just that something is");
 });
 
 test("the rendered file is byte-shaped exactly like the seat-written ones it replaces", () => {

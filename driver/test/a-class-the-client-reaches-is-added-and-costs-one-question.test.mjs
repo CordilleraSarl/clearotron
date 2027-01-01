@@ -178,5 +178,6 @@ test("the pipeline's re-sweep reads the bound off the plan", () => {
   assert.match(src, /const classBound = addedClassBound\(ctx\.registerPlan\);/, "the re-sweep does not read the bound off the plan");
   assert.match(src, /deriveDirectiveRemedy\(d, \{ dominantElement: dominantEl, inScope, \.\.\.classBound \}\)/,
     "the re-sweep's remedy does not take the bound");
-  assert.match(src, /const proposals = remedyProposals\(remedy, d, base\);/, "the re-sweep does not ask the bounded remedy's questions");
+  // The run's Latin keys ride beside (latinKeysOf); a bounded remedy's questions are asked as they stand.
+  assert.match(src, /const proposals = remedyProposals\(remedy, d, base, latinKeys\);/, "the re-sweep does not ask the bounded remedy's questions");
 });

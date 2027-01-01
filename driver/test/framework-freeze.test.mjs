@@ -15,6 +15,9 @@ import { STAGES } from "../stages.mjs";
 const P = { narrative: "/n", registerFindings: "/rf", commonLaw: "/cl", placement: "/p", seniorEyeReview: "/le", matterContext: "/mc", report: "/r", reportOverview: "/ro", findings: "/f.json", variantManifest: "/vm" };
 const frozenSyn = (profiles, key) =>
   STAGES.synthesis.message({ paths: P, job: {}, profile: freezeProfile(resolveProfile(key ? { profileKey: key } : {}, { profiles })) });
+// The worked examples are the one decision's to read: it rates, and the writer writes from its decisions.
+const frozenDecision = (profiles, key) =>
+  STAGES["concern-decision"].message({ paths: P, job: {}, profile: freezeProfile(resolveProfile(key ? { profileKey: key } : {}, { profiles })) });
 
 test("freezeProfile carries the per-customer framework, so it is ACTUALLY applied (not silently defaulted)", () => {
   const profiles = loadProfiles({ force: true });
@@ -23,7 +26,7 @@ test("freezeProfile carries the per-customer framework, so it is ACTUALLY applie
   assert.equal(fz.workedExamplesPath, "skills/clearance-search/worked-examples-demo.md");
   // and the synthesis stage, fed the FROZEN profile (as production does), reads the customer's framework
   assert.match(frozenSyn(profiles, "demo-brand-owner"), /risk-framework-demo\.md/);
-  assert.match(frozenSyn(profiles, "demo-brand-owner"), /worked-examples-demo\.md/);
+  assert.match(frozenDecision(profiles, "demo-brand-owner"), /worked-examples-demo\.md/);
   assert.match(frozenSyn(profiles, "zephyr"), /risk-framework-zephyr\.md/);
 });
 

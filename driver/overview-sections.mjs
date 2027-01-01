@@ -36,7 +36,7 @@ const DRIVER = dirname(fileURLToPath(import.meta.url));
 export const WRITER_MANUAL = "skills/clearance-search/synthesis-rules.md";
 export const RECORD_LINK_HEADING = "### Consistency contract — one record, one composed URL, everywhere";
 /** The shared reasoning manual, which holds the language section. */
-export const BASE_MANUAL = "skills/clearance-search/firm-wide-reasoning.md";
+export const BASE_MANUAL = "skills/clearance-decision/ruled-text.md";
 export const LANGUAGE_HEADING = "### Language discipline";
 
 /** A manual's section under `heading`, whole, framed for a message. null where the heading is missing. PURE. */

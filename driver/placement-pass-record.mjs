@@ -111,6 +111,9 @@ function recordPlacementSeam(ctx, r, trigger = null) {
  * pass under the floors order is that repeat is held to no floor, as before.
  */
 export function recordPlacementPass(ctx, r, trigger = null) {   // @internal — driven by its test with a run's own files
+  // A pass the route retired made no decision and read nothing: no seam rows, no floor account, no stamp. On that route
+  // the floors are accounted after the decision (steps/concern-decision.mjs).
+  if (r?.retired) return r;
   recordPlacementSeam(ctx, r, trigger);
   deriveFloorDuty(ctx, r, trigger);
   // The decisions as they stand after this pass, where the reading step and the writer declare them: a pass that

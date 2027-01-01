@@ -251,6 +251,10 @@ export const CAPABILITIES = Object.freeze({
   // `null` means the compiler keeps asking the contains form at every length, which is what this
   // register has always been sent. A declared number must come from the vendor, not from a guess.
   containsMinLength: null,
+  // The most words one mark may have in a request here. Past it a term reads as prose, and core.js refuses it before
+  // it is sent (assertSingleMarkShape, where the measurement is). The plan reads the same number, so a romanised
+  // spelling this register cannot be asked never takes, or rides, a script question.
+  maxMarkWords: 8,
   // The words this register parses as commands inside the exact field, which has no escape syntax (core.js,
   // assertSearchableTerm). A phrase holding one is asked as its words in order, where the same words are
   // dropped and the gap widens (register-plan.mjs, exactOperatorSubstitution).

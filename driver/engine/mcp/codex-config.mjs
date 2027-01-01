@@ -99,11 +99,12 @@ export const codexToolAnswerBytes = (env = process.env) =>
 // description gone; Claude is shown every description whatever the size. Measured in testing, 2026-11-25, on
 // codex 0.162.0 with gpt-6.1-sol: a lookup of the recording tools showed the field text of each tool under the
 // default and none of `record_synthesis`, `record_register_digest` or `record_knockout_assess`, which are over
-// it; with 20,000 on the recording server it showed all three. Its tools are the ones measured over the
-// default, so it alone is given the larger size, and a test holds every recording tool's schema under it.
+// it; with 20,000 on the recording server it showed all three. The decision's record tool, on the concern server, is
+// over the default as well (its grounds, join and part fields carry design's text), so the two servers whose tools
+// carry that text are given the larger size, and a test holds each of their tools' schemas under it.
 export const CODEX_RECORDING_SCHEMA_BYTES = 20000;
-const RECORDING_SERVER_SCRIPT = "recording-server.mjs";
-const isRecordingServer = (s) => (s.args ?? []).some((a) => basename(String(a)) === RECORDING_SERVER_SCRIPT);
+const WHOLE_SCHEMA_SCRIPTS = new Set(["recording-server.mjs", "concern-server.mjs"]);
+const isRecordingServer = (s) => (s.args ?? []).some((a) => WHOLE_SCHEMA_SCRIPTS.has(basename(String(a))));
 
 // ── TOML value escaping (basic strings) ──────────────────────────────────────────────────────────────
 // One encoder for every TOML block the product writes; re-exported so this module's callers keep their import.

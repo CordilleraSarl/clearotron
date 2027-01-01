@@ -54,10 +54,9 @@ import { basename } from "node:path";
 // this file would trade locality for nothing: what was missing was never their location, it was that
 // nothing enumerated them, so the guard could not walk them. They are imported and registered.
 import { buildFrameReopenFollowup, buildEscalationFollowup, buildEnvelopeCloseFollowup, buildFrameReopenRetryMessage, DECIDE_WAITING_FAMILIES, followupScopeLines } from "./stages.mjs";
-import { refutationStandingLines, refutationOpenItemsLine, REFUTATION_RECORDING_LINES, writerExclusionLines } from "./stages.mjs";
+import { refutationStandingLines, refutationOpenItemsLine, REFUTATION_RECORDING_LINES, reviewConcernLines, writerExclusionLines } from "./stages.mjs";
 import { reviewResearchHeldLine } from "./research-answers.mjs";
 import { addressListLines } from "./review-addresses.mjs";
-import { buildReconcileFollowup } from "./recall-reconciliation.mjs";
 import { buildFlushFollowup } from "./digest-queue.mjs";
 
 /**
@@ -111,6 +110,19 @@ export const CORRECTION_POSITION_ANSWERS = "For each, either record it as a find
 export const CORRECTION_SET_ASIDE_ANSWERS = "For a record set aside at placement, either record it as a finding, or leave it set aside and say in the corrections note why the flag does not change placement's ground.";
 // A web-only position has no record, so its finding is known by its mark and holder, written exactly as listed.
 export const CORRECTION_WEB_POSITION_ANSWERS = "For a flagged web-only position, record a finding for that mark and holder in the named market using the saved web evidence, or give the evidence for leaving placement’s decision in place.";
+// ON THE ONE-JUDGEMENT ROUTE THE WRITER WRITES BANDS IT DID NOT DECIDE. On a graded clearance across several countries or
+// worldwide one decision per concern sets every band before the writer (steps/concern-decision.mjs), and a flag about a
+// band returns that concern to the decision. So a correction there is not offered "demote the tier", and says why.
+export const DECIDED_BANDS = "Never change a finding's band in this pass. On this search a band is its concern's decision, and a flag about a band goes back to that decision.";
+// A PASS HANDED DECISIONS TAKEN AGAIN may change a band to carry one of them, and no other (design's wording, 2026-12-29):
+// "never change a band" beside "carries its concern's decision, its band included" told the writer two things at once.
+export const DECIDED_BANDS_CARRIED = "Change a finding's band in this pass only to carry a decision listed below. On this search a band is its concern's decision, and a flag about any other band goes back to that decision.";
+// WHAT MOVED IN A DECISION, AND A KNOCK-ON THE DECISIONS REQUIRE (design's wording, 2026-12-29). A correction handed decisions
+// taken again is shown under each what moved since the decision its finding was written from (returned-decisions.mjs
+// movedLine), told to change the finding for each thing that moved, and, where a decision or a flag requires changing a
+// finding outside its items, to name it as "finding N" with the reason: the one form the driver reads as that consequence.
+export const DECIDED_MOVED = "Where a decision below says what moved, change the finding it covers for each thing that moved, so that it states that decision as it now stands; a finding sent back unchanged does not carry it. Where only its wording moved, leave the finding as it is.";
+export const KNOCK_ON_DECIDED = `If applying a flag or carrying a decision genuinely REQUIRES changing a finding outside that list — a knock-on the reviewer did not see — make the change and name that finding as "finding N", by its number in your record, with the reason, in the "corrections" note. A silent edit outside the list is the one thing this instruction forbids; a reasoned one is not.`;
 const KNOCK_ON = `If applying a flag genuinely REQUIRES changing a finding outside that list — a knock-on the reviewer did not see — make the change and say which one and why in the "corrections" note. A silent edit outside the scope is the one thing this instruction forbids; a reasoned one is not.`;
 // ── THE REVIEW AFTER A REPAIR: HOW ITS LIST IS RENDERED FROM VALUES ─────────────────────────────────────
 //
@@ -143,9 +155,12 @@ const restingLine = (r) => {
 // `adds`: the correction answering a review's flags, whose save may add the finding for an excluded position they name;
 // the correction after the review of a repair is handed no positions and keeps the words for a replacement.
 // Step 4 of the correction, and the same step in its re-emit: design's wording (2026-11-03).
-const ANSWERS_STEP = `When you add, change, or withdraw a finding, check the answers in \`four_answers\` that depend on that change. Bring each affected answer's \`ordinals\`, \`basis\`, and \`read\` into line with the corrected findings; change its \`token\` and any registrability \`obstacles\` only if the corrected judgment requires it. A shared risk band alone does not make a finding a basis for an answer. If you update an answer, send the complete \`four_answers\` object in the same PATCH, inside the call's \`findings\` object beside the "corrections" marker, preserving every unaffected answer exactly as it stands in the accepted record. Do not reopen unaffected findings or repeat the investigation.`;
+const ANSWERS_STEP = `When you add, change, or withdraw a finding, check the answers in \`four_answers\` that depend on that change. Bring each affected answer's \`ordinals\`, \`basis\`, and \`read\` into line with the corrected findings; keep its \`token\` as the decision set it, and change any registrability \`obstacles\` only if the corrected judgment requires it. A shared risk band alone does not make a finding a basis for an answer. If you update an answer, send the complete \`four_answers\` object in the same PATCH, inside the call's \`findings\` object beside the "corrections" marker, preserving every unaffected answer exactly as it stands in the accepted record. Do not reopen unaffected findings or repeat the investigation.`;
+// Each answer's token is the decision's (its overall position), as a band is: the writer carries it, and a flag about a
+// token goes back to the decision. The writer withdraws no rating either: a record whose goods cannot be used is the
+// decision's open point.
 
-const correctiveRules = ({ narrative, findings, placement, rulingsTail, adds = false }) => [
+const correctiveRules = ({ narrative, findings, adds = false }) => [
   // ── — THE PASS THAT WRITES THE DEFECT ──────────────────────────────────
   //
   // Five verdict refusals in seven days, all one shape: a coverage or search-completion claim
@@ -189,7 +204,7 @@ const correctiveRules = ({ narrative, findings, placement, rulingsTail, adds = f
   `CORRECT ONLY THE FLAGGED COVERAGE ACCOUNT. Preserve true, relevant coverage facts already in ${narrative}. Where a flagged passage mixes a true fact with an error, correct only the error; you may restate the supported part or correct its factual details from an identified record held at this step. Read that record before relying on it, and keep its question, territory, class, mode and outcome limits. A zero for one question is not a general absence of rights, and a failed, skipped or unread question is not a zero. If the supporting record is unavailable or does not settle the claim, remove the unsupported part and keep the uncertainty explicit. Reconcile the corresponding coverage fields. Do not reopen unrelated coverage, add a new search or claim more than the held record establishes.`,
   `IF YOU REMOVE THE SUPPORT FOR A CLAIM, THE CLAIM GOES WITH IT. Deleting the evidence and leaving the sentence standing does not make it safer, it makes it unsupported and therefore stronger than the record allows. A run was refused for exactly this.`,
   `1. Correct the flagged narrative sections — send back ONLY the sections a flag names, and every section the flags do not name is left out and comes back byte-identical;`,
-  `2. mirror every correction into the finding objects the flags name (owner names, levels/composites, meters). A finding the review KILLS is not deleted: keep its object, set "disposition": "withdrawn" and add "withdrawn_reason": "<the review flag that killed it>". If the right stands and only its rating is withdrawn, because its goods wording cannot be used, also set "rating_withdrawn_ground": "goods-wording-unavailable". When you withdraw a finding or maintain a record's declination, reassess the actions that depended on it, by their text and named parties as well as their ordinals. Remove an unsupported action or its unsupported part. Retain a party or a demand only where surviving evidence supports it; another live finding with a similar name is not that support by itself. Keep an otherwise eligible unidentified-proprietor lead visible, without restoring its withdrawn rating, as a run-level action ("ordinals": []) whose text names the lead and what must be identified, beside a coverage[] object with "state": "open" whose "area" or "note" names the same lead and its source. Add a "corrections": {"applied": true, "note": "<one line per flagged entity: corrected / withdrawn / no-change-because-…>"} marker inside the call's \`findings\` object.`,
+  `2. mirror every correction into the finding objects the flags name (owner names, levels/composites, meters). A finding the review KILLS is not deleted: keep its object, set "disposition": "withdrawn" and add "withdrawn_reason": "<the review flag that killed it>". When you withdraw a finding or maintain a record's declination, reassess the actions that depended on it, by their text and named parties as well as their ordinals. Remove an unsupported action or its unsupported part. Retain a party or a demand only where surviving evidence supports it; another live finding with a similar name is not that support by itself. Keep an otherwise eligible unidentified-proprietor lead visible, without restoring its withdrawn rating, as a run-level action ("ordinals": []) whose text names the lead and what must be identified, beside a coverage[] object with "state": "open" whose "area" or "note" names the same lead and its source. Add a "corrections": {"applied": true, "note": "<one line per flagged entity: corrected / withdrawn / no-change-because-…>"} marker inside the call's \`findings\` object.`,
   // THE LINES THAT ARE NOT A FINDING. A coverage note, an action and the mark assessment carry no
   // ordinal, so step 2 cannot reach them, and nothing said where a rewrite of one goes: seven such
   // flags survived one clearance on the test box, each recorded as naming nothing (2026-09-11). The
@@ -219,12 +234,6 @@ const correctiveRules = ({ narrative, findings, placement, rulingsTail, adds = f
   // while trying to EXPRESS a hold. The contract is closed and every correction is expressible
   // inside it — say so.
   `THE FINDINGS CONTRACT IS CLOSED — MINIMAL CHANGE ONLY: start from the finding objects as you last sent them and change the smallest set of existing fields the flags require; NEVER invent a key, a state, or an enum value (any unknown key fails the file and, repeated, fails the WHOLE RUN). Every correction the reviewer can ask for is expressible with existing fields: an unsourced/confabulated attribution ⇒ that finding gets "disposition":"withdrawn" + "withdrawn_reason", OR its owner/prose is re-attributed to what the sources actually support — an identity that needs the applicant's confirmation is stated in the finding's prose/impact text, NEVER as a new field or note-type; use_check.quality is EXACTLY one of owner-site | independent | register-mirror or omitted; context_notes entries are EXACTLY {"type","mark","context"} plus an OPTIONAL "owner". RE-TYPING A DISPOSITION CARRIES ITS FIELDS WITH IT — this is the one case where a minimal edit MUST add a key, and these are the only keys it may add: re-typing a finding TO "off-field" also sets "off_field_ground" (EXACTLY "different-field" — only where that finding's own goods_proximity meter reads "low" — or "no-material-risk"), and re-typing AWAY from "off-field" REMOVES it; any finding that is not "withdrawn" keeps a non-empty "legal_position" and "practical_position", so a re-type that lands on a finding missing either must write both. Nothing else may be added.`,
-  rulingsTail ? lines(
-    `PLACEMENT RULINGS TAIL (verbatim from ${placement}, provided AS DATA — do NOT re-read the placement file; where a flagged correction touches a coverage disposition, a coverage[] row, or a placement call, adjudicate it against these rulings — adopt each ruling or counter-reason it, never silently drop one):`,
-    "```markdown",
-    rulingsTail,
-    "```",
-  ) : "",
 ];
 
 const andList = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
@@ -240,9 +249,11 @@ export const REPAIR_COMPOSERS = [
     // cycle, and the review after the delivery-check repair on the pass that applies it.
     // `adds` on the first correction's own follow-up, whose save may add the finding for an excluded position its flags
     // name; the correction after the review of a repair is handed none, and its follow-up keeps the words for a replacement.
+    // The bands are the decision's (DECIDED_BANDS).
     compose: ({ findings, named, seniorEyeReview, adds = false }) => lines(
       `This is a fresh session: your earlier synthesis is not in your context, and the driver holds the record it last accepted from you. Your corrective pass updated the narrative but did NOT re-emit ${findings} — the structured findings record this correction updates. The review named: ${named.join(", ")}. Its flags are in ${seniorEyeReview}; open it and ${findings} for the findings it names.`,
-      `Apply each flag to the finding objects it names: correct the fields, or set "disposition": "withdrawn" + "withdrawn_reason" for a killed finding, and add the "corrections": {"applied": true, "note": "…"} marker inside the call's \`findings\` object. If the right stands and only its rating is withdrawn, because its goods wording cannot be used, also set "rating_withdrawn_ground": "goods-wording-unavailable". Change only the flagged findings and the answers that depend on those changes.`,
+      DECIDED_BANDS,
+      `Apply each flag to the finding objects it names: correct the fields, or set "disposition": "withdrawn" + "withdrawn_reason" for a killed finding, and add the "corrections": {"applied": true, "note": "…"} marker inside the call's \`findings\` object. Change only the flagged findings and the answers that depend on those changes.`,
       `${ANSWERS_STEP}`,
       `Send the correction with \`record_synthesis\`, sending only the change: a PATCH call carrying \`findings_patch\` — ${patchRows(adds)} — and \`findings\` carrying the "corrections" marker and, when affected, the complete \`four_answers\` object. The driver merges this patch into the last accepted record, keeps the values the patch does not replace, and renders both files. There is no file for you to write or edit and nothing you write by hand is read.`,
     ),
@@ -294,7 +305,7 @@ export const REPAIR_COMPOSERS = [
       return lines(
         `This is a fresh session: your earlier synthesis is not in your context, and the driver holds the record it last accepted from you, in ${findings}. Your correction changed ${[...changed.entries()].sort((x, y) => x[0] - y[0]).map(([, t]) => t).join("; ")}. These answers in \`four_answers\` may be missing a dependency on those findings:`,
         ...facts,
-        `Check which answers in \`four_answers\` depend on these corrected findings. Update each affected answer's \`ordinals\`, \`basis\`, and \`read\`, and its \`token\` and any registrability \`obstacles\` if the corrected judgment requires it. A shared risk band alone does not require a citation. If an answer does not depend on a finding named above, keep that answer and explain why in the "corrections" note. Preserve the correction reasons already recorded. Do not reopen the findings or repeat the investigation.`,
+        `Check which answers in \`four_answers\` depend on these corrected findings. Update each affected answer's \`ordinals\`, \`basis\`, and \`read\`, and any registrability \`obstacles\` if the corrected judgment requires it; keep its \`token\` as the decision set it. A shared risk band alone does not require a citation. If an answer does not depend on a finding named above, keep that answer and explain why in the "corrections" note. Preserve the correction reasons already recorded. Do not reopen the findings or repeat the investigation.`,
         `Send the answer changes with \`record_synthesis\` in one PATCH call: \`findings\` carrying the complete \`four_answers\` object, with every unaffected answer exactly as it stands in the accepted record, and the "corrections" marker; no \`findings_patch\` and never a \`findings[]\` list. The driver merges this patch into the last accepted record and renders both files. There is no file for you to write or edit and nothing you write by hand is read.`,
       );
     },
@@ -339,7 +350,7 @@ export const REPAIR_COMPOSERS = [
     // THE GATHERING STAYS IN pipeline.mjs. `correctionsExtra(P)` still reads the review, the placement
     // rulings tail and the flag rows off disk and parses them; what moved here is the composition it
     // wrapped them in. Splitting at that seam is what lets the guard call this at all.
-    compose: ({ narrative, findings, placement, rulingsTail, scope, worklist, review }) => {
+    compose: ({ narrative, findings, scope, worklist, review, decided = false }) => {
       // — THE SCOPE BLOCK, and it is the whole saving. When every flag declares which finding it
       // is about, the corrective pass is told so and told that nothing else may move. When any flag
       // declares nothing, this is "" and the dispatch is byte-identical to the one before it existed —
@@ -360,15 +371,17 @@ export const REPAIR_COMPOSERS = [
         Array.isArray(scope.lineLabels) && scope.lineLabels.length ? `THE LINES AND SECTIONS ITS FLAGS ARE ABOUT: ${scope.lineLabels.join("; ")}.` : "",
         // The scope sentence is the one ruled 2026-10-30: the passages a document flag identifies are inside the scope.
         `Change the named finding objects, any finding you record for the named excluded positions, and the document passages the flags identify. Preserve unaffected findings and passages. If a correction requires another change, record what changed and why. EVERY OTHER FINDING OBJECT IN ${findings} MUST COME BACK BYTE-IDENTICAL — do not re-derive it, do not re-word it, do not re-order its keys. The driver compares them and records anything that moved.`,
-        KNOCK_ON,
+        decided ? KNOCK_ON_DECIDED : KNOCK_ON,
       ) : "";
       return lines(
         // — RULING 2026-08-09: "add caveat" is DELETED, not softened. A repair has exactly
         // four moves and there is no fifth. The standing outward-language rule governs the REPAIR path
         // exactly as it governs a first draft, and this instruction was the one place the engine invited
         // a hedge into a deliverable. It fired on 4 of 4 delivered clearances in the 2026-08-09 round.
-        `This is a fresh session: your earlier synthesis is not in your context, and you do NOT redo it from scratch. The driver holds the record it last accepted from you; your earlier work is in ${narrative} and ${findings} — open them for the parts each flag names — and your inputs are listed below. The independent refutation flagged the corrections below. Apply them (minimum-change per flag — correct the statement to what the evidence supports, demote the tier, remove the sentence, or verify-flag for re-check) to BOTH deliverables. A caveat, hedge, qualifier or disclaimer is NEVER a repair: an unsupported statement is corrected or it is removed, never softened.`,
-        ...correctiveRules({ narrative, findings, placement, rulingsTail, adds: true }),
+        `This is a fresh session: your earlier synthesis is not in your context, and you do NOT redo it from scratch. The driver holds the record it last accepted from you; your earlier work is in ${narrative} and ${findings} — open them for the parts each flag names — and your inputs are listed below. The independent refutation flagged the corrections below. Apply them (minimum-change per flag — correct the statement to what the evidence supports, remove the sentence, or verify-flag for re-check) to BOTH deliverables. A caveat, hedge, qualifier or disclaimer is NEVER a repair: an unsupported statement is corrected or it is removed, never softened.`,
+        decided ? DECIDED_BANDS_CARRIED : DECIDED_BANDS,
+        decided ? DECIDED_MOVED : "",
+        ...correctiveRules({ narrative, findings, adds: true }),
         scopeBlock ? lines(scopeBlock, ``) : "",
         positionsLine ? lines(positionsLine, ``) : "",
         worklist ? lines(worklist, ``) : "",
@@ -384,28 +397,26 @@ export const REPAIR_COMPOSERS = [
     // A guard walking only one of them walks part of the surface.
     samples: [
       { name: "no declared scope, no placement tail", tail: "tool",
-        args: { narrative: "narrative.md", findings: "findings.json", placement: "placements.md",
-          rulingsTail: "", scope: { scoped: false, ordinals: [] }, worklist: "", review: "the flags, verbatim" } },
+        args: { narrative: "narrative.md", findings: "findings.json", scope: { scoped: false, ordinals: [] }, worklist: "", review: "the flags, verbatim" } },
       { name: "declared scope + placement rulings tail", tail: "tool",
-        args: { narrative: "narrative.md", findings: "findings.json", placement: "placements.md",
-          rulingsTail: "| axis | ruling |", scope: { scoped: true, ordinals: [1, 4] },
+        args: { narrative: "narrative.md", findings: "findings.json", scope: { scoped: true, ordinals: [1, 4] },
           worklist: "- #1 correct the owner", review: "the flags, verbatim" } },
       { name: "no declared scope, a flag on an excluded position", tail: "tool",
-        args: { narrative: "narrative.md", findings: "findings.json", placement: "placements.md",
-          rulingsTail: "", scope: { scoped: false, ordinals: [], positions: ["/mark/eu/d1"], positionLabels: ["QZORVEX — Delta AG (/mark/eu/d1), row 2"] },
+        args: { narrative: "narrative.md", findings: "findings.json", scope: { scoped: false, ordinals: [], positions: ["/mark/eu/d1"], positionLabels: ["QZORVEX — Delta AG (/mark/eu/d1), row 2"] },
           worklist: "", review: "the flags, verbatim" } },
       // A record placement set aside has no row on the writer's list, so the pass is told how it is answered instead.
       // A web-only position has no record at all: its finding is known by its mark and holder.
       { name: "no declared scope, a flag on a web-only position", tail: "tool",
-        args: { narrative: "narrative.md", findings: "findings.json", placement: "placements.md",
-          rulingsTail: "", scope: { scoped: false, ordinals: [], positions: ["placement-web:0a1b2c3d4e5f"],
+        args: { narrative: "narrative.md", findings: "findings.json", scope: { scoped: false, ordinals: [], positions: ["placement-web:0a1b2c3d4e5f"],
             positionLabels: ["MERVANTIS — Delta AG, EU (placement-web:0a1b2c3d4e5f), web-only at placement"], webPositions: 1 },
           worklist: "", review: "the flags, verbatim" } },
       { name: "no declared scope, a flag on a record placement set aside", tail: "tool",
-        args: { narrative: "narrative.md", findings: "findings.json", placement: "placements.md",
-          rulingsTail: "", scope: { scoped: false, ordinals: [], positions: ["/mark/eu/d2"], positionLabels: ["VELSTRO — Delta AG (/mark/eu/d2), set aside at placement"],
+        args: { narrative: "narrative.md", findings: "findings.json", scope: { scoped: false, ordinals: [], positions: ["/mark/eu/d2"], positionLabels: ["VELSTRO — Delta AG (/mark/eu/d2), set aside at placement"],
             setAsidePositions: 1 },
           worklist: "", review: "the flags, verbatim" } },
+      // On the one-judgement route the bands are the decision's: the pass is not offered a tier to demote.
+      { name: "declared scope on a search whose bands one decision set", tail: "tool",
+        args: { narrative: "narrative.md", findings: "findings.json", scope: { scoped: true, ordinals: [2] }, worklist: "", review: "the flags, verbatim" } },
     ],
   },
   {
@@ -419,16 +430,21 @@ export const REPAIR_COMPOSERS = [
     // from one shared text, and the flag list closes on the line for a pass nothing reviews.
     // A WHOLE REVIEW SAYS SO (design's wording, 2026-10-18): its flags reach this correction too, when the narrowed
     // review could not be read, when the change could not be narrowed, and on a resume after an unread review.
-    compose: ({ narrative, findings, placement, rulingsTail, items, renumbered, worklist, review, whole = false }) => lines(
-      `This is a fresh session: your earlier synthesis is not in your context, and you do NOT redo it from scratch. The driver holds the record it last accepted from you; your earlier work is in ${narrative} and ${findings} — open them for the parts each flag names — and your inputs are listed below. ${whole ? "After the delivery check, that record was repaired, and the full independent review ran again." : "After the delivery check, that record was repaired, and an independent review then read only what the repair changed and what rests on it."} It flagged the corrections below, and nothing reviews this pass again. Apply them (minimum-change per flag — correct the statement to what the evidence supports, demote the tier, or remove the sentence) to BOTH deliverables. A caveat, hedge, qualifier or disclaimer is NEVER a repair: an unsupported statement is corrected or it is removed, never softened.`,
+    compose: ({ narrative, findings, items, renumbered, worklist, review, whole = false, decided = false }) => lines(
+      `This is a fresh session: your earlier synthesis is not in your context, and you do NOT redo it from scratch. The driver holds the record it last accepted from you; your earlier work is in ${narrative} and ${findings} — open them for the parts each flag names — and your inputs are listed below. ${whole ? "Since then, that record was changed again, and the full independent review ran again." : "Since then, that record was changed again, and an independent review then read only what the repair changed and what rests on it."} It flagged the corrections below, and nothing reviews this pass again. Apply them (minimum-change per flag — correct the statement to what the evidence supports, or remove the sentence) to BOTH deliverables. A caveat, hedge, qualifier or disclaimer is NEVER a repair: an unsupported statement is corrected or it is removed, never softened.`,
+      decided ? DECIDED_BANDS_CARRIED : DECIDED_BANDS,
+      decided ? DECIDED_MOVED : "",
       // An empty list reads as every correction's does (NO_FINDING_NAMED): an unplaced flag may still be about a
-      // finding, and the line below says how to apply one.
-      `THE FLAGS NAME THESE ITEMS: ${items?.length ? items.join(", ") : NO_FINDING_NAMED}. Change only the items the flags are about and the narrative passages that discuss them. Everything else in the record stays as the driver last accepted it from you.`,
+      // finding, and the line below says how to apply one. Handed decisions taken again, the list also names each finding
+      // a decision covers (design's wording, 2026-12-29).
+      decided
+        ? `THE FLAGS AND THE DECISIONS BELOW NAME THESE ITEMS: ${items?.length ? items.join(", ") : NO_FINDING_NAMED}. Change only those items and the narrative passages that discuss them. Everything else in the record stays as the driver last accepted it from you.`
+        : `THE FLAGS NAME THESE ITEMS: ${items?.length ? items.join(", ") : NO_FINDING_NAMED}. Change only the items the flags are about and the narrative passages that discuss them. Everything else in the record stays as the driver last accepted it from you.`,
       `For a coverage line the repair changed, a flag may ask for its state or its facts to change, not only its words. Make that change only where the line then claims less than it does now, as the narrowing rule below requires. This is the one exception to the rule below that the coverage account is not yours to reopen; every other coverage line keeps its area, its state and every fact it states.`,
       `A flag that names no item is applied to the item it is about; name that item in the "corrections" note. If you cannot tell what the flag is about, change nothing for it and say so in the note.`,
       renumbered ? `Where a flag's own words give a finding a different number from its [on: …], use the [on: …] number. It is the number in your record.` : "",
-      KNOCK_ON,
-      ...correctiveRules({ narrative, findings, placement, rulingsTail }),
+      decided ? KNOCK_ON_DECIDED : KNOCK_ON,
+      ...correctiveRules({ narrative, findings }),
       worklist ? lines(worklist, ``) : "",
       `The reviewer's flags, verbatim:`,
       ``,
@@ -437,22 +453,49 @@ export const REPAIR_COMPOSERS = [
     ),
     samples: [
       { name: "flags on a coverage line and a finding, no placement tail", tail: "tool",
-        args: { narrative: "narrative.md", findings: "findings.json", placement: "placements.md", rulingsTail: "",
-          items: ["finding 2", "the coverage line for \"register / EU\""], renumbered: false,
+        args: { narrative: "narrative.md", findings: "findings.json", items: ["finding 2", "the coverage line for \"register / EU\""], renumbered: false,
           worklist: "THE FLAGS, TYPED (2):", review: "the flags, verbatim" } },
       { name: "a renumbered finding, a placement tail, and no item named", tail: "tool",
-        args: { narrative: "narrative.md", findings: "findings.json", placement: "placements.md", rulingsTail: "| axis | ruling |",
-          items: [], renumbered: true, worklist: "", review: "the flags, verbatim" } },
+        args: { narrative: "narrative.md", findings: "findings.json", items: [], renumbered: true, worklist: "", review: "the flags, verbatim" } },
       { name: "the flags of a whole review", tail: "tool",
-        args: { narrative: "narrative.md", findings: "findings.json", placement: "placements.md", rulingsTail: "",
-          items: [], renumbered: false, worklist: "", review: "the flags, verbatim", whole: true } },
+        args: { narrative: "narrative.md", findings: "findings.json", items: [], renumbered: false, worklist: "", review: "the flags, verbatim", whole: true } },
+      { name: "flags on a search whose bands one decision set", tail: "tool",
+        args: { narrative: "narrative.md", findings: "findings.json", items: ["finding 3"], renumbered: false, worklist: "", review: "the flags, verbatim" } },
+    ],
+  },
+  {
+    trigger: "recheck-returns",
+    stage: "synthesis",
+    key: "synthesis:recheck-returns",
+    // THE ONE CORRECTION FOR THE RECHECK'S RETURNS (design's wording, 2026-12-29). After the correction the review read the
+    // record again and returned concerns to the decision; each has been decided again, and the writer carries the
+    // decisions here, before the report is built. The driver checks that each finding it was handed carries its decision
+    // (steps/returned-decisions.mjs), and the opening says so only because that check runs. No flags ride it, so it has no
+    // flags block; its knock-on line is the one for decisions, and a change outside the items that its note does not
+    // name is read by the review of a repair. The blocks of the decisions taken again, of the run's own decisions sent
+    // again and of the owed findings follow it, as they follow the other corrections.
+    // `read`: a decision moved beyond its band, so the review of a repair reads the findings this pass touches, and the
+    // opening leaves out its clause that nothing reviews it (design's sentence, that clause dropped and nothing added).
+    compose: ({ narrative, findings, items, read = false }) => lines(
+      `This is a fresh session: your earlier synthesis is not in your context, and you do NOT redo it from scratch. The driver holds the record it last accepted from you; your earlier work is in ${narrative} and ${findings} — open them for the items named below — and your inputs are listed below. After your correction, the independent review read the record again and returned the concerns below to the decision, and each has been decided again. Carry each decision into BOTH deliverables. ${read ? "The driver checks" : "Nothing reviews this pass again; the driver checks"} that each finding below carries its decision.`,
+      DECIDED_BANDS_CARRIED,
+      DECIDED_MOVED,
+      `THE DECISIONS BELOW NAME THESE ITEMS: ${items?.length ? items.join(", ") : NO_FINDING_NAMED}. Change only those items and the narrative passages that discuss them. Everything else in the record stays as the driver last accepted it from you.`,
+      KNOCK_ON_DECIDED,
+      ...correctiveRules({ narrative, findings }),
+    ),
+    samples: [
+      { name: "two findings a decision covers", tail: "tool", args: { narrative: "narrative.md", findings: "findings.json", items: ["finding 2", "finding 5"] } },
+      { name: "a decision whose finding the record does not hold yet", tail: "tool", args: { narrative: "narrative.md", findings: "findings.json", items: [] } },
+      { name: "a decision that moved beyond its band, which a review of a repair reads", tail: "tool", args: { narrative: "narrative.md", findings: "findings.json", items: ["finding 3"], read: true } },
     ],
   },
   {
     trigger: "verdict-recheck",
     stage: "narrative-refutation",
     key: "narrative-refutation:verdict-recheck",
-    compose: ({ narrative, findings, seniorEyeReview, correctionsScope, appliedTable, restoredTable, evidenceTable, planAuditCarry, writerExclusions = null, reviewAddresses = null }) => lines(
+    // `concernReview` on the one-decision route: the decisions the correction touched (repair-review-run.mjs recheckConcerns).
+    compose: ({ narrative, findings, seniorEyeReview, correctionsScope, appliedTable, restoredTable, evidenceTable, planAuditCarry, writerExclusions = null, reviewAddresses = null, concernReview = null }) => lines(
       `This is a fresh session: your earlier refutation is not in your context, and you do NOT redo it from scratch. Your prior verdict and its flags are in ${seniorEyeReview} — open it first — and the source files you refuted against are listed below.`,
       // — WHEN THE SCOPE WAS DECLARED, THE RE-READ IS NARROWED TO IT. The recheck cost 270-510 s on
       // every measured run, and its whole job is to judge whether the corrections are RIGHT — not to
@@ -471,6 +514,7 @@ export const REPAIR_COMPOSERS = [
       `Judge ONLY ${narrative} and ${findings}. The report is GENERATED FROM the narrative by stages that run after this gate, so on disk it still carries the previous round's text — that is expected and is NOT evidence a correction failed to land. Do not read it as the deliverable and do not block on it.`,
       // The writer's exclusions a recheck reads: the ones that changed and the ones its flags named, then the others for reference.
       ...writerExclusionLines(writerExclusions),
+      ...(concernReview ? reviewConcernLines(concernReview, { narrowed: true }) : []),
       // The writer's research as the run holds it now, correction included (stage-dispatch.mjs writerExclusionBlock).
       ...(writerExclusions?.answered > 0 ? [reviewResearchHeldLine(writerExclusions.answered)] : []),
       ...addressListLines(reviewAddresses),
@@ -504,6 +548,10 @@ export const REPAIR_COMPOSERS = [
         args: { narrative: "narrative.md", findings: "findings.json", seniorEyeReview: "senior-eye-review.md",
           correctionsScope: { scoped: true, named: [1], moved: [4] },
           appliedTable: "| flag | outcome |", restoredTable: "", evidenceTable: "| finding | meter | what moved |", planAuditCarry: "plan-audit carry" } },
+      { name: "on the one-decision route, the decisions the correction touched", tail: "none",
+        args: { narrative: "narrative.md", findings: "findings.json", seniorEyeReview: "senior-eye-review.md",
+          correctionsScope: { scoped: true, named: [2], moved: [] }, appliedTable: "| flag | outcome |", restoredTable: "", evidenceTable: "", planAuditCarry: "",
+          concernReview: "THE CONCERNS THIS CORRECTION TOUCHED (1), each with its decision:\n- [c-2] Epsilon BV. Decision: set-aside — different goods\n    against r3: /mark/eu/e3\n\nTHE RUN'S OWN DECISIONS [run]: coverage sufficient; third_party_rights moderate.\n\nWRITER AGAINST DECISIONS (1):\n- c-2: not-in-record — finding 2 names c-2" } },
       // A later review is given every exclusion: the ones it checks, the research obtained after the full review, and
       // the others for reference.
       { name: "declared scope, a named position, and the other exclusions for reference", tail: "none",
@@ -524,17 +572,19 @@ export const REPAIR_COMPOSERS = [
     // correction. VALUES IN: the list `repair-scope.mjs listForReview` computed from the writer's record before
     // and after the repair. The standing tools and notes, the open-items check and the recording lines are the
     // full review's own, read from one shared text in stages.mjs.
-    compose: ({ findings, changes, resting, renumbered, coverageChanged, evidence, registerOnly = false, job = {}, skepticFlags, frameReopenReceipt, floorDecisions = null, writerExclusions = null, reviewAddresses = null }) => lines(
-      `This is a review of a repair, not a full review. Earlier in this run the narrative was reviewed in full, and the corrections that review raised went to the writer. The delivery check then found a fault, and the writer repaired the record.`,
+    // `decisions` on the one-judgement route, where no placement runs: the record holding each concern's decision.
+    compose: ({ findings, changes, resting, renumbered, coverageChanged, evidence, registerOnly = false, job = {}, skepticFlags, frameReopenReceipt, floorDecisions = null, writerExclusions = null, reviewAddresses = null, decisions = null, concernReview = null }) => lines(
+      `This is a review of a repair, not a full review. Earlier in this run the narrative was reviewed in full, and the corrections that review raised went to the writer. The writer has since changed the record again, as listed below.`,
       `Review only what that repair changed, listed below under WHAT THE REPAIR CHANGED, and any statement elsewhere in the narrative or in the findings record, ${findings}, that rests on a changed item. Such a statement no longer holds if the change leaves it untrue, without its support, or incomplete.`,
       `Everything else stands as this run's earlier reviews left it. Do not flag a statement that rests on no changed item.`,
       `From your own manual, skills/narrative-refutation/SKILL.md, use only the checks that bear on these items. Its whole-report checks, its length target for a review and its expectation that a clean review is rare belong to the full review, not to this one. A clean result is a normal outcome here.`,
       `Check each changed item against the evidence named for it, and each statement that rests on a changed item against the new values.`,
-      `Say what each flag is about. For a finding, put its number from the list below in \`on\`. For a writer's exclusion, put a record id from its entry in \`positions\`. For a coverage line, an action, a mark assessment read or a narrative section with a listed address, put that address in \`lines\`. For anything else, begin the flag's text with the item's name exactly as the list gives it.`,
+      `Say what each flag is about. For a finding, put its number from the list below in \`on\`. For a coverage line, an action, a mark assessment read or a narrative section with a listed address, put that address in \`lines\`. For anything else, begin the flag's text with the item's name exactly as the list gives it.`,
       renumbered ? `Where a finding below shows two numbers, put the first in \`on\`. The second is its number in findings.json.` : "",
       `Your verdict is about the repair. CLEAR: what changed is sound, and every statement that rests on a changed item still holds. CONDITIONAL: a flag needs a correction. BLOCKING: the change makes the report unsafe to sign, under your manual's verdict logic.`,
       `Your flags go to one correction pass by the writer, and nothing reviews that pass again. Make each fix exact.`,
-      ...refutationStandingLines({ registerOnly, job, floorDecisions, writerExclusions, addressLines: addressListLines(reviewAddresses) }),
+      // On the one-decision route `concernReview` is the decisions the repaired findings rest on (repair-review-run.mjs).
+      ...refutationStandingLines({ registerOnly, job, floorDecisions, writerExclusions, addressLines: addressListLines(reviewAddresses), concernReview, narrowed: true }),
       // A repair that rewrites coverage lines can drop an open item; when coverage is untouched, the full review
       // already checked this.
       coverageChanged ? refutationOpenItemsLine({ skepticFlags, frameReopenReceipt }) : "",
@@ -545,7 +595,8 @@ export const REPAIR_COMPOSERS = [
       ...(resting ?? []).map(restingLine),
       `WHERE THE EVIDENCE IS:`,
       evidence?.coverage ? `- For a coverage line: the run's coverage ledger, register-coverage-ledger.json, and the plan-execution check below.` : "",
-      evidence?.finding ? `- For a finding: the records it cites, through band_record, and its row in placements.json.` : "",
+      evidence?.finding ? (decisions ? `- For a finding: the records it cites, through band_record, and its concern's decision in ${decisions}.`
+        : `- For a finding: the records it cites, through band_record, and its row in placements.json.`) : "",
       `- For a narrative section: the source files in your declared inputs, below.`,
     ),
     // NO REPAIR TAIL, DECLARED: like the re-check, this orders the reviewer's own review, recorded through its
@@ -565,6 +616,13 @@ export const REPAIR_COMPOSERS = [
             { kind: "section", change: "changed", title: "The spine", before: "The spine was the coined element.", after: "The spine is the coined element." }],
           resting: [{ kind: "action", label: "the action \"a1\"", ordinals: [7], text: "Ask counsel about finding 7." }],
           renumbered: true, coverageChanged: false, evidence: { coverage: false, finding: true } } },
+      { name: "on the one-judgement route, a changed finding and its concern's decision", tail: "none",
+        args: { findings: "findings.json", skepticFlags: "skeptic-flags.json", frameReopenReceipt: "frame-reopen.json",
+          job: { product: "global-preliminary-search" }, decisions: "concern-record.json",
+          concernReview: "THE CONCERNS THIS REPAIR TOUCHED (1), each with its decision:\n- [c-4] Delta AG. Decision: finding, Moderate — a live mark for the same goods\n    for r1: /mark/eu/d4\n\nWRITER AGAINST DECISIONS (0):",
+          changes: [{ kind: "finding", change: "changed", ordinal: 4, delivered: 4, fields: ["goods"], before: { goods: "software" }, after: { goods: "software for logistics" },
+            records: { source_type: "register-vendor", resolved_link: "https://example.invalid/mark/4" } }],
+          resting: [], renumbered: false, coverageChanged: false, evidence: { coverage: false, finding: true } } },
       { name: "a register-only run whose repair removed a finding", tail: "none",
         args: { findings: "findings.json", registerOnly: true, skepticFlags: "skeptic-flags.json", frameReopenReceipt: "frame-reopen.json",
           changes: [{ kind: "finding", change: "removed", ordinal: 3, delivered: null, before: { ordinal: 3, mark: "NOVA" } }],
@@ -602,8 +660,9 @@ export const REPAIR_COMPOSERS = [
       `Where a check quotes the fetched record's true value, correct the identifier to the record's value EXACTLY (the record is the only permitted source for registry identifiers).`,
       // THE WRITER'S RATING LINE ALLOWS A GOODS REASSESSMENT. Read beside a check that hands newly available goods
       // text, "never re-derive" overrode the repair it sits in; the writer's branch says which check does what.
+      // The band is the decision's, so new goods text corrects what the finding says of them only.
       toolWritten?.tool === "record_synthesis"
-        ? `Where a check identifies a mismatch in a copied risk tier, copy the quoted finding value exactly. Where a check supplies newly available goods text, reassess only the affected finding on that text; change its rating only if the evidence requires it.`
+        ? `Where a check identifies a mismatch in a copied risk tier, copy the quoted finding value exactly. Where a check supplies newly available goods text, correct what the affected finding says of those goods, and leave its band as decided.`
         : `Risk tiers are COPIED from the findings values quoted in the check — never re-derive or re-word them.`,
       toolWritten?.tool === "record_synthesis"
         ? `Fix ONLY what the checks name, and the answers that depend on those changes; change nothing else.`
@@ -651,6 +710,10 @@ export const REPAIR_COMPOSERS = [
         args: { label: "synthesis", file: "narrative.md", toolWritten: { tool: "record_synthesis" }, findings: "findings.json", narrative: "narrative.md",
           failures: [{ id: "narrative_coverage_claim", detail: "a coverage line claims a slice the plan did not run" },
             { id: "prescription-prose", finding: 2, detail: "the sentence composed from finding 2 recommends a filing" }] } },
+      // The writer's record on a search whose bands one decision set: new goods text corrects the finding, not its band.
+      { name: "the writer's record, on a search whose bands one decision set", tail: "tool",
+        args: { label: "synthesis", file: "narrative.md", toolWritten: { tool: "record_synthesis" }, findings: "findings.json", narrative: "narrative.md",
+          failures: [{ id: "goods_text_available", finding: 4, detail: "the record's goods are now held whole" }] } },
       // THE SAMPLE MOVED STAGES RATHER THAN FLIPPING ITS SHAPE. It read
       // `{label:"synthesis", file:"narrative.md", toolWritten:null}`, and when the writer converted, the
       // sample-honesty arm fails it by name — narrative.md now has a row. Flipping this entry to
@@ -893,19 +956,6 @@ export const REPAIR_COMPOSERS = [
       { name: "a carried draft the driver writes from a typed call", tail: "tool",
         args: { out: "frame-diff.md", restore: true, outstanding: 1, reason: "framediff_reopen_missing",
           toolWritten: { tool: "record_frame_diff" } } },
-    ],
-  },
-  {
-    trigger: "recall-reconcile",
-    stage: "register-digest",
-    key: "register-digest:recall-reconcile",
-    inPlace: "driver/recall-reconciliation.mjs",
-    compose: ({ artifact, registerFindingsPath, hasCoverageForm }) => buildReconcileFollowup(artifact, { registerFindingsPath, hasCoverageForm }),
-    samples: [
-      { name: "no coverage form", tail: "declared-by-the-composer",
-        args: { artifact: "register-findings.md", registerFindingsPath: "register-findings.md", hasCoverageForm: false } },
-      { name: "with a coverage form", tail: "declared-by-the-composer",
-        args: { artifact: "register-findings.md", registerFindingsPath: "register-findings.md", hasCoverageForm: true } },
     ],
   },
   {

@@ -131,7 +131,7 @@ test("recurrence: an all-quiet window over healthy runs is empty (delivered runs
 // status therefore splits the SAME defect into separate groups — the .failed sentinel (sig
 // verbatim + untruncated reason) must be consulted first.
 const STACK_REASON = [
-  "Error: ENOENT: no such file or directory, open '/srv/agentplatform/workspace-clawdi/clearotron/tmp8729/2026-07-05-open-country/_driver/register-plan.json'",
+  "Error: ENOENT: no such file or directory, open '/srv/agentplatform/workspace-wsfixt/clearotron/tmp8729/2026-07-05-open-country/_driver/register-plan.json'",
   "    at Object.openSync (node:fs:596:3)",
   "    at readFileSync (node:fs:464:35)",
   "    at planRegisterSweeps (file://%h/trademark-clearance/driver/pipeline.mjs:2103:19)",

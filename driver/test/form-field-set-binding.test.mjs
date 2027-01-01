@@ -28,11 +28,9 @@ import { driverDir } from "../../shared/driver-dir.mjs";   //
 
 import { STAGES, paths } from "../stages.mjs";
 import * as coverage from "../coverage-form.mjs";
-import * as placement from "../placement-form.mjs";
 
 const FORMS = [
   { label: "coverage", mod: coverage, stage: "register-digest" },
-  { label: "placement", mod: placement, stage: "placement-inquiry" },
 ];
 
 const dispatchOf = (stage) => {

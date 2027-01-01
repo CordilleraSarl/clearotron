@@ -17,7 +17,7 @@ import { paths } from "../run-record.mjs";
 
 const DRIVER = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MANUAL = readFileSync(join(DRIVER, WRITER_MANUAL), "utf8");
-const BASE = "skills/clearance-search/firm-wide-reasoning.md";
+const BASE = "skills/clearance-decision/ruled-text.md";
 const readSentence = (m) => m.split("\n").find((l) => l.startsWith("First, read and follow exactly: ")) ?? "";
 
 const overviewMessage = (runDir, extra = {}) => STAGES["report-overview"].message({ paths: paths(runDir), profile: null,

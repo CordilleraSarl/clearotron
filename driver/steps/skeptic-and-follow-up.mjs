@@ -21,8 +21,7 @@ import { escalatedAxes } from "../skeptic-record.mjs";
 import { STAGES, lines } from "../stages.mjs";
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { stopsWithTheRun } from "../cancel.mjs";   // every paid call the code makes itself reads the stop first
-import { askableOf, capabilityGapAxes, envelopeDecision, envelopeHeldNote, escalationHeldNote, findFloorBreaches, isInactiveAxisRow, lateRecordIds, officeGapOf, readFloorAxes, recordScreenGateEvidence, screenGateSnapshot, skepticDeferralExtra } from "../floor-and-gap-checks.mjs";
-import { recordPlacementPass } from "../placement-pass-record.mjs";
+import { askableOf, capabilityGapAxes, envelopeDecision, envelopeHeldNote, escalationHeldNote, findFloorBreaches, isInactiveAxisRow, officeGapOf, readFloorAxes, recordScreenGateEvidence, screenGateSnapshot, skepticDeferralExtra } from "../floor-and-gap-checks.mjs";
 import { defaultRecordFetcher } from "../provider-calls.mjs";
 import { bandBytesOf, deriveBandShape, deriveNamedBand, readPlanExecution, reaskFollowUpErrors, refreshSupplementalExecution, remergeIfBandsMoved, stickyGapUnits } from "../register-band-run.mjs";
 import { loadCoverageLedger } from "../register-digest-run.mjs";
@@ -719,32 +718,8 @@ export async function runSkepticAndFollowUp({ P, agent, axes, ctx, dispatchPlanQ
   // never re-fire on any later resume.
   if (!ctx.digestSettled) {
     const digestLockedFlush = existsSync(P.narrative) && !forceFromActive(ctx, "synthesis");
-    // ── LATE EVIDENCE IS ASSESSED BEFORE THE READING STEP'S LAST PASS AND THE WRITER (owner's ruling, 2026-10-19) ──
-    // A record the band gained after placement's pass (a unit's re-run, the code-side recheck) is placed or set aside
-    // by placement itself, through its own stage, before the flush below hands the reading step the placements and
-    // before the writer reads them. The form is a union, so every row placement accepted stands. Only ids placement
-    // never read run it again: a band whose counts alone moved costs nothing. Every path that grows the band after
-    // placement queues the reading step's re-run, so the flush below follows; one that did not is recorded.
-    if (!digestLockedFlush) {
-      const late = lateRecordIds(P);
-      if (late.length) {
-        runLog(run.runDir, { event: "late-evidence", records: late.length });
-        note(`late evidence: ${late.length} record(s) reached the band after placement's pass — placement assesses them before the reading step's next pass and the writer`);
-        // A PASS THAT FAILS, OR IS REFUSED BEFORE IT STARTS, DOES NOT END THE RUN HERE. A run is never held for a recovery
-        // that could not run (the owner's ruling of 2026-10-19): placement's earlier account stands, and the floor and the
-        // recall gate state what it leaves open. The stage can throw before it dispatches, as it does for a band past the
-        // size ceiling, so the throw is caught and recorded as the failure it is.
-        let pass;
-        try { pass = recordPlacementPass(ctx, await stage("placement-inquiry", ctx, { force: true, trigger: "late-evidence" }), "late-evidence"); }
-        catch (e) { pass = { ok: false, fail: String(e?.message ?? e) }; }
-        if (!pass?.ok) {
-          runLog(run.runDir, { event: "late-evidence-failed", records: late.length, fail: String(pass?.fail ?? "failed").slice(0, 200) });
-          ctx.latePassFailed = { records: late.length, fail: String(pass?.fail ?? "failed").slice(0, 200) };   // the attempt, for the delivery record
-          note(`late evidence: placement's pass did not complete (${String(pass?.fail ?? "").slice(0, 100)}) — its earlier account stands, and the floor and the recall gate state what it leaves open`);
-        }
-        if (!pendingItems(ctx.digestQueue).length) runLog(run.runDir, { event: "late-evidence-no-digest-work", records: late.length });
-      }
-    }
+    // LATE EVIDENCE NEEDS NO PASS OF ITS OWN: a record the band gains after the register's preparation reaches the one
+    // decision, which runs after this seam and builds its record from the band and the groups as they then stand.
     if (!digestLockedFlush) await flushDigestQueue("pre-synthesis");
     else if (pendingItems(ctx.digestQueue).length) await flushDigestQueue("late");
     ctx.digestSettled = true;

@@ -229,7 +229,9 @@ const NOT_PASSED = Object.freeze(Object.fromEntries([
   ["CLEAROTRON_SUITE_TELEMETRY_DIR", "the driver resolves the ledgers under it and hands each server the resolved path by name"],
 ],
 ["CLEAROTRON_SIGNA_ANSWER_MEMORY", "CLEAROTRON_CLARIVATE_ANSWER_MEMORY"].map((n) => [n,
-  "the driver reads it when an attempt starts and writes the mode into the run folder; a server reads that mode (answer-memory.mjs `openAnswerMemory`), never the switch"]))));
+  "the driver reads it when an attempt starts and writes the mode into the run folder; a server reads that mode (answer-memory.mjs `openAnswerMemory`), never the switch"]),
+["CLEAROTRON_BRAND_NAME", "CLEAROTRON_BRAND_PRODUCT", "CLEAROTRON_BRAND_TAGLINE", "CLEAROTRON_ORGANISATION_NAME", "CLEAROTRON_ADMINISTRATOR_CONTACT"].map((n) => [n,
+  "read by shared/brand.mjs, which the owner-check server reaches through owner-use-check.mjs and the Knockout card's renderer; the server renders nothing, so the brand is never used there"]))));
 
 /** The import closure of `entries`: static imports and literal dynamic ones, relative paths only. */
 function closure(entries) {
@@ -276,9 +278,9 @@ function serverReads() {
   const saved = Object.fromEntries(Object.keys(lookEnv).map((k) => [k, process.env[k]]));
   Object.assign(process.env, lookEnv);
   try {
-    // As the gateway builds them: placement's band server is the one told to serve the shape's group pages, and each
+    // As the gateway builds them: the decision's band server is the one told to serve the shape's group pages, and each
     // turn's copy carries that turn's time to stop sending.
-    for (const stage of ["register-unit:primary-sweep", "common-law", "case-law", "placement-inquiry", "synthesis", "report-card", "register-digest", "narrative-refutation"]) {
+    for (const stage of ["register-unit:primary-sweep", "common-law", "case-law", "concern-decision", "synthesis", "report-card", "register-digest", "narrative-refutation"]) {
       for (const correctionPositions of stage === "synthesis" ? [null, ["/mark/look/1"]] : [null]) {
         const built = buildGatherMcpConfig(toolGroupsForStage(stage), { sessionKey: "s", agent: "a", runDir: "/run", recordAxis: "x", bandGroups: GROUP_READING_STAGES.has(stage), correctionPositions });
         const cfg = built ? JSON.parse(withSendUntil(JSON.stringify(built), Date.now())) : null;

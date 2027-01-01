@@ -78,14 +78,19 @@ test("on every register and scope, the established name swaps the form asked and
   assert.ok(scriptEntries("clarivate", ["CN"], ["CN"], ["CN"]).some((e) => e.term === ESTABLISHED), "the established name did not take China's question");
 });
 
-test("the established name is asked with its own romanisation, and a partial one is recorded in the plan", () => {
+test("the established name is asked with its own romanisation, and a partial one goes with the question it cannot take", () => {
   const e = scriptEntries("clarivate", ["CN"], ["Global"], ["US", "CN"]).find((x) => x.term === ESTABLISHED);
   assert.ok(e, "the established name was not compiled");
   assert.ok(e.regions.includes("CN"), "the established name was not put to China's offices");
   assert.ok(JSON.stringify(e.romanizedTerms ?? []).includes("XING GUI"), "the established name lost its romanisation");
   const plan = planOf("clarivate", ["CN"], ["Global"], ["US", "CN", "TW"]);
-  assert.deepEqual(plan.scripts_set_aside.find((x) => x.term === ESTABLISHED), { term: ESTABLISHED, reason: ESTABLISHED_WOULD_ADD_REASON, markets: ["CN"] },
-    "a name evidenced for only part of a shared question is not recorded with its markets");
+  const shared = plan.entries.find((x) => x.term === PHONETIC);
+  assert.deepEqual(shared.also, [{ term: ESTABLISHED, romanizedTerms: ["XING GUI", "XINGGUI"] }], "a name evidenced for only part of a shared question is not carried by it");
+  // Where the register's request holds one form alone, it is still set aside, with the markets that evidence it.
+  const narrow = compileRegisterPlan({ manifest: manifestOf(["CN"]), job: { jobKey: "t", classes: ["9"], jurisdictions: ["Global"] },
+    capabilities: { ...PROVIDER_CAPABILITIES.corsearch, maxOrWidth: 1 }, frameMarkets: ["US", "CN", "TW"] });
+  assert.deepEqual(narrow.scripts_set_aside.find((x) => x.term === ESTABLISHED), { term: ESTABLISHED, reason: ESTABLISHED_WOULD_ADD_REASON, markets: ["CN"] },
+    "a name that could not go with the question is not recorded with its markets");
 });
 
 test("the manifest keeps the markets only on a non-Latin row, as two-letter codes, and the recorder declares them", () => {
@@ -132,7 +137,7 @@ test("forms sharing one romanisation combine into one question on a register tha
   assert.equal(PROVIDER_CAPABILITIES.corsearch.nativeScriptIndex, true);
   const chars = plan("corsearch");
   assert.deepEqual(han(chars).map((e) => e.term), [PHONETIC], "a character register asked one character form for the other's markets");
-  assert.deepEqual(chars.scripts_set_aside.filter((x) => x.reason === ESTABLISHED_WOULD_ADD_REASON).map((x) => x.term).sort(), [ESTABLISHED, TRAD].sort());
+  assert.deepEqual(han(chars)[0].also.map((f) => f.term).sort(), [ESTABLISHED, TRAD].sort(), "the two character forms do not go with the question neither can take");
   // Different romanisations are different questions on any register.
   const apart = { ...manifest, variants: manifest.variants.map((v) => (v.value === TRAD ? { ...v, romanization: "XING HE" } : v)) };
   assert.deepEqual(han(plan("clarivate", apart)).map((e) => e.term), [PHONETIC], "two different searches were combined");

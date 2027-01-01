@@ -26,6 +26,7 @@ import { driverDir } from "../../shared/driver-dir.mjs";
 import { REFUTATION_SENTENCES } from "./ruled-sentences-narrative-refutation.mjs";
 import { PHASE2_SENTENCES } from "./ruled-sentences-phase2-execution.mjs";
 import { SYNTHESIS_SENTENCES } from "./ruled-sentences-synthesis-rules.mjs";
+import { RECORD_RULES_SENTENCES } from "./ruled-sentences-record-rules.mjs";
 
 // The writer's session, as its tools are told it; the research tool below asks under the same one.
 const SESSION = "clearance-acme-run-amber-fox-synthesis";
@@ -434,12 +435,12 @@ test("the ruled words stand where the writer, its correction and the review read
   assert.equal(RA.NO_SEARCH_RESULT, RULED);
   const dir = run(t);
   const message = String(STAGES.synthesis.message({ paths: paths(dir), axes: ["primary-sweep"], registerOnly: true, job: {} }));
-  const useCheck = message.slice(message.indexOf("USE-CHECK (enforced)"));
-  assert.ok(useCheck.includes(RULED), "the writer's message does not carry the ruled sentence");
-  assert.ok(useCheck.includes('After a completed search, use is "confirmed" or "not-confirmed", never "unknown".'));
+  // The writer's use-check contract is the finding record's ruled text, read whole (clearance-decision/record-rules.md);
+  // its message names that file and the fields, and no longer restates the contract.
+  assert.ok(message.includes("clearance-decision/record-rules.md"), "the writer is not handed the finding record's ruled text");
+  const recordRules = readFileSync(join(DRIVER, "skills", "clearance-decision", "record-rules.md"), "utf8").replace(/\s+/g, " ");
+  assert.ok(recordRules.includes(RULED), "the finding record's ruled text does not carry the ruled sentence");
   assert.equal(message.includes("On a perplexity outage"), false, "the writer is still told to write no-result on an outage");
-  assert.ok(useCheck.includes('non-use revocation/cancellation as the mitigant), run ONE scoped'), "the writer still owes a source line for an unknown use");
-  assert.ok(useCheck.includes('and with a no-result also "question": "<the research question whose completed answer returned it, word for word as it was asked>"'));
   // The field list names the question beside the source and the quality, which stays optional.
   const fields = message.slice(message.indexOf("- use_check / own_rights:"));
   assert.ok(fields.includes('use_check = {"source","quality","question"}: source is the cite of record'), "the field list does not name the question");
@@ -452,10 +453,12 @@ test("the ruled words stand where the writer, its correction and the review read
   assert.ok(step.includes(RULED), "Step 3.5 does not carry the ruled sentence");
   assert.equal(step.includes("accepted satisfying answer"), false, "Step 3.5 still calls no-result the answer to an outage");
   assert.ok(step.includes(`${CHECKED} The synthesis stage cannot ship an *inferred* "no use"`), "Step 3.5 still names the retired validator");
-  const rules = flat(["clearance-search", "synthesis-rules.md"]);
-  assert.ok(rules.includes(`MUST record its source in the finding's \`use_check.source\`. ${CHECKED} A use-negative`), "the synthesis manual still names the retired validator");
-  assert.ok(rules.includes(SYNTHESIS_SENTENCES.mustRecordItsSourceThe), "the own-rights paragraph still names the retired validator");
-  assert.equal(/validator rejects the narrative/.test(rules), false, "the synthesis manual still names the retired narrative validator");
+  // The use-check and own-rights contracts are ruled text for the finding record (clearance-decision/record-rules.md).
+  const rules = flat(["clearance-decision", "record-rules.md"]);
+  assert.ok(rules.includes(`MUST record its source in the finding's \`use_check.source\`. ${CHECKED} A use-negative`), "the record rules still name the retired validator");
+  assert.ok(rules.includes(RECORD_RULES_SENTENCES.mustRecordItsSourceThe), "the own-rights paragraph still names the retired validator");
+  for (const text of [rules, flat(["clearance-search", "synthesis-rules.md"])])
+    assert.equal(/validator rejects the narrative/.test(text), false, "a manual still names the retired narrative validator");
   const review = flat(["narrative-refutation", "SKILL.md"]);
   assert.ok(review.includes(`an un-run check dressed as a clean negative is a defect. ${CHECKED}`), "the review still names the retired validator");
 
@@ -476,10 +479,9 @@ test("an unknown use owes no source line in the manuals or the review", () => {
   const contract = step.slice(step.indexOf("**Output contract"), step.indexOf(PHASE2_SENTENCES.recordItsResultThatFinding));
   assert.ok(contract.includes(PHASE2_SENTENCES.namesNonUseRevocationCancellation));
   assert.equal(/unknown/i.test(contract), false, "Step 3.5 still owes a source line for an unknown use");
-  const rules = flat(["clearance-search", "synthesis-rules.md"]);
-  const filed = rules.slice(rules.indexOf("## Filed-vs-used check"), rules.indexOf("## Own-rights evidence"));
-  assert.ok(filed.includes(SYNTHESIS_SENTENCES.nonUseRevocationCancellationNot));
-  assert.equal(filed.includes("owner's use unknown"), false, "the synthesis manual still owes a source line for an unknown use");
+  const filed = flat(["clearance-decision", "record-rules.md"]);
+  assert.ok(filed.includes(RECORD_RULES_SENTENCES.nonUseRevocationCancellationNot));
+  assert.equal(filed.includes("owner's use unknown"), false, "the record rules still owe a source line for an unknown use");
   const review = flat(["narrative-refutation", "SKILL.md"]);
   const bullet = review.slice(review.indexOf(REFUTATION_SENTENCES.useNegativeWithoutSearch), review.indexOf("### Optics-escalation checks"));
   assert.ok(bullet.includes(REFUTATION_SENTENCES.checkUseCheckSourceAnd));

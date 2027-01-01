@@ -14,11 +14,12 @@ Returns to the driver: your **final session message** — a 2–3 line summary o
 upward summary; keep clearance verdicts out of the unit message (verdicts are Layer B's).
 
 Companion files:
-- [register-recipes.md](register-recipes.md) — archetype playbooks (one per archetype + modifier patterns)
+- [register-recipes.md](register-recipes.md) — archetype playbooks (one per archetype + modifier patterns). Unit mode
+  only: the digest runs no query.
 - [status-rules.md](status-rules.md) — live-status keep-list, Madrid handling, Chinese-status normalisation
 - [stealth-filer-indicators.md](stealth-filer-indicators.md) — law-firm / stealth-filer owner detection
-- [providers/corsearch.md](providers/corsearch.md) — Corsearch-specific operator vocabulary
-- [providers/clarivate.md](providers/clarivate.md) and [providers/clarivate-questions.md](providers/clarivate-questions.md) — Clarivate-specific operator vocabulary + its capability gaps
+- The active provider's own files, as your opening message names them: unit mode only. The digest reads no provider
+  file, because it asks the register nothing and the driver composes each record's link.
 
 ## Model
 
@@ -43,12 +44,7 @@ Never tag it in the findings.
 
 ## Read the identical mark first. Look at the count before you read anything
 
-On every matter the identical mark, in the instructed classes, is the first thing you read, and nothing
-wider is asked until you have read it. The register tells you how many filings answer a question before it
-hands you any. Take a look: how bad is it? If the list is one you can read record by record, read it in
-full. If it is not, do not read it and do not leave it: narrow the same question, in this order, until it
-is, then read that list in full and decide. Each step keeps the limits of the steps before it. Stop at the first
-step that gives you a list you can read.
+Read it with [read-the-identical-mark-first.md](read-the-identical-mark-first.md), which is the method. These are your narrowing steps.
 
 1. Ask again for the identical mark, in the instructed classes, limited to the client's goods words. Read
    that list.
@@ -58,20 +54,7 @@ step that gives you a list you can read.
    lists.
 4. Still a crowd after step 3? The narrowing ends. Record it with its count: the field is crowded there.
 
-A list you have read answers the crowd it came from. Do not ask that crowd again without the limits that answered
-it.
-
-A small list for a longer mark or narrower goods does not establish that a distinct root or sound-alike family adds nothing. Judge what that family could add to the advice and record the reason. Where no count is held, do not describe the family as a measured crowd.
-
-The same steps serve any other question that comes back as a crowd, when reading it would change what you tell the client. Before you narrow a wider crowd, write in the proposal what reading it would change. If you cannot, set it aside with its count and your reason. You need not take every step on every crowd. A wider crowd that the lists you have read already
-answer is set aside with its count and your reason. That is finished work, not a gap. The countries the identical
-mark's market step did not read stay on its coverage row with their count, as today.
-
-Once the identical mark for the client's goods has been read, decide as a lawyer would whether you have enough. Would more searching change what you tell the client: who could object, how weak the word is in this market, or what the client should do? If it would, widen one step, read, and decide again. If it would not, you are done. Write in one line why more searching would not change the advice, record which questions you did not ask and why, and move on. That is complete work.
-
-Every question you ask is recorded with its count. A narrowing replaces nothing silently: the crowd it
-replaces stays on the record with its count. What was counted and not read is set aside with that count,
-never marked clean.
+The countries the identical mark's market step did not read stay on its coverage row with their count, as today.
 
 The families you did not open are recorded `withheld-by-judgment`
 with your reason — not `confirmed-clean`, which would claim a search nobody ran, and not

@@ -420,6 +420,8 @@ const RECORDING_GRANTS = Object.freeze({
     "mcp__band__band_lookup",
     "mcp__band__band_record",
     "mcp__band__band_shape",
+    // Its verdict on each concern, on the one-decision route: upheld, returned to the decision, or a writing defect.
+    "mcp__concern-review__record_concern_review",
     "mcp__perplexity__perplexity_research",
     "mcp__recording-narrative-refutation__record_narrative_refutation",
     "mcp__recording-narrative-refutation__search_run_artifacts",
@@ -439,6 +441,8 @@ const RECORDING_GRANTS = Object.freeze({
     "mcp__recording-synthesis__record_synthesis",
     // Measured on the same run: offered, reached for four times, refused each time. Granted and named.
     "mcp__recording-synthesis__search_run_artifacts",
+    // Its contest of a decision, on the one-decision route; it holds no field for a band or an outcome.
+    "mcp__write-ups__record_write_ups",
   ]),
   "matter-frame": Object.freeze([
     "mcp__recording-matter-frame__record_matter_frame",

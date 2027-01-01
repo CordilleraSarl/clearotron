@@ -37,10 +37,14 @@ export function ownerChecksBeforeRating(P) {
 /** The block for a clearance stage, written to the run's record as it is built. stage: "synthesis" | "refute". */
 export function ownerUseExtra(ctx, { stage }) {
   const P = ctx.paths;
+  const held = ownerChecksBeforeRating(P);
+  // The owners asked, where no placement step placed rows (every run on the one decision; an archived run keeps its rows).
+  const placed = readJsonOr(P.placementModel)?.placements ?? [];
+  const rows = placed.length ? placed : held.checks.map((c) => ({ owner: c.owner, mark: c.mark, records: c.recordIds ?? [] }));
   const records = clearanceOwnerUse({
-    rows: readJsonOr(P.placementModel)?.placements ?? [],
+    rows,
     useChecks: stage === "refute" && existsSync(P.findings) ? writersUseChecks(P.findings) : [],
-    ...ownerChecksBeforeRating(P),
+    ...held,
   });
   if (records.length && P.ownerUse) {
     try { writeFileSync(P.ownerUse, JSON.stringify({ ...ownerUseDocument(records, { level: "clearance" }), stage }, null, 1)); } catch { /* the block still rides; the record is best-effort */ }

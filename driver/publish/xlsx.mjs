@@ -28,6 +28,7 @@ import { leftOpenFold } from './render.mjs';   // the gaps the report lists unde
 import { followUpKindsFrom } from '../follow-up-twins.mjs';
 import { keyCountryOrder, listedConflicts, placeCodes } from './conflict-countries.mjs';   // where a conflict stands, as the card says it
 import { regionName } from './regions.mjs';
+import { registerFilingRows, FILING_COLUMNS } from './group-entries-surface.mjs';
 
 const HEAD_FILL = WB.headerFill;
 // plain-English coverage-state fills (the state words are relabelled for the reader; the fills key off them).
@@ -759,8 +760,12 @@ export async function buildAudit(contract, auditParsed, outPath, mark = '', fm =
   // runs AFTER the file is written, and is ADVISORY only: its findings are returned for the driver to log,
   // never a reason to drop the Excel. (A gate that deletes the artifact it was meant to protect is the bug
   // this replaced: a legitimately-sparse run — e.g. no bound Class — must still ship its workbook.)
+  // Where the band shape carries the rule of one entry per later group: every band record once, under the published
+  // Knockout headers, with the Finding Reference of each finding this workbook's Findings sheet prints that answers it.
+  const filingRows = registerFilingRows(contract?.groupEntries ?? null, new Set((findings || []).map((f) => Number(f?.ordinal)).filter(Number.isFinite)));
+  if (filingRows) addSheet(wb, 'Register Filings', [...FILING_COLUMNS], filingRows);
   await wb.xlsx.writeFile(outPath);
-  const gate = validateAudit(wb, { findings, coverage, coverageJudgment, verdict, registerOnly, degradedParts,
+  const gate = validateAudit(wb, { findings, coverage, coverageJudgment, verdict, registerOnly, degradedParts, registerFilingsSheet: Boolean(filingRows),
     assessmentNotCompleted: contract?.assessmentNotCompleted === true,
     registerPublishesRecordPages: contract?.registerPublishesRecordPages ?? null });
   return {
@@ -803,13 +808,16 @@ function readerWords(s) {
  * Returns { ok, violations[] }. Exported so tests assert the same contract the build enforces.
  */
 export function validateAudit(wb, { findings = [], coverage = [], coverageJudgment = null, verdict = null, registerOnly = false,
-  registerPublishesRecordPages = null, degradedParts = [], assessmentNotCompleted = false } = {}) {
+  registerPublishesRecordPages = null, degradedParts = [], assessmentNotCompleted = false, registerFilingsSheet = false } = {}) {
   const v = [];
   const sheets = wb.worksheets.map(w => w.name);
 
   // 1 — exactly four tabs, the four plain names, none saying "receipts".
+  // Where the band shape carries the rule of one entry per later group, its Register Filings sheet follows the four, and
+  // nothing else.
   const EXPECT = ['Summary', 'Findings', 'What was searched', 'Coverage & gaps'].map((n) => LABELS.sheets[n]);
-  if (sheets.length !== 4) v.push(`expected 4 tabs, got ${sheets.length} (${sheets.join(', ')})`);
+  const tabs = registerFilingsSheet ? [...EXPECT, LABELS.sheets['Register Filings']] : EXPECT;
+  if (sheets.length !== tabs.length) v.push(`expected ${tabs.length} tabs, got ${sheets.length} (${sheets.join(', ')})`);
   for (const name of EXPECT) if (!sheets.includes(name)) v.push(`missing tab "${name}"`);
 
   // 3 — banned internal vocabulary anywhere a lawyer can see (tab name, header, or any cell).

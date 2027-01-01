@@ -34,9 +34,9 @@ import { engineCommit, engineCommitSource } from "./engine-build.mjs";   // — 
 export const DISPLAY_STEPS = [
   "Framing the matter",     // 1  matter-frame, clearance-variants
   "Searching registers and common law",   // 2  common-law + register-unit:* (fan-out + escalation re-runs collapse here)
-  "Investigating and exploring findings", // 3  placement-inquiry, register-digest (+ re-digest)
+  "Investigating and exploring findings", // 3  register-digest (+ re-digest)
   "Skeptic review",         // 4  skeptic
-  "Synthesis",              // 5  synthesis (+ corrective re-synthesis)
+  "Synthesis",              // 5  concern-decision (where it runs), synthesis (+ corrective re-synthesis)
   "Case law & refutation",  // 6  case-law, narrative-refutation (both passes)
   "Drafting the report",    // 7  report-synthesis, audit (code)
   "Publishing",             // 8  publish (code) → .published
@@ -75,8 +75,11 @@ function runDisplaySteps(ctx) {
 export const STAGE_TO_STEP = {
   "matter-frame": 0, "clearance-variants": 0,
   "common-law": 1, "common-law-half": 1, "register-unit": 1,
-  "placement-inquiry": 2, "register-digest": 2,
+  "register-digest": 2,
   skeptic: 3,
+  // The one decision per concern (graded clearances across several countries or worldwide) is the first half of the
+  // assessment the client sees as one step: it decides, then the writer writes. No new step and no new label.
+  "concern-decision": 4,
   synthesis: 4,
   "case-law": 5, "narrative-refutation": 5,
   // "client-summary" is a RETIRED stage (2026-08-01) and is KEPT here deliberately: archived runs

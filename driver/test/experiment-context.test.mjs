@@ -78,13 +78,15 @@ const FRESHNESS_GOLDEN = {
   "common-law": ["variant-manifest.md", "matter-context.md"],
   "common-law-half": ["variant-manifest.md", "matter-context.md"],
   "register-unit": ["variant-manifest.md", "matter-context.md"],
-  "placement-inquiry": ["matter-context.md", "common-law-findings.md", "register-named-band.json", "register-units/saturation-probe.md", "register-units/primary-sweep.md", "register-units/transliteration-numeric.md", "register-units/incumbent-class.md"],
   // _driver/placement-decisions.json — placement's standing set-asides, which the reading step, the writer and the
   // review are told when their message is built. Declared so a change to a decision alone (a ground, a group's
   // membership) leaves a reader that already ran stale, as a change to placements.json does. Written by every
   // placement pass, which runs upstream of all three, and each has its repair arm on the delivery path; a stamp
   // written before this ships records no entry for it, so a run already in flight reads no staleness from it.
-  "register-digest": ["variant-manifest.md", "matter-context.md", "placement-recommendations.md", "placements.json", "_driver/placement-decisions.json", "register-named-band.json", "register-units/saturation-probe.md", "register-units/primary-sweep.md", "register-units/transliteration-numeric.md", "register-units/incumbent-class.md"],
+  "register-digest": ["variant-manifest.md", "matter-context.md", "register-named-band.json", "register-units/saturation-probe.md", "register-units/primary-sweep.md", "register-units/transliteration-numeric.md", "register-units/incumbent-class.md"],
+  // NEW: the one decision per concern, which runs after the sceptic. What its record is built from (concern-record-run.mjs
+  // readConcernInputs); on the delivery path on its route only, so a moved input is decided again for what moved.
+  "concern-decision": ["matter-context.md", "variant-manifest.md", "variant-manifest.json", "common-law-findings.md", "common-law-findings.half-a.md", "common-law-findings.half-b.md", "common-law-findings.half-m.md", "register-findings.md", "register-coverage-ledger.json", "_driver/register-plan.json", "_driver/plan-execution.json", "skeptic-flags.md", "register-named-band.json", "_driver/register-groups.json", "_driver/crowd-context.json", "crowd-context.md"],
   skeptic: ["register-findings.md", "common-law-findings.md", "variant-manifest.md", "matter-context.md", "_driver/plan-execution.json", "register-coverage-ledger.json"],
   // — MOVED, and this is the golden doing its job. frame-diff now runs BEFORE placement-inquiry and
   // register-digest, so register-findings.md and register-coverage-ledger.json — both digest OUTPUTS — do
@@ -113,9 +115,12 @@ const FRESHNESS_GOLDEN = {
   // and the reviewer assess the stated product from. Both are written at intake, and again on a resume, from the job, before
   // any stage runs, so no run sees them move mid-pass; and stage-freshness.mjs compares only the inputs a stamp recorded, so
   // an older stamp, which records neither, is not made stale. An amended request is meant to stale both stages.
-  synthesis: ["register-findings.md", "common-law-findings.md", "placement-recommendations.md", "placements.json", "_driver/placement-decisions.json", "register-named-band.json", "matter-context.md", "variant-manifest.md", "skeptic-flags.md", "_driver/frame-reopen.json", "_driver/crowd-context.json", "crowd-context.md", "_driver/plan-execution.json", "register-coverage-ledger.json", "_driver/stated-facts.json", "inbound-request.txt"],
+  // WIDENED by one, the concern record: on the one-decision route the writer writes from its decisions, and its stamp is
+  // taken on the decisions alone (stage-freshness.mjs projectStageInput), so its own write-up entries do not stale it.
+  synthesis: ["concern-record.json", "register-findings.md", "common-law-findings.md", "register-named-band.json", "matter-context.md", "variant-manifest.md", "skeptic-flags.md", "_driver/frame-reopen.json", "_driver/plan-execution.json", "register-coverage-ledger.json", "_driver/stated-facts.json", "inbound-request.txt"],
   "case-law": ["narrative.md"],
-  "narrative-refutation": ["narrative.md", "register-findings.md", "common-law-findings.md", "placement-recommendations.md", "placements.json", "_driver/placement-decisions.json", "matter-context.md", "skeptic-flags.md", "_driver/frame-reopen.json", "_driver/stated-facts.json", "inbound-request.txt"],
+  // WIDENED by one, the concern record, for the same reason as the writer: the review checks the decisions.
+  "narrative-refutation": ["narrative.md", "concern-record.json", "register-findings.md", "common-law-findings.md", "matter-context.md", "skeptic-flags.md", "_driver/frame-reopen.json", "_driver/stated-facts.json", "inbound-request.txt"],
   // — NARROWED from nine to two, deliberately: the stage declared nine and opened two (the 08-02 R2
   // dependency graph), and its prompt asserted grounding in all nine. Declaration and citations now both
   // say narrative.md + findings.json, pinned together by the exact-set guard in operability.test.mjs.
@@ -259,23 +264,6 @@ test("--experiment register-digest — the derived band shape is IN the sandbox 
   console.log(`      register-digest: ${checked.length} context artefacts byte-equal`);
 });
 
-test("a placement arm derives its floor duty and its owners' fates in the sandbox, as a run does after the pass", async () => {
-  const { job, runDir, codename } = await canonicalRun();
-  const ex = await PL.runExperiment(job, { codename, experiment: "placement-inquiry", label: "floor duty" });
-  const duty = join(ex.shadowDir, "_driver", "floor-duty.json");
-  assert.ok(existsSync(duty), "the arm carries the floor-duty artifact a run writes after placement");
-  assert.ok(!existsSync(join(runDir, "_experiments", "nope")), "guard");
-  const artifact = JSON.parse(readFileSync(duty, "utf8"));
-  console.log(`      placement-inquiry: floor duty computable ${artifact.computable}, ${artifact.owners?.lines ?? "no"} line(s) with a counted fate`);
-  if (artifact.computable === true) {
-    const shape = JSON.parse(readFileSync(join(ex.shadowDir, "_driver", "band-shape.json"), "utf8"));
-    const listed = ["a", "b", "c", "d", "rest", "no_goods"].reduce((n, g) => n + shape.groups[g].lines, 0);
-    assert.equal(artifact.owners?.lines, listed, "every line the shape groups has a fate counted, placed or not");
-  } else {
-    assert.ok(artifact.reason, "an artifact that could not be computed says why, rather than counting zeros");
-  }
-});
-
 test("band_shape returns ok:true against a sandboxed register-digest (the tier filter is armed)", async () => {
   const { job, runDir, codename } = await canonicalRun();
   const ex = await PL.runExperiment(job, { codename, experiment: "register-digest", label: "band tool" });
@@ -379,32 +367,10 @@ test("a sandboxed register-digest carries the driver-computed prompt blocks runD
   // future edit to any of the three blocks cannot silently diverge between runDigest and the rig.
   const fresh = PL.digestDispatchExtra(ctx, { trigger: "fresh", willRun: true });
   const corrective = PL.digestDispatchExtra(ctx, { trigger: "escalation", willRun: true });
-  assert.notEqual(fresh, corrective,
-    "a corrective digest pass carries the placement RULINGS TAIL and a fresh one does not — if these are equal the trigger gate has stopped working");
+  // Placement's rulings tail is gone with placement: no pass, fresh or corrective, is handed one.
+  for (const extra of [fresh, corrective]) assert.ok(!/PLACEMENT RULINGS TAIL/.test(String(extra ?? "")), "a digest pass is handed placement's rulings tail");
   assert.ok(String(corrective).includes(String(fresh ?? "")) || fresh == null,
     "the corrective extra COMPOSES with the fresh blocks, it never replaces them");
-  // a skipping pass (willRun false) never carries the tail
-  const skipped = PL.digestDispatchExtra(ctx, { trigger: "escalation", willRun: false });
-  assert.ok(!/PLACEMENT RULINGS TAIL/.test(String(skipped ?? "")), "a pass that will not re-run carries no rulings tail");
-});
-
-test("a sandboxed synthesis is handed the same list of records to answer as the canonical pass", async () => {
-  const { job, runDir, codename } = await canonicalRun();
-  const DECLINATIONS = /DECLINATIONS \(MANDATORY\): the register digest carried (\d+) position\(s\)/;
-  const canonical = readFileSync(driverDir(runDir, "synthesis.attempt1.dispatch.txt"), "utf8").match(DECLINATIONS);
-  assert.ok(canonical, "the canonical synthesis pass must carry a list for this to be testing anything");
-
-  const ex = await PL.runExperiment(job, { codename, experiment: "synthesis", label: "declinations" });
-  const arm = readFileSync(driverDir(ex.shadowDir, "synthesis.attempt1.dispatch.txt"), "utf8").match(DECLINATIONS);
-  assert.ok(arm, "the arm's dispatch carries no list: it replays a synthesis production never runs");
-  assert.equal(arm[1], canonical[1], "and the list is the canonical pass's, record for record");
-
-  // …AND THE REFUSALS REST ON THE SAME FACTS. The tool's two refusals read the spec's scope, which the
-  // sandbox rebuilds from the job's instructed scope. Without that file the arm's scope came back with no
-  // marks and no classes, and both refusals were off while the canonical pass had them on.
-  const scopeOf = (dir) => JSON.parse(readFileSync(driverDir(dir, "declination-spec.json"), "utf8")).scope;
-  assert.ok((scopeOf(runDir).classes ?? []).length, "precondition: the canonical spec carries the matter's classes");
-  assert.deepEqual(scopeOf(ex.shadowDir), scopeOf(runDir), "the arm's declination refusals rest on a different scope than the canonical pass's");
 });
 
 test("synthesis's sandbox declares the job's scope and the Chinese-evidence flags", () => {

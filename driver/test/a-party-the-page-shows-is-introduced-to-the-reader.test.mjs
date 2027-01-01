@@ -60,8 +60,10 @@ const REPORT = "reference-integrity", EMAIL = "reference-integrity:email";
 test("control: with no record and no audit the party is named on both surfaces, as before", () => {
   const l = lint();
   assert.deepEqual(on(l, REPORT)?.orphans, ["Tarnwick Labs"], "premise: the check must fire, or the cases below prove nothing");
-  assert.equal(on(l, REPORT)?.structural, true, "a code-built action list keeps its structural flag");
+  assert.equal(on(l, REPORT)?.register, "actions", "a code-built action list goes to the writer's repair of its steps");
+  assert.equal(on(l, REPORT)?.structural, undefined, "the report's failure is still marked as having no repair");
   assert.deepEqual(on(l, EMAIL)?.orphans, ["Tarnwick Labs"]);
+  assert.equal(on(l, EMAIL)?.structural, true, "the email's own surface keeps its structural flag");
 });
 
 test("an open coverage row the page draws introduces the party on both surfaces", () => {

@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 //
-// AN UNENDED POSITION IS DELIVERED STATED, AND PLACEMENT'S OWN SET-ASIDE ENDS A POSITION.
+// AN UNENDED POSITION IS DELIVERED STATED.
 //
-// The write-up's manual listed three endings for a position and said one with none blocks delivery. The driver already
-// counts placement's own set-aside as an ending, and since the owner's ruling that a run is never held, a position still
-// unended after the follow-up ships named and clamps the verdict. The manual and the write-up's message now say both;
-// what they ask of the write-up is unchanged. This holds the ruled lines and that the old ones are gone.
+// The write-up's manual said a position with no ending blocks delivery. Since the owner's ruling that a run is never held,
+// a position still unended after the follow-up ships named and clamps the verdict. The manual and the write-up's message
+// now say so; what they ask of the write-up is unchanged. This holds the ruled lines and that the old ones are gone.
 import { test } from "node:test";
 import { driverSource } from "./driver-source.mjs";
 import assert from "node:assert/strict";
@@ -19,8 +18,8 @@ import { DIGEST_SENTENCES } from "./ruled-sentences-digest.mjs";
 const DRIVER = join(dirname(fileURLToPath(import.meta.url)), "..");
 const digest = readFileSync(join(DRIVER, "skills", "clearance-register", "digest.md"), "utf8").replace(/\s+/g, " ");
 
-test("placement's own set-aside is the fourth ending, counted by the driver", () => {
-  assert.ok(digest.includes(DIGEST_SENTENCES.placementOwnSetAsideThat));
+test("no run produces a placement, so placement's set-aside is no longer an ending", () => {
+  assert.ok(!/placement's own set-aside/i.test(digest), "the write-up's manual still counts placement's set-aside as an ending");
 });
 
 test("a position with no ending is delivered stated, in the manual and in the write-up's message", () => {

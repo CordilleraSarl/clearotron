@@ -96,16 +96,6 @@ const DECLARED_KIND = {
     registerNamedBand: ["tool-mediated",
       "opened inside the band MCP server process (CLEAROTRON_BAND_RUN_DIR), never by the agent — band_lookup/band_shape are the reading layer"],
   },
-  "placement-inquiry": {
-    registerNamedBand: ["tool-mediated", "same — the band tools are this stage's reading layer"],
-    // — the placement form is CONTEXT, and deliberately NOT a freshness input. The driver writes it
-    // before dispatch and rewrites it after every judgement (the union runs on each one), so it is always
-    // newer than the md the seat just wrote — and adding it to stageInputs would make the largest stage in
-    // the run read stale on every resume and re-dispatch itself. That ruling exactly: the fix is a
-    // second view, not a wider freshness list.
-    placementForm: ["driver-side",
-      "written by the driver before dispatch and re-unioned on every judgement; the prompt names the path because the seat writes its selections there"],
-  },
   synthesis: {
     registerNamedBand: ["tool-mediated", "same — the band tools are this stage's reading layer"],
     // The product the client stated: the manual sends the seat to the facts read from the order, and the message names the
@@ -311,6 +301,10 @@ const UNDECLARED = {
   // the narrative this stage declares moves with it, so the freshness map needs no entry for it. A sandbox without it
   // hands the review a different prompt and no evidence.
   "narrative-refutation": (P) => [
+    // The findings the review checks against their decisions, named in its prompt. Not a freshness input: the review is
+    // re-run after a change of findings by the delivery path, which reads the writer's own outputs (stages.mjs stageInputs).
+    { path: P.findings, kind: "driver-side",
+      why: "named in the review's prompt beside the decisions; the delivery path re-runs the review after a change of findings, so it stays outside the freshness map" },
     { path: P.researchChecks, kind: "conditional",
       why: "named in the prompt only when the writer's record wrote it; it moves with narrative.md, so it stays outside the freshness map" },
     // What the full review was shown, which a later review's list is compared with. Without it an arm reproducing a later
@@ -357,10 +351,6 @@ export const VALIDATOR_SIDECARS = {
   "clearance-variants": ["instructed-scope.json", "stage-contracts.json"],
   "register-unit": ["instructed-scope.json", "register-plan.json"],
   "common-law": ["grid-spec.json", "profile.json"],
-  // — the DRIVER'S copy of the placement form. Without it in the sandbox an experiment arm would
-  // union against nothing and re-render an empty deliverable — the same class of defect fixed
-  // for the coverage form one line down. The band shape's floors tell the gate which unfinished rows hold a floor.
-  "placement-inquiry": ["stage-contracts.json", "placement-form.form.json", "band-shape.json"],
   // — `register-coverage-form.form.json` is the DRIVER'S copy of the coverage form and the artifact
   // validators.registerFindings judges. Without it in the sandbox an experiment arm would judge the
   // register digest under different rules than production did — the exact defect this table generalises.
@@ -415,6 +405,9 @@ export const CONTEXT_DERIVATIONS = [
     id: "grid-spec",
     // The deterministic common-law grid contract + the A1 half-split sidecars.
     writes: (P) => [P.gridSpec, P.gridSpecHalf("a"), P.gridSpecHalf("b")],
+    // ITS FILES NAME THE RUN'S OWN PATHS (each spec's output_path), so an arm never keeps the run's copy: kept, it would
+    // dictate the arm's writes into the canonical run. It is always derived again in the sandbox, from the same inputs.
+    runPaths: true,
     reads: (P) => [
       { path: P.variantManifest, why: "ctx.gridVariants = parseManifestVariants(variant-manifest.md)" },
       { path: P.matterContext, why: "the generic profile's channels and the derived meaning angles come from the frame" },

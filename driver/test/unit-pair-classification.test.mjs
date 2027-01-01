@@ -72,6 +72,9 @@
 //   · commonlaw-carry.mjs:386   `completed` folds ALL THREE stage labels from one `outcomes` read and is
 //                               handed to `classifyCandidate` for every candidate in the same call.
 //   · findings-model.mjs:497 actionPartyReferences `boundLost` and `names` both come off the one `index` argument.
+//   · formCoverage() in search-coverage.mjs  a read's `bySpelling` is minted in the same object literal as the outcome
+//                               of the same plan entry, and `settle()` consumes it in the same call; the rows that
+//                               leave carry only the state and reason it decided, never the flag.
 //   · `familyDispatched` declared in `form-neighbourhood.mjs`  feeds BOTH the returned
 //                               `phoneticFamilyDispatched` and the `complete` verdict beside it — the
 //                               good shape: two ends, one computation, no second derivation to drift.
@@ -116,6 +119,14 @@
 //                               list. The review's composer reads the flags and the list from that one object in
 //                               the same dispatch, and nothing keeps either for later. (CITED BY SYMBOL AND NO
 //                               LINE, per CONTRIBUTING.md.)
+//   · `read` in steps/returned-decisions.mjs's `correctForTheRecheckReturns` only selects WORDING: whether the writer's
+//                               opening keeps its clause that nothing reviews the pass. It is minted from the
+//                               decisions the pass is handed, rides the composer's arguments in the same call, and
+//                               nothing keeps it; whether a review of a repair then reads the pass is derived afresh
+//                               from what the pass did (`end`). Where the two part, the message claims less (the
+//                               clause left out and no review runs), or the pass changed what its note does not name
+//                               and that review reads only the edit the knock-on line forbids (design's reading,
+//                               2026-12-29). (CITED BY SYMBOL AND NO LINE, per CONTRIBUTING.md.)
 //   · reference-score.mjs `scoreRecall`, `receiptOutcome`, `scoreCounts`  all three only select WORDING — an excluded-reason string, a
 //                               receipt `detail`, a `missingArtifact` note. A flag that chooses a
 //                               sentence has no satisfaction side to disagree with.
@@ -203,6 +214,10 @@
 //                               `acceptSynthesis` in the next statement, which reads it before it returns; the run-log row after
 //                               it reads the same local. Nothing keeps it: the next save reads the refusals log again for itself.
 //                               (CITED BY SYMBOL AND NO LINE, per CONTRIBUTING.md.)
+//   · `recordSynthesis` in synthesis-record.mjs computes `askRefused` from the run's refusals log the same way, and hands it to
+//                               `acceptSynthesis` in the next statement as `askRepeat`, which reads it before it returns; the run-log
+//                               row after it reads the same local. Nothing keeps it: the next save reads the refusals log again for
+//                               itself. (CITED BY SYMBOL AND NO LINE, per CONTRIBUTING.md.)
 //   · `classifyPlacement` in placement-carry.mjs computes `ownerConfirmed` off ONE line `r.line` and the entry's own owner
 //                               names, and writes it in the SAME returned object as the line it judges: `ended_by` on an
 //                               ended entry, `mark_only.line` on an open one. A reader holding the flag holds the line it
@@ -212,6 +227,10 @@
 //                               of this serial in one proceeding, including the serial on an extension request.
 //                               `boardEntriesOf` and `malformedIn` use the flag on that proceeding's own entries.
 //                               The saved daily summary keeps the parties. Each pass computes the flag afresh.
+//   · `bandRecords` in engine/mcp/band-server.mjs computes `inParts` from the reading-log lines that the one-record read it
+//                               has just made wrote, and acts on it in the next statement of the same loop iteration: the
+//                               record goes into the answer, or is listed to be opened alone. Nothing keeps the flag; the
+//                               next record's read computes its own. (CITED BY SYMBOL AND NO LINE, per CONTRIBUTING.md.)
 //
 //  DISAGREE (1), fixed here:
 //   · the stage ladder (ladder/attempt-record.mjs, ladder/form-repair.mjs)   TWO PRODUCERS OF ONE FIELD, TWO UNITS FOR THE EMPTY CASE. The attempt row
@@ -309,10 +328,13 @@ const RULED = new Map([
   ["knockout-register-read.mjs", 4],
   ["knockout-assess-record.mjs", 2],
   ["how-it-runs.mjs", 1],
-  ["synthesis-record.mjs", 1],
+  ["synthesis-record.mjs", 2],
   ["placement-carry.mjs", 1],
   ["watch/service.mjs", 3],
   ["watch/sources/uspto-ttab.mjs", 1],
+  ["engine/mcp/band-server.mjs", 1],
+  ["steps/returned-decisions.mjs", 1],
+  ["search-coverage.mjs", 1],
 ]);
 
 const shortName = (f) => f.replace(/^driver\//, "");

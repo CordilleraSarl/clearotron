@@ -166,7 +166,7 @@ export function cardsNeverBuilt(P, depth, firstPlan) {
 }
 
 /** The repaired stages whose output the record-carry trace or the Audit Trail reports. */
-export const REBUILDS_THE_DELIVERED_RECORD = new Set(["placement-inquiry", "register-digest", "synthesis", "narrative-refutation"]);
+export const REBUILDS_THE_DELIVERED_RECORD = new Set(["register-digest", "synthesis", "narrative-refutation"]);
 
 /**
  * Keep the Audit Trail, the record-carry trace and the doubt ledger as they stand, under _history/<ts>-audit-and-trace-

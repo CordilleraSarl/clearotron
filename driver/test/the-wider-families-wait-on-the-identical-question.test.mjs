@@ -125,9 +125,11 @@ test("a goods narrowing is refused where it would mean nothing", () => {
 });
 
 test("the manual tells the model the order of moves, in the shipping tree", () => {
-  // The narrowing doctrine is written once, in the shared manual, and both register modes read it.
+  // The narrowing steps are written once, in the shared manual, the method beside them in its own file, and both register
+  // modes read the two.
   for (const stage of ["register-unit", "register-digest"])
-    assert.ok(resolveSkillReads(stage, {}).includes("skills/clearance-register/SKILL.md"), `${stage} does not read the shared register manual`);
+    for (const m of ["skills/clearance-register/SKILL.md", "skills/clearance-register/read-the-identical-mark-first.md"])
+      assert.ok(resolveSkillReads(stage, {}).includes(m), `${stage} does not read ${m}`);
   for (const f of ["SKILL.md"]) {
     const manual = readFileSync(join(ROOT, "driver", "skills", "clearance-register", f), "utf8");
     assert.match(manual, /Look at the count before you read anything/, `${f} does not carry the crowd-narrow doctrine`);
@@ -138,9 +140,9 @@ test("the manual tells the model the order of moves, in the shipping tree", () =
     const byClass = manual.indexOf("one class at a time");
     const byMarket = manual.indexOf("one question per market");
     assert.ok(goods < byClass && byClass < byMarket, `${f} does not narrow by goods, then class, then market`);
-    assert.match(manual, /the crowd it\s+replaces stays on the record with its count/,
-      `${f} does not say a narrowing replaces nothing silently`);
   }
+  const method = readFileSync(join(ROOT, "driver", "skills", "clearance-register", "read-the-identical-mark-first.md"), "utf8");
+  assert.match(method, /the crowd it\s+replaces stays on the record with its count/, "the method file does not say a narrowing replaces nothing silently");
 });
 
 test("a clean zero releases the families — a fully resolved stack is a complete band", async () => {

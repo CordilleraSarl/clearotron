@@ -272,3 +272,28 @@ export function ownerPayloadFile({ mark, owner }) {
 }
 
 const slug = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "owner";
+
+/**
+ * EACH HELD CHECK'S ID, `h1`, `h2`…, the one a decision's ground cites it by (concern-record.mjs `groundsProblems`). It
+ * is kept on the row once given (`checkId`), so a check keeps its id however the run's checks are later filtered, joined
+ * or asked again; a row saved without one takes the next free id, in file order. The clearance writers of the run's
+ * checks give the ids through it; the knockout's checks are cited by no ground. PURE.
+ */
+export function withCheckIds(checks = []) {
+  const rows = (Array.isArray(checks) ? checks : []).filter(Boolean);
+  let n = Math.max(0, ...rows.map((c) => Number(/^h(\d+)$/.exec(String(c.checkId ?? ""))?.[1] ?? 0)));
+  return rows.map((c) => (/^h\d+$/.test(String(c.checkId ?? "")) ? c : { ...c, checkId: `h${++n}` }));
+}
+
+/**
+ * The rows a writer is about to save, each with its id: its own, else the id the run's earlier row on the same owner and
+ * question had (a check asked again keeps its id), else the next free one. PURE.
+ */
+export function keepCheckIds(prior = [], rows = []) {
+  const before = withCheckIds(prior);
+  const key = (c) => `${String(c?.owner ?? "").replace(/\s+/g, " ").trim().toLowerCase()}\u0000${c?.query ?? ""}`;
+  const byQuestion = new Map(before.map((c) => [key(c), c.checkId]));
+  let n = Math.max(0, ...before.map((c) => Number(/^h(\d+)$/.exec(c.checkId)?.[1] ?? 0)));
+  const out = (Array.isArray(rows) ? rows : []).filter(Boolean).map((c) => (/^h\d+$/.test(String(c.checkId ?? "")) ? c : { ...c, checkId: byQuestion.get(key(c)) ?? `h${++n}` }));
+  return out;
+}

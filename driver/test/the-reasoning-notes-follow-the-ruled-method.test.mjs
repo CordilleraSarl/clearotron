@@ -14,23 +14,23 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { FIRM_WIDE_SENTENCES } from "./ruled-sentences-firm-wide-reasoning.mjs";
+import { RULED_TEXT_SENTENCES } from "./ruled-sentences-ruled-text.mjs";
 
 const DRIVER = join(dirname(fileURLToPath(import.meta.url)), "..");
 const flat = (rel) => readFileSync(join(DRIVER, rel), "utf8").replace(/\s+/g, " ");
-const CROWD = FIRM_WIDE_SENTENCES.untilTheCrowdHasBeen;
+const CROWD = RULED_TEXT_SENTENCES.untilTheCrowdHasBeen;
 
 test("the dilution frame is earned once the crowd is counted, narrowed by goods and its survivors named", () => {
-  // The shared rating manual holds the line; the second reading of the order rates nothing and carries no copy.
-  assert.ok(flat("skills/clearance-search/firm-wide-reasoning.md").includes(CROWD), "the shared manual does not carry the ruled crowd line");
-  for (const rel of ["skills/clearance-search/firm-wide-reasoning.md", "skills/blind-frame/SKILL.md"])
+  // The ruled text holds the line; the second reading of the order rates nothing and carries no copy.
+  assert.ok(flat("skills/clearance-decision/ruled-text.md").includes(CROWD), "the ruled text does not carry the ruled crowd line");
+  for (const rel of ["skills/clearance-decision/ruled-text.md", "skills/blind-frame/SKILL.md"])
     assert.ok(!flat(rel).includes("has been *enumerated*, filtered by goods, worldwide"), `${rel} still asks for a worldwide enumeration`);
 });
 
 test("player-made content a lawyer would not raise is set aside with its ground", () => {
-  const reasoning = flat("skills/clearance-search/firm-wide-reasoning.md");
-  assert.ok(reasoning.includes(FIRM_WIDE_SENTENCES.stillUsefulCommercialContextWhere));
-  assert.ok(!reasoning.includes("Do not omit it."), "the reasoning manual still forbids setting player-made content aside");
+  const reasoning = flat("skills/clearance-decision/ruled-text.md");
+  assert.ok(reasoning.includes(RULED_TEXT_SENTENCES.stillUsefulCommercialContextWhere));
+  assert.ok(!reasoning.includes("Do not omit it."), "the ruled text still forbids setting player-made content aside");
 });
 
 test("what the run read and set aside is the engine's record, in the worked example and the writer's message", () => {

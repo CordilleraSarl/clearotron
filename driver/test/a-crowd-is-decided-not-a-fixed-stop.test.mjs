@@ -24,6 +24,7 @@ import { mechanicalFormGapDirectives } from "../pipeline.mjs";
 import { UNIT_SENTENCES } from "./ruled-sentences-unit.mjs";
 import { DIGEST_SENTENCES } from "./ruled-sentences-digest.mjs";
 import { REGISTER_SENTENCES } from "./ruled-sentences-register.mjs";
+import { IDENTICAL_MARK_SENTENCES } from "./ruled-sentences-identical-mark.mjs";
 import { RECIPES_SENTENCES } from "./ruled-sentences-register-recipes.mjs";
 
 const DRIVER = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -99,12 +100,12 @@ test("the write-up settles a crowd the narrowing steps closed as withheld by jud
 
 test("both manuals stop on a lawyer's judgment, and the register manuals carry the approved words with no billing words", () => {
   const flat = (rel) => read(rel).replace(/\s+/g, " ");
-  const STOP = REGISTER_SENTENCES.onceTheIdenticalMarkFor;
-  // One copy, in the shared manual both modes read.
-  assert.ok(flat("skills/clearance-register/SKILL.md").includes(STOP), "the shared register manual does not stop on a lawyer's judgment");
+  const STOP = IDENTICAL_MARK_SENTENCES.onceTheIdenticalMarkFor;
+  // One copy, in the method file both modes read.
+  assert.ok(flat("skills/clearance-register/read-the-identical-mark-first.md").includes(STOP), "the method file does not stop on a lawyer's judgment");
   for (const stage of ["register-unit", "register-digest"])
-    assert.ok(resolveSkillReads(stage, {}).includes("skills/clearance-register/SKILL.md"), `${stage} does not read the shared register manual`);
-  for (const m of ["skills/clearance-register/SKILL.md", "skills/clearance-register/unit.md"])
+    assert.ok(resolveSkillReads(stage, {}).includes("skills/clearance-register/read-the-identical-mark-first.md"), `${stage} does not read the method file`);
+  for (const m of ["skills/clearance-register/SKILL.md", "skills/clearance-register/read-the-identical-mark-first.md", "skills/clearance-register/unit.md"])
     assert.doesNotMatch(flat(m), /Having read the list, ask whether looking wider/, `${m} keeps the old stopping paragraph`);
   assert.ok(flat("skills/clearance-register/unit.md").includes(UNIT_SENTENCES.theExactNameListRead2));
   assert.ok(flat("skills/clearance-register/unit.md").includes(UNIT_SENTENCES.theNarrowingStepsBoundThe));
@@ -112,7 +113,7 @@ test("both manuals stop on a lawyer's judgment, and the register manuals carry t
   assert.ok(recipes.includes(RECIPES_SENTENCES.thenTheMajorsTakenFrom));
   assert.ok(recipes.includes(RECIPES_SENTENCES.scopeTheSearchTextClass));
   // the billing and price words the approved set takes out
-  const all = ["SKILL.md", "unit.md", "digest.md", "register-recipes.md", "providers/clarivate.md", "providers/clarivate-questions.md", "providers/corsearch.md", "providers/euipo.md",
+  const all = ["SKILL.md", "read-the-identical-mark-first.md", "unit.md", "digest.md", "register-recipes.md", "providers/clarivate.md", "providers/clarivate-questions.md", "providers/corsearch.md", "providers/euipo.md",
     "providers/free-tier.md", "providers/uspto-local.md"].map((f) => flat(`skills/clearance-register/${f}`)).join(" ");
   for (const gone of ["wastes a paid call", "one billable search", "both paid vendors", "Queries are free", "metered provider", "cheap `/count`",
     "cost breakdown", "send one cheap", "(cheap tiers)", "(cheap, informational", "(cheap — tells", "cheapest, always enumerates"])
@@ -121,14 +122,14 @@ test("both manuals stop on a lawyer's judgment, and the register manuals carry t
 
 test("judgment on a crowd narrows by the steps or records it with its count and moves on: it never halts", () => {
   const flat = (rel) => read(rel).replace(/\s+/g, " ");
-  const skill = flat("skills/clearance-register/SKILL.md");
+  const skill = flat("skills/clearance-register/SKILL.md"), method = flat("skills/clearance-register/read-the-identical-mark-first.md");
   const unit = flat("skills/clearance-register/unit.md");
   const recipes = flat("skills/clearance-register/register-recipes.md");
   assert.ok(unit.includes(DIGEST_SENTENCES.theUnitNarrowsCrowdRecords));
   assert.ok(unit.includes(UNIT_SENTENCES.crossesJudgmentTheUnitNarrows));
   assert.ok(unit.includes(UNIT_SENTENCES.incompleteResultCrossesTheFirewall));
   assert.ok(recipes.includes(RECIPES_SENTENCES.thatIncompleteBlockNeverClean));
-  for (const [name, text] of [["SKILL.md", skill], ["unit.md", unit], ["register-recipes.md", recipes]])
+  for (const [name, text] of [["SKILL.md", skill], ["read-the-identical-mark-first.md", method], ["unit.md", unit], ["register-recipes.md", recipes]])
     assert.doesNotMatch(text, /halts to a human|, or halts\.| or halt\./, `${name} still lets judgment halt on a crowd`);
   assert.doesNotMatch(flat("skills/clearance-register/providers/corsearch.md"), /cheapest count-only/);
 });

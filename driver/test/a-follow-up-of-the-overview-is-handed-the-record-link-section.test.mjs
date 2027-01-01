@@ -18,7 +18,7 @@ import { paths } from "../run-record.mjs";
 
 const DRIVER = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SECTION = recordLinkExcerptOf(readFileSync(join(DRIVER, WRITER_MANUAL), "utf8"));
-const BASE = "skills/clearance-search/firm-wide-reasoning.md";
+const BASE = "skills/clearance-decision/ruled-text.md";
 const REPAIR = "An invented repair: correct the one named fault in the checks and nothing else.";
 const heldTo = (m) => m.split("\n").find((l) => l.startsWith("METHODOLOGY (reference")) ?? "";
 
@@ -83,5 +83,6 @@ test("no other stage's follow-up is handed the section or a different context", 
     try { m = followupOf(name, ctx); } catch { continue; }   // a stage whose follow-up needs a context this invented run lacks
     assert.ok(!m.includes(RECORD_LINK_HEADING), `${name}'s follow-up carries the section`);
   }
-  assert.equal(STAGES.synthesis.followupExcerpt, undefined, "the writer has no such hook: it reads its manual whole");
+  // The writer reads its manuals whole: it has no excerpt hook at all.
+  assert.equal(STAGES.synthesis.followupExcerpt, undefined, "the writer is handed a manual excerpt");
 }));

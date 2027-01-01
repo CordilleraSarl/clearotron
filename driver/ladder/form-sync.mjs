@@ -131,6 +131,9 @@ export const TOOL_WRITTEN_ARTIFACTS = new Map([
   // `missing_file:register-findings.md` — a stage that never tried — for a stage that tried and was
   // told no each time, with the reason waiting on disk.
   [REGISTER_FINDINGS_FILE, { tool: "record_register_digest", what: "the register findings", refusals: registerDigestRefusalsFor }],
+  // The one decision per concern: the record is the driver's, and the deciding step writes its part only through its
+  // tool, so a repair of that step is a call, never a hand-write of the record.
+  ["concern-record.json", { tool: "record_concern_decisions", what: "one decision per concern and the run's own decisions" }],
 ]);
 
 // ── PER-ORDINAL ARTIFACTS — A DIRECTORY, NOT A BASENAME ( conversion 5) ───────────────────────

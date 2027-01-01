@@ -13,8 +13,8 @@
 // the MCP a different product from the report in their inbox. If you are here because an assertion in
 // "client content SURVIVES" failed: the scrubber got too aggressive — that is the regression, not the test.
 //
-// Fixture is a verbatim excerpt of a REAL run's report.md (see fixtures/report.internal.md provenance
-// header) — house rule: invented fixtures certify the bug, because they only carry the shapes you thought of.
+// The fixture is an invented report in the shape of a delivered one (see fixtures/README.md): front matter,
+// actions, methodology and a conflict card with an [internal] bullet. Examples are invented, never a real run renamed.
 
 import { test, before, describe } from "node:test";
 import assert from "node:assert/strict";
@@ -88,7 +88,7 @@ describe("scrub: internal-only content is REMOVED", () => {
   });
 
   test("a custom framework's SOURCE FILENAME is dropped, its human title stays", () => {
-    // shape taken from a real run (TMP8743): `<customer> · custom framework: <title> (<file>.md) · profile <hash>`
+    // the shape: `<customer> · custom framework: <title> (<file>.md) · profile <hash>`
     const out = scrubFrontMatter({
       rated_under: "Demo Brand Owner (demo-brand-owner) · custom framework: Foxglade risk framework (risk-framework-demo.md) · profile 890f610e1dcf",
     }).rated_under;
@@ -227,7 +227,7 @@ describe("scrub: client content SURVIVES (the anti-over-scrub half)", () => {
     assert.match(o, /### The read/, "card structure lost");
     assert.match(o, /Under the framework established in \*Canon\*/, "legal reasoning prose lost");
     assert.match(o, /- Source: \[Corsearch/, "provenance line lost");
-    assert.match(o, /^## Doruk İlkay/m, "the conflict card heading lost");
+    assert.match(o, /^## Corrowick Systems/m, "the conflict card heading lost");
     assert.match(o, /overall_caption:/, "the client-facing caption lost");
     assert.match(o, /^# Actions/m, "the Actions section lost");
   });
@@ -243,7 +243,7 @@ describe("scrub: client content SURVIVES (the anti-over-scrub half)", () => {
 describe("scrub: document shape", () => {
   test("front matter is re-emitted as valid, re-parseable front matter", () => {
     const { fm } = parseFront(scrubMarkdown(INTERNAL));
-    assert.equal(fm.title, "VENZY");
+    assert.equal(fm.title, "TOLVENQ");
     assert.equal(fm.overall_label, "High");
     assert.equal(fm.overall_badge, undefined);
   });

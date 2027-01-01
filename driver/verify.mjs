@@ -34,10 +34,10 @@ import { coverageFormStamp, readCoverageForm } from "./coverage-form-io.mjs";
 import { readUnacknowledgedTaintAxes } from "./register-taint.mjs";
 import { registerPlanCallKilled } from "./tool-calls.mjs";   // — did the dictated call return?
 import { parseFindingsJson, parseFindingsJsonLenient, CLIENT_TIER_BY_COMPOSITE, isUnconditionalProceed, joinFindingToBlock, parseBlockOrd } from "./findings-model.mjs";
-import { parsePlacementsJson } from "./placement-model.mjs"; import { placementFormSidecarName, parsePlacementForm, placementRenderAccount, floorRowIds, rowsHoldingFloors } from "./placement-form.mjs";
 import { parseCaseLawLedger, findCaseLawLedgerViolations, caseLawLedgerFail } from "./case-law-ledger.mjs";
 import { parseFrameworkManifest, materialBand, normalizeBand } from "./framework.mjs"; import { readFrozenMethod, FROZEN_METHOD_FILE } from "./framework-method.mjs";
 import { parseNamedBand, findCollapsedBands } from "./named-band.mjs";
+import { batchScopeBeside } from "./decision-batches.mjs";   // the batch a deciding session was handed, kept beside its record
 import { parseBlindFrameModel } from "./blind-frame-model.mjs";
 import { parseFrameDiff } from "./frame-diff-model.mjs";
 import { parseVariantManifestModel, variantRomanizationGaps, variantCompletenessGaps, variantTermShapeGaps } from "./variant-manifest-model.mjs";
@@ -1693,6 +1693,32 @@ function coverageFormFail(cov) {
 
 // ---- per-stage validators: (path, content) => {ok, reason} ----
 export const validators = {
+  // THE ONE JUDGEMENT PER CONCERN: the record the driver keeps, judged on what the tool already refuses. Every concern
+  // carries a decision (a join counts), and the run's own decisions are there. Nothing on a returned pass is accepted
+  // while a returned concern is still undecided. Code checks completeness, never the judgement.
+  concernDecision: (p, c) => {
+    let doc;
+    try { doc = JSON.parse(String(c ?? "")); } catch { return fail("concern_record_unparseable"); }
+    if (!Array.isArray(doc?.concerns)) return fail("concern_record_invalid");
+    // A SESSION HANDED A BATCH is held to its batch (decision-batches.mjs): its concerns, those it pulled in and those it
+    // split out, each decided; in a part of a group that is not its last, the part's nearest filing named instead of the
+    // group's answer. The run's own decisions are owed only of the session that sends them. With no batch kept, the whole
+    // record is held, as before.
+    const scope = batchScopeBeside(p);
+    const part = scope?.part ?? null;
+    const mine = scope ? new Set([...(scope.keys ?? []), ...(part && part.k >= part.of ? [part.group] : [])]) : null;
+    const inView = (x) => !mine || mine.has(x?.concernKey);
+    const open = doc.concerns.filter((x) => inView(x) && !x?.decision).length;
+    if (open) return fail(`concern_undecided:${open}`);
+    if (part && part.k < part.of && !doc.concerns.find((x) => x?.concernKey === part.group)?.parts?.named?.[part.k]) return fail(`concern_part_nearest_missing:${part.k}`);
+    // A group owing reading (goods to open, other-script lines to compare) is answered only through the record tool, which
+    // stamps what was read when it accepted the answer; an answer without that stamp was never checked.
+    const owes = (x) => (x?.evidence?.groups ?? []).some((g) => (g?.goodsToRead ?? []).length || (g?.group === "other_script" && (g?.lineKeys ?? []).length));
+    const unchecked = doc.concerns.filter((x) => inView(x) && x?.decision?.outcome !== "joined" && owes(x) && !x?.read).length;
+    if (unchecked) return fail(`concern_group_unread:${unchecked}`);
+    if ((!scope || scope.run === "owed") && !doc.run) return fail("concern_run_decisions_missing");
+    return ok(scope ? `${mine.size} concerns of this batch decided` : `${doc.concerns.length} concerns decided`);
+  },
   // WS2 (B4) — the verbatim-scope bind: with the driver-written _driver/instructed-scope.json
   // present (fresh runs; archived/replay runs lack it ⇒ legacy pass), every non-null job field must
   // appear in the frame VERBATIM (whitespace-collapsed — the one normalization prose can't avoid).
@@ -2009,76 +2035,6 @@ export const validators = {
   // stamp (splitGridSpec spreads the canonical spec's connotation object verbatim — receipt-presence,
   // the D1 pattern), so unstamped/pre-P2-C artifacts never flip on replay or resume.
   commonLawHalf: (p, c) => declaredUnavailableGate(p, c, commonLawHalfEvidence(p, c)),
-  // B2 (charter 2026-07-31) — placement's tier sections gain a STRUCTURED sibling, placements.json
-  // ({mark, owner, jurisdiction, records[], tier, reason} — reason a short paragraph; the rulings tail
-  // stays prose in the md). The sibling requirement is gated on PROMPT VINTAGE via the stage-contract
-  // marker (the recordStageContract pattern above at variantManifest — written at DISPATCH only), so:
-  // replay over archives never flips (no marker ⇒ legacy rules), a crash-resume keeps a pre-B2
-  // artifact passing, and a fresh dispatch under this code is held to the new floor. A sibling that
-  // EXISTS is parsed strictly regardless of vintage (present-and-malformed is always a defect).
-  placement: (p, c) => {
-    // THE LAST PROSE-KEYED GATE ON A SEAT-WRITTEN ARTIFACT.
-    //
-    // 129 named three sites and all three had stopped being members before it was filed: conversions 5
-    // and 11 moved report-cards/<ord>.md and register-findings.md to driver renders, and audit.md was
-    // always built by buildAuditMd — a prose key on a document the driver itself writes is code
-    // checking its own render, which no model's phrasing can reach. THIS one the issue never named.
-    // placements.json is rendered from the form (renderPlacementsJson), but the .md is still the
-    // seat's, and stages.mjs's own contract declaration says so: "`missing:placement tiers` is the
-    // token that checks the md for tier words."
-    //
-    // Four alternatives matched anywhere is a wide net, and that is exactly what made it survive three
-    // censuses: it is unfailable UNTIL a seat words all four dictated tier headings without reaching
-    // for "tier", "placement", "sheet" or "level" — "Top conflicts / Secondary watch / Annex /
-    // Filtered out" is a perfectly good answer that this gate refuses, driven and confirmed. That is
-    // 129's failure verbatim: rejected for wording on a document written correctly.
-    //
-    // WHAT FIXES THAT IS THE DICTATION, NOT THIS LINE, and the distinction is worth writing down
-    // because the measurement that first looked like proof was not one. The anchor string contains the
-    // literal words "placement" and "tier", so a document carrying it passes the BARE regex too — the
-    // old gate accepted the anchor by substring coincidence, and a specimen built to show the
-    // alternation working goes green against the pre-change tree. The behaviour change in this PR is
-    // the skill telling the seat to emit a stable token; the change on this line makes the anchor
-    // load-bearing BY CONTRACT rather than by that coincidence, so renaming the token to anything
-    // without one of the four words in it (`groupings`, `conflict-groups`) stops being a silent
-    // regression. Verdict-identical today, on every input, by construction.
-    //
-    // The alternation is strictly more permissive than the regex it wraps, so no archived run's replay
-    // verdict moves, and the token is unchanged (`missing:placement tiers`) because the corrective
-    // ladder reads it.
-    const base = all(nonEmpty(c), needsSection(c, "placement-tiers", [/tier|placement|sheet|level/i], "placement tiers"));
-    if (!base.ok) return base;
-    const dir = dirname(String(p ?? ""));
-    const sib = existsSync(join(dir, "placements.json")) ? checkSiblingJson(p, "placements.json", parsePlacementsJson, "placement-model", "placementmodel_missing") : null;
-    if (sib) return sib.ok && placementAccountArmed(dir) ? placementAccountVerdict(dir) : sib;   // placementAccount: see the block at the end of this file
-    let structured = false;
-    let formEra = false;
-    const marker = paths(dir).stageContracts;
-    // ABSENT marker = not minted under the B2 prompt — pre-B2 rules apply (every archive). PRESENT but
-    // unparseable is a different fact (post-merge audit 2 (c), the convention set for the
-    // variantManifest twin above): the marker is DRIVER-written (pipeline.mjs recordStageContract), so a
-    // corrupt one is a code/fs bug, and reading it as "no marker" would silently disarm the WHOLE B2
-    // floor on exactly the runs the floor governs. Fail closed, with a name.
-    if (existsSync(marker)) {
-      try {
-        const m = readJson(marker)?.["placement-inquiry"];
-        structured = Boolean(m?.structuredPlacements);
-        formEra = m?.placementForm === 1;
-      } catch { return fail("stagecontracts_invalid"); }
-    }
-    // — UNDER THE FORM ERA THE SEAT DOES NOT WRITE placements.json AT ALL. The driver renders it from
-    // the accumulator, so its absence at the moment this validator reads the seat's prose is the ordinary
-    // state and demanding it here is what caused the R1 discard: attempt 1 had written a complete, valid
-    // placement-recommendations.md, lay quiescent 371 s against a 60 s bar, and the wall rescue
-    // looked, asked this validator, was told `placementmodel_missing`, and refused — throwing 31 minutes
-    // of finished work away over a file the seat was never going to write next.
-    //
-    // What replaces the floor is stronger, not weaker: the tiers live in a driver-held accumulator that a
-    // kill cannot reach, and the rendered file is parse-then-land through this same strict parser before
-    // it is allowed on disk. Archived runs carry no `placementForm` key and keep the old floor exactly.
-    if (formEra) return placementAccountArmed(dir) ? placementAccountVerdict(dir) : base;
-    return structured ? fail("placementmodel_missing") : base;
-  },
   // The opus digest legitimately splits the section ("## On-field findings" / "## Off-field findings"), so the
   // marker is a heading that CONTAINS "findings", not the literal "## Findings". The real structural anchors are
   // the Coverage ledger heading + a status row (these still reject truncated / wrong-stage output).
@@ -2662,131 +2618,6 @@ function checkClientSummaryJoin(p, c) {
   return ok("client-summary-join");
 }
 const short = (v) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
-
-// ── A PLACEMENT PASS THAT DID NOT RECORD ITS ANSWERS HAS NOT SUCCEEDED ──────────────────────────────────
-//
-// THE DEFECT, measured 2026-09-18. A pass tiered 141 in-class identical and near-identical register records;
-// every tier and reason sat in the driver's form; not one reached placements.json, because every register
-// row was refused on an owner the fold never carried. The render dropped them as it is written to — an
-// unsettled row is OMITTED rather than emitted half-formed — and this validator, which only parsed the file
-// that was left, passed six common-law rows as a completed pass. The client received a report silent on
-// the register over eighty-one identical live registrations.
-//
-// TWO REFUSALS, and the line between them was measured rather than chosen. Replayed over every archived
-// form-era run (25): three carry the discard-all and would refuse; twenty-two healthy runs would not. A
-// stricter "any outstanding row refuses" was measured too and it refuses five of those twenty-two — each
-// over a handful of single records at offices that publish no owner, a real and ordinary register fact
-// that no corrective turn can supply. Those are counted in the run record, not refused.
-//
-//   placement_unjudged=N           a row the SEAT owes is not finished — the corrective turn can finish it.
-//   placement_register_unrendered  register candidates were selected and NONE renders — a lost register.
-//
-// ARMED ON ITS OWN STAMP KEY (`placementAccount: 1`), written at dispatch like every other key in the
-// marker, so an archived run replays to exactly the verdict it was minted under. A marker that will not
-// parse leaves this arm OFF here rather than failing: both call sites already had an answer for that case
-// before this arm existed, and this must not change it.
-function placementAccountArmed(dir) {
-  try {
-    return readJson(paths(dir).stageContracts)?.["placement-inquiry"]?.placementAccount === 1;
-  } catch { return false; }
-}
-function placementAccountVerdict(dir) {
-  const sidecar = driverDir(dir, placementFormSidecarName());
-  let raw = null;
-  try { raw = readFileSync(sidecar, "utf8"); } catch { raw = null; }
-  // The form is written BEFORE the seat is dispatched and re-unioned before every judgement, so under this
-  // stamp its absence is the recording apparatus failing — the class this arm exists for — never "no rows".
-  if (raw === null) return fail("placement_form_unreadable (the driver's placement form is absent — nothing this pass placed can be accounted for)");
-  const { rows, error } = parsePlacementForm(raw);
-  if (rows === null) return fail(`placement_form_unreadable (the driver's placement form ${error})`);
-  const a = placementRenderAccount(rows);
-  const saidBack = placementSaidBackArmed(dir) ? formRefusals(raw) : null;
-  // A REGISTER ROW HOLDING A FLOOR THAT IS NOT FINISHED, its tier refused or not yet given, is a floor without a fate:
-  // said back below, and recorded when the attempts run out. It never fails the pass as a row left unfinished, on
-  // the turn its tier was refused or on any turn after it, when the stored row has no tier left (ruled 2026-10-13).
-  const floorRows = saidBack ? floorRowIds(rows, shapeFloors(dir)) : new Set();
-  const unjudged = a.unjudged.filter((u) => !(u.kind === "register" && floorRows.has(u.row_id)));
-  // A floor whose own row is on the form, unfinished, is named with that row and what it lacks, so the step finishes
-  // the row rather than selecting again the record it already selected.
-  const causeOf = new Map(a.unjudged.map((u) => [u.row_id, u.cause]));
-  const rowOf = rowsHoldingFloors(rows, (saidBack?.floorEntries ?? []).map((e) => e.id));
-  const floors = (saidBack?.floorEntries ?? []).map(({ id, group }) => {
-    const rid = rowOf.get(id), cause = rid ? causeOf.get(rid) : null;
-    return `${id}${group ? ` in (${group})` : ""}${cause ? `, its row ${rid} (${cause})` : ""}`;
-  });
-  const finishRow = floors.some((f) => f.includes(", its row ")) ? " Where a floor's row is named, finish that row: give it "
-    + "headline-candidate or sheet-2, and a reason stating the ground." : "";
-  if (unjudged.length) {
-    const named = unjudged.slice(0, 8).map((u) => `${u.row_id ?? u.select ?? "?"} (${u.cause})`).join(", ");
-    const floorsToo = floors.length ? ` The form gives these floors no fate either: ${capped(floors)}. Select each at `
-      + `headline-candidate or sheet-2, or set its line aside by name.${finishRow}` : "";
-    return fail(`placement_unjudged=${unjudged.length}: ${named}${unjudged.length > 8 ? ", …" : ""} — each of these rows is `
-      + "in placement-form.json and its own judgement will not render: a selected row owes a `tier` from the closed set and a `reason` "
-      + "stating the ground; a row you wrote in full owes mark, owner and jurisdiction too. Finish these rows in the form; "
-      + `every other row stands.${floorsToo}${saidBack?.also ?? ""}`);
-  }
-  // A LOST REGISTER is candidates the seat judged, not one of which renders. A register row the seat has not finished
-  // is not one of them: with a floor it is said back above, and otherwise it refuses as unfinished.
-  const judged = a.register_selected - a.unjudged.filter((u) => u.kind === "register").length;
-  if (judged > 0 && a.register_rendered === 0) {
-    const causes = Object.entries(a.register_facts).map(([t, n]) => `${t} ×${n}`).join(", ") || "no cause recorded";
-    return fail(`placement_register_unrendered=${judged}: every register candidate this pass selected and tiered `
-      + `is refused on a fact the driver copies from the register's own records (${causes}) — not one reaches placements.json. `
-      + "This is not a judgement the seat can repair: those fields are machine-copied and anything typed into them is ignored.");
-  }
-  return saidBack ? placementSaidBackVerdict({ ...saidBack, floors, finishRow }) : ok();
-}
-
-// ── WHAT THE FORM REFUSED IS SAID BACK IN THE PASS, AND A FLOOR WITHOUT A FATE IS REFUSED AT ITS END ────────
-//
-// THE DEFECT, measured on the third replay (2026-10-12). Every placement pass ran one attempt. The union wrote
-// its refusals onto the form when the judgement ran, after the step's turn had ended, and the pass was accepted,
-// so no step ever read them: two selects typed with another record's suffix, four set-asides refused by name,
-// and floor lines left with no fate, 134 floors on one engine. The judgement is the only way back to the step
-// within a pass, so the form's refusals become the pass's: each is said back with its reason in the corrective
-// turn. The lists the form refuses are rebuilt from each submission, so a refusal the step drops or corrects is
-// said back once; a floor with no fate, outside a crowd whose row may cover it, is counted from the form's own state,
-// so it is refused at every judgement until it has one (ruled 2026-10-12).
-//
-// ARMED ON ITS OWN STAMP KEY (`placementSaidBack: 1`), so an archived run replays to the verdict it was minted under.
-function placementSaidBackArmed(dir) {
-  try {
-    return readJson(paths(dir).stageContracts)?.["placement-inquiry"]?.placementSaidBack === 1;
-  } catch { return false; }
-}
-const capped = (items) => `${items.slice(0, 8).join("; ")}${items.length > 8 ? "; …" : ""}`;
-/** The band's floors. A shape that cannot be read holds none, and the rule reads as before. */
-function shapeFloors(dir) {
-  try {
-    const floors = readJson(paths(dir).bandShape)?.floors?.in_class_identical_or_near;
-    return Array.isArray(floors) ? floors : [];
-  } catch { return []; }
-}
-/** The form's refusals and its floors without a fate, as the step is told them. PURE. */
-function formRefusals(raw) {
-  let doc;
-  try { doc = JSON.parse(raw); } catch { doc = null; }   // the account above already parsed this same text
-  const list = (k) => (Array.isArray(doc?.[k]) ? doc[k] : []);
-  const refused = [
-    ...list("unresolved").map((x) => `select ${x?.select} (${x?.why ?? "the band holds no record with this id"})`),
-    ...list("tier_refused").map((x) => `the tier on ${x?.select} (${x?.why})`),
-    ...list("set_aside_refused").map((x) => `the row setting aside ${x?.set_aside} (${x?.why})`),
-    ...list("set_aside_group_refused").map((x) => `the row on group ${x?.set_aside_group} (${x?.why})`),
-  ];
-  const floorEntries = list("floors_without_fate").flatMap((e) => (Array.isArray(e?.floors) ? e.floors : []).map((id) => ({ id, group: e?.group ?? null })));
-  return { refused, floorEntries, also: refused.length ? ` The form also refused, each for the reason given: ${capped(refused)}.` : "" };
-}
-function placementSaidBackVerdict({ refused, floors, also, finishRow = "" }) {
-  if (floors.length)
-    return fail(`placement_floors_without_fate=${floors.length}: ${capped(floors)} — each is a floor, a live identical or `
-      + "near-identical mark in an ordered class, and the form gives it no fate. "
-      + "Select it at headline-candidate or sheet-2, or set its line aside by name."
-      + `${finishRow} Only these are owed; every other row stands.${also}`);
-  if (refused.length)
-    return fail(`placement_refused=${refused.length}: ${capped(refused)} — the form refused each of these for the reason given `
-      + "with it, and nothing else on the form moved. Send each again corrected, or leave it out; every other row stands.");
-  return ok();
-}
 
 // THE VARIANTS STAGE WAS RENAMED, AND A RUN'S MARKER IS KEYED BY STAGE NAME. A run dispatched on an earlier
 // build stamped its manifest floors under `prelim-variants`; read under the new name alone, a resumed run

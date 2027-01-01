@@ -132,8 +132,11 @@ test("A-1 — the profile-aware stages resolve the CUSTOMER's framework, not the
     assert.ok(Array.isArray(STAGES[name].skillReads) && STAGES[name].skillReads.length,
       `${name}: the declarative skillReads property is still there`);
   }
-  assert.ok(resolveSkillReads("synthesis", { profile: null, job: { classes: ["5"] } })
-    .includes("skills/clearance-search/field-doctrine-pharma.md"), "the pharma force-read reaches a corrective pass too");
+  // The field doctrine is the rating steps': the one decision and the review read it on a pharma matter, and each one's
+  // later pass reads it too. The writer writes from the decisions.
+  for (const name of ["concern-decision", "narrative-refutation"])
+    assert.ok(resolveSkillReads(name, { profile: null, job: { classes: ["5"] } })
+      .includes("skills/clearance-search/field-doctrine-pharma.md"), `${name}: the pharma force-read reaches a later pass too`);
 });
 
 // ── the wire ─────────────────────────────────────────────────────────────────────────────────────────

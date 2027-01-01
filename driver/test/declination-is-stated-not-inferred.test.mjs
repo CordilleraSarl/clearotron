@@ -282,35 +282,6 @@ test("PLANT: point the seam at step-silent and the guarantee arm reds", () => {
 
 // ── the dictation and the tool must agree about the refusal surface ───────────────────────────────
 
-test("the dictation names the tool's ACTUAL refusal, and no other — the drift that nearly shipped", () => {
-  // Caught by reading the rendered dispatch, not by a test, which is why this arm exists. The
-  // class-overlap refusal was built, measured at 170/170 on a delivered run, and deleted — and the
-  // dictation went on telling the seat that declining a record as `unrelated-goods` over a shared filed
-  // class would be refused. A seat believing that avoids a declination the rules authorise and the tool
-  // accepts, which pushes it back to the silent path this whole build exists to close. A dictation that
-  // describes a guard nobody has is worse than one that describes none.
-  const surface = [{ uri: "/mark/em/x1", mark: "KORPHIC", owner: "D S & D Ltd", tier: "sheet-2" }];
-  const text = String(STAGES.synthesis.message({
-    paths: { findings: "/run/findings.json" }, job: {}, customerUnknown: false, profile: null,
-    intakeAsks: [], enforcerSignals: null, framework: null, jxAim: null, registerOnly: false,
-    crowdContext: null, dispatchBlocks: {}, findingsSurface: surface,
-  }));
-
-  // 1. every token the tool accepts is offered to the seat, and no token it does not.
-  for (const t of DECLINATION_REASON_TOKENS) assert.ok(text.includes(t), `the dispatch never names the reason "${t}" — a token the seat is not shown is one it cannot pick`);
-
-  // 2. the ONE refusal is stated.
-  assert.match(text, /IDENTICAL to the applied-for mark/, "the dispatch must name the identical-mark refusal — a refusal a seat meets without warning costs it a turn");
-
-  // 3. and the deleted one is NOT, in either direction: the tool accepts a class-sharing declination,
-  //    so a dispatch describing that as refusable is describing a guard that does not exist.
-  const classSharing = { uri: "/m/1", mark: "SOMETHING ELSE", owner: "X", classes: [9], status: "REGISTERED" };
-  assert.equal(contradictionFor("unrelated-goods", classSharing, SCOPE), "",
-    "guard for the arm below: the tool must ACCEPT this, or the assertion after it is asserting the wrong thing");
-  assert.doesNotMatch(text, /unrelated-goods["'’]? when it is registered in one of/,
-    "the dispatch still describes the class-overlap refusal, which was deleted");
-});
-
 // ── ECONOMY IS NOT A REASON ABOUT A LIVE IN-CLASS MARK ───────────────────────────────────────────────
 //
 // Ruling 2026-09-07. `not-worth-the-line` says the report had no room; it says nothing about the
@@ -358,11 +329,4 @@ test("the refusal rests on BOTH facts, so a dead record and an out-of-class one 
   assert.equal(contradictionFor("not-worth-the-line", { mark: "X", status: "REGISTERED", classes: [25] }, scope), "");
   // …and with no scope classes at all there is nothing to share, so nothing to refuse on.
   assert.equal(contradictionFor("not-worth-the-line", { mark: "X", status: "REGISTERED", classes: [5] }, { classes: [] }), "");
-});
-
-test("the seat is TOLD before it calls, not only refused after", () => {
-  // Avoiding the error beats recovering from it: a seat that learns this by refusal has spent a turn.
-  const src = driverSource("stages.mjs");
-  assert.match(src, /is a statement about the report's budget rather than about the mark/,
-    "the declination dictation does not warn the seat, so the rule is enforced only by refusal");
 });

@@ -22,7 +22,6 @@ test("15c — every stage's authored surface is declared, not just the one file 
   assert.ok(named("clearance-variants").includes("variant-manifest.json"));
   assert.ok(named("blind-frame").includes("blind-frame-model.json"));
   assert.ok(named("frame-diff").includes("frame-diff.json"));
-  assert.ok(named("placement-inquiry").includes("placements.json"));
   assert.ok(named("register-digest").includes("register-coverage-ledger.json"));
   assert.ok(named("register-unit", { axis: "primary-sweep" }).some((f) => f.includes("primary-sweep")));
   assert.deepEqual(stageOutputs("nope", P), [], "an unknown stage answers empty, never throws");
@@ -36,9 +35,9 @@ test("15c — the declaration is NOT the destructive list: nothing deletes from 
   assert.ok(!/stageOutputs/.test(snap),
     "…and never off stageOutputs — findings.json in the destructive list would be deleted before every "
     + "forced synthesis, and since #188 a corrective pass EDITS, so the edit would land on a file that is gone");
-  // only placement declares outSibs, as before — this change added no deletions anywhere
+  // only placement declared outSibs, and it went with its stage: no stage declares a deletion now
   const stagesSrc = driverSource("stages.mjs");
-  assert.equal((stagesSrc.match(/outSibs:/g) ?? []).length, 1, "outSibs is still declared by exactly one stage");
+  assert.equal((stagesSrc.match(/outSibs:/g) ?? []).length, 0, "a stage declares outSibs, a list of files deleted before it runs");
 });
 
 test("15a — the order is DERIVED from the two maps: a writer precedes every reader of what it writes", () => {
@@ -105,29 +104,17 @@ test("A-4 — the skeptic declares what it consumes, and has an arm to be repair
   assert.match(map, /skeptic:/, "…and the arm that makes declaring it safe, which is why it waited for Wave D");
 });
 
-// — placement can be stale on the delivery path, and now has an arm to be repaired by.
-// It declares register-named-band.json and the per-axis register-units/*.md; the escalation recheck,
-// the skeptic escalation and the envelope close rewrite those after it. On a resume where placement
-// skips as legitimately fresh it joins deliveryPathStages, and with no entry the run parked with no
-// in-pass remedy. Ruled to option 1: pay one placement dispatch on affected resumes.
-test("placement-inquiry declares the band material, and has a stale-repair arm; its stamp is never blessed", () => {
-  const inputs = stageInputs("placement-inquiry", P).map((f) => basename(f));
-  assert.ok(inputs.includes("register-named-band.json"),
-    "the declaration is why it can go stale — narrowing it instead would be the gate lying");
+// — placement's stage is gone, so it has no stale-repair arm, the decision's arm takes it again for the concerns whose
+// evidence moved, and no stage reads a placement file.
+test("placement has no stale-repair arm, the decision's takes it again, and no stage reads a placement file", () => {
   const src = driverSource("pipeline.mjs");
   const map = src.slice(onlyAt(src, "const UPSTREAM_STALE_REPAIR = {"), onlyAt(src, "export const DELIVERY_TAIL_LABEL_RE"));
-  assert.match(map, /"placement-inquiry":/, "the arm exists");
-  assert.match(map, /"placement-inquiry": async \(ctx\) => recordPlacementPass\(ctx, await stage\("placement-inquiry", ctx, \{ force: true/,
-    "it re-runs the stage — a repair that did not force would skip on the artifact it is repairing — and records the pass as the main path does");
-  // frame-diff's remedy must NOT transfer: placement's outputs are declared inputs of three stages that
-  // run after the mutation, so blessing its stamp would hide staleness with live consumers.
-  for (const consumer of ["register-digest", "synthesis", "narrative-refutation"]) {
+  assert.doesNotMatch(map, /"placement-inquiry":/, "placement still has a repair arm");
+  assert.match(map, /"concern-decision": \(ctx\) => redecideTheStale\(ctx\),/, "the decision's arm takes the decision again");
+  for (const consumer of ["register-digest", "concern-decision", "synthesis", "narrative-refutation"]) {
     const consumed = stageInputs(consumer, P).map((f) => basename(f));
-    assert.ok(consumed.some((f) => /^placements?\.(md|json)$/.test(f)),
-      `${consumer} reads placement's output, so settleOneShotStamp would hide staleness from it`);
+    assert.ok(!consumed.some((f) => /^placements?\.(md|json)$|^placement-decisions\.json$/.test(f)), `${consumer} still reads a placement file`);
   }
-  assert.ok(!/settleOneShotStamp\([^)]*placement/.test(src),
-    "placement's stamp is never blessed — same defect shape as frame-diff, opposite correct answer");
 });
 
 // ── — A RE-DISPATCH THAT DROPS THE STAGE'S DRIVER-COMPUTED BLOCKS ────────────────────────────────

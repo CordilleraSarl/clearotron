@@ -56,6 +56,9 @@ test("every follow-up a stage's composers build carries its standing rules once,
   let checked = 0;
   for (const [name, def] of withStanding()) {
     const composers = REPAIR_COMPOSERS.filter((c) => c.stage === name);
+    // The one decision has no follow-up composer: a concern decided again is a fresh dispatch, whose opening message
+    // states the rule (the test above).
+    if (!composers.length && name === "concern-decision") continue;
     assert.ok(composers.length, `${name}: no registered follow-up to check`);
     for (const c of composers) {
       for (const sample of c.samples ?? [{ name: "no arguments", args: {} }]) {

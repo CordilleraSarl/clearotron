@@ -71,7 +71,8 @@ test("a repair that changed only the findings record still has its change review
   assert.match(msg, /\n- Finding 1: legal_position changed\. Before: .+ After: .+The repair restates the specification\./);
   assert.match(msg, /the repair has changed \S*findings\.json where listed above; your other inputs have not changed\./,
     "the findings record, and only it");
-  assert.ok(msg.includes("- For a finding: the records it cites, through band_record, and its row in placements.json."));
+  // Every run takes the one decision, so a finding's evidence is its concern's decision, never a placement row.
+  assert.match(msg, /- For a finding: the records it cites, through band_record, and its concern's decision in \S*concern-record\.json\./);
   assert.equal(res.ok, true);
 });
 

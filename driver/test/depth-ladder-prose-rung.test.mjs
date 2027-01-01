@@ -27,11 +27,12 @@ test("the check ACTIVATES on the shipped depth rows — an older narrative with 
 
   for (const p of [WORLDWIDE, MULTI]) {
     const depth = depthFor({ product: p });
-    assert.ok(depth.narrativeKeptBandRank >= 1 && depth.narrativeWriteUpWords >= 1, `${p}: the shipped row grades nothing`);
+    // The one decision sets every band on these products, so no band rank cuts a write-up; the word cap still holds.
+    assert.ok(depth.narrativeKeptBandRank == null && depth.narrativeWriteUpWords >= 1, `${p}: the shipped row grades nothing, or still cuts by rank`);
     const bad = narrativeWriteUpChecks({ narrativeMd: md, findings, depth, manifest: MANIFEST }).filter((r) => !r.pass);
     assert.deepEqual(bad.map((r) => r.id.replace(/^narrative-write-ups:/, "")).sort(),
-      ["not-kept:3", "over-cap:2"],
-      `${p}: did not catch a 400-word write-up and a rank-4 one`);
+      ["over-cap:2"],
+      `${p}: did not catch a 400-word write-up`);
   }
   // And the ungraded product has no check and no row.
   const one = depthFor({ product: ONE });

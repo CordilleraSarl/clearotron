@@ -28,19 +28,6 @@ test("the digest accounts a material market by the answer that reached it, and o
     assert.ok(!digest.includes(gone), `the digest still says "${gone}"`);
 });
 
-test("the write-up's coverage judgment no longer counts a material market's band as a slice of its own", () => {
-  const job = { marks: [{ name: "ORBANTIQ", classes: [9] }], markName: "ORBANTIQ", name: "ORBANTIQ", classes: [9], ref: "TMP8190",
-    customer: "QUILLAMOR", goods: "software", forwarder: "requester", msgId: "<m>" };
-  const message = STAGES.synthesis.message({ paths: paths("/RUN"), job, axes: REGISTER_AXES, registerOnly: false, agent: "mailagent",
-    run: { slug: "s", codename: "c" } });
-  const block = message.match(/COVERAGE JUDGMENT \(MANDATORY[\s\S]*?Be specific — name the slice/)?.[0] ?? "";
-  assert.ok(block, "guard: the coverage-judgment dictation is in the message");
-  assert.ok(block.includes("(exact/near-identical named variant × in-scope class) drives sufficient:false"));
-  assert.ok(block.includes("in an in-scope class was NOT enumerated to has_more:false) → sufficient:false"));
-  for (const gone of ["× in-scope class × material jurisdiction", DIGEST_SENTENCES.materialJurisdictionNamedBandUnfinished])
-    assert.ok(!block.includes(gone), `the coverage judgment still says "${gone}"`);
-});
-
 test("the frame's manual names the markets that matter, and does not send a crowd to each of them", () => {
   const frame = flat("matter-frame/SKILL.md");
   assert.ok(frame.includes(MATTER_FRAME_SENTENCES.worldwideOrderThisSetNames));

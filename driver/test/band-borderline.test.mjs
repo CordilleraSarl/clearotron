@@ -85,13 +85,17 @@ test("item 10 — bandBorderlineDeclarations reports count and marks for the rou
 
 // ── the line this must not cross ────────────────────────────────────────────────────────────────────
 test("item 10 — the doctrine is a DECLARATION, never a criterion, at both prompt levels", () => {
-  const level2 = readFileSync(new URL("../skills/clearance-search/synthesis-rules.md", import.meta.url), "utf8");
-  for (const [where, text] of [["BAND_BORDERLINE_NOTE", BAND_BORDERLINE_NOTE], ["synthesis-rules.md", level2]]) {
+  // The decision declares the borderline, so its manual carries the ruled phrases; the writer carries the declaration
+  // as decided, and its paragraph keeps the rule that it never reaches the report as hedge language.
+  const level2 = readFileSync(new URL("../skills/clearance-decision/SKILL.md", import.meta.url), "utf8");
+  const writer = readFileSync(new URL("../skills/clearance-search/synthesis-rules.md", import.meta.url), "utf8");
+  for (const [where, text] of [["BAND_BORDERLINE_NOTE", BAND_BORDERLINE_NOTE], ["clearance-decision/SKILL.md", level2]]) {
     assert.match(text, /still give[\s\S]{0,40}band|still.{0,20}give.{0,20}`band`/i, `${where}: band stays mandatory`);
     assert.match(text, /correct professional outcome/i, `${where}: declaring is not a failure`);
+  }
+  for (const [where, text] of [["BAND_BORDERLINE_NOTE", BAND_BORDERLINE_NOTE], ["synthesis-rules.md", writer]])
     assert.match(text, /never becomes hedge language|never travels into the client's report as hedge language/i,
       `${where}: internal only — the report states the position reached, not the pipeline's confidence`);
-  }
   // No threshold, count or numeric rule may appear in the note — the moment one does, we have written
   // the customer's doctrine for them.
   assert.doesNotMatch(BAND_BORDERLINE_NOTE, /\b(threshold|score|points?|at least \d|more than \d|>=|<=)\b/i,

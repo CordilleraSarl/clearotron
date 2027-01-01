@@ -188,11 +188,6 @@ const PINNED = Object.freeze({
       + " mcp__recording-register-digest__record_register_digest",
     mcpConfig: `{"mcpServers":{${local("band", "band-server.mjs")},${local("coverage", "coverage-server.mjs")},${local("recording-register-digest", "recording-server.mjs")}}}`,
   },
-  "placement-inquiry": {
-    groups: ["band"],
-    allowedTools: "Read Write Edit mcp__band__band_lookup mcp__band__band_record mcp__band__band_shape",
-    mcpConfig: `{"mcpServers":{${local("band", "band-server.mjs")}}}`,
-  },
   // — one token and one server longer, everything before it byte-identical, which is what this
   // file exists to show. `Read Write Edit` still leads: synthesis holds a typed-transport key WITHOUT
   // joining the RECORDING category, so `seatWrites` never enters the calculation and the stage keeps the
@@ -216,13 +211,15 @@ const PINNED = Object.freeze({
   // answers "does this seat write" from the GROUP list and counts any non-recording group as a writer,
   // so a stage holding retrieval AND recording keeps the trio — which is the defect, not the design.
   // Landing on the reviewer half; the value pinned here is the post-fix one.
+  // The writer's contest of a decision on the one-decision route rides its own key, served only that tool.
   "synthesis": {
-    groups: ["perplexity", "band", "declination", "recording-synthesis"],
+    groups: ["perplexity", "band", "declination", "recording-synthesis", "write-ups"],
     allowedTools: "Read mcp__perplexity__perplexity_research"
       + " mcp__band__band_lookup mcp__band__band_record mcp__band__band_shape"
       + " mcp__declination__record_declination"
-      + " mcp__recording-synthesis__record_synthesis mcp__recording-synthesis__search_run_artifacts",
-    mcpConfig: `{"mcpServers":{${local("perplexity", "perplexity-server.mjs")},${local("band", "band-server.mjs")},${local("declination", "declination-server.mjs")},${local("recording-synthesis", "recording-server.mjs")}}}`,
+      + " mcp__recording-synthesis__record_synthesis mcp__recording-synthesis__search_run_artifacts"
+      + " mcp__write-ups__record_write_ups",
+    mcpConfig: `{"mcpServers":{${local("perplexity", "perplexity-server.mjs")},${local("band", "band-server.mjs")},${local("declination", "declination-server.mjs")},${local("recording-synthesis", "recording-server.mjs")},${local("write-ups", "concern-server.mjs", "record_write_ups")}}}`,
   },
   // — A ROW THAT DID NOT EXIST UNTIL THE CHANGE THAT NEEDED IT. narrative-refutation is the
   // second stage the disposition split takes a grant from, and nothing in this table witnessed it: the
@@ -240,13 +237,15 @@ const PINNED = Object.freeze({
   // It is also the row that proves the seat-writes predicate was fixed. Until it was, this stage declared
   // `seatWrites: false` on its recording row and still resolved to `Read Write Edit …`, because a single
   // retrieval group voted "writer" over the whole list. The bytes below are what that fix is worth.
+  // The review's verdict on each concern on the one-decision route rides its own key, served only that tool.
   "narrative-refutation": {
-    groups: ["perplexity", "band", "recording-narrative-refutation"],
+    groups: ["perplexity", "band", "recording-narrative-refutation", "concern-review"],
     allowedTools: "Read mcp__perplexity__perplexity_research"
       + " mcp__band__band_lookup mcp__band__band_record mcp__band__band_shape"
-      + " mcp__recording-narrative-refutation__record_narrative_refutation mcp__recording-narrative-refutation__search_run_artifacts",
+      + " mcp__recording-narrative-refutation__record_narrative_refutation mcp__recording-narrative-refutation__search_run_artifacts"
+      + " mcp__concern-review__record_concern_review",
     mcpConfig: `{"mcpServers":{${local("perplexity", "perplexity-server.mjs")},${local("band", "band-server.mjs")},`
-      + `${local("recording-narrative-refutation", "recording-server.mjs")}}}`,
+      + `${local("recording-narrative-refutation", "recording-server.mjs")},${local("concern-review", "concern-server.mjs", "record_concern_review")}}}`,
   },
   // caselaw — the WILDCARD grants and the smaller bridge env. The recording groups' `bridges: []` is the
   // promise that this shape never reaches them; this row is what that promise is measured against.
@@ -346,6 +345,11 @@ test("the two shared DERIVED structures keep their shape — order and multiplic
     // recording repetitions below because the stage keeps a seat write of its own, which every RECORDING row
     // forbids by declaration. One entry: exactly one stage holds it, per axis or not.
     "unit-note-server.mjs",
+    // — the one decision per concern: one script, three keys, each serving the one tool its stage holds.
+    "concern-server.mjs",
+    "concern-server.mjs",
+    "concern-server.mjs",
+    "owner-check-server.mjs",
     "recording-server.mjs",
     "recording-server.mjs",
     "recording-server.mjs",

@@ -23,7 +23,7 @@ import { extractBandMeanings } from "../profile-service.mjs";
 import { loadFrameworkManifest } from "../framework.mjs";
 import { trackedFiles, skipReason } from "../../shared/tracked-files.mjs";
 import { nonEmpty } from "../../shared/vacuous-pass.mjs";
-import { FIRM_WIDE_SENTENCES } from "./ruled-sentences-firm-wide-reasoning.mjs";
+import { RULED_TEXT_SENTENCES } from "./ruled-sentences-ruled-text.mjs";
 
 const DRIVER_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SKILLS = join(DRIVER_ROOT, "skills", "clearance-search");
@@ -135,18 +135,21 @@ test("the shared reasoning file carries NO ONE CLIENT's ladder", () => {
   // `synthesis-rules.md` applies under EVERY framework and has no per-client override, so house phrasing
   // there was already wrong for the matrix decks and for zephyr. Swapping one client's ladder for
   // another's would have fixed today and left the defect, so the line points at the framework in force.
+  // The writer no longer rates, so its manual names no ladder at all; the one decision rates under the framework in force.
   const shared = readFileSync(join(SKILLS, "synthesis-rules.md"), "utf8");
-  for (const phrase of [FIRM_WIDE_SENTENCES.moreLikelyThanNotWin, FIRM_WIDE_SENTENCES.theClientHasTheBetter]) {
+  for (const phrase of [RULED_TEXT_SENTENCES.moreLikelyThanNotWin, RULED_TEXT_SENTENCES.theClientHasTheBetter]) {
     assert.ok(!shared.includes(phrase),
       `synthesis-rules.md still spells out one framework's ladder ("${phrase}"). It is shared by every `
       + "client, so a concrete ladder here contradicts every other shipped deck");
   }
-  assert.match(shared, /THE FRAMEWORK IN FORCE/, "the neutral instruction that replaced it is gone too");
+  const decision = readFileSync(join(SKILLS, "..", "clearance-decision", "SKILL.md"), "utf8");
+  assert.match(decision, /framework in force/i, "the decision's manual does not rate under the framework in force");
 });
 
 test("no file cites risk-framework.md for doctrine that is not in it", () => {
   // Seven citations named rules, stages and sections that moved out when the deck was slimmed to four
-  // band definitions. Five were repointed at firm-wide-reasoning.md; two named things in NO file and
+  // band definitions. Five were repointed at the shared reasoning manual, whose rules now sit in the judging manual's
+  // weighing and ruled text; two named things in NO file and
   // lost the pointer while keeping the rule. Every line is loaded into a model's context on every run:
   // the model follows the pointer, finds nothing, and proceeds on what it already had.
   const dead = [];
@@ -156,7 +159,7 @@ test("no file cites risk-framework.md for doctrine that is not in it", () => {
     if (/risk-framework/.test(f)) continue;
     const src = readFileSync(join(REPO, f), "utf8");
     // A POINTER, NOT A MENTION. The distinction is the difference between "open this file for X" and
-    // "X originated here" — the second is history and is true. `firm-wide-reasoning.md` opens by saying
+    // "X originated here" — the second is history and is true. The shared reasoning manual opened by saying
     // the calibration rules originated in a common-law-only context, which this arm caught on its first
     // run and which the issue itself quotes as corroborating context rather than listing as a defect.
     // So a pointer is a BACKTICKED PATH or a see/per construction; a bare subject is neither.
@@ -166,5 +169,5 @@ test("no file cites risk-framework.md for doctrine that is not in it", () => {
   }
   assert.deepEqual(dead, [],
     "a citation names doctrine the deck does not carry. The deck has five headings — its title and the "
-    + "four bands — and everything else moved to firm-wide-reasoning.md or out of the tree entirely.");
+    + "four bands — and everything else moved to the judging manual's weighing and ruled text or out of the tree entirely.");
 });

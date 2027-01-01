@@ -392,25 +392,6 @@ const PROVENANCE = "driver-written form. You SELECT and you JUDGE; the driver CO
   + "one row for the lines you have read and neither place nor set aside by name — see "
   + "`set_aside_group_contract`.";
 
-/**
- * The rows that hold one of the band's floors, by row id, keyed as the selection index keys a record, so the gate
- * reads a floor row as the union does. PURE.
- */
-export function floorRowIds(rows, floors) {
-  const key = (u) => normalizeRecordUri(u) || String(u ?? "");
-  const floorUris = new Set((Array.isArray(floors) ? floors : []).map((f) => key(f?.record_id)).filter(Boolean));
-  return new Set((Array.isArray(rows) ? rows : [])
-    .filter((r) => (Array.isArray(r?.records) ? r.records : []).some((u) => floorUris.has(key(u)))).map((r) => r?.row_id));
-}
-
-/** The row on the form holding each of these floor records, by row id or null, keyed as floorRowIds keys them. PURE. */
-export function rowsHoldingFloors(rows, floorIds) {
-  const key = (u) => normalizeRecordUri(u) || String(u ?? "");
-  const rowOf = new Map();
-  for (const r of Array.isArray(rows) ? rows : []) for (const u of Array.isArray(r?.records) ? r.records : []) if (!rowOf.has(key(u))) rowOf.set(key(u), r?.row_id ?? null);
-  return new Map((Array.isArray(floorIds) ? floorIds : []).map((id) => [id, rowOf.get(key(id)) ?? null]));
-}
-
 /** A row's identity, for matching a submission against the driver's regenerated set. PURE. */
 export function formRowKey(row) {
   if (row?.kind === "seat")
@@ -464,29 +445,6 @@ export function renderPlacementsJson(rows) {
   const list = Array.isArray(rows) ? rows : (rows?.rows ?? []);
   const settled = list.filter((r) => rowIsSettled(r, r));
   return { schema_version: 1, placements: settled.map((r) => renderEntry(r, r)) };
-}
-
-/**
- * The rows the render OMITTED — selected, but not yet carrying a tier the parser would accept.
- *
- * The issue asked what an untiered row should do, and the answer the measurement gave is "be counted".
- * `renderPlacementsJson` drops them, which on its own is the silent-vanish the issue named; this is the
- * other half. It is deliberately NOT a key on `placements.json`: that file's shape is a contract four
- * consumers read, and 397 archived entries carry exactly {mark, owner, jurisdiction, records, tier,
- * reason, borderline?}. The count belongs on the FORM and in the run record, where a reader looking for
- * omissions is already looking. PURE.
- */
-export function omittedFromRender(rows) {
-  const list = Array.isArray(rows) ? rows : (rows?.rows ?? []);
-  return list.filter((r) => !rowIsSettled(r, r))
-    .map((r) => ({ row_id: r?.row_id ?? null, kind: r?.kind ?? null, select: selectionOf(r), mark: r?.mark ?? null,
-      missing: [!seatFields(r).tier ? "tier" : null, !seatFields(r).reason ? "reason" : null].filter(Boolean),
-      // WHY, in the parser's own token. `missing` names only the two judgement fields, so a row refused on a
-      // fact the DRIVER copies — an owner the register never supplied — read as an omission with no cause
-      // at all, `missing: []`. That is how 141 tiered rows sat outstanding for a day with nobody able to say
-      // why: the answer was one parser call away and nothing made it.
-      cause: seatRefusal(r) ?? registerFactRefusal(r),
-      owed_by: seatRefusal(r) ? "seat" : "register" }));
 }
 
 // The parser tokens that speak about a fact the driver COPIES onto a register row — mark, owner,
@@ -673,21 +631,6 @@ export function parsePlacementForm(raw) {
   // tells them apart by their fields; the union writes them back to their own list.
   return { rows, set_aside: [...(Array.isArray(doc?.set_aside) ? doc.set_aside : []),
     ...(Array.isArray(doc?.set_aside_groups) ? doc.set_aside_groups : [])], error: null };
-}
-
-/**
- * The form the driver hands the seat before it dispatches. It carries the two contracts and the fold's
- * own numbers, and NO rows — under selection-by-reference a row exists only because the seat selected it.
- *
- * That is the whole answer to the issue's second question. There is no pre-written row to leave untiered,
- * so an untiered row can only be one the seat selected and did not finish — which is the union's job, and
- * which `omittedFromRender` counts. PURE.
- */
-export function buildPlacementForm(input) {
-  const { derived_from } = buildSelectionIndex(input);
-  return { _provenance: PROVENANCE, select_row_contract: SELECT_ROW_CONTRACT,
-    seat_row_contract: SEAT_ROW_CONTRACT, set_aside_row_contract: SET_ASIDE_ROW_CONTRACT,
-    set_aside_group_contract: SET_ASIDE_GROUP_CONTRACT, generated_from: derived_from, rows: [] };
 }
 
 export { PROVENANCE as PLACEMENT_FORM_PROVENANCE };

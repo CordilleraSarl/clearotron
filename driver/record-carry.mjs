@@ -149,8 +149,10 @@ export function traceScopeFor(siblings = []) {
   };
 }
 
-/** The judging stage that owns each seam — the stage whose non-completion makes the drop upstream. */
-const SEAM_STAGE = { placement: "placement-inquiry", digest: "register-digest", synthesis: "synthesis" };
+/** The judging stage that owns each seam — the stage whose non-completion makes the drop upstream. The first seam keeps
+ *  its name and is the one decision's now: it carries each record's concern to the writer, or sets it aside with its
+ *  reasons (steps/concern-decision.mjs). No run dispatches placement. */
+const SEAM_STAGE = { placement: "concern-decision", digest: "register-digest", synthesis: "synthesis" };
 
 // ── stage outcomes ────────────────────────────────────────────────────────────────────────────────
 /**

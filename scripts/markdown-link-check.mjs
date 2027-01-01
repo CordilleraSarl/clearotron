@@ -67,16 +67,14 @@ const ALLOWED = [
   {
     file: "mcp-server/test/fixtures/report.internal.md",
     link: "perplexity_research",
-    // NOT a documentation defect, and not this script's to fix. The engine emitted
-    // `[perplexity_research pro-search](perplexity_research (pro-search): Abu Dhabi DoH reference
-    // price list, İlaç Rehberi)` — a citation label in the destination slot, where a URL belongs.
-    // The fixture is a VERBATIM excerpt of a real run (mcp-server/test/scrub.test.mjs says so, and
-    // says why: invented fixtures only carry the shapes you thought of). Editing it to satisfy a
-    // lint would make the fixture stop being evidence of what the engine produced, and scrub.test
-    // asserts on this exact text surviving the scrubber.
+    // NOT a documentation defect, and not this script's to fix. The engine emitted links of the shape
+    // `[perplexity_research pro-search](perplexity_research (pro-search): <query>)` — a citation label in
+    // the destination slot, where a URL belongs — and the invented fixture carries that shape on purpose,
+    // so the scrubber is tested on it. Editing it to satisfy a lint would drop the shape, and scrub.test
+    // asserts on the provider name surviving the scrubber.
     //
-    // Goes away when the engine stops emitting a citation as a link destination and this fixture is
-    // recaptured from a run that does —. Deleting this entry is part of that change, and the
+    // Goes away when the engine stops emitting a citation as a link destination and the fixture drops
+    // the shape. Deleting this entry is part of that change, and the
     // stale-entry check below will insist on it.
     //
     // THE PRODUCER FIX HAS LANDED; THE ENTRY HAS NOT FALLEN YET, AND BOTH ARE CORRECT.

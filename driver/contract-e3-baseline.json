@@ -30,11 +30,6 @@
       "exactly-these-keys": 0,
       "dictated-line-shape": 1
     },
-    "placement-inquiry": {
-      "literal-json-skeleton": 4,
-      "exactly-these-keys": 1,
-      "dictated-line-shape": 1
-    },
     "register-digest": {
       "literal-json-skeleton": 0,
       "exactly-these-keys": 0,
@@ -50,10 +45,15 @@
       "exactly-these-keys": 1,
       "dictated-line-shape": 0
     },
+    "concern-decision": {
+      "literal-json-skeleton": 0,
+      "exactly-these-keys": 0,
+      "dictated-line-shape": 0
+    },
     "synthesis": {
-      "literal-json-skeleton": 10,
+      "literal-json-skeleton": 8,
       "exactly-these-keys": 7,
-      "dictated-line-shape": 5
+      "dictated-line-shape": 4
     },
     "case-law": {
       "literal-json-skeleton": 1,
@@ -83,9 +83,9 @@
   },
   "files": {
     "stages.mjs#re-dispatch-builders": {
-      "literal-json-skeleton": 3,
+      "literal-json-skeleton": 4,
       "exactly-these-keys": 0,
-      "dictated-line-shape": 1
+      "dictated-line-shape": 2
     },
     "stages-knockout.mjs": {
       "literal-json-skeleton": 0,
@@ -137,20 +137,20 @@
       "exactly-these-keys": 0,
       "dictated-line-shape": 0
     },
+    "skills/clearance-register/read-the-identical-mark-first.md": {
+      "literal-json-skeleton": 0,
+      "exactly-these-keys": 0,
+      "dictated-line-shape": 0
+    },
     "skills/clearance-register/unit.md": {
       "literal-json-skeleton": 5,
       "exactly-these-keys": 0,
       "dictated-line-shape": 5
     },
-    "skills/placement-inquiry/SKILL.md": {
-      "literal-json-skeleton": 0,
-      "exactly-these-keys": 2,
-      "dictated-line-shape": 1
-    },
     "skills/clearance-register/digest.md": {
       "literal-json-skeleton": 0,
       "exactly-these-keys": 1,
-      "dictated-line-shape": 4
+      "dictated-line-shape": 3
     },
     "skills/skeptic/SKILL.md": {
       "literal-json-skeleton": 0,
@@ -164,20 +164,20 @@
     },
     "skills/clearance-search/synthesis-rules.md": {
       "literal-json-skeleton": 1,
-      "exactly-these-keys": 1,
+      "exactly-these-keys": 0,
       "dictated-line-shape": 1
     },
-    "skills/clearance-search/firm-wide-reasoning.md": {
+    "skills/clearance-decision/ruled-text.md": {
+      "literal-json-skeleton": 0,
+      "exactly-these-keys": 0,
+      "dictated-line-shape": 0
+    },
+    "skills/clearance-decision/record-rules.md": {
       "literal-json-skeleton": 0,
       "exactly-these-keys": 0,
       "dictated-line-shape": 0
     },
     "skills/clearance-search/risk-framework.md": {
-      "literal-json-skeleton": 0,
-      "exactly-these-keys": 0,
-      "dictated-line-shape": 0
-    },
-    "skills/clearance-search/worked-examples.md": {
       "literal-json-skeleton": 0,
       "exactly-these-keys": 0,
       "dictated-line-shape": 0
@@ -204,7 +204,7 @@
     }
   },
   "totals": {
-    "stages": 40,
-    "files": 45
+    "stages": 31,
+    "files": 42
   }
 }

@@ -20,11 +20,11 @@
 //
 // Deliberately NOT tainted (2026-07-10 corpus audit, 70 runs): the plain retry ladder — attempt 1
 // killed BEFORE any success, attempt 2 a fresh-key FULL-PROMPT redo that the validator then passed
-// (teal-lattice and ~10 more corpus runs; benign every time — the fresh attempt rebuilds its own
-// blocks and the artifact is gated on the final state). The incident class is different in kind: the
+// (about eleven corpus runs, benign every time — the fresh attempt rebuilds its own blocks and the
+// artifact is gated on the final state). The incident class is different in kind: the
 // kill landed on an already-validated band (a frame-reopen/escalation followup SIGKILLed mid-write),
-// and the follow-on "success" validated the mutated file — copper-lattice, ashen-vault,
-// marble-bastion all wear exactly that shape. Properties:
+// and the follow-on "success" validated the mutated file; three corpus runs wear exactly that shape.
+// Properties:
 //   - attempt-1-clean fresh pass SUPERSEDES old taint (no explicit clear-write to forget);
 //   - a kill before the first-ever success never taints (the normal retry ladder);
 //   - a followup that succeeds after a post-success kill stays tainted (it patched, didn't replace);

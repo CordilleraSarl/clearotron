@@ -100,20 +100,3 @@ test("each exemption carries a reason someone can act on, not a label", () => {
   }
 });
 
-// The ordering fact that makes enforceRecallReconciliation's exemption true rather than merely
-// asserted. If a later change adds a flush after digestSettled closes the queue, the reason recorded
-// in DIGEST_OWN_PASS_EXEMPTIONS stops being true and this arm says so — the ruling and its mechanism
-// stay joined instead of drifting apart the way the funnel header did.
-test("no settlement flush survives digestSettled — the fact the recall-reconcile exemption rests on", () => {
-  const src = driverSource("pipeline.mjs");
-  // The queue closes on TWO paths and both must be past: the frame-reopen block flushes and settles
-  // inline, and the standalone seam flushes only `if (!ctx.digestSettled)`. So the seam this arm is
-  // about is the LAST assignment, not the first — reading the first calls the standalone flush a
-  // post-close flush and reds on a tree that is correct. (Measured: sites at :10618 and :11490.)
-  const settled = src.lastIndexOf("ctx.digestSettled = true;");
-  assert.ok(settled > 0, "ctx.digestSettled = true must exist — the queue's closing seam moved");
-  const after = src.slice(settled);
-  assert.ok(!/\bawait\s+flushDigestQueue\s*\(/.test(after),
-    "a flush now runs AFTER the queue is closed: recall-reconcile's mint would no longer be orphaned, "
-    + "so re-decide whether it should mint through the queue and update DIGEST_OWN_PASS_EXEMPTIONS");
-});

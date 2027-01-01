@@ -37,15 +37,12 @@ export const DIGEST_SENTENCES = Object.freeze({
   crowdLeftTheIdenticalMark: "A crowd left by the identical mark's own narrowing is not this kind: one still a crowd after the last "
     + "step, or in a country its market step did not read, is an unaccounted crowd block.",
   stepApplyWatchlists: "### Step 5 — Apply watchlists",
-  placementOwnSetAsideThat: "4. **placement's own set-aside of that position** — by name, or, for a residual position, by its "
-    + "group's row. The driver counts it; you add nothing.",
+  watchlistStatusIsHint: "**Watchlist / named-owner status is a hint: never a rule that carries a finding, and never a FILTER.**",
   positionWithEndingHardDiscrepancy: "A position with NO ending is a hard discrepancy: one warm follow-up, then the run delivers with the "
     + "unended positions stated.",
   theCrowdThenCoversPosition: "the crowd then covers no position, and the run delivers with those positions stated as unended, over a "
     + "ruling you did make.",
   dropAndTheRulingCovers: "Drop it and the ruling covers nothing, and the run delivers with those positions stated as unended.",
-  coverageRulingsOpenQuestions: "### Coverage rulings & open questions",
-  openQuestionsForTheClient: "### Open questions for the client / reviewer",
   youMayAddRowsYour: "You may ADD rows of your own",
   theAuditTrailAndThe: "#### The audit trail and the status-filter summary are the DRIVER's",
   saturatedFieldWithEnumeratedExact: "saturated field with no enumerated exact-owner slice, and no narrowed list that was read answering it, "
@@ -56,8 +53,7 @@ export const DIGEST_SENTENCES = Object.freeze({
   waitingFamilyTheReadingTurn: "a waiting family the reading turn chose not to ask, so it was never searched; or a crowd the narrowing "
     + "steps closed (a narrowed list that was read answered it, or the reading step set it aside with its "
     + "count and a reason). Its reason goes into the audit workbook, not the report.",
-  workerReadsTheCandidatesPlacementCarried: "The worker reads the candidates placement carried forward and their supporting evidence "
-    + "**through the band tools**",
+  workerReadsTheBandsCandidates: "The worker reads the band's candidates and their supporting evidence **through the band tools**",
   whenInDoubtKeepSetVerify: "**When in doubt, KEEP and set `verify` to `yes`**",
   ownerConflictsFlaggedVerify: "owner-identity conflicts flagged with `verify` set to `yes` (never silently picked)",
 });

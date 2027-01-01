@@ -10,6 +10,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CLASSES, isProse, isScannable, withoutLinkTargets, offendingTokens, addedLines } from "../../scripts/added-reference-check.mjs";
+import { digestOf, heldTokens } from "../../shared/reference-guard-classes.mjs";
 
 test("a bare reference in a source comment is refused", () => {
   assert.deepEqual(offendingTokens("driver/x.mjs", "  // see #1234 for the ruling"), ["#1234"]);
@@ -185,7 +186,18 @@ test("a hex colour is passed, and the same digits in prose are still refused", (
 
 test("an account name from the build machines is refused, and the documented placeholder is not", () => {
   assert.deepEqual(offendingTokens("driver/x.mjs", "// driven on testuser, 2026-09-05"), ["testuser"]);
-  assert.deepEqual(offendingTokens("docs/x.md", "The timer runs as azureuser."), ["azureuser"]);
+  // An account held by its digest is refused in prose as a spelled one is; the account here is invented, and held
+  // only for this assertion (the guard's own held values are never spelled).
+  const INVENTED_ACCOUNT = "qzorvakop";
+  assert.deepEqual(heldTokens("The timer runs as qzorvakop.", { word: [digestOf(INVENTED_ACCOUNT)] }), ["qzorvakop"]);
+  assert.deepEqual(heldTokens("The timer runs as Qzorvakop2.", { word: [digestOf(INVENTED_ACCOUNT)] }), ["Qzorvakop2"],
+    "a held account is refused in any case and with digits after it, as the spelled pattern refused it");
+  assert.deepEqual(heldTokens("cd /home/qzorvakop3/pool", { home: [digestOf(INVENTED_ACCOUNT)] }), ["/home/qzorvakop3"]);
+  assert.deepEqual(heldTokens("ENV_qzorvakop_DIR=x", { inside: [digestOf(INVENTED_ACCOUNT)] }), ["qzorvakop"]);
+  assert.deepEqual(heldTokens("The timer runs as qzorvakopper and quorvex.", { word: [digestOf(INVENTED_ACCOUNT)] }), [],
+    "a longer word that only starts with the held account, and an unrelated word, are not refused");
+  assert.deepEqual(offendingTokens("docs/x.md", "The timer runs as the account the service runs as."), [],
+    "saying what the account is for is the remedy the refusal asks for");
   assert.deepEqual(offendingTokens("driver/test/README.md", "root      devuser1"), ["devuser1"],
     "the numbered form is the same account family, and it is how the logins actually appear");
 

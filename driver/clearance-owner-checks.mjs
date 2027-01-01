@@ -32,7 +32,7 @@ import { ownSearchOn, ownSearchQuestioner } from "./engine/mcp/own-search.mjs";
 import { readRunChoices } from "./engine/run-choices.mjs";
 import { note, runLog } from "./log.mjs";
 import { runQuestionTier } from "./own-search-questions.mjs";
-import { composeOwnerQuery, heldOwnerChecks, runOwnerChecks } from "./owner-use-check.mjs";
+import { composeOwnerQuery, heldOwnerChecks, keepCheckIds, runOwnerChecks } from "./owner-use-check.mjs";
 import { OWNER_NOT_STATED } from "./placement-model.mjs";
 import { paths } from "./run-record.mjs";
 import { webResearchCapability } from "./web-research.mjs";
@@ -133,7 +133,9 @@ export async function askNamedOwners(runDir, { exec = undefined, service = undef
     const answers = new Map(ask.map((o, j) => [o, rows[j]]));
     const checks = owed.map((o, i) => held.get(i) ?? answers.get(o));
     const withoutOwner = namedOwnerCounts(placements, band).rows_without_owner;
-    const record = { schema: 1, level: "clearance", asked_to_name: asked, named: owed.length, named_without_owner: withoutOwner, checks };
+    // Each check keeps the id a decision's ground cites it by: a held one its own, one asked again the id it had, a new one
+    // the next (owner-use-check.mjs keepCheckIds).
+    const record = { schema: 1, level: "clearance", asked_to_name: asked, named: owed.length, named_without_owner: withoutOwner, checks: keepCheckIds(prior, checks) };
     writeFileSync(P.ownerChecks, JSON.stringify(record, null, 2) + "\n");
     runLog(runDir, {
       event: "clearance-owner-checks", asked_to_name: asked, owners: owed.length, named_without_owner: withoutOwner,

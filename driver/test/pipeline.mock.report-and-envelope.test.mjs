@@ -268,12 +268,12 @@ test("envelope-settle: a provider-refused slice is DECIDED at the fan-in — bef
   // findIndex takes the FIRST occurrence of each, which is the one that matters: a later frame-reopen can
   // emit a second placement-inquiry, and the settlement flush a second register-digest.
   const iEarly = events.findIndex((e) => e.event === "envelope-decision-early");
-  const iPlacement = events.findIndex((e) => e.event === "stage" && e.stage === "placement-inquiry");
+  const iDecision = events.findIndex((e) => e.event === "stage" && e.stage === "concern-decision");
   const iDigest = events.findIndex((e) => e.event === "stage" && e.stage === "register-digest");
   assert.ok(iEarly >= 0, "the run decided about its deferrals at all");
   assert.equal(events[iEarly].source, "fan-in", "and decided at the fan-in seam — the moment the receipt exists");
   assert.equal(events[iEarly].deferred, 1);
-  assert.ok(iPlacement >= 0 && iEarly < iPlacement, "decided BEFORE placement-inquiry (626s on the evidence run)");
+  assert.ok(iDecision >= 0 && iEarly < iDecision, "decided BEFORE the one decision, which reads the coverage in placement's place");
   assert.ok(iDigest >= 0 && iEarly < iDigest, "decided BEFORE the first register-digest (810s, doomed at dispatch)");
 
   // and the decision is honest about WHAT it decided

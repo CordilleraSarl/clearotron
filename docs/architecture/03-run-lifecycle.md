@@ -193,13 +193,13 @@ flowchart TD
     GRID --> GATHER
     GATHER --> FANIN{{"fan-in barrier (code):<br/>quarantines · must() · half-merge ·<br/>named-band gate · taint chain ·<br/>plan⇄band identity join · grid-ledger gate"}}
     FANIN --> CLOSURE["coverage closure pass<br/>(one supplementary sweep, non-fatal)"]
-    CLOSURE --> FD["frame-diff vs blind frame<br/>+ bounded reopen (non-fatal block)"] --> PI[placement-inquiry] --> RD[register-digest]
+    CLOSURE --> FD["frame-diff vs blind frame<br/>+ bounded reopen (non-fatal block)"] --> RD[register-digest]
     RD --> SK["skeptic (non-fatal)"]
     SK --> ESC{"ESCALATE: axis tokens?"}
     ESC -- yes --> RERUN["re-run flagged axes warm ·<br/>byte-diff · one re-digest"] --> ENV
     ESC -- no --> ENV["deadline envelope:<br/>close deferred floors if time allows"]
     ENV --> SG{{"screen-gate: dropped LIVE mark<br/>without fetched record?<br/>fetch → re-digest → else FATAL"}}
-    SG --> SYN[synthesis]
+    SG --> CD["concern-decision: one decision per concern,<br/>a session per batch, each concern with its filings' goods<br/>(the assessment is marked not completed on failure)"] --> SYN[synthesis]
     SYN --> PAR["case-law ∥ narrative-refutation<br/>(case-law non-fatal)"]
     PAR --> VG{"verdict gate:<br/>parseVerdict(review)"}
     VG -- "CONDITIONAL / BLOCKING" --> CORR["corrective re-synthesis (fatal) ·<br/>corrections freshness gate ·<br/>verdict re-check (warm)"] --> VG2{"still BLOCKING?"}
@@ -215,7 +215,7 @@ flowchart TD
     PUB --> HANDOFF["delivery packet _driver/delivery.json ·<br/>outbox <runId>.pending · .delivered · archive"]
 
     classDef fatal stroke:#c0392b,stroke-width:2px
-    class MF,PV,PI,RD,SYN,VS,CG fatal
+    class MF,PV,RD,SYN,VS,CG fatal
 ```
 
 Reading order for the phases, with what code decides at each:

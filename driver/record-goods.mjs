@@ -157,6 +157,113 @@ export function recordGoodsProvenance(body) {
   return { operation: "undocumented", field: "none" };
 }
 
+// ── WHAT A DECISION READS OF A HELD RECORD'S GOODS ───────────────────────────────────────────────────────────────
+//
+// A held record is served whole, in parts where it is long, and a long one carries its goods in every language the
+// register holds: measured in testing, 2026-12-28, a first part of one held record carried its goods in four other
+// languages and none of the English. The goods view is what a decision needs of that record to read its goods in the
+// order's classes, from the same reader the goods test uses (`recordGoods`), so the two cannot disagree.
+
+const QUALIFYING_FIELD = /disclaim|limitation|restrict|exclu|refus/i;
+const GOODS_FIELDS = new Set(["goodsServices", "classifications", "goodsAndServices", "intClassDescriptions"]);
+const NOT_THE_RECORDS = new Set(["_receipt", "_provenance"]);
+
+/**
+ * A HELD RECORD'S GOODS IN THE ORDERED CLASSES. `classes` are the order's classes; none means every class. PURE.
+ *   · `shown`: each statement in those classes, and each that names no class, whole, in English where the record holds
+ *     English (`from`: `registered`, as the register wrote it, or `translation`, the provider's translation of the statement
+ *     as registered, with that statement's `language` where the record names it), else as registered (`original`, with its
+ *     language). The register's own flags ride each one: `cut`, a statement the register marked as cut; `unknown`, one
+ *     whose wholeness is not established.
+ *   · `others`: statements left out because the record holds the same classes in English (its other language versions).
+ *   · `otherClasses`: the classes the record holds outside the order, named, not shown.
+ *   · `unlisted`: ordered classes the record lists nothing in, said only where every statement names its classes.
+ *   · `beside`: what the record says beside its goods that bears on them (a disclaimer, a limitation, a refusal), as held.
+ *   · `state`: `listed`; `none-in-classes`, goods held only in other classes; `empty`, a goods field listing none;
+ *     `no-field`, a body with no goods field at all; `unparsable`, a body that is not a record. The last two are neither
+ *     a record that lists no goods nor a record the run lacks.
+ */
+export function recordGoodsView(body, { classes = [], english = true } = {}) {
+  const b = Array.isArray(body) ? body[0] : body;
+  if (!b || typeof b !== "object") return { state: "unparsable", shown: [], others: 0, otherClasses: [], unlisted: [], beside: [] };
+  const ordered = new Set((classes ?? []).map(niceClass).filter(Boolean));
+  const inOrder = (s) => !ordered.size || !s.classes.length || s.classes.some((c) => ordered.has(c));
+  const all = recordGoods(b, { english });
+  const languageOf = new Map();
+  for (const g of Array.isArray(b.goodsServices) ? b.goodsServices : []) {
+    const t = textOf(g?.description).trim();
+    if (t && String(g?.language ?? "").trim()) languageOf.set(t, String(g.language).trim());
+  }
+  const held = all.filter(inOrder);
+  const englishIn = new Set(held.filter((s) => s.en !== false).flatMap((s) => s.classes));
+  const englishNoClass = held.some((s) => s.en !== false && !s.classes.length);
+  // A statement in another language is shown only where the record holds no English for a class of the order it names.
+  const coveredInEnglish = (s) => (s.classes.length ? s.classes.filter((c) => !ordered.size || ordered.has(c)).every((c) => englishIn.has(c)) : englishNoClass);
+  const shown = [], seen = new Set();
+  let others = 0;
+  for (const s of held) {
+    if (s.en === false && coveredInEnglish(s)) { others++; continue; }
+    const once = `${s.classes.join(",")}\u0000${s.text}`;
+    if (seen.has(once)) continue;
+    seen.add(once);
+    const from = s.en === false ? "original" : s.alt ? "translation" : "registered";
+    const language = from === "original" ? (s.language ?? languageOf.get(s.text) ?? null) : from === "translation" ? (languageOf.get(s.alt) ?? null) : null;
+    shown.push({ classes: s.classes, text: s.text, from, ...(language ? { language } : {}), ...(s.cut ? { cut: true } : {}), ...(s.unknown ? { unknown: true } : {}) });
+  }
+  const recordClasses = [...new Set(all.flatMap((s) => s.classes))];
+  const otherClasses = ordered.size ? recordClasses.filter((c) => !ordered.has(c)).sort((x, y) => Number(x) - Number(y)) : [];
+  const everyNamed = all.length > 0 && all.every((s) => s.classes.length);
+  const unlisted = ordered.size && everyNamed ? [...ordered].filter((c) => !recordClasses.includes(c)).sort((x, y) => Number(x) - Number(y)) : [];
+  const beside = [], said = new Set();
+  const walk = (v, path) => {
+    if (!v || typeof v !== "object") return;
+    for (const [k, x] of Object.entries(v)) {
+      if (GOODS_FIELDS.has(k) || NOT_THE_RECORDS.has(k)) continue;
+      const empty = x == null || x === "" || (Array.isArray(x) && !x.length) || (typeof x === "object" && !Array.isArray(x) && !Object.keys(x).length);
+      if (QUALIFYING_FIELD.test(k) && !empty) {
+        const value = typeof x === "string" ? x : JSON.stringify(x);
+        if (!said.has(value)) { said.add(value); beside.push({ field: `${path}${k}`, value }); }
+        continue;
+      }
+      if (Array.isArray(x)) x.forEach((e, i) => walk(e, `${path}${k}[${i}].`));
+      else if (x && typeof x === "object") walk(x, `${path}${k}.`);
+    }
+  };
+  walk(b, "");
+  const field = recordGoodsProvenance(b).field;
+  const state = field === "none" ? "no-field" : field === "empty" && !all.length ? "empty" : shown.length ? "listed" : "none-in-classes";
+  return { state, shown, others, otherClasses, unlisted, beside };
+}
+
+/**
+ * The goods view as the decision is served it, one line a statement, so a long view is split between statements and
+ * never inside one. `head` carries what the record says it is (its mark, owner and status, where it names them). PURE.
+ */
+export function recordGoodsViewText(uri, view, { classes = [], head = {} } = {}) {
+  const ordered = [...new Set((classes ?? []).map(niceClass).filter(Boolean))].sort((x, y) => Number(x) - Number(y));
+  const whole = `band_record {"record_id": "${uri}"}`;
+  const L = [`[goods of ${uri} ${ordered.length ? `in the ordered classes ${ordered.join(", ")}` : "in every class (this run's band shape names no ordered classes)"}, from the record this run holds. The whole record, every language: ${whole}]`];
+  const said = ["mark", "owner", "status"].map((k) => (typeof head?.[k] === "string" && head[k].trim() ? `${k}: ${head[k].trim()}` : null)).filter(Boolean);
+  if (said.length) L.push(said.join(" · "));
+  if (view.state === "unparsable") L.push(`The record this run holds could not be read as a record, so its goods are not shown here. Open it whole: ${whole}.`);
+  else if (view.state === "no-field") L.push("This record carries no goods field, so its goods are not held here. That does not mean the register lists no goods.");
+  else if (view.state === "empty") L.push("This record's goods field lists no goods.");
+  else if (view.state === "none-in-classes") L.push(`This record lists no goods in the ordered classes${view.otherClasses.length ? `; it lists goods in class ${view.otherClasses.join(", ")}` : ""}.`);
+  const fromText = (s) => s.from === "registered" ? "as registered, in English"
+    : s.from === "translation" ? `the provider's English translation of the statement as registered${s.language ? ` (${s.language})` : ""}`
+    : `as registered${s.language ? `, in ${s.language}` : ""}; the record holds no English for it`;
+  for (const s of view.shown) {
+    const flags = [s.cut ? "this statement is cut short in the record this run holds; its end is not held" : null, s.unknown ? "whether this statement is whole is not established" : null].filter(Boolean);
+    L.push(`${s.classes.length ? `class ${s.classes.join(", ")}` : "no class named"} — ${fromText(s)}${flags.length ? ` (${flags.join("; ")})` : ""}: ${s.text.replace(/\s*\n\s*/g, " ")}`);
+  }
+  if (view.state === "listed" && view.unlisted.length) L.push(`It lists no goods in class ${view.unlisted.join(", ")}.`);
+  if (view.state === "listed" && view.otherClasses.length) L.push(`Its other classes, not shown here: ${view.otherClasses.join(", ")}.`);
+  if (view.others) L.push(`${view.others} other-language version(s) of the statements above are not shown here.`);
+  for (const q of view.beside) L.push(`Beside its goods, ${q.field}: ${q.value.replace(/\s*\n\s*/g, " ")}`);
+  L.push(`[end of the goods of ${uri}]`);
+  return L.join("\n");
+}
+
 /**
  * The goods of one official record body AS THE REGISTER HOLDS THEM, for a reader who asks for the original wording:
  * [{classes, text, language, translation}], one entry per class statement. `text` is the statement in its own

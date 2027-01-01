@@ -233,7 +233,7 @@ test("A2 — stale EARLIER-date run dir shares today's codename → a fresh job 
   assert.equal(res.ok, true, `the job actually RAN (not falsely consumed as already-delivered): ${JSON.stringify(res)}`);
   // A real TODAY run dir was produced for this slug (the client search happened), distinct from the stale one.
   const runs = runsFor(root, slug);
-  assert.ok(runs.some((r) => /:2026-\d\d-\d\d-/.test(r) && r.includes(today)), `a TODAY run exists: ${runs.join(", ")}`);
+  assert.ok(runs.some((r) => /:\d{4}-\d\d-\d\d-/.test(r) && r.includes(today)), `a TODAY run exists: ${runs.join(", ")}`);
   assert.ok(!existsSync(driverDir(staleLive, "run.jsonl")), "the stale earlier-date dir was never touched");
   assert.ok(existsSync(join(staleLive, ".delivered")), "the stale earlier-date dir was left intact (never resumed/cleared)");
 });

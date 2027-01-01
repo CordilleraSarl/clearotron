@@ -104,7 +104,6 @@ function seatWrittenValidators() {
 const SEAT_WRITTEN = {
   commonLaw: { anchor: "findings", why: "clearance-common-law's findings file, hand-written by the seat — the artifact 129 was filed about" },
   commonLawHalf: { anchor: "findings", why: "the same document per grid half; the meaning seat (half m) is judged on findings + audit-trail alone" },
-  placement: { anchor: "placement-tiers", why: "placements.json is rendered from the form, but the .md is the seat's — stages.mjs's own contract declaration says `missing:placement tiers` checks the md for tier words" },
   caseLaw: { anchor: null, why: "nonEmpty plus sibling-JSON joins only — it has no prose section gate, so there is nothing here to key structurally" },
 };
 
@@ -225,60 +224,4 @@ test("needsSection and needsSectionsLabeled both exist, and the labelled token s
     "the findings+ledger label must survive verbatim — correctionHint branches on it");
   assert.match(VERIFY, /which: "coverage-ledger"/,
     "and the appended member, so the emitted token stays missing:findings+ledger(coverage-ledger)");
-});
-
-// ── PLACEMENT — the member the three-string arm was green through ──────────────────────────────────
-//
-// `placement-recommendations.md` is written by the placement-inquiry seat. Its gate was
-// `needs(c, [/tier|placement|sheet|level/i], "placement tiers")`: four words matched anywhere, which
-// reads as unfailable until a seat words all four dictated tier headings without reaching for one of
-// them. "Top conflicts / Secondary watch / Annex / Filtered out" is a good answer, and it was refused.
-const PLACEMENT_SKILL = readFileSync(join(ROOT, "skills", "placement-inquiry", "SKILL.md"), "utf8");
-const PLACEMENT_PATH = "/nonexistent/placement-recommendations.md";
-const PAD = "Padding so the specimen clears the nonEmpty floor and the structural arm is what decides it.";
-
-const PLACEMENT_DOC = (headings, anchor) => [
-  "# Candidate grouping — TESTMARK", "", "## Band reconciliation", "", PAD, "",
-  `## ${headings[0]}`, anchor ? "<!-- clearotron:section=placement-tiers -->" : "", "", "- ACME (US)", "",
-  ...headings.slice(1).flatMap((h) => [`## ${h}`, "", "- CANDIDATE", ""]), PAD, "",
-].join("\n");
-
-// Tier headings that touch NONE of tier / placement / sheet / level.
-const SYNONYM_TIERS = ["Top conflicts", "Secondary watch", "Annex", "Filtered out"];
-const DICTATED_TIERS = ["Headline candidates", "Sheet 2 / register watch", "Watchlist annex", "Out-of-scope / filtered"];
-
-test("the placement skill dictates the anchor, or the gate accepts a token no seat ever emits", () => {
-  assert.ok(PLACEMENT_SKILL.includes("<!-- clearotron:section=placement-tiers -->"),
-    "placement-inquiry/SKILL.md must dictate the anchor verbatim — a gate keyed on a token nothing "
-    + "writes is the fully-composed-and-unreachable shape, and it reads exactly like a fix");
-  assert.match(PLACEMENT_SKILL, /copy it verbatim/i,
-    "a template line reads as illustrative; the anchor needs an instruction");
-  assert.match(PLACEMENT_SKILL, /Word the headings however reads best/i,
-    "the point of the contract is that wording stops being a failure mode — say so");
-});
-
-test("DRIVEN: synonym tier headings with no anchor are refused, on the token the ladder reads", () => {
-  const r = validators.placement(PLACEMENT_PATH, PLACEMENT_DOC(SYNONYM_TIERS, false));
-  assert.equal(r.ok, false);
-  assert.equal(r.reason, "missing:placement tiers",
-    "this is 129's failure at the site it never named: four correct tier sections, refused for wording");
-});
-
-test("DRIVEN: the same document with the anchor passes, and the dictated wording still passes without one", () => {
-  assert.equal(validators.placement(PLACEMENT_PATH, PLACEMENT_DOC(SYNONYM_TIERS, true)).ok, true,
-    "the anchor must carry headings the prose regex cannot see");
-  assert.equal(validators.placement(PLACEMENT_PATH, PLACEMENT_DOC(DICTATED_TIERS, false)).ok, true,
-    "and an archived run carrying no anchor is judged exactly as before — replay verdicts cannot move");
-});
-
-// THE MEASUREMENT THAT LOOKED LIKE PROOF AND WAS NOT. Kept as an arm because the next reader will
-// otherwise build the same specimen and draw the same wrong conclusion from it.
-test("the anchor token satisfies the OLD regex by coincidence — so the DICTATION is the fix, not the alternation", () => {
-  const OLD = /tier|placement|sheet|level/i;
-  assert.ok(OLD.test("<!-- clearotron:section=placement-tiers -->"),
-    "the token contains the literal words 'placement' and 'tier', so a document carrying it passed the "
-    + "bare regex too — a specimen built to show needsSection working goes green against the pre-change tree");
-  assert.ok(!OLD.test("<!-- clearotron:section=groupings -->"),
-    "which is what routing through needsSection buys: renaming the token to anything without one of the "
-    + "four words in it stops being a silent regression");
 });

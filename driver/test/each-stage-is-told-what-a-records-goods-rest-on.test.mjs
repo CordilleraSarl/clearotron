@@ -137,18 +137,6 @@ test("the record tool says a fetch failed only where the ledger records it, and 
   assert.ok(list.find((x) => x.name === "band_record").description.includes("Read-only: it never fetches. A fetched record is served whole, every class. An unfetched record returns an honest miss listing what is on file, with the goods the register's search answer listed for it where it listed any, except the text of a class outside the order's classes, which this run's band set aside and names as set aside; a record that IS on file but cannot be opened says so — both are gaps to state, never records without documents."));
 });
 
-test("the write-up's list says what each record's goods rest on", () => {
-  const base = { paths: { findings: "/run/findings.json" }, job: {}, customerUnknown: false, profile: null, intakeAsks: [], enforcerSignals: null,
-    framework: null, jxAim: null, registerOnly: false, crowdContext: null, dispatchBlocks: {} };
-  const surface = [{ kind: "record", uri: "/mark/eu/a1", mark: "QZORVAK", owner: "Alpha Ltd", tier: "sheet-2", goods_from: goodsFromLabel({ source: "record-body", state: "complete" }) },
-    { kind: "record", uri: "/mark/eu/a2", mark: "Plimbo", owner: "Beta GmbH", tier: "sheet-2", goods_from: goodsFromLabel({ source: "search-row", state: "cut" }) },
-    { kind: "record", uri: "/mark/eu/a3", mark: "Drellux", owner: "Gamma SA", tier: "sheet-2" }];
-  const text = String(STAGES.synthesis.message({ ...base, findingsSurface: surface }));
-  assert.ok(text.includes("  0. QZORVAK — Alpha Ltd [sheet-2] /mark/eu/a1 — goods: official record\n"));
-  assert.ok(text.includes("  1. Plimbo — Beta GmbH [sheet-2] /mark/eu/a2 — goods: search answer, cut by the register\n"));
-  assert.ok(text.includes("  2. Drellux — Gamma SA [sheet-2] /mark/eu/a3\n"), "a row with no recorded evidence keeps its line as it was");
-});
-
 test("a cite without its leading slash reads on the record tool's miss as it does on a hit: its failed fetch and its search answer's goods", async (t) => {
   const { env } = seedRun(t);
   const r = await session([INIT, tool(2, "band_record", { record_id: "mark/us/e8" })], env);

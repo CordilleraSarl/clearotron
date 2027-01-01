@@ -20,7 +20,7 @@
 // forward step's, an open coverage row's) is the writer's, since no card or overview repair can change the record. A citation of a withdrawn or absent finding in
 // the overview's own prose is the overview's: a check of its own reads the overview as its writer wrote it.
 import { readFileSync } from "node:fs";
-import { prescriptionProseChecks, scopeNumberProseChecks, wipoLanguageChecks, countingChecks, countsFromFindings, OVERVIEW_CITATION_ID } from "./predelivery-lint.mjs";
+import { prescriptionProseChecks, scopeNumberProseChecks, wipoLanguageChecks, countingChecks, countsFromFindings, searchedFormsChecks, SEARCHED_FORMS_CHECK, OVERVIEW_CITATION_ID, STEP_NAMES_UNCARDED_REPAIR } from "./predelivery-lint.mjs";
 import { netOf, memberLine } from "./write-up-render.mjs";
 
 // The checks that judge a text by itself, run as the delivery check runs them, on one part at a time.
@@ -30,6 +30,8 @@ const ON_A_PART = {
   "wipo-designation-language": (text) => wipoLanguageChecks({ reportMd: text }).find((c) => c.surface === "report"),
   "counting-consistency": (text) => countingChecks({ report: text })[0],
   "counting-vs-findings": (text, findings) => countsFromFindings(findings, { report: text })[0],
+  // A searched form called unsearched, read against the record's forms, which the caller hands with the parts.
+  [SEARCHED_FORMS_CHECK]: (text, findings, forms) => { const c = searchedFormsChecks({ text, forms }); return c.find((x) => !x.pass) ?? c[0]; },
 };
 export const LOCATED_CHECKS = Object.freeze(Object.keys(ON_A_PART));
 
@@ -39,7 +41,8 @@ export const LOCATED_CHECKS = Object.freeze(Object.keys(ON_A_PART));
  *
  * `parts` are the texts as their writers wrote them: `cards`, each full card's own file ({ordinal, text}); `overview`,
  * the overview's own file; and `stamped`, the lines code composes from the record ({ordinal, text}). `findings` is
- * the record the delivery check judged, for the check that compares a count with it.
+ * the record the delivery check judged, for the check that compares a count with it; `forms` the record's forms, for the
+ * check that compares a line about them with them.
  *
  * Returns `{cards, overview, stamped, record, unlocated}`: `cards` maps a card's ordinal to the faults it holds, each
  * with that card's ordinal and the detail its check gives on that card alone; `overview` holds the faults the
@@ -48,11 +51,11 @@ export const LOCATED_CHECKS = Object.freeze(Object.keys(ON_A_PART));
  * its check gives on that line; `record` the faults a register of the record holds, each naming it as `register`;
  * `unlocated` the faults no part holds alone, already counted in `overview`.
  */
-export function locateReportFaults(failures, { cards = [], overview = null, stamped = [], findings = [] } = {}) {
+export function locateReportFaults(failures, { cards = [], overview = null, stamped = [], findings = [], forms = null } = {}) {
   const out = { cards: new Map(), overview: [], stamped: [], record: [], unlocated: [] };
   const fails = (rerun, text) => {
     if (!String(text ?? "").trim()) return null;
-    const c = rerun(text, findings);
+    const c = rerun(text, findings, forms);
     return c && c.pass === false ? c : null;
   };
   const toCard = (ordinal, fault) => out.cards.set(ordinal, [...(out.cards.get(ordinal) ?? []), fault]);
@@ -93,6 +96,9 @@ const withdrawnCitationLine = (ordinal) => `Your text cites finding ${ordinal}, 
  * step it concerns named, because the step's support is what is rechecked. PURE.
  */
 export function writersCitationFaults(fault, toModel) {
+  // A step that names a party no finding identifies is handed design's line, naming them (predelivery-lint.mjs referenceChecks).
+  if (fault?.register === "actions" && fault?.id === "reference-integrity" && Array.isArray(fault.orphans) && fault.orphans.length)
+    return [{ ...fault, detail: STEP_NAMES_UNCARDED_REPAIR(fault.orphans) }];
   if (!["four_answers", "actions", "coverage"].includes(fault?.register) || !Array.isArray(fault.cites)) return [fault];
   // A coverage row's numbers are the writer's already (predelivery-lint.mjs coverageCitationChecks); the others are mapped.
   const number = fault.writersNumbering ? (c) => c.ordinal : (c) => toModel(c.ordinal) ?? c.ordinal;

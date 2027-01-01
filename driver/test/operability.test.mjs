@@ -111,7 +111,7 @@ test("WS1b-core: resume reuses the run-dir — upstream stages SKIP, only synthe
   assert.equal(r2.ok, true, JSON.stringify(r2));
   const ev2 = sinceLastStart(events(r2.runDir));
   const skipped = ev2.filter((e) => e.event === "skip").map((e) => e.stage);
-  for (const up of ["matter-frame", "clearance-variants", "common-law", "placement-inquiry", "register-digest", "skeptic"])
+  for (const up of ["matter-frame", "clearance-variants", "common-law", "register-digest", "skeptic", "concern-decision"])
     assert.ok(skipped.some((s) => s.startsWith(up)), `${up} SKIPPED on resume`);
   const ran = ev2.filter((e) => e.event === "stage" && e.ok).map((e) => e.stage);
   assert.ok(ran.includes("synthesis"), "synthesis re-ran on resume");
@@ -249,7 +249,7 @@ test("P2 crash-resume: a crash changes no input bytes, so the resume stays as ch
   assert.deepEqual(stale.map((e) => e.stage), [], "a pure crash-resume invalidates nothing");
   assert.equal(ev2.filter((e) => e.event === "delivery-stale-blocked").length, 0, "and never blocks delivery");
   const skipped = ev2.filter((e) => e.event === "skip").map((e) => e.stage);
-  for (const up of ["matter-frame", "clearance-variants", "placement-inquiry", "register-digest"])
+  for (const up of ["matter-frame", "clearance-variants", "register-digest"])
     assert.ok(skipped.some((x) => x.startsWith(up)), `${up} still SKIPPED — no cost regression`);
 });
 
@@ -879,89 +879,3 @@ test("blind-frame's out() IS blind-frame-model.json, and blind-frame.md is gone 
 // set the field. A passing test of a fiction. The renderer block is gone; the pin that it stays gone is
 // a source assertion in audit-grid-log.test.mjs, not a fixture here.
 
-// ── — THE STALE-SIBLING HOLE IS CLOSED BY AUTHORSHIP, NOT BY DELETION ──────────────────────────
-//
-// The hole: placements.json is the AUTHORITATIVE per-candidate tier record and the digest is told not to
-// re-read the md on a corrective pass, so a forced re-dispatch that rewrote the md but not the JSON left
-// the previous pass's tiers on disk, joined against a re-enumerated crowd band. The answer used to be
-// the destructive snapshot step — take the sibling with the md and DELETE it, so a pass that failed to
-// re-emit it failed loudly. That is also what discarded 31 minutes of finished work on R1: the file was
-// deleted at dispatch, the seat wrote its prose, the wall landed in the gap, and the rescue refused
-// because the JSON was missing.
-//
-// The seat no longer writes that file at all. The driver renders it from a form regenerated against the
-// current fold on every pass, so a stale-tier file is UNREACHABLE rather than deleted — and a pass that
-// hands back nothing loses nothing, because the accumulator still holds every tier already placed.
-test("a forced placement re-run cannot present a prior pass's tiers, and a silent pass loses none", async () => {
-  setKnobs({ MOCK_VERDICT: "CLEAR", MOCK_SKEPTIC: "no flags surfaced", STOP_AT_PUBLISH: "1" });
-  const job = jobFor("TMPSIB1");
-  const r1 = await PL.pipeline(job);
-  const codename = codenameOf(r1.runDir);
-  const sibPath = join(r1.runDir, "placements.json");
-  const before = JSON.parse(readFileSync(sibPath, "utf8"));
-  assert.equal(before.placements.length, 1, "the driver rendered the seat's placement");
-  assert.match(before.placements[0].tier, /headline-candidate/);
-
-  // The re-dispatch hands back NOTHING — the shape that used to destroy the record.
-  setKnobs({ MOCK_VERDICT: "CLEAR", MOCK_SKEPTIC: "no flags surfaced", STOP_AT_PUBLISH: "1", MOCK_PLACEMENT_NO_SIBLING: "1" });
-  const rr = await PL.pipeline(job, { codename, fromStage: "placement-inquiry" });
-  assert.notEqual(rr.failedStage, "placement-inquiry",
-    "a silent pass is no longer a failed pass — the seat does not owe a file the driver writes");
-  const after = JSON.parse(readFileSync(sibPath, "utf8"));
-  assert.deepEqual(after.placements, before.placements,
-    "and the tier the FIRST pass placed is still in the deliverable, rendered from the accumulator");
-
-  // The ordinary path is unaffected: a re-run that DOES answer re-renders over it.
-  setKnobs({ MOCK_VERDICT: "CLEAR", MOCK_SKEPTIC: "no flags surfaced", STOP_AT_PUBLISH: "1" });
-  const rr2 = await PL.pipeline(job, { codename, fromStage: "placement-inquiry" });
-  assert.equal(rr2.failedStage, "pipeline", "placement re-ran clean — the run reached the armed delivery failure");
-  assert.ok(existsSync(sibPath), "the deliverable is there, and it is the driver's");
-});
-
-// ── AD-2 A9 (E2E-R2) + the P5 review — the digest's corrective pass GETS the rulings tail ───────────
-// The digest is told not to re-read the whole placement file on a corrective/repair pass (its tiers are
-// in placements.json), but the rulings tail (band reconciliation, disagreements, coverage rulings, open
-// questions) lives ONLY in the md. Leaving it to model discretion is the loss A9 names, and the named
-// backstop does not cover it: findUnresolvedDisagreements only flags disagreement rows that EXIST, so a
-// table that vanished entirely yields zero flags. The tail therefore rides the corrective dispatch as
-// DATA (the extractRulingsTail, the same extraction the synthesis corrective pass uses).
-//
-// A-2 widened it: the gate used to read `trigger !== "fresh" && !opts.followup`, so a FOLLOWUP digest —
-// the settlement flush, the largest re-digest surface in a run — was the one dispatch denied the tail,
-// on the reasoning that "a warm followup carries its own message and is untouched". A followup is not
-// warm (A-1: attempt 1 of a fresh session), and its message now COMPOSES with `extra` rather than
-// replacing it. So the dispatch least able to reconstruct the tail is no longer the one refused it.
-test("AD-2 A9 + A-2: every non-fresh digest dispatch carries placement's rulings tail as data — the FLUSH included; a fresh pass does not", async () => {
-  // The seat defers a row on an axis the plan-execution receipt does not cover (MOCK_SEAT_DEFERS), so the envelope's
-  // close mints the settlement flush this arm reads: a mock run carries no standing deferral.
-  setKnobs({ MOCK_VERDICT: "CLEAR", MOCK_SKEPTIC: "no flags surfaced", MOCK_SEAT_DEFERS: "incumbent-class", STOP_AT_PUBLISH: "1" });
-  const job = jobFor("TMPTAIL1");
-  const r1 = await PL.pipeline(job);
-  const codename = codenameOf(r1.runDir);
-  const inRun = events(r1.runDir).filter((e) => e.event === "digest-rulings-tail");
-  assert.ok(!inRun.some((e) => e.trigger === "fresh"), "a FRESH digest reads the md itself — no injection");
-  // …and the run's own followup digest DOES get it now. Asserted positively rather than left as an
-  // absence: this is the behaviour A-2 exists to produce, and an absence would read as success if the
-  // whole block were deleted.
-  assert.deepEqual(inRun.map((e) => e.trigger), ["settlement-flush"],
-    "the settlement flush is a followup dispatch and now carries the tail");
-  assert.ok(inRun[0].chars > 0);
-  assert.ok(existsSync(driverDir(r1.runDir, "mock-rulings-tail.flag")),
-    "…and it reached the dispatched MESSAGE, not just the log — under the old guard this flag was absent for the whole run");
-
-  // …and so does a stale-repair re-digest — the production in-place forced re-dispatch. Its
-  // `_driver/delivery-stale.json` is written for real by the blocked delivery pass (pipeline.mjs ~8162);
-  // the shape here is that writer's, so the entry point is driven exactly as production drives it.
-  setKnobs({ MOCK_VERDICT: "CLEAR", MOCK_SKEPTIC: "no flags surfaced" });
-  writeFileSync(driverDir(r1.runDir, "delivery-stale.json"), JSON.stringify({
-    ts: new Date().toISOString(), labels: ["register-digest"], changed: { "register-digest": ["primary-sweep.md"] },
-  }, null, 2));
-  const rep = await PL.repairStale(job, { codename });
-  assert.deepEqual(rep, { ok: true, repaired: ["register-digest"], failed: [] }, "the stale-repair entry point re-digested");
-  const ev = events(r1.runDir).filter((e) => e.event === "digest-rulings-tail");
-  assert.deepEqual(ev.map((e) => e.trigger), ["settlement-flush", "stale-repair"],
-    "the run's own flush and the stale-repair re-digest BOTH log the injection");
-  assert.ok(ev[0].chars > 0);
-  assert.ok(existsSync(driverDir(r1.runDir, "mock-rulings-tail.flag")),
-    "and the tail actually reached the dispatched message, not just the log");
-});

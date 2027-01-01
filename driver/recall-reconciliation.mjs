@@ -209,13 +209,17 @@ export function groupByPosition(rankedCandidates, positions = []) {
  *
  * Deterministic; returns the machine artifact (no timestamps — the caller stamps `ts`).
  */
-export function reconcileRecall({ candidates = [], endings, crowdRulings = [], topSlice = RECALL_TOP_SLICE, positions = [], dominantElement = null, inScopeClasses = [], placement = null } = {}) {
+export function reconcileRecall({ candidates = [], endings, crowdRulings = [], topSlice = RECALL_TOP_SLICE, positions = [], dominantElement = null, inScopeClasses = [], placement = null, decision = null } = {}) {
   const carried = endings?.carried ?? new Set();
   const dropRows = endings?.dropRows ?? new Set();
   // PLACEMENT'S DECISIONS END A POSITION TOO, now that the delivered audit carries them (ruled 2026-10-18): a
   // set-aside by name is an individual ending, for any position; a group's row ends only a residual position,
   // for the members it validly covers, as a ruled crowd does, never a top-slice one that must end individually.
   const byName = placement?.byName ?? new Set(), byGroup = placement?.byGroup ?? new Set();
+  // THE ONE DECISION PER CONCERN ENDS A POSITION THE SAME WAY, on the route that takes it (concern-record-run.mjs
+  // decisionRecallEndings): a filing its concern decided, found or set aside with its reason, ends any position; a
+  // group's one answer ends only a residual position, as placement's group row did, never a top-slice one.
+  const decidedByName = decision?.byName ?? new Set(), decidedByGroup = decision?.byGroup ?? new Set();
   const ranked = rankCandidates(candidates);
   const groups = groupByPosition(ranked, positions);
   // ANY constituent URI ends the position — drop row first so an explicit negative is reported as
@@ -225,7 +229,9 @@ export function reconcileRecall({ candidates = [], endings, crowdRulings = [], t
     for (let i = 0; i < g.members.length; i++) if (dropRows.has(g.members[i])) return { ending: "drop-row", ended_by: g.member_display[i] };
     for (let i = 0; i < g.members.length; i++) if (carried.has(g.members[i])) return { ending: "finding", ended_by: g.member_display[i] };
     for (let i = 0; i < g.members.length; i++) if (byName.has(g.members[i])) return { ending: "placement-set-aside", ended_by: g.member_display[i] };
+    for (let i = 0; i < g.members.length; i++) if (decidedByName.has(g.members[i])) return { ending: "decision", ended_by: g.member_display[i] };
     if (tier === "residual") for (let i = 0; i < g.members.length; i++) if (byGroup.has(g.members[i])) return { ending: "placement-group", ended_by: g.member_display[i] };
+    if (tier === "residual") for (let i = 0; i < g.members.length; i++) if (decidedByGroup.has(g.members[i])) return { ending: "decision-group", ended_by: g.member_display[i] };
     return { ending: null, ended_by: null };
   };
   const top = groups.slice(0, Math.max(0, topSlice));
@@ -328,121 +334,6 @@ export function carryRecallFollowup(priorArtifact, freshArtifact) {
   const prior = priorArtifact?.followup ?? null;
   if (!prior?.sig) return {};
   return prior.sig === unendedSignature(freshArtifact) ? { followup: prior } : {};
-}
-
-/**
- * The followup text for an unended reconciliation — dictates the three ending forms verbatim,
- * with the CURRENT code-computed residual count for the crowd row (so the declared count can never
- * drift below the census). The counts and the unit here come from the SAME artifact reconcileRecall
- * produced, so what the digest is told to declare and what the gate re-computes are one number
- * (review problem 2). PURE; the pipeline sends it on the winning digest session.
- *
- * ── ROUND 4: THE CROWD ROW GOES IN THE FORM, AND UNDER IT NEVER WENT ANYWHERE ELSE ────────────
- *
- * This block used to dictate the crowd ruling as a markdown TABLE ROW appended to register-findings.md,
- * and after a seat that complied EXACTLY could not clear the gate. Trace it: the followup lands,
- * the seat writes the pipe row into the findings file, the pass ends ok, and pipeline's
- * deriveCoverageLedgerJson runs — `renderCoverageLedgerFromForm` splices the `## Coverage ledger`
- * section out and re-renders it FROM THE FORM (spliceCoverageLedger REPLACES the section), and
- * `renderCoverageLedgerJsonFromForm` rewrites register-coverage-ledger.json FROM THE FORM. Then
- * deriveRecallReconciliation re-reads the rulings through loadCoverageLedger, which prefers that JSON.
- * The row the seat was ordered to write is gone from both artifacts before anything reads it. Unended
- * stays put, the followup budget burns, and the pre-verdict floor blocks delivery over a ruling that
- * WAS made. That is exactly — a fact obeyed as a failure and ignored as an input — on the one
- * seat row the digest is compelled to write and the only one that blocks a report.
- *
- * So when the run has a coverage form, the row is dictated as the FORM OBJECT, with all five fields
- * SEAT_ROW_FIELDS names and the count in the cell parseCrowdRulings actually reads. `coverageFormPath`
- * absent keeps the old table dictation byte-for-byte: a legacy or archived-resume run has no form, its
- * ledger IS the prose table, and loadCoverageLedger's prose fallback is what reads it.
- *
- * THE AXIS IS THE SEAT'S HERE TOO. This block used to hard-code `primary-sweep` into the dictated row
- * while the skill and `seat_row_contract.axis_rule` both attribute a counted dominant-element crowd to
- * `saturation-probe` — a real disagreement, though not a gate-refused one, and it is NOT settled here:
- * `saturation-probe` is in NON_MATERIAL_AXES, so the choice moves the CLEAR→CONDITIONAL clamp and that
- * is a doctrine call, not a fix-round call. The dictation now shows the closed set and leaves the
- * attribution to the seat, which is the only change that cannot move a verdict on its own. Raised.
- */
-export function buildReconcileFollowup(artifact, { registerFindingsPath, hasCoverageForm = false }) {
-  const un = artifact?.unended ?? [];
-  const topUn = un.filter((r) => r.tier === "top-slice");
-  const resUn = un.filter((r) => r.tier === "residual");
-  // A position ends when ANY ONE constituent URI is cited — spelled out per row so the model never
-  // has to guess that citing the senior leg is enough (the prose-only version of this contract is
-  // exactly what made a compliant digest block).
-  const cites = (r) => {
-    const members = r.position_records ?? [];
-    return members.length > 1
-      ? ` — ONE position of ${members.length} records; cite ANY ONE of: ${members.join(" ; ")}`
-      : "";
-  };
-  const lines = [
-    `This is a fresh session: your earlier register-digest work is not in your context. Your prior digest is ${registerFindingsPath}. The driver's retrieved-to-judgment RECONCILIATION found ${un.length} screened-live dominant-element POSITION(s) that end NOWHERE a reader can see — retrieved, screened in an instructed class, then silent. A report never ships losing screened candidates silently. The unit is the POSITION (the exact-identity collapse in the shape's "## Positions" section): one row ends the whole position, and citing ANY ONE constituent URI is enough. End each one now:`,
-  ];
-  if (topUn.length) {
-    lines.push(
-      ``,
-      // CONVERSION 11 — the row SHAPES are gone from this dictation because the driver renders them. What
-    // the seat sends is the uri and its judgment; the Notes cell's provenance is composed from the band.
-    `TOP-SLICE (code-ranked closest positions — each MUST end individually, never as a crowd member): give each either a \`findings_rows\` entry (uri + flag_reason + verify) OR a \`negative_rows\` entry (uri + drop_reason), sent through \`record_register_digest\`. One position per entry, reason decided on that right's own facts. You cite the uri; the driver renders every identifier cell and the drop-row provenance from the band record it names:`,
-      ...topUn.map((r) => `- ${r.record_id} — ${r.mark_text} (${(r.classes ?? []).join(",")}; ${r.status}; ${r.registry})${cites(r)}`),
-    );
-  }
-  if (resUn.length) {
-    lines.push(
-      ``,
-      `RESIDUAL (${resUn.length} position(s)): individually ending each is NOT required — membership of an explicitly ruled, counted crowd is a legitimate reasoned ending. Add (or refresh) ONE crowd-ruling coverage row with a declared count >= ${resUn.length}:`,
-      ...(hasCoverageForm ? [
-        // THE TOOL, NOT THE TABLE AND NOT A FILE (typed transport). The driver re-renders both the
-        // `## Coverage ledger` table and register-coverage-ledger.json FROM what the tool records, so a
-        // row written anywhere else is overwritten before the reconciliation re-reads it. All five
-        // fields, because a seat row missing `kind` is dropped by seatRows and one missing `axis` is
-        // refused at call time.
-        `It is recorded through the \`record_coverage\` TOOL — a seat row, NOT a markdown table row and NOT an edit to any file. The driver re-renders the \`## Coverage ledger\` table and its JSON mirror from what the tool records after this pass, so a table row you type by hand is overwritten before anything reads it and the ruling counts for nothing. Call record_coverage with:`,
-        `  { "kind": "seat", "axis": "<one bare token of: ${REGISTER_AXES.join(" / ")}>", "unit": "<that same axis> / ${CROWD_RULING_TOKEN} (${resUn.length} members): <one-line label for the residual class>", "status": "${COVERAGE_STATUSES[0]}" OR "${COVERAGE_STATUSES[1]}", "reason": "<the ruling — WHY crowd membership is the reasoned ending for these positions (crowding, dilution, off-field pattern), on your judgment of the class, never a count threshold>" }`,
-        `THE COUNT LIVES IN THE \`unit\` VALUE AND NOWHERE ELSE. A count written into \`reason\` reads as ZERO, the crowd then covers no position, and delivery blocks over a ruling you did make. A re-sent row with the same unit REPLACES the recorded one, so refreshing the count is one call.`,
-      ] : [
-        // No form on this run (legacy / archived resume): the prose table IS the ledger, read by
-        // loadCoverageLedger's fallback. Unchanged dictation, deliberately.
-        `Add it to the Coverage ledger table in EXACTLY this shape, with a real register axis on the left (one of: ${REGISTER_AXES.join(" / ")}):`,
-        `| <axis> / ${CROWD_RULING_TOKEN} (${resUn.length} members): <one-line label for the residual class> | ${COVERAGE_STATUSES[0]} OR ${COVERAGE_STATUSES[1]} | <the ruling — WHY crowd membership is the reasoned ending for these positions (crowding, dilution, off-field pattern), on your judgment of the class, never a count threshold> |`,
-      ]),
-      `The count is in POSITIONS, exactly as the driver counts them — write ${resUn.length}, not a record count.`,
-      `Any residual position your judgment says is NOT mere crowd (a live registration you'd cite, a fresh in-class pending) gets its own finding or drop row instead — either direction is yours; the obligation is only that it ENDS somewhere visible.`,
-    );
-  }
-  lines.push(
-    ``,
-    // A-3 — this was "re-emit the COMPLETE updated <file> (full file, not a diff)", the sentence
-    // repair-contract.mjs exists to retire. It is the wrong instruction twice over here. register-findings.md
-    // is the largest document in the run (103 KB on the evidence run, 160 KB by the end of its ladder), and
-    // this correction ADDS rows for positions that end nowhere — it changes nothing already written. Retyping
-    // 160 KB to add four rows is the latency, and it risks every line it retypes.
-    // appendRepairTail rather than editRepairTail: the file is INCOMPLETE, so "everything not named above
-    // already passed" would be false, and an append is supposed to grow.
-    // TWO ROUTES WHEN THERE IS A FORM, and saying so is the point: the findings file takes the
-    // individual endings, the crowd row rides the record_coverage tool. The old single sentence sent
-    // both to the findings file, where the crowd row was overwritten by the driver's own re-render.
-    // ── CONVERTED (conversion 11) ─────────────────────────────────────────────────────────────────
-    //
-    // What stood here named the findings path and closed with `appendRepairTail` — a hand-write order
-    // for a document whose only writer is now the driver, which is the superseded path the golden rule
-    // bans and which recording-agreement direction (a) refuses by name.
-    //
-    // THE ARGUMENT THAT PUT `appendRepairTail` HERE IS PRESERVED, NOT DISCARDED, and it is why the call
-    // below says PATCH. This correction ADDS endings for positions that end nowhere and changes nothing
-    // already written; the findings document was 103 KB on the evidence run and 160 KB by the end of its
-    // ladder, and re-emitting it to add four rows was the latency this tail existed to avoid. A patch
-    // call carries exactly the rows being added: cheaper than the append it replaces, and it cannot
-    // half-apply the way a targeted edit can.
-    //
-    // TWO ROUTES WHEN THERE IS A FORM, and saying so is still the point: the individual endings ride
-    // record_register_digest, the crowd row rides record_coverage. Two transports, two statements.
-    hasCoverageForm && resUn.length
-      ? `Send the individual endings as a PATCH call to \`record_register_digest\` (patch: true — the rows you name are added or replaced by uri and everything else you sent is kept), and record the crowd row through the \`record_coverage\` tool. Two calls, two transports. There is no file for you to write or edit.`
-      : `Send these endings as a PATCH call to \`record_register_digest\` (patch: true — the rows you name are added or replaced by uri and everything else you sent is kept). Change nothing you are not ending. There is no file for you to write or edit and nothing you write by hand is read.`,
-  );
-  return lines.filter((l) => l !== null).join("\n");
 }
 
 // ── read-before-rate (charter P2c) — the deciding-document join ─────────────────────────────────────

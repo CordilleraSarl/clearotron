@@ -425,7 +425,7 @@ test("a stage with NO recording row is unaffected by either separator", () => {
   }
 
   assert.deepEqual(toolGroupsForStage("synthesis#2"),
-    ["perplexity", "band", "declination", "recording-synthesis"],
+    ["perplexity", "band", "declination", "recording-synthesis", "write-ups"],
     "a stage resolved by its own explicit branch still short-circuits before the suffix block");
 });
 

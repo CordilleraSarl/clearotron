@@ -56,15 +56,17 @@ export const STAGE_PHRASE: Readonly<Record<string, string>> = {
   'common-law-half': 'during the common-law search',
   'register-unit': 'during the register search',
   'frame-diff': 'while reconciling what the searches found',
-  'placement-inquiry': 'while placing what the searches found',
   'register-digest': 'while reading the register results',
   'skeptic': 'while checking its own reasoning',
+  // The one decision per concern forms the opinion the writer then writes: the same phrase, no new client words.
+  'concern-decision': 'while forming the opinion',
   'synthesis': 'while forming the opinion',
   'case-law': 'during the case-law search',
   'narrative-refutation': 'while testing the opinion against the evidence',
   'report-overview': 'while writing the report',
   'report-card': 'while writing the report',
   'doubt-closure': 'while closing an open question',
+  // — the placement step's phrase went with its stage, as the three send stages' did before it.
   // — the three send stages had phrases here and are DELETED with them, deliberately and not by
   // the reasoning progress.mjs uses one directory over. There, a retired stage's step is KEPT because a
   // status row that resolves to no step renders as an unlabelled gap. Here the fallback is already

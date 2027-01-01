@@ -22,6 +22,19 @@ import { UNIT_INVENTORY } from "../unit-inventory.mjs";
 // silently, because a fixture that names the wrong variable still renders, it just proves nothing.
 import { trackedUnits, unitsNeedingRender, placeholdersIn, renderUnit, resolveValues, parseEnvFile, directiveText }
   from "../systemd/render-units.mjs";
+import { createHash } from "node:crypto";
+
+// The old checkout directory, held by the SHA-256 of its name rather than spelt: a shipped unit must not name it, and
+// this tree must not either. A line names it when any stretch of it is that name, exactly, not followed by "-config"
+// (the config checkout's name begins with it). Every stretch of a plausible directory name's length is read, none named.
+const OLD_DIRECTORY = "60b414f55220612ae42019170bef47e72921e0cfafc7721d572448183a7e4ccf";
+const namesTheOldDirectory = (line) => {
+  for (let i = 0; i < line.length; i++)
+    for (let n = 8; n <= 48 && i + n <= line.length; n++)
+      if (createHash("sha256").update(line.slice(i, i + n)).digest("hex") === OLD_DIRECTORY
+        && !line.slice(i + n).startsWith("-config")) return true;
+  return false;
+};
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -124,7 +137,7 @@ test("no tracked unit names the directory the working home was cut from", () => 
   // would make the history unwritable. This arm fired on its own first run against exactly such a
   // comment — the one in profile-service.service explaining the 2026-08-24 cut.
   const offenders = trackedUnits(ROOT)
-    .map((u) => ({ rel: u.rel, hits: directiveText(u.text).split("\n").filter((l) => /cordillera\.ch-trademark(?!-config)/.test(l)) }))
+    .map((u) => ({ rel: u.rel, hits: directiveText(u.text).split("\n").filter(namesTheOldDirectory) }))
     .filter((u) => u.hits.length);
   assert.deepEqual(offenders, [],
     "a shipped unit still names the old checkout directory. After a documented install that directory "

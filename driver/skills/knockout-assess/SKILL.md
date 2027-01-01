@@ -45,12 +45,15 @@ a band that needs sharpening is the band above it, stated as that word.
 
 ## The firm-wide reasoning, on a Knockout
 
-`../clearance-search/firm-wide-reasoning.md` is written for the full clearance. Apply its reasoning here. Where it names a
-clearance field or output, or differs from this manual, this manual governs:
+The firm-wide reasoning is `../clearance-decision/weighing.md` and `../clearance-decision/ruled-text.md`, written for the
+full clearance, where one decision is made per concern. Apply its reasoning here. Where it names a clearance field or output, or differs from this manual, this manual governs:
 
-- What it asks you to write in `legal_position` and `practical_position` goes in the finding's `basis`.
-- `coverage.read` and `mark_assessment` do not exist here. Use the finding's name in reader-facing prose. Keep its ordinal
-  in the record.
+- What it asks you to write in `legal_position` and `practical_position` goes in the finding's `basis`. So do a decision's
+  reasons.
+- A concern and its decision are, here, a finding and its rating. A tier or `changesAdvice` is whether the finding changes
+  the advice. Groups, set-asides, joins and splits do not exist here.
+- `coverage.read` and `mark_assessment` do not exist here. What it puts in the assessment of the name goes in the name's
+  opening read. Use the finding's name in reader-facing prose. Keep its ordinal in the record.
 - The engine writes the register caveats and notes of RF-10 and RF-15. Write neither. `registerEstimate` follows step 6
   above.
 - A reputational or cultural risk is a rated `findings[]` record here, as step 1 above says, not an unrated note.
@@ -75,8 +78,8 @@ clearance field or output, or differs from this manual, this manual governs:
    never to soften a rating.
 2. **Crowded field = diluted risk, not amplified.** The
    gating precondition, and what a crowd may and may not do to a band, are in
-   `../clearance-search/firm-wide-reasoning.md` → *Volume is not a risk multiplier*; read it there rather
-   than from a summary here.
+   `../clearance-decision/weighing.md` → *A crowd is evidence, never a machine rule*, and its three conditions in
+   `../clearance-decision/ruled-text.md`; read them there rather than from a summary here.
 3. **Dispute-type notation only when the customer's framework defines it** (e.g. an A–E / dispute
    matrix): use their notation exactly; the house triage ladder has none — never invent one.
 4. **Enforcer profiling matters** at the material bands: portfolio brand? opposition history?
