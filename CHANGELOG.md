@@ -4,6 +4,24 @@ What changed in each release of Clearotron, in plain English.
 
 Install or upgrade with `npm install -g clearotron`.
 
+## 0.9.0-beta.5
+
+### New
+
+- Every clearance search except a Knockout now rates each conflict after reading the goods, terms and restrictions of each filing it rates.
+- On worldwide and multi-country reports, identical or nearly identical live marks in the searched classes are rated one by one when they are for the client's goods or have no goods on record.
+- Most other filings found on those reports are assessed in groups, each group rated once as one conflict or set aside. A filing that stands out is taken out of its group and rated on its own.
+- The audit workbook of a worldwide or multi-country report lists every filing the search read in its Register Filings sheet, with the number of each conflict that answers it, or a dash where none does.
+
+### Fixed
+
+- A register search for a name's forms in another script now asks those forms together, so the form listed first no longer decides which one is searched. When that answer is too large to read, the first form is searched on its own and the others are counted, not read.
+- A conflict card that cites a register record as a source now shows the office's number for that record, linked where the office has a page, instead of an internal handle no reader could look up.
+- The four answers no longer print an internal evidence code as the basis of an answer. The answer still prints, and a basis stated in words prints as before.
+- A step the report asks the reader to take that names a party no finding identifies is now rewritten before delivery: the name is taken out or replaced by the finding for that party, or the step is removed. If the step is the last condition of a conditional verdict, or the rewrite still names the party, the step stays as it was.
+- A follow-up search for a form in another script is no longer lost when the form was proposed with spaces around it.
+- A report no longer warns that "the same figure is stated two different ways" because of a number naming one or more trademark classes, or a count read from another section or from a web address. Counts of one owner's registrations that genuinely differ are still flagged.
+
 ## 0.9.0-beta.4
 
 ### New
