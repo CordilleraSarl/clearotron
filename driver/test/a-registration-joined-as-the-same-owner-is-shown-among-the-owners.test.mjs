@@ -37,13 +37,13 @@ const CONCERNS = [
   { concernKey: "owner:a", owner: { name: "Mystery Owner LLC", aliases: [], identified: "register" },
     evidence: { pages: [], records: [
       { id: "r1", uri: URIS[0], trademark: "PROJECT NOVAPULSE", status: "registered" },
-      { id: "r2", uri: SAME_OWNER, trademark: "NOVAPULSE", status: "registered", joinedFrom: "owner:a-holdings", joinedId: "r1", joinedAs: ["same-owner-on-register"] },
-      { id: "r3", uri: SAME_OWNER_UNWEIGHED, trademark: "NOVAPULSE GO", status: "registered", joinedFrom: "owner:a-holdings", joinedId: "r2", joinedAs: ["same-owner-on-register"] },
+      { id: "r2", uri: SAME_OWNER, trademark: "NOVAPULSE", status: "registered", joinedFrom: "owner:mystery-owner", joinedId: "r1", joinedAs: ["same-owner-on-register"] },
+      { id: "r3", uri: SAME_OWNER_UNWEIGHED, trademark: "NOVAPULSE GO", status: "registered", joinedFrom: "owner:mystery-owner", joinedId: "r2", joinedAs: ["same-owner-on-register"] },
       { id: "r4", uri: SAME_BUSINESS, trademark: "NOVA PULSE", status: "registered", joinedFrom: "owner:a-shop", joinedId: "r1", joinedAs: ["same-business"] },
     ], groups: [] },
     contrary: [], flags: [], coverage: [], decision: decided(["r1", "r2", "r4"]) },
-  { concernKey: "owner:a-holdings", owner: { name: "Mystery Owner LLC", aliases: [], identified: "register" }, evidence: { pages: [], records: [], groups: [] },
-    contrary: [], flags: [], coverage: [], decision: { outcome: "joined", into: "owner:a", shows: [{ key: "owner:a-holdings", ground: "same-owner-on-register" }] } },
+  { concernKey: "owner:mystery-owner", owner: { name: "Mystery Owner LLC", aliases: [], identified: "register" }, evidence: { pages: [], records: [], groups: [] },
+    contrary: [], flags: [], coverage: [], decision: { outcome: "joined", into: "owner:a", shows: [{ key: "owner:mystery-owner", ground: "same-owner-on-register" }] } },
   { concernKey: "owner:a-shop", owner: { name: "Nova Pulse Shop", aliases: [], identified: "web" }, evidence: { pages: [], records: [], groups: [] },
     contrary: [], flags: [], coverage: [], decision: { outcome: "joined", into: "owner:a", shows: [{ key: "owner:a-shop", ground: "same-business" }] } },
   { concernKey: "owner:b", owner: { name: "Second Owner Ltd", aliases: [], identified: "register" },
@@ -82,7 +82,7 @@ test("the rule reads the join's own ground, and only what the decision weighs", 
   assert.deepEqual(sameOwnerJoinedTest(RECORD)(null), []);
   // Two copies of one registration, joined from two concerns, are asked for once.
   const twice = { ...CONCERNS[0], evidence: { ...CONCERNS[0].evidence, records: [...CONCERNS[0].evidence.records,
-    { id: "r5", uri: SAME_OWNER.toUpperCase(), trademark: "NOVAPULSE", status: "registered", joinedFrom: "owner:a-holdings", joinedId: "r9", joinedAs: ["same-owner-on-register"] }] },
+    { id: "r5", uri: SAME_OWNER.toUpperCase(), trademark: "NOVAPULSE", status: "registered", joinedFrom: "owner:mystery-owner", joinedId: "r9", joinedAs: ["same-owner-on-register"] }] },
     decision: { ...CONCERNS[0].decision, for: [...CONCERNS[0].decision.for, "r5"] } };
   assert.deepEqual(sameOwnerJoinedWeighed(RECORD, twice).map((x) => x.id), ["r2"]);
   assert.deepEqual(sameOwnerJoinedWeighed(RECORD, { ...CONCERNS[0], decision: { ...CONCERNS[0].decision, outcome: "set-aside" } }), [], "a set-aside asks for nothing");
@@ -167,10 +167,10 @@ test("asked once in the run: a repeat is accepted as sent, the delivery check st
 test("a second finding's registration gets its own refusal, after the first was asked and accepted as sent", (t) => {
   const SAME_OWNER_B = "/mark/us/90000051";
   const b = { ...CONCERNS[3], evidence: { ...CONCERNS[3].evidence, records: [...CONCERNS[3].evidence.records,
-    { id: "r2", uri: SAME_OWNER_B, trademark: "NOVAPULSE 2", status: "registered", joinedFrom: "owner:b-holdings", joinedId: "r1", joinedAs: ["same-owner-on-register"] }] },
+    { id: "r2", uri: SAME_OWNER_B, trademark: "NOVAPULSE 2", status: "registered", joinedFrom: "owner:second-owner", joinedId: "r1", joinedAs: ["same-owner-on-register"] }] },
     decision: { ...CONCERNS[3].decision, for: ["r1", "r2"] } };
-  const bHoldings = { concernKey: "owner:b-holdings", owner: { name: "Second Owner Ltd", aliases: [], identified: "register" }, evidence: { pages: [], records: [], groups: [] },
-    contrary: [], flags: [], coverage: [], decision: { outcome: "joined", into: "owner:b", shows: [{ key: "owner:b-holdings", ground: "same-owner-on-register" }] } };
+  const bHoldings = { concernKey: "owner:second-owner", owner: { name: "Second Owner Ltd", aliases: [], identified: "register" }, evidence: { pages: [], records: [], groups: [] },
+    contrary: [], flags: [], coverage: [], decision: { outcome: "joined", into: "owner:b", shows: [{ key: "owner:second-owner", ground: "same-owner-on-register" }] } };
   const record = { ...RECORD, concerns: [CONCERNS[0], CONCERNS[1], CONCERNS[2], b, CONCERNS[4], bHoldings] };
   const fa = withRegs([URIS[0]], { weighed_sources: [SAME_OWNER, SAME_BUSINESS] });
   const fb = keyed(1, { weighed_sources: [SAME_OWNER_B] });
@@ -194,7 +194,7 @@ test("a second finding's registration gets its own refusal, after the first was 
 test("a finding leaving off ten filings is named with all ten in its one refusal, and its repeat is accepted as sent", (t) => {
   const many = Array.from({ length: 10 }, (_, i) => `/mark/us/9000060${i}`);
   const a = { ...CONCERNS[0], evidence: { ...CONCERNS[0].evidence, records: [...CONCERNS[0].evidence.records,
-    ...many.map((uri, i) => ({ id: `r${10 + i}`, uri, trademark: "NOVAPULSE", status: "registered", joinedFrom: "owner:a-holdings", joinedId: `r${10 + i}`, joinedAs: ["same-owner-on-register"] }))] },
+    ...many.map((uri, i) => ({ id: `r${10 + i}`, uri, trademark: "NOVAPULSE", status: "registered", joinedFrom: "owner:mystery-owner", joinedId: `r${10 + i}`, joinedAs: ["same-owner-on-register"] }))] },
     decision: { ...CONCERNS[0].decision, for: [...CONCERNS[0].decision.for, ...many.map((_, i) => `r${10 + i}`)] } };
   const record = { ...RECORD, concerns: [a, ...CONCERNS.slice(1)] };
   const dir = run(t, { record });

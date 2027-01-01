@@ -30,7 +30,7 @@ const concern = (key, name, records, decision, aliases = []) => ({
 const finding = (band) => ({ outcome: "finding", band, changesAdvice: { value: true, why: "a near mark on near goods" }, reasons: "decided on what the concern holds", for: [], against: [] });
 const setAside = { outcome: "set-aside", changesAdvice: { value: false, why: "different goods" }, reasons: "different goods", for: [], against: [] };
 
-const ANSWERED = { owner: "Birch Moor Ltd", recordIds: ["/mark/eu/q1"], ok: true, payloadFile: "owner-birch-moor.md", source: "https://example.invalid/birch" };
+const ANSWERED = { owner: "Birch Moor Ltd", recordIds: ["/mark/eu/q1"], ok: true, payloadFile: "owner-birch-moor-ltd.md", source: "https://example.invalid/birch" };
 // The shape a check takes when the question was asked and nothing came back: as the saved comparison recorded it, and as a
 // service with no result does.
 const UNANSWERED = { owner: "Cedar Holt Ltd", recordIds: ["/mark/eu/z1"], ok: false, notRun: true, cause: "replay: no saved answer to this question; nothing was sent" };
