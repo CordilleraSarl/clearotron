@@ -639,8 +639,10 @@ test("E3: the backlog is explicit, named, and each entry says which move removes
   // four, with each row named at its retirement site, is the proof.
   // 51 -> 48: the three send stages' dictated-line-shape rows left with the stages themselves.
   // 44 -> 43: the placement manual's skill-file key list for placements.json left with its dictation.
-  assert.equal(E3_BACKLOG.length, 43,
-    `the backlog is ${E3_BACKLOG.length}, pinned at 43. SHRUNK? good — regenerate contract-e3-baseline.json in the same commit so the ceiling drops with it, and say at the entry site what removed it. GROWN? a new dictated structure was registered rather than converted; that is a decision, so make it visible here.`);
+  // 43 -> 42: its section-heading row left with the manual itself, when no run dispatched placement.
+  // 42 -> 40: its message's form skeleton and tier list left with its stage.
+  assert.equal(E3_BACKLOG.length, 40,
+    `the backlog is ${E3_BACKLOG.length}, pinned at 40. SHRUNK? good — regenerate contract-e3-baseline.json in the same commit so the ceiling drops with it, and say at the entry site what removed it. GROWN? a new dictated structure was registered rather than converted; that is a decision, so make it visible here.`);
   for (const e of E3_BACKLOG) {
     assert.ok(e.stage && e.where && e.evidence, "a backlog entry that does not name its site is not a backlog entry");
     assert.ok(E3_BACKLOG_KINDS.includes(e.kind), `unknown E3 kind ${e.kind}`);
@@ -762,7 +764,8 @@ test("an undecidable row is reported as NOT-CHECKED, never absorbed into the pas
   // was already un-anchorable is INVISIBLE in this bucket, because the bucket's stated meaning is
   // "un-anchorable quote over a live dictation". Nothing here can tell those two apart; the deletion was
   // found by reading the conversion's own diff, not by this arm.
-  assert.deepEqual(byReason, { "anchor-not-found": 6 },
+  // 6 -> 5: placement's form-skeleton row, whose quote spanned elisions, left with placement's stage.
+  assert.deepEqual(byReason, { "anchor-not-found": 5 },
     `the UNDECIDABLE slice moved. It is ${notChecked.length} of ${E3_BACKLOG.length} rows, leaving ` +
     `${E3_BACKLOG.length - notChecked.length} actually checked.\n` +
     "  GREW? a row stopped being checkable — that is coverage lost, not a pass. Say why at the entry.\n" +

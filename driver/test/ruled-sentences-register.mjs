@@ -15,20 +15,10 @@ export const REGISTER_SENTENCES = Object.freeze({
     + "sweep uses the judgment model for that decision. The digest assesses the evidence carried forward. The "
     + "driver selects each stage's model; a unit does not choose its own replacement.",
   readTheIdenticalMarkFirst: "## Read the identical mark first. Look at the count before you read anything",
-  onceTheIdenticalMarkFor: "Once the identical mark for the client's goods has been read, decide as a lawyer would whether you have "
-    + "enough. Would more searching change what you tell the client: who could object, how weak the word is in "
-    + "this market, or what the client should do? If it would, widen one step, read, and decide again. If it "
-    + "would not, you are done. Write in one line why more searching would not change the advice, record which "
-    + "questions you did not ask and why, and move on. That is complete work.",
   stillCrowdAskAgainWith: "Still a crowd? Ask again with the dominant goods word alone, then one class at a time, in the "
     + "instructed classes. Read each list.",
   stillCrowdAskAgainOne: "Still a crowd? Ask again one question per market, from the one list your opening message names. Read "
     + "those lists.",
   stillCrowdAfterStepThe: "4. Still a crowd after step 3? The narrowing ends. Record it with its count: the field is crowded there.",
-  theSameStepsServeAny: "The same steps serve any other question that comes back as a crowd, when reading it would change what "
-    + "you tell the client. Before you narrow a wider crowd, write in the proposal what reading it would "
-    + "change. If you cannot, set it aside with its count and your reason. You need not take every step on "
-    + "every crowd.",
-  listYouHaveReadAnswers: "A list you have read answers",
   limitedTheClientGoodsWords: "limited to the client's goods words",
 });

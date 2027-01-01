@@ -29,21 +29,24 @@ const TAKES_THE_DEFAULT = [
   "registerdigest_flag_reason_missing", "registerdigest_verify_invalid", "registerdigest_drop_reason_missing",
   "registerdigest_drop_ground_invalid", "registerdigest_drop_ground_contradicted", "registerdigest_instructed_incomplete",
   "registerdigest_relied_records_invalid", "registerdigest_relied_record_unknown",
-  "registerdigest_adjudication_invalid", "registerdigest_adjudication_incomplete", "registerdigest_nothing_judged",
+  "registerdigest_nothing_judged",
   "registerdigest_batch_unknown", "registerdigest_double_counted", "registerdigest_model_write_failed",
   "coverage_form_engine_vocabulary", "plan_execution_unreadable", "stagecontracts_invalid", "frame_scope_missing",
   "variantmodel_romanization_missing", "variantmodel_family_incomplete", "variantmodel_term_markup", "variantmodel_missing",
-  "declared_not_executed", "named_band_invalid", "placementmodel_missing", "placement_unjudged", "placement_register_unrendered",
-  "placement_form_unreadable", "placement_floors_without_fate", "placement_refused", "caselaw_ledger_missing",
+  "declared_not_executed", "named_band_invalid", "caselaw_ledger_missing",
   "caselaw_ledger_unparseable", "no_verdict_line", "missing_file",
   // A register call that never returned is a product fault: the ladder ends on it before any re-ask (product-fault.mjs).
   "tool_timeout",
+  // The one decision per concern: the record tool's own answer names every refusal and every concern still undecided, and
+  // the repair is a call to it (ladder/form-sync.mjs), so the default sentence is all the ladder adds.
+  "concern_record_unparseable", "concern_record_invalid", "concern_undecided", "concern_group_unread", "concern_run_decisions_missing",
+  "concern_part_nearest_missing",
 ];
 
 /** The census families no row answers whole: a member a row names by code gets that row, and any other the default. */
 const FAMILIES_TAKE_THE_DEFAULT = [
   "connotation_", "finding", "coverage_clean_skipped", "coverage_ledger_", "coverage_axis_", "coverage_classes_invalid",
-  "variantmodel_", "skeptic_", "reportoverview_", "reportcard_", "matterframe_", "named_band_", "placement", "caselaw_ledger",
+  "variantmodel_", "skeptic_", "reportoverview_", "reportcard_", "matterframe_", "named_band_", "caselaw_ledger",
 ];
 
 /** Codes a row answers that the census does not list, each with the file that mints it as a literal. */

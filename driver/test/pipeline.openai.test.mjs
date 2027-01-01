@@ -195,7 +195,7 @@ test("E2(openai): full pipeline runs on the openai-agent engine (CLEAR, delivere
   // keeps a legitimate seat write (the lane-off band, live for a matter with no Nice classes) and every
   // RECORDING row declares `seatWrites: false`. Hand-written for the reason stated above: a derived list
   // would have followed the change silently and this fixture would have proved nothing about it.
-  const NEUTRAL_GATHER_KEYS = new Set(["perplexity", "register", "band", "coverage", "declination", "dispositions", "unit-note"]);
+  const NEUTRAL_GATHER_KEYS = new Set(["perplexity", "register", "band", "coverage", "declination", "dispositions", "unit-note", "concern-decision", "owner-check", "write-ups", "concern-review"]);
   for (const call of mcpTurns) {
     const keys = serverKeysOf(call);
     for (const k of keys)

@@ -45,7 +45,7 @@
 import { writeFileSync, appendFileSync, mkdirSync, readFileSync, existsSync, renameSync, rmSync } from "node:fs";
 import { captureCall, stampVerdict } from "./call-capture.mjs";
 import { join, dirname } from "node:path";
-import { parseFindingsJson, COVERAGE_AREA_STATES, topKeysForVersion, validateFindingForSave, isUseCheckNoResult, findingOrdinalInvalid, FINDINGS_SCHEMA_VERSION } from "./findings-model.mjs";
+import { parseFindingsJson, findingsProblems, COVERAGE_AREA_STATES, topKeysForVersion, validateFindingForSave, isUseCheckNoResult, findingOrdinalInvalid, FINDINGS_SCHEMA_VERSION, joinAskToAnswer, SAME_OWNER_UNLISTED, sameOwnerRecordsIn } from "./findings-model.mjs";
 import { heldResearchAnswers, isResearchAnswer, questionKey, NO_SEARCH_RESULT } from "./research-answers.mjs";   // a "no result" names a question that completed
 import { writeResearchChecks } from "./research-checks.mjs";   // the research behind the use checks, written for the review
 import { normalizeRecordUri } from "./registry-fidelity.mjs";   // the duty's own reading of a record uri
@@ -59,9 +59,11 @@ import { findingUris } from "./record-carry.mjs";   // one derivation of "which 
 import { foldAfterSave } from "./record-fold.mjs";   // once the delivery seam is passed, the saved record is folded again
 import { SAVED_FINDINGS_FILE } from "./saved-findings-block.mjs";   // the file a later attempt is handed the saved findings in
 import { runLog } from "./log.mjs";   // what the transport read a call as goes to the run's record, never to the model's answer
-import { pageNameLines, stepPartyNames, textNamesParty } from "./predelivery-lint.mjs";   // a step's parties, read as the reference check reads them
+import { readStepNamesHanded, stepNamesTrace, stepsKeptForVerdict } from "./step-names-handed.mjs";   // a step naming a party no finding identifies
+import { intakeAskChecks, pageNameLines, stepPartyNames, textNamesParty } from "./predelivery-lint.mjs";   // a step's parties, read as the reference check reads them; an instruction's answer, joined as the delivery check joins it
 import { recordOriginsOr, blankOnRepeat, recordBlanking, FOREIGN_HOST_TOKEN } from "./foreign-record-links.mjs";   // a foreign record link: refused once, then blanked
 import { driverDir, paths, readJson } from "./run-record.mjs";
+import { weighedSourceTest, sameOwnerJoinedTest } from "./weighed-sources.mjs";   // a finding's weighed_sources are held to its concern's decision; a same-owner registration is listed as the owner's
 import { followUpKindsOf } from "./follow-up-twins.mjs";   // the search each deferred directive recorded
 import { partnerConditionFaults, partnerConditionRefusal, PARTNER_CONDITION_TOKEN } from "./partner-condition.mjs";   // a partner's open authority is a condition, never coexistence
 export const NARRATIVE_FILE = "narrative.md";
@@ -92,6 +94,40 @@ export function synthesisCallPaths(runDir) {
 }
 
 const isStr = (s) => typeof s === "string" && s.trim() !== "";
+// The save's refusal of an instruction whose answer does not join it, and the instructions the delivery check would fail.
+const ASK_UNANSWERED = "synthesis_ask_unanswered";
+const unjoinedAsks = (asks, given) => intakeAskChecks({ intakeAsks: asks, askAnswers: given }).filter((c) => !c.pass);
+
+/**
+ * A LATER SAVE NEVER LOSES AN ANSWER THE RECORD HOLDS. PURE. A save that sends no answers register keeps the held one
+ * whole. One that sends a register: an instruction the held register answers and the sent one does not keeps its held
+ * answer, and one the save answers takes the save's. An entry that answers no instruction is then the save's own word, as
+ * sent, so a fragment can be replaced by the whole instruction. A held answer is added only where it joins its instruction
+ * and unjoins none the save joined, judged by the delivery check's own join. Returns `{answers, kept}`, `kept` the checks
+ * whose instruction took its held answer.
+ */
+export function keepHeldAnswers(asks, held, sent) {
+  const out = Array.isArray(sent) ? [...sent] : [];
+  if (!asks?.length || !Array.isArray(held) || !held.length) return { answers: sent, kept: [] };
+  if (sent == null) {
+    const kept = intakeAskChecks({ intakeAsks: asks, askAnswers: held }).filter((c) => c.pass).map((c) => c.id);
+    return { answers: held, kept };
+  }
+  const joinedBy = (list) => new Set(intakeAskChecks({ intakeAsks: asks, askAnswers: list }).filter((c) => c.pass).map((c) => c.id));
+  let joined = joinedBy(out);
+  const kept = [];
+  asks.forEach((a, i) => {
+    const id = `intake-ask:${i + 1}:register`;
+    const was = joined.has(id) ? null : joinAskToAnswer(a?.ask, held);
+    if (!was) return;
+    const now = joinedBy([...out, was]);
+    if (!now.has(id) || [...joined].some((x) => !now.has(x))) return;
+    out.push(was);
+    joined = now;
+    kept.push(id);
+  });
+  return kept.length ? { answers: out, kept } : { answers: sent, kept };
+}
 const para = (s) => String(s).trim();
 
 /**
@@ -325,7 +361,7 @@ function recordNoResultRemoval(runDir, { layer, removed, now }) {
   catch { /* a log that cannot be written must not stop the record it describes */ }
 }
 
-export function acceptSynthesis(params, { asks = [], ledger = null, manifest = null, method = undefined, methodInvalid = null, owed = null, declined = null, recordOrigins = null, heldAnswers = null, judged = null, partnerCondition = false } = {}) {
+export function acceptSynthesis(params, { asks = [], ledger = null, manifest = null, method = undefined, methodInvalid = null, owed = null, declined = null, recordOrigins = null, heldAnswers = null, judged = null, partnerCondition = false, weighedBy = null, sameOwnerJoined = null, asksOwed = false, askRepeat = false } = {}) {
   const doc = params?.findings;
   if (!doc || typeof doc !== "object" || Array.isArray(doc)) {
     return { ok: false, reason: "synthesis_findings_missing: `findings` must be the findings document object { schema_version, rated_under_framework, findings, coverage, … } — this is the record the report and the workbook are built from, and there is no path that renders without it" };
@@ -397,11 +433,17 @@ export function acceptSynthesis(params, { asks = [], ledger = null, manifest = n
     const open = partnerConditionFaults(doc, { judged });
     if (open.length) return { ok: false, reason: partnerConditionRefusal(`synthesis_${PARTNER_CONDITION_TOKEN}`, open) };
   }
-  // Intake asks: answered, and answered by the same strings the driver will join on.
-  if (asks.length) {
-    const given = Array.isArray(doc.ask_answers) ? doc.ask_answers : [];
-    if (given.length < asks.length) {
-      return { ok: false, reason: `synthesis_ask_unanswered:${asks.length - given.length}:of:${asks.length} — this run committed intake asks at capture, and each one owes a labelled answer. Send one entry per ask as \`findings.ask_answers\`, the ask VERBATIM as it was given to you — the driver joins on that string and renders the labelled line into the narrative and the report` };
+  // Intake asks: each one joined to its answer by the delivery check's own test (predelivery-lint.mjs intakeAskChecks), in
+  // the writer's turn, where the writer can still act on it. Counting entries passed a record whose answer to one
+  // instruction carried only part of it, and the delivery check then failed the instruction the save had let through.
+  // Judged on the writer's own save only (`asksOwed`): a rebuild of a record the run already holds is the driver's, and
+  // no seat could act on a refusal there. The join is refused once in the run; a repeat is accepted as sent (`askRepeat`),
+  // and the delivery check, which sends an unjoined instruction to the writer's repair, stays the backstop.
+  const given = Array.isArray(doc.ask_answers) ? doc.ask_answers : [];
+  if (asksOwed && asks.length) {
+    const unjoined = askRepeat ? [] : unjoinedAsks(asks, given);
+    if (unjoined.length) {
+      return { ok: false, reason: `${ASK_UNANSWERED}:${unjoined.length}:of:${asks.length} — this run committed intake asks at capture, and each one owes a labelled answer. Send one entry per ask as \`findings.ask_answers\`, the ask VERBATIM as it was given to you — the driver joins on that string and renders the labelled line into the narrative and the report:\n${unjoined.map((c) => `- ${c.detail}`).join("\n")}` };
     }
     for (let i = 0; i < given.length; i++) {
       if (!isStr(given[i]?.ask) || !isStr(given[i]?.answer)) {
@@ -452,9 +494,15 @@ export function acceptSynthesis(params, { asks = [], ledger = null, manifest = n
   // own file gone wrong, and the seat cannot fix it — so it is refused by name, never read as "no method".
   if (methodInvalid) return { ok: false, reason: `framework_method_unreadable: _driver/${FROZEN_METHOD_FILE} does not read back (${String(methodInvalid).slice(0, 160)}) — a driver fault, not the writer's` };
   let parsedDoc;
-  try { parsedDoc = parseFindingsJson(findings, { ...(manifest ? { manifest, ...(method !== undefined ? { method } : {}) } : {}), ...(Array.isArray(recordOrigins) ? { recordOrigins } : {}) }); }
+  const parseOpts = { ...(manifest ? { manifest, ...(method !== undefined ? { method } : {}) } : {}), ...(Array.isArray(recordOrigins) ? { recordOrigins } : {}),
+    ...(typeof weighedBy === "function" ? { weighedBy } : {}), ...(typeof sameOwnerJoined === "function" ? { sameOwnerJoined } : {}) };
+  try { parsedDoc = parseFindingsJson(findings, parseOpts); }
   catch (e) {
-    return { ok: false, reason: `synthesis_findings_invalid: ${String(e?.message ?? e).slice(0, 300)}` };
+    // EVERY INDEPENDENT PROBLEM IN ONE REFUSAL. A refusal that named only the first sent the writer back once per problem,
+    // with the whole record each time: on one saved run, five refusals in a row, each for the next single problem. The
+    // first line is the one a single refusal gave; the others follow, each as its own parse words it (`findingsProblems`).
+    const problems = findingsProblems(findings, parseOpts);
+    return { ok: false, reason: problemsReason(problems.length ? problems : [String(e?.message ?? e)]) };
   }
   // The framework's inputs are written as the framework writes them — its labels, its values, its order —
   // the form the parse normalised them to. Every reader after this one then matches them exactly.
@@ -469,11 +517,13 @@ export function acceptSynthesis(params, { asks = [], ledger = null, manifest = n
   if (cv.length) {
     return { ok: false, reason: `synthesis_coverage_recommendation:${String(cv[0]).slice(0, 100)} — a coverage gap is stated as an attempted-and-unreachable FACT, never as re-run work for a human. The driver already closed or proved-unclosable every closable gap before this stage ran, so "commission a further search" asks for work that has already been decided` };
   }
-  if (asks.length) {
+  if (asksOwed && asks.length) {
     const sec = narrative.match(/^##\s*Answers to your instructions\s*\n([\s\S]*?)(?=^#{1,2}\s|$(?![\s\S]))/im)?.[1] ?? "";
     const answered = (sec.match(/^-\s*You asked\b/gim) || []).length;
-    if (answered < asks.length) {
-      return { ok: false, reason: `synthesis_roundtrip_asks:${answered}:of:${asks.length} — the rendered narrative's ask section counts fewer answers than the call carried; the render and validators.narrative disagree about what an answer line is. A transport defect, not a judgment one` };
+    // One line is rendered per entry the call carried (renderNarrative), and two instructions may join one entry, so the
+    // count is held to the entries and not to the instructions.
+    if (answered < given.length) {
+      return { ok: false, reason: `synthesis_roundtrip_asks:${answered}:of:${given.length} — the rendered narrative's ask section counts fewer answers than the call carried; the render and validators.narrative disagree about what an answer line is. A transport defect, not a judgment one` };
     }
   }
 
@@ -584,10 +634,10 @@ export function rebaseSynthesis(runDir, edit, opts = {}) {
   const auto = driverReadsFor(dir0);
   const { asks = auto.asks, ledger = auto.ledger, manifest = auto.manifest,
     method = auto.method, methodInvalid = auto.methodInvalid ?? null,
-    owed = auto.owed, declined = auto.declined, recordOrigins = undefined,
+    owed = auto.owed, declined = auto.declined, recordOrigins = undefined, weighedBy = auto.weighedBy,
     now = () => new Date().toISOString() } = opts;
   const call = { ...base, findings };
-  const v = acceptSynthesis(call, { asks, ledger, manifest, method, methodInvalid, owed, declined, recordOrigins: recordOriginsOr(recordOrigins) });
+  const v = acceptSynthesis(call, { asks, ledger, manifest, method, methodInvalid, owed, declined, recordOrigins: recordOriginsOr(recordOrigins), weighedBy });
   if (!v.ok) return { ok: false, reason: v.reason };
   try {
     writeAtomic(synthesisCallPaths(dir0).accepted, JSON.stringify({
@@ -758,20 +808,31 @@ function markerAloneBlocks(stored, call, opts = {}) {
  */
 export function correctionPositions(owed, declined, named, setAsideOf = null, webOf = null) {
   if (!Array.isArray(named) || !named.length) return [];
+  // A DECIDED FINDING THE WRITER HAS NOT DELIVERED is a position of its own, by its concern's key (`concernPositionId`): the
+  // correction it is handed to may add its finding, carrying that key.
+  const concerns = [...new Set(named.filter(isConcernPositionId).map((id) => String(id).trim().slice(CONCERN_POSITION_PREFIX.length)).filter(Boolean))]
+    .map((concern) => ({ concern }));
   const web = typeof webOf === "function" ? [...new Set(named.filter(isWebPositionId).map((u) => String(u).trim()))].map(webOf).filter(Boolean).map((p) => ({ web: p })) : [];
   const ids = new Set(named.map((u) => normalizeRecordUri(u)).filter(Boolean));
   const excluded = new Set((Array.isArray(declined) ? declined : []).map((u) => normalizeRecordUri(u)).filter(Boolean));
   const rows = Array.isArray(owed) ? owed.map(positionRecords) : [];
   const onList = new Set(rows.flatMap((m) => [...m]));
   const setAside = typeof setAsideOf === "function" ? [...ids].filter((u) => !onList.has(u) && setAsideOf(u)).map((u) => new Set([u])) : [];
-  return [...rows.filter((m) => [...m].some((u) => ids.has(u)) && [...m].some((u) => excluded.has(u))), ...setAside, ...web];
+  return [...rows.filter((m) => [...m].some((u) => ids.has(u)) && [...m].some((u) => excluded.has(u))), ...setAside, ...web, ...concerns];
 }
+
+/** A decided concern as a correction's position: `concern:<key>`, beside the record ids and web-only ids. */
+export const CONCERN_POSITION_PREFIX = "concern:";
+export const concernPositionId = (key) => `${CONCERN_POSITION_PREFIX}${String(key ?? "").trim()}`;
+export const isConcernPositionId = (id) => String(id ?? "").trim().startsWith(CONCERN_POSITION_PREFIX);
 
 /**
  * The rows that add a finding: each on an ordinal `list` does not hold, not withdrawn, naming a record of one of
  * `positions` that no current finding delivers, taken in the order sent. A current finding is one of `list`, as the
  * call's own rows replace it, or a row added before it, and is not withdrawn. A web-only position (`{web}`) is named by
- * a row that cites no record and carries its exact mark and holder, and delivered by such a current finding. PURE.
+ * a row that cites no record and carries its exact mark and holder, and delivered by such a current finding. A decided
+ * concern's position (`{concern}`) is named by a row carrying its `concern_key`, and delivered by a current finding
+ * carrying that key. PURE.
  */
 function additionsOf(list, rows, positions) {
   const out = new Set();
@@ -783,8 +844,17 @@ function additionsOf(list, rows, positions) {
   const delivered = new Set(findingUris([...current.values()].filter(live)).keys());
   const webDone = new Set();
   const webDelivered = (p) => webDone.has(p.id) || [...current.values()].some((f) => live(f) && deliversWebPosition(f, p));
+  // A decided concern's finding, added once: no current finding carries its key, and no row before this one added it.
+  const keyed = new Set([...current.values()].filter(live).map((f) => f?.concern_key).filter(Boolean));
   for (const r of rows) {
     if (!isRow(r) || held.has(r.ordinal) || !live(r)) continue;
+    const concern = r.concern_key ? positions.find((m) => m?.concern && m.concern === r.concern_key) : null;
+    if (concern) {
+      if (keyed.has(concern.concern)) continue;
+      out.add(r);
+      keyed.add(concern.concern);
+      continue;
+    }
     const web = positions.find((m) => m?.web && deliversWebPosition(r, m.web));
     if (web) {
       if (webDelivered(web.web)) continue;
@@ -817,9 +887,27 @@ function additionsOf(list, rows, positions) {
 // own words for that ordinal; and a row on an ordinal that neither names a finding the record holds nor adds one this
 // correction allows is told both ways a row is taken. Two different rows under one ordinal meet the parser's words for
 // a list carrying them.
-const unknownOrdinal = (o) => `synthesis_patch_ordinal_unknown:${String(o)} — this row neither updates an existing finding nor adds a finding allowed by this correction. Use the existing finding's ordinal for an update. Add a new finding only for an excluded position named in this correction's flags that no current finding delivers. The added finding must be live. For a registered position, cite its record. For a web-only position, use the listed mark and holder and identify the same right in the named market.`;
+const unknownOrdinal = (o) => `synthesis_patch_ordinal_unknown:${String(o)} — this row neither updates an existing finding nor adds a finding allowed by this correction. Use the existing finding's ordinal for an update. Add a new finding only for an excluded position named in this correction's flags, or a decided concern it names as owed, that no current finding delivers. The added finding must be live. For a registered position, cite its record. For a web-only position, use the listed mark and holder and identify the same right in the named market. For a decided concern, carry its \`concern_key\` exactly as printed.`;
 const PATCH_SHAPE = "synthesis_patch_shape: `findings_patch` must be an array of complete finding objects. Each row needs a positive whole-number `ordinal`: an existing finding's ordinal for an update, or a new ordinal for an addition allowed by this correction.";
 // findings-model.mjs, `validateFinding`: an ordinal that is missing, not a whole number, or below 1.
+// The problems a refused record carries, one line each, as a refusal of one problem has always read; a line cut short ends
+// with an ellipsis, as a cut list says what it left out. The list is held to a
+// size well inside one tool answer (the engine cuts a longer answer, and a cut list would read as complete); what it
+// leaves out is counted, and is named once the listed problems are fixed.
+export const PROBLEM_LIST_CHARS = 6000;
+export const MORE_PROBLEMS = (n) => `synthesis_findings_invalid: ${n} more problem(s) in this record are not listed here; once the problems above are fixed, the next answer lists them, up to the same limit.`;
+export function problemsReason(problems = []) {
+  const lines = []; let size = 0;
+  for (const [i, p] of problems.entries()) {
+    const text = String(p);
+    // A same-owner filing's words are kept whole: its record numbers are what the writer lists, and what asked the finding.
+    const cap = text.startsWith(SAME_OWNER_UNLISTED) ? 20000 : 300;
+    const line = `synthesis_findings_invalid: ${text.length > cap ? `${text.slice(0, cap)}…` : text}`;
+    if (i > 0 && size + line.length + 1 > PROBLEM_LIST_CHARS) { lines.push(MORE_PROBLEMS(problems.length - i)); break; }
+    lines.push(line); size += line.length + 1;
+  }
+  return lines.join("\n");
+}
 const ordinalInvalid = (o) => `synthesis_findings_invalid: ${findingOrdinalInvalid(o)}`;
 // findings-model.mjs, `validateFinding`: a list carrying two findings under one ordinal.
 const twoRowsFor = (o) => `synthesis_findings_invalid: finding_ordinal_duplicate:${o} (each finding's ordinal must be unique)`;
@@ -1086,12 +1174,15 @@ export function driverReadsFor(runDir) {
     }
   } catch { declined = null; }
   return {
-    asks: Array.isArray(asksRaw) ? asksRaw : [],
+    asks: Array.isArray(asksRaw?.asks) ? asksRaw.asks : [],
     ledger: readLedger(dir0),
     manifest: read("framework.json"),
     ...frozenMethodFor(dir0, read("framework.json")),
     owed: Array.isArray(specRows) ? specRows : null,
     declined,
+    // The decisions a finding's `weighed_sources` are held to, where the run has a concern record; none, and the field's
+    // shape alone is checked.
+    weighedBy: (() => { try { return weighedSourceTest(readJson(paths(dir0).concernRecord)); } catch { return null; } })(),
   };
 }
 
@@ -1175,7 +1266,7 @@ export function recordSynthesis(runDir, received, opts = {}) {
   const auto = driverReadsFor(dir0);
   const { asks = auto.asks, ledger = auto.ledger, manifest = auto.manifest,
     method = auto.method, methodInvalid = auto.methodInvalid ?? null,
-    owed = auto.owed, declined = auto.declined, recordOrigins = undefined, correction = null,
+    owed = auto.owed, declined = auto.declined, recordOrigins = undefined, correction = null, weighedBy = auto.weighedBy,
     // The records placement set aside, read only for a correction's save: no other call adds a finding.
     setAsideOf = Array.isArray(correction) && correction.length ? setAsideRecordOf(dir0) : null,
     webOf = Array.isArray(correction) && correction.some(isWebPositionId) ? webPositionOf(dir0) : null,
@@ -1210,7 +1301,7 @@ export function recordSynthesis(runDir, received, opts = {}) {
       noteRefusalAt(dir0, reason, now);
       return { written: null, refused: reason, captured: closeCapture({ ok: false, refused: reason }), capture_failed: captureFailed };
     }
-    const r = saveFindings(dir0, received.save_findings, { manifest, method, owed, declined, recordOrigins: recordOriginsOr(recordOrigins), heldAnswers, now });
+    const r = saveFindings(dir0, received.save_findings, { manifest, method, owed, declined, recordOrigins: recordOriginsOr(recordOrigins), heldAnswers, weighedBy, sameOwnerJoined: sameOwnerAskFor(dir0), now });
     for (const x of r.refused) noteRefusalAt(dir0, x.reason, now);
     closeCapture({ ok: r.saved.length > 0, saved: r.saved.length, refused: r.refused.length });
     return { written: null, refused: null, saved: r.saved, save_refused: r.refused, held: r.held, ...(r.write_failed ? { write_failed: r.write_failed } : {}), capture_failed: captureFailed };
@@ -1261,6 +1352,30 @@ export function recordSynthesis(runDir, received, opts = {}) {
   // A STEP WHOSE ONLY SUPPORT WAS WITHDRAWN keeps its citations when the save sends it back with none (`stepsOnWithdrawnSupport`).
   const held = stored ? stepsOnWithdrawnSupport(stored.findings, call?.findings, followUpKindsOf(runDir)) : { kept: [] };
   if (held.kept.length) call = { ...call, findings: { ...call.findings, actions: held.actions } };
+  // A STEP NAMING A PARTY NO FINDING IDENTIFIES, handed to the writer's repair (step-names-handed.mjs): a removal that
+  // would end the conditions is undone for that step, and what the save did with each such step goes to the run's record.
+  const namesHanded = stored && isPlainObject(call?.findings) ? readStepNamesHanded(dir0) : [];
+  if (namesHanded.length) {
+    const kept = stepsKeptForVerdict(stored.findings, call.findings, namesHanded);
+    if (kept.kept.length) {
+      call = { ...call, findings: { ...call.findings, actions: kept.actions } };
+      try { runLog(dir0, { event: "step-kept-for-verdict", stage: "synthesis", steps: kept.kept }); }
+      catch { /* a log that cannot be written must not stop the record it describes */ }
+    }
+    const trace = stepNamesTrace(stored.findings, call.findings, namesHanded);
+    if (trace.length) {
+      try { runLog(dir0, { event: "uncarded-step-names", stage: "synthesis", steps: trace }); }
+      catch { /* a log that cannot be written must not stop the record it describes */ }
+    }
+  }
+  // AN ANSWER THE RECORD HOLDS IS KEPT when the save leaves its instruction unanswered (`keepHeldAnswers`), and the record
+  // that results is the one judged.
+  const answersHeld = isPlainObject(call?.findings) ? keepHeldAnswers(asks, stored?.findings?.ask_answers, call.findings.ask_answers) : { kept: [] };
+  if (answersHeld.kept.length) {
+    call = { ...call, findings: { ...call.findings, ask_answers: answersHeld.answers } };
+    try { runLog(dir0, { event: "held-answers-kept", stage: "synthesis", asks: answersHeld.kept }); }
+    catch { /* a log that cannot be written must not stop the record it describes */ }
+  }
 
   // A RECORD LINK ON A HOST THIS REGISTER DOES NOT PUBLISH is gated here as verify.mjs gates the saved
   // file. The run's first such call is refused, naming every finding, so the seat can fix them in this
@@ -1292,7 +1407,16 @@ export function recordSynthesis(runDir, received, opts = {}) {
   // A partner placed as coexistence while its authority is open is refused once in this run; a repeat is accepted as sent,
   // and the run's record says so.
   const partnerRefused = refusalsFor(dir0).some((r) => String(r?.reason ?? "").includes(PARTNER_CONDITION_TOKEN));
-  const v = acceptSynthesis(call, { asks, ledger, manifest, method, methodInvalid, owed, declined, recordOrigins: origins, heldAnswers, judged, partnerCondition: !partnerRefused });
+  // An instruction its answer does not join is refused once in this run; a repeat is accepted as sent, and the run's record says so.
+  const askRefused = refusalsFor(dir0).some((r) => String(r?.reason ?? "").startsWith(`${ASK_UNANSWERED}:`));
+  const v = acceptSynthesis(call, { asks, ledger, manifest, method, methodInvalid, owed, declined, recordOrigins: origins, heldAnswers, judged, weighedBy, sameOwnerJoined: sameOwnerAskFor(dir0), partnerCondition: !partnerRefused, asksOwed: true, askRepeat: askRefused });
+  if (v.ok && askRefused) {
+    const kept = unjoinedAsks(asks, Array.isArray(call?.findings?.ask_answers) ? call.findings.ask_answers : []);
+    if (kept.length) {
+      try { runLog(dir0, { event: "asks-unjoined-kept-on-repeat", stage: "synthesis", asks: kept.map((c) => c.id) }); }
+      catch { /* a log that cannot be written must not stop the record it describes */ }
+    }
+  }
   if (v.ok && partnerRefused) {
     const kept = partnerConditionFaults(call?.findings, { judged });
     if (kept.length) {
@@ -1303,7 +1427,10 @@ export function recordSynthesis(runDir, received, opts = {}) {
   if (!v.ok) {
     noteRefusal(v.reason);
     recordReading(false);
-    return { written: null, refused: v.reason,
+    // A REFUSED COMPLETING CALL CONSUMES NOTHING: every finding saved before it is still held for the next completing call,
+    // the latest per position, and the answer says how many, as every save's answer does. Said only where it is true: a
+    // patch takes no saved findings, and a call with none saved says nothing about them.
+    return { written: null, refused: v.reason, ...(savedBefore.length ? { held: savedBefore.length, held_note: HELD_NOTE(savedBefore.length) } : {}),
       captured: closeCapture({ ok: false, refused: v.reason }), capture_failed: captureFailed };
   }
 
@@ -1379,6 +1506,8 @@ export function recordSynthesis(runDir, received, opts = {}) {
 // it are consumed, and a part saved after it waits for the next completing call.
 
 /** Where the saved findings live: beside the writer's call records, under the run's `_driver/`. */
+/** What a refused completing call says about the findings saved before it, which it did not consume. */
+export const HELD_NOTE = (n) => `${n} saved finding(s) are still held: the next call that sends the whole record takes them again for every position it does not carry itself. Save again only a saved finding that a problem above names.`;
 export const savedFindingsPath = (runDir) => join(synthesisCallPaths(runDir).dir, "saved-findings.jsonl");
 
 /** The position a finding ends, as the declination duty reads positions. PURE. */
@@ -1430,7 +1559,7 @@ const sameFinding = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  * Save completed findings, one by one: each passes or is refused on its own, and a refusal never touches a finding
  * already saved. IMPURE (appends to the record). Returns the answer the tool hands back.
  */
-export function saveFindings(runDir, list, { manifest = null, method = undefined, owed = null, declined = null, recordOrigins = null, heldAnswers = null, now = () => new Date().toISOString() } = {}) {
+export function saveFindings(runDir, list, { manifest = null, method = undefined, owed = null, declined = null, recordOrigins = null, heldAnswers = null, weighedBy = null, sameOwnerJoined = null, now = () => new Date().toISOString() } = {}) {
   const dir0 = String(runDir ?? "");
   if (!Array.isArray(list) || !list.length)
     return { saved: [], refused: [{ index: null, reason: "synthesis_save_empty: `save_findings` is an array of one or more completed finding objects, each as the findings record carries it" }], held: readSavedFindings(dir0).length };
@@ -1439,8 +1568,9 @@ export function saveFindings(runDir, list, { manifest = null, method = undefined
   const saved = [], refused = [], rows = [];
   list.forEach((f, index) => {
     let checked;
-    try { checked = validateFindingForSave(f, { manifest, ...(method !== undefined ? { method } : {}), ...(Array.isArray(recordOrigins) ? { recordOrigins } : {}) }); }
-    catch (e) { refused.push({ index, reason: `synthesis_save_invalid:${index}: ${String(e?.message ?? e).slice(0, 240)}` }); return; }
+    try { checked = validateFindingForSave(f, { manifest, ...(method !== undefined ? { method } : {}), ...(Array.isArray(recordOrigins) ? { recordOrigins } : {}), ...(typeof weighedBy === "function" ? { weighedBy } : {}), ...(typeof sameOwnerJoined === "function" ? { sameOwnerJoined } : {}) }); }
+    // A same-owner filing's refusal is kept whole: its record numbers are what the writer lists, and what asked the finding.
+    catch (e) { const m = String(e?.message ?? e); refused.push({ index, reason: `synthesis_save_invalid:${index}: ${m.slice(0, m.startsWith(SAME_OWNER_UNLISTED) ? 20000 : 240)}` }); return; }
     const fault = noResultFault(f, heldAnswers);
     if (fault && !noResultRefusedIn(dir0)) {
       const label = `finding ${f?.ordinal ?? "?"}`;
@@ -1530,6 +1660,24 @@ export function handSavedFindings(runDir) {
 const noteRefusalAt = (runDir, reason, now) => {
   try { appendFileSync(synthesisCallPaths(runDir).refusals, JSON.stringify({ at: now(), reason }) + "\n"); } catch { /* best-effort */ }
 };
+
+/**
+ * THE SAME-OWNER FILINGS THE WRITER IS ASKED TO LIST, on the writer's own calls only: (concern key) => the filings that
+ * finding lists as its owner's registrations (weighed-sources.mjs `sameOwnerJoinedTest`). Each finding is asked once in
+ * the run, naming every such filing it leaves off: once a refusal has named any of them, a repeat for that finding is
+ * accepted as sent, so a writer that cannot place one still delivers and the delivery check (concern-record.mjs
+ * `joinedSourcesUnnamed`) stays the backstop. Another finding, which no refusal has named, gets its own. Every refusal
+ * asks at least one finding not asked before, so the asks end. Null where the run holds no concern record. Never throws.
+ */
+export function sameOwnerAskFor(runDir) {
+  const dir0 = String(runDir ?? "");
+  let test;
+  try { test = sameOwnerJoinedTest(readJson(paths(dir0).concernRecord)); } catch { return null; }
+  const key = (u) => String(normalizeRecordUri(u) || u || "").toLowerCase();
+  const asked = new Set(refusalsFor(dir0).flatMap((r) => sameOwnerRecordsIn(r?.reason)).map(key));
+  if (!asked.size) return test;
+  return (k) => { const owed = test(k); return owed.some((x) => asked.has(key(x.uri))) ? [] : owed; };
+}
 
 /** Every call this run turned away, in order — the run's own record that a defect was met and corrected. */
 export function refusalsFor(runDir) {

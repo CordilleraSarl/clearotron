@@ -26,10 +26,10 @@ import { deriveFloorDuty, placementOwnerFates, placementSeamReason, recordPlacem
 import { findRunDate, resumeStopRefusal } from "./run-resume.mjs";
 import { attachFramework, attachProfile, attachRegisterPlan, attachSearchPolicy, depthLadderEvent, foldRecipeScope, freezeProfile, profileShaOf, registerDeferredCoverage } from "./run-attachments.mjs";
 import { resultsPerCellOf } from "./provider-calls.mjs";
-import { digestDispatchExtra, extractRulingsTail, loadCoverageLedger, readOwnerScreen, recallFollowupMaxFor, relabelCoverageRows, runDigest, writeRegisterDigestFacts } from "./register-digest-run.mjs";
+import { digestDispatchExtra, loadCoverageLedger, readOwnerScreen, recallFollowupMaxFor, relabelCoverageRows, runDigest, writeRegisterDigestFacts } from "./register-digest-run.mjs";
 import { deriveRecordCarry, recordSynthesisSeam } from "./record-carry-trace.mjs";
 import { inScopeClassList, registerJurisdictions } from "./run-scope.mjs";
-import { changedFindingOrdinals, changedFindingOwners, floorDutyOwedNow, foreignRecordLinksBlanked, goodsEvidenceForTheWriter, keepGoodsEvidenceAsWritten, messageCtxFor, NARROW_REPAIR_TRIGGERS, outputStands, recoverWinningAttempt, reviewExclusionsPaths, reviewSession, revisedCitesNote, safeReadJson, stage, stageCharter, stageSessionKey, withdrawnExclusionLine, writerExclusionBlock, writerExclusionLine, writerExclusions } from "./stage-dispatch.mjs";
+import { changedFindingOrdinals, changedFindingOwners, foreignRecordLinksBlanked, goodsEvidenceForTheWriter, keepGoodsEvidenceAsWritten, messageCtxFor, NARROW_REPAIR_TRIGGERS, outputStands, recoverWinningAttempt, reviewExclusionsPaths, reviewSession, revisedCitesNote, safeReadJson, stage, stageSessionKey, withdrawnExclusionLine, writerExclusionBlock, writerExclusionLine, writerExclusions } from "./stage-dispatch.mjs";
 import { runDelivery } from "./steps/delivery.mjs";
 import { runOverviewAndCards } from "./steps/overview-and-cards.mjs";
 import { runVerdictGate } from "./steps/verdict-gate.mjs";
@@ -40,6 +40,7 @@ import { runRegisterSweep } from "./steps/register-sweep.mjs";
 import { runSynthesis } from "./steps/synthesis.mjs";
 import { runFrameComparison } from "./steps/frame-comparison.mjs";
 import { runSkepticAndFollowUp } from "./steps/skeptic-and-follow-up.mjs";
+import { runConcernDecision } from "./steps/concern-decision.mjs";
 import { runCorrectionCycle } from "./steps/correction-cycle.mjs";
 import "../shared/env-local.mjs";   // side effect: apply <repo>/.env when THIS file is the CLI entry (never on library import)
 import "./engine/mcp/http-dispatcher.mjs"; import { readFileSync, existsSync, mkdirSync, writeFileSync, copyFileSync, readdirSync } from "node:fs";
@@ -136,10 +137,10 @@ export { deriveFloorDuty, placementOwnerFates, placementSeamReason, recordPlacem
 export { resumeStopRefusal };   // moved to run-resume.mjs; importers read them here as before
 export { attachSearchPolicy, depthLadderEvent, foldRecipeScope, freezeProfile, profileShaOf, registerDeferredCoverage };   // moved to run-attachments.mjs; importers read them here as before
 export { resultsPerCellOf };   // moved to provider-calls.mjs; importers read them here as before
-export { digestDispatchExtra, extractRulingsTail, loadCoverageLedger, readOwnerScreen, recallFollowupMaxFor, relabelCoverageRows, writeRegisterDigestFacts };   // moved to register-digest-run.mjs; importers read them here as before
+export { digestDispatchExtra, loadCoverageLedger, readOwnerScreen, recallFollowupMaxFor, relabelCoverageRows, writeRegisterDigestFacts };   // moved to register-digest-run.mjs; importers read them here as before
 export { deriveRecordCarry, recordSynthesisSeam };   // moved to record-carry-trace.mjs; importers read them here as before
 export { inScopeClassList, registerJurisdictions };   // moved to run-scope.mjs; importers read them here as before
-export { changedFindingOrdinals, changedFindingOwners, floorDutyOwedNow, foreignRecordLinksBlanked, goodsEvidenceForTheWriter, keepGoodsEvidenceAsWritten, messageCtxFor, NARROW_REPAIR_TRIGGERS, outputStands, recoverWinningAttempt, reviewExclusionsPaths, revisedCitesNote, stageCharter, stageSessionKey, withdrawnExclusionLine, writerExclusionBlock, writerExclusionLine, writerExclusions };   // moved to stage-dispatch.mjs; importers read them here as before
+export { changedFindingOrdinals, changedFindingOwners, foreignRecordLinksBlanked, goodsEvidenceForTheWriter, keepGoodsEvidenceAsWritten, messageCtxFor, NARROW_REPAIR_TRIGGERS, outputStands, recoverWinningAttempt, reviewExclusionsPaths, revisedCitesNote, stageSessionKey, withdrawnExclusionLine, writerExclusionBlock, writerExclusionLine, writerExclusions };   // moved to stage-dispatch.mjs; importers read them here as before
 
 // judgment-relocation (revised 2026-06-24, senior lawyer): there is NO judgment-driven halt state. A run only ever
 // stops-without-delivering on a TECHNICAL problem (StageFailure → .failed) or pauses on a rate-limit cap
@@ -961,6 +962,11 @@ async function pipelineInner(job, opts = {}) {
         // The skeptic, and the searches and rechecks that follow it (steps/skeptic-and-follow-up.mjs).
         await runSkepticAndFollowUp({ P, agent, axes, ctx, dispatchPlanQids, flushDigestQueue, job, mintDigestWork, opts, planExec, run, unitKey });
     } },
+    { name: "concern-decision", run: async () => {
+        // The one judgement per concern, before the writer, on every product this pipeline runs (steps/concern-decision.mjs).
+        // The Knockout keeps its own assessment, in pipeline-knockout.mjs.
+        await runConcernDecision({ ctx });
+    } },
     { name: "synthesis", run: async () => {
         // The writer, the case-law grounding and the first review (steps/synthesis.mjs).
         ({ synthesisKey, synthesisModel, synthesisThinking, coverageJudgment, reviewOpen, firstRef } = await runSynthesis({ P, checkLateBind, ctx, job, opts, run }));
@@ -1509,7 +1515,8 @@ async function runExperimentInner(job, opts) {
   for (const id of derivationsFor(name, ctx.paths, inputOpts)) {
     const replay = replayOfDerivation(id, recordedPicture, currentPicture, { changesDerivation });
     // A projection goes through its runner as before, which keeps the run's copy and fills only a gap.
-    if (replay.how === "kept" && CONTEXT_DERIVATIONS.find((d) => d.id === id)?.projection !== true) {
+    const def = CONTEXT_DERIVATIONS.find((d) => d.id === id);
+    if (replay.how === "kept" && def?.projection !== true && def?.runPaths !== true) {
       for (const w of CONTEXT_DERIVATIONS.find((d) => d.id === id).writes(ctx.paths)) {
         if (!existsSync(w)) continue;
         const dst = join(shadowDir, w.slice(ctx.paths.runDir.length + 1));
@@ -1572,7 +1579,7 @@ async function runExperimentInner(job, opts) {
   // rides `ctx.findingsSurface`, which only `prepareDeclinationSpec` sets, so every synthesis arm ran
   // with no DECLINATIONS block while the recorder held it to the copied list. Built from the sandbox's
   // own copies, so the canonical run is not touched.
-  if (name === "synthesis") prepareDeclinationSpec(shadowCtx, shadowCtx.paths);
+  if (name === "synthesis") shadowCtx.findingsSurface = [];   // nothing reaches the writer to decline: every filing sits in a decided concern
   // A REVIEW ARM IS TOLD WHICH FINDINGS TO PROFILE, as production tells it: the run computes the list just before the
   // review is dispatched and sets it on the context, so an arm that did not had no grounded-profiles line at all.
   if (name === "narrative-refutation") shadowCtx.profileSelection = reviewProfileSelection(shadowCtx);
@@ -1744,10 +1751,6 @@ async function runExperimentInner(job, opts) {
   if (produced.verdict === "could-not-tell") {
     note(`--experiment ${name}: could not verify the seat produced anything — ${produced.why}`);
   }
-  // A PLACEMENT ARM IS READ BY ITS FLOORS AND ITS OWNERS' FATES, which a run derives after the pass
-  // (deriveFloorDuty, in pipelineInner). Derived here as well, inside the sandbox, so the arm carries the
-  // same floor-duty artifact a run would and a replay can be judged on it.
-  if (name === "placement-inquiry") deriveFloorDuty(shadowCtx, r, "experiment");
   note(`--experiment ${name} ${r.ok ? "OK" : `FAILED (${r.fail})`} → ${out ?? shadowDir} (canonical run untouched)`);
   return { ok: r.ok, shadowDir, output: out, fail: r.fail, launched };
 }

@@ -32,6 +32,10 @@ import { mkdtempSync, mkdirSync, rmSync, existsSync, readFileSync, writeFileSync
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
+import { CLASSES, heldTokens } from "../../shared/reference-guard-classes.mjs";
+
+// The operator account the workspace once defaulted under, held by its digest as the public guard holds it.
+const LOGIN_HELD = CLASSES.find((c) => c.id === "login").held;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(HERE, "..", "..", "scripts", "purge-runs.mjs");
@@ -93,7 +97,7 @@ test("an unset CLEAROTRON_WORK_DIR refuses too — two of the three stores deriv
   const r = purge(["--keep-none"], { pool: e.pool });   // workspace deliberately absent
   assert.equal(r.code, 2);
   assert.match(r.err, new RegExp(`${WORKSPACE_NAME} is not set`));
-  assert.doesNotMatch(r.out + r.err, /azureuser/,
+  assert.deepEqual(heldTokens(r.out + r.err, LOGIN_HELD), [],
     "the production workspace default is gone; fixing only the pool would fail closed on one third of the blast radius");
 });
 

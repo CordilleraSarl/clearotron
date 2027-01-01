@@ -159,7 +159,7 @@ test("the wiring record carries NAMES, never the servers' env", () => {
   // are LOCAL, so serverEnv hands them CLEAROTRON_GATHER_SESSION_KEY, CLEAROTRON_BAND_RUN_DIR and
   // CLEAROTRON_REGISTER_CALL_LOG — all three of the names the regex below greps for. A member whose env
   // could not have leaked would have widened this list without widening the guard.
-  assert.deepEqual(arm.servers, ["band", "declination", "perplexity", "recording-synthesis"]);
+  assert.deepEqual(arm.servers, ["band", "declination", "perplexity", "recording-synthesis", "write-ups"]);
   const json = JSON.stringify(arm);
   assert.ok(!/CLEAROTRON_GATHER_SESSION_KEY|CLEAROTRON_BAND_RUN_DIR|CLEAROTRON_REGISTER_CALL_LOG/.test(json),
     "the MCP server entries carry an env block; copying it into a run artifact is how a receipt "

@@ -34,7 +34,6 @@ const EVENT_SITES = {
 };
 // Trigger values that are not a quoted literal. A pass-through carries a name some literal already wrote.
 const TRIGGER_SITES = {
-  "`recall-reconcile-${trigger}`": ["recall-reconcile-fresh"],   // the recall-reconcile family
   "`${trigger}-retry`": ["settlement-flush-retry", "late-flush-retry"],   // the -retry family
   'opts.trigger ?? "fresh"': [],
   's.trigger ?? "fresh"': [],   // the shared stage runner: the reason its lane's dispatch carries

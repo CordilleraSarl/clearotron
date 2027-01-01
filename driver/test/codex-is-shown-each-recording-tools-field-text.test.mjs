@@ -28,15 +28,18 @@ test("every recording stage's recording server is given the schema size, and no 
     const recording = blocks.filter((b) => /^args = \[.*recording-server\.mjs"/m.test(b));
     assert.equal(recording.length, 1, `${stage}: one recording server in:\n${blocks.join("")}`);
     assert.ok(recording[0].split("\n").includes(SIZE_LINE), `${stage}: no schema size in:\n${recording[0]}`);
-    for (const b of blocks.filter((x) => x !== recording[0]))
-      assert.doesNotMatch(b, /^tool_input_schema_max_bytes = /m, `${stage}: a server other than the recording server was given the size:\n${b}`);
+    // The concern server's record tools carry design's field text too, so a stage that mounts it gives it the size.
+    const concern = blocks.filter((b) => /^args = \[.*concern-server\.mjs"/m.test(b));
+    for (const b of concern) assert.ok(b.split("\n").includes(SIZE_LINE), `${stage}: no schema size on the concern server in:\n${b}`);
+    for (const b of blocks.filter((x) => x !== recording[0] && !concern.includes(x)))
+      assert.doesNotMatch(b, /^tool_input_schema_max_bytes = /m, `${stage}: a server other than the recording and concern servers was given the size:\n${b}`);
   }
 });
 
-/** The tools the recording server serves, asked as a session asks: tools/list. A timeout fails. */
-function servedTools() {
+/** The tools a server serves, asked as a session asks: tools/list. A timeout fails. */
+function servedTools(script = "recording-server.mjs") {
   return new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [join(DRIVER, "engine", "mcp", "recording-server.mjs")], {
+    const p = spawn(process.execPath, [join(DRIVER, "engine", "mcp", script)], {
       stdio: ["pipe", "pipe", "ignore"], env: { ...process.env, CLEAROTRON_BAND_RUN_DIR: join(DRIVER, "..", ".no-such-run") } });
     let buf = "";
     const timer = setTimeout(() => { p.kill(); reject(new Error("the recording server did not answer tools/list")); }, 20000);
@@ -125,4 +128,16 @@ test("every recording tool's input schema fits under the size Codex is given", a
       `${name}: its input schema is ${bytes} bytes with what Codex adds, over the ${CODEX_RECORDING_SCHEMA_BYTES} Codex is given, so Codex would `
       + "show it without a single field description. Raise CODEX_RECORDING_SCHEMA_BYTES in codex-config.mjs, or shorten the schema.");
   }
+});
+
+test("the decision's record tool, and every other concern-server tool, fits under the size Codex is given", async (t) => {
+  // Measured on the concern server's own schemas, 2026-12-30: the decision's tool was over Codex's default of 5,000 bytes.
+  const tools = await servedTools("concern-server.mjs");
+  assert.deepEqual(tools.map((x) => x.name).sort(), ["record_concern_decisions", "record_concern_review", "record_write_ups"]);
+  for (const x of tools) {
+    const bytes = codexSchemaBytes(x.inputSchema);
+    t.diagnostic(`${x.name}: ${bytes} bytes with what Codex adds, ${CODEX_RECORDING_SCHEMA_BYTES - bytes} under the ${CODEX_RECORDING_SCHEMA_BYTES} cap`);
+    assert.ok(bytes <= CODEX_RECORDING_SCHEMA_BYTES, `${x.name}: ${bytes} bytes, over the ${CODEX_RECORDING_SCHEMA_BYTES} Codex is given`);
+  }
+  assert.ok(codexSchemaBytes(tools.find((x) => x.name === "record_concern_decisions").inputSchema) > 5000, "guard: the decision's tool no longer needs the larger size");
 });

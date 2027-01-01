@@ -18,8 +18,10 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { driverDir } from "../../shared/driver-dir.mjs";
 import { SORT_THE_NEAR_ONES, ONE_SET_ASIDE_ROW, A_FATE_BY_NAME, PLACEMENT_GROUP_ORDERS, READ_THEM_ALL } from "../band-shape.mjs";
-import { STAGES, paths, BAND_READING_STAGES, GROUP_READING_STAGES, BAND_READING_CONTRACT,
-  BAND_READING_CONTRACT_AFTER_PLACEMENT, BAND_READING_CONTRACT_FOR_THE_WRITER, FLOOR_FATE_ORDER } from "../stages.mjs";
+import { STAGES, paths, BAND_READING_STAGES, GROUP_READING_STAGES,
+  BAND_READING_CONTRACT_AFTER_PLACEMENT, BAND_READING_CONTRACT_FOR_THE_WRITER } from "../stages.mjs";
+// Placement's order in its reading contract, which went with its step: held here so no stage is seen to be told it again.
+const FLOOR_FATE_ORDER = "Every floor has a fate on the form.";
 
 const SERVER = fileURLToPath(new URL("../engine/mcp/band-server.mjs", import.meta.url));
 const SENTENCES = { "sort the near ones": SORT_THE_NEAR_ONES, "one set-aside row": ONE_SET_ASIDE_ROW,
@@ -50,11 +52,13 @@ function runDir(t) {
 }
 
 /** The shape as the band server serves it to a stage, with or without the placement flag the driver sets. */
-async function shapeServed(dir, groupPages) {
+async function shapeServed(dir, groupPages, session = null) {
   return await new Promise((resolve, reject) => {
     const env = { ...process.env, CLEAROTRON_BAND_RUN_DIR: dir };
     delete env.CLEAROTRON_BAND_GROUPS;
     if (groupPages) env.CLEAROTRON_BAND_GROUPS = "1";
+    // The session a stage's server is started under: the one decision is offered the groups' pages without placement's orders.
+    if (session) env.CLEAROTRON_GATHER_SESSION_KEY = session;
     const child = spawn(process.execPath, [SERVER], { stdio: ["pipe", "pipe", "pipe"], env });
     child.stdout.setEncoding("utf8");
     let buf = "";
@@ -77,17 +81,18 @@ async function shapeServed(dir, groupPages) {
 
 const given = (text) => Object.entries(SENTENCES).filter(([, s]) => text.includes(s)).map(([name]) => name);
 
-test("each band-reading stage is given the four sentences only if it is placement", async (t) => {
+test("no band-reading stage is given the four sentences: only placement owed those fates, and its stage is gone", async (t) => {
   const dir = runDir(t);
   const P = paths(dir);
-  const served = { true: await shapeServed(dir, true), false: await shapeServed(dir, false) };
+  const served = { true: await shapeServed(dir, true), false: await shapeServed(dir, false),
+    decision: await shapeServed(dir, true, "clearance-invented-run-concern-decision") };
   const table = {};
   for (const stage of [...BAND_READING_STAGES].sort()) {
     const message = String(STAGES[stage].message({ paths: P, axes: ["primary-sweep"], registerOnly: true, job: {} }));
-    table[stage] = given(message + "\n" + served[GROUP_READING_STAGES.has(stage)]);
+    table[stage] = given(message + "\n" + served[stage === "concern-decision" ? "decision" : GROUP_READING_STAGES.has(stage)]);
   }
   assert.deepEqual(table, {
-    "placement-inquiry": ["sort the near ones", "one set-aside row", "a fate by name", "every floor has a fate"],
+    "concern-decision": [],
     "register-digest": [],
     synthesis: [],
   });
@@ -107,11 +112,9 @@ test("placement reads the shape and the contract exactly as before; the others, 
 
   const P = paths(dir);
   const message = (stage) => String(STAGES[stage].message({ paths: P, axes: ["primary-sweep"], registerOnly: true, job: {} }));
-  assert.ok(message("placement-inquiry").includes(BAND_READING_CONTRACT), "placement's contract changed");
   assert.ok(message("register-digest").includes(BAND_READING_CONTRACT_AFTER_PLACEMENT), "the digest's contract changed");
   assert.ok(message("synthesis").includes(BAND_READING_CONTRACT_FOR_THE_WRITER) && !message("synthesis").includes(BAND_READING_CONTRACT_AFTER_PLACEMENT),
     "the writer is still told to read the band before it writes");
-  assert.equal(BAND_READING_CONTRACT.replace(` ${FLOOR_FATE_ORDER}`, ""), BAND_READING_CONTRACT_AFTER_PLACEMENT);
-  assert.notEqual(BAND_READING_CONTRACT, BAND_READING_CONTRACT_AFTER_PLACEMENT, "the floor order is no longer in the contract to remove");
+  assert.ok(!BAND_READING_CONTRACT_AFTER_PLACEMENT.includes(FLOOR_FATE_ORDER), "the reading contract tells a step to give every floor a fate");
   assert.equal(PLACEMENT_GROUP_ORDERS.length, 3);
 });

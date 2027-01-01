@@ -57,17 +57,14 @@ test("no stage is handed a label saying which registrations are the name in anot
 test("a clearance: the writer and the reviewer each read the registration's own record, as registered", (t) => {
   const { P, ctx } = clearanceRun(t);
   for (const stage of ["synthesis", "narrative-refutation"]) {
-    // The placement row carries the record's id, its mark as registered and its owner; the band holds the record itself.
-    assert.ok(stageInputs(stage, P).includes(P.placementModel), `${stage} declares the placement rows`);
+    // The concern record carries each record's id under its concern, and the band holds the record itself, as registered.
+    assert.ok(stageInputs(stage, P).includes(P.concernRecord), `${stage} declares the concern record`);
     const manifest = sandboxManifest(stage, P).map((e) => e.path);
-    assert.ok(manifest.includes(P.placementModel), `${stage}'s sandbox carries the placement rows`);
     assert.ok(manifest.includes(P.registerNamedBand), `${stage}'s sandbox carries the band its record tool reads`);
-    assert.ok(STAGES[stage].message(ctx).includes(P.placementModel), `${stage}'s message names the placement rows`);
+    assert.ok(STAGES[stage].message(ctx).includes(P.concernRecord), `${stage}'s message names the concern record`);
   }
-  const rows = JSON.parse(readFileSync(P.placementModel, "utf8")).placements;
-  assert.deepEqual(rows.map((r) => [r.records[0], r.mark, r.owner]), FORMS.map((x) => [x.record_id, x.mark_text, x.owner_name]));
   assert.deepEqual(JSON.parse(readFileSync(P.registerNamedBand, "utf8")).enumerated, FORMS, "the band keeps each record exactly as fetched");
-  assert.ok(readFileSync(P.placementModel, "utf8").includes(JSON.stringify(SCRIPT.mark_text)), "a mark in another script is kept in its own characters");
+  assert.ok(readFileSync(P.registerNamedBand, "utf8").includes(JSON.stringify(SCRIPT.mark_text)), "a mark in another script is kept in its own characters");
 });
 
 test("the variants manifest that listed a translation or another script stays a named input of the writer", (t) => {
@@ -111,7 +108,7 @@ test("both engines: one composed message, whose run paths the shared resolver le
     assert.equal(STAGES[stage].message(ctx), message, `${stage}'s message is the same bytes however often it is composed`);
     // Each adapter hands the message through the one resolver, which rewrites manual paths only.
     const resolved = absolutizeSkillRefs(message, "/store/skills");
-    assert.ok(resolved.includes(P.placementModel), `${stage}: the placement rows' path reaches either engine as composed`);
+    assert.ok(resolved.includes(P.concernRecord), `${stage}: the concern record's path reaches either engine as composed`);
   }
   for (const engine of ["anthropic-agent.mjs", "openai-agent.mjs"]) {
     assert.match(readFileSync(join(DRIVER, "engine", engine), "utf8"), /absolutizeSkillRefs\(message, skillsDir, resolveSkill\)/,

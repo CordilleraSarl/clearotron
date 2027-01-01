@@ -128,8 +128,8 @@ test("no source file falls back to a hardcoded /home/<user> path when an env var
 test("no executable line names a specific account's home directory", () => {
   // TWO patterns, because the same leak has two spellings and the quoted one cannot see the other.
   // In source a real path is a string literal, so the quote is what distinguishes it from a regex
-  // literal like /\/home\/(azureuser|devuser)\b/ -- which is how the scrubbers NAME the thing they
-  // detect, and must not be flagged. In yaml and unit files there are no string literals and no regex
+  // literal that matches a home directory by its account name -- which is how the scrubbers NAME the
+  // thing they detect, and must not be flagged. In yaml and unit files there are no string literals and no regex
   // literals: `credentials-file: /home/someone/...` is bare, and a quoted-only pattern reads it as
   // clean. That is exactly how a real operator home shipped in an .example.yml under mcp-server/
   // while this guard was green.
@@ -151,7 +151,7 @@ test("no executable line names a specific account's home directory", () => {
   // fixture whose subject IS the forbidden pattern cannot be scrubbed without deleting the test, so each
   // is excused for its one line shape only. Everything else in the sweep is a path something used.
   const ALLOWED = [
-    { file: "driver/test/freeze-example-run.test.mjs", contains: "an operator home path", line: /azureuser/ },
+    { file: "driver/test/freeze-example-run.test.mjs", contains: "an operator home path", line: /"\/home\/qzorvakop\/agentplatform\/x"/ },
     { file: "driver/test/suite-cannot-reach-live-data-plane.test.mjs",
       contains: "placeholder the documentation already uses", line: /"\/home\/you\/trademark\/workspace"/ },
   ];

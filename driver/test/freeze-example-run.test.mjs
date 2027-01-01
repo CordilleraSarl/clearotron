@@ -17,6 +17,7 @@ import { createHash } from "node:crypto";
 import { join, dirname } from "node:path";
 import { driverDir } from "../../shared/driver-dir.mjs";   //
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { digestOf } from "../../shared/reference-guard-classes.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(HERE, "..", "..", "scripts", "freeze-example-run.mjs");
@@ -123,9 +124,9 @@ function makeRun({ payloads = true, records = 0, plant = null, served = null } =
   return { root, runDir };
 }
 
-function runFreeze(runDir, out, extra = []) {
+function runFreeze(runDir, out, extra = [], script = SCRIPT) {
   try {
-    const stdout = execFileSync(process.execPath, [SCRIPT, "--run-dir", runDir, "--out", out, "--force", ...extra], {
+    const stdout = execFileSync(process.execPath, [script, "--run-dir", runDir, "--out", out, "--force", ...extra], {
       encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
       env: pinEnvAll({ ...process.env }, { CLEAROTRON_DATABASE: process.env.CLEAROTRON_DATABASE || "corsearch" }),
     });
@@ -293,10 +294,18 @@ test("a run whose turns named their models: the frozen copy carries none, and ea
 });
 
 test("scrub: an operator home path in a frozen file is a finding, and the finding never prints the match", () => {
-  const { root, runDir } = makeRun({ plant: { file: "status.json", text: JSON.stringify({ markName: "AQUAPLUS", src: "/home/azureuser/agentplatform/x" }) } });
-  const r = runFreeze(runDir, join(root, "frozen"));
+  // The rule holds the operator account by its digest, as the public guard does, so the account here is invented and
+  // held only in a copy of the freezer made for this test: the rule under test reads the copy's held list the same way.
+  const INVENTED_ACCOUNT = "qzorvakop";
+  const { root, runDir } = makeRun({ plant: { file: "status.json", text: JSON.stringify({ markName: "AQUAPLUS", src: "/home/qzorvakop/agentplatform/x" }) } });
+  const held = heldFreezeCopy(root, { home: [digestOf(INVENTED_ACCOUNT)] });
+  const r = runFreeze(runDir, join(root, "frozen"), [], held);
   assert.equal(r.code, 1, `scrub must fail the run: ${r.out}`);
   assert.match(r.out, /status\.json: 1× an operator home path \[operator-home\]/, r.out);
+  assert.doesNotMatch(r.out, /qzorvakop/i, "the finding printed the match");
+  // Not vacuous: the shipped freezer, which does not hold the invented account, finds no operator home in the same run.
+  const shipped = runFreeze(runDir, join(root, "frozen-shipped"));
+  assert.doesNotMatch(shipped.out, /an operator home path \[operator-home\]/, shipped.out);
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -414,13 +423,8 @@ test("an absent report.md is refused as 'could not look' (exit 2), and the refus
 });
 
 /** The freeze script with findings.json cut from its allowlist, run over `runDir`. */
-function runHoledFreeze(root, runDir, hole = /^\s*\{ path: "findings\.json".*$/m) {
-  const holed = join(root, "holed-freeze.mjs");
-  const src = readFileSync(SCRIPT, "utf8");
-  // Drop findings.json from the allowlist by default. publishReport falls back to dirname(reportMd)/findings.json,
-  // which in the FROZEN tree does not exist — so the frozen report renders without the machine contract.
-  const holedAllowlist = src.replace(hole, "");
-  assert.notEqual(holedAllowlist, src, "the allowlist line must exist to be holed");
+/** A copy of the freezer, written outside the repository, with its relative imports and REPO pinned to this checkout. */
+function pinnedFreezeSource(holedAllowlist) {
   // The copy lives outside the repo, so its own REPO derivation (relative to import.meta.url) would
   // point at the temp dir. Pin it to the real checkout — the allowlist is what is under test here.
   const patched = holedAllowlist.replace(
@@ -443,11 +447,28 @@ function runHoledFreeze(root, runDir, hole = /^\s*\{ path: "findings\.json".*$/m
     (_m, head, tail) => `${head}${JSON.stringify(pathToFileURL(join(HERE, "..", "publish", "publish-inputs.mjs")).href)}${tail}`,
   );
   assert.notEqual(pinnedInputs, pinned, "the publish-inputs import must exist to be pinned");
+  // And the public guard's classes, whose held values the scrub reads — pinned the same way.
+  const pinnedGuard = pinnedInputs.replace(
+    /^(import \{[^}]*\} from )["'][^"']*shared\/reference-guard-classes\.mjs["'](.*)$/m,
+    (_m, head, tail) => `${head}${JSON.stringify(pathToFileURL(join(HERE, "..", "..", "shared", "reference-guard-classes.mjs")).href)}${tail}`,
+  );
+  assert.notEqual(pinnedGuard, pinnedInputs, "the reference-guard-classes import must exist to be pinned");
+  return pinnedGuard;
+}
+
+function runHoledFreeze(root, runDir, hole = /^\s*\{ path: "findings\.json".*$/m) {
+  const holed = join(root, "holed-freeze.mjs");
+  const src = readFileSync(SCRIPT, "utf8");
+  // Drop findings.json from the allowlist by default. publishReport falls back to dirname(reportMd)/findings.json,
+  // which in the FROZEN tree does not exist — so the frozen report renders without the machine contract.
+  const holedAllowlist = src.replace(hole, "");
+  assert.notEqual(holedAllowlist, src, "the allowlist line must exist to be holed");
+  const pinnedGuard = pinnedFreezeSource(holedAllowlist);
   // THE DERIVATION WOULD REFILL THE HOLE, since findings.json is a declared input — which is the point of
   // it, and why this copy switches it off: what is under test here is the republish proof, and the proof
   // has to be shown catching an input that went missing by whatever route.
-  const unfilled = pinnedInputs.replace(/^for \(const path of Object\.keys\(PUBLISH_INPUTS\)\) \{$/m, "for (const path of []) {");
-  assert.notEqual(unfilled, pinnedInputs, "the declared-input derivation must exist to be switched off");
+  const unfilled = pinnedGuard.replace(/^for \(const path of Object\.keys\(PUBLISH_INPUTS\)\) \{$/m, "for (const path of []) {");
+  assert.notEqual(unfilled, pinnedGuard, "the declared-input derivation must exist to be switched off");
   writeFileSync(holed, unfilled);
   let code = 0, out = "";
   try {
@@ -457,6 +478,19 @@ function runHoledFreeze(root, runDir, hole = /^\s*\{ path: "findings\.json".*$/m
     });
   } catch (e) { code = e.status ?? -1; out = `${e.stdout ?? ""}${e.stderr ?? ""}`; }
   return { code, out };
+}
+
+/**
+ * A copy of the freezer whose operator-home rule holds `held` in place of the public guard's held values: how a test
+ * plants an invented account without spelling a real one. Returns the copy's path.
+ */
+function heldFreezeCopy(root, held) {
+  const src = readFileSync(SCRIPT, "utf8");
+  const swapped = src.replace('held: CLASSES.find((c) => c.id === "home-path").held,', `held: ${JSON.stringify(held)},`);
+  assert.notEqual(swapped, src, "the operator-home rule must read the guard's held values to be given a test's");
+  const copy = join(root, "held-freeze.mjs");
+  writeFileSync(copy, pinnedFreezeSource(swapped));
+  return copy;
 }
 
 test("the republish proof CATCHES an allowlist that lost an input the renderer reads", () => {

@@ -46,7 +46,9 @@ async function oneAttempt(t, engine, opts = {}) {
   t.after(() => rmSync(runDir, { recursive: true, force: true }));
   mkdirSync(driverDir(runDir), { recursive: true });
   const log = join(runDir, "calls.jsonl");
-  const ctx = { paths: paths(runDir), job: {}, profile: null, run: { slug: "invented", codename: "invented" }, codename: "invented", agent: "mailagent" };
+  // The writer is never dispatched without the decisions (stage-dispatch.mjs decisionsBeforeDispatch): the invented run hands it some.
+  const ctx = { paths: paths(runDir), job: {}, profile: null, run: { slug: "invented", codename: "invented" }, codename: "invented", agent: "mailagent",
+    concernDecisions: "THE DECISIONS (invented): none." };
   await withEnv({ ...ENGINES[engine].env, [ENGINES[engine].log]: log }, async () => {
     try { await stage("synthesis", ctx, { force: true, maxRetries: 0, ...opts }); } catch { /* the stand-in writes no findings: the attempt fails, and its row is what is read */ }
   });

@@ -17,7 +17,7 @@
 import { researchAnsweredBlock, NO_SEARCH_RESULT, RESEARCH_AFTER_REVIEW_MD, reviewResearchHeldLine } from "./research-answers.mjs"; import { reviewResearchLine } from "./research-checks.mjs"; import { savedFindingsBlock } from "./saved-findings-block.mjs";   // the research an earlier attempt got, and the findings it saved, handed to a later one
 import { awaitsReadingTurn } from "../providers/_shared/plan-guards.mjs";   // — a guard the dictation misreads is a question the model never knows it may ask
 import { isNonLatinTerm } from "../providers/_shared/script-form.mjs";
-import { latinQuestionsOfRomanisedForm } from "./register-plan.mjs";   // sentence 3 — the Latin question a script question repeats
+import { carriedFormsNote, latinQuestionsOfRomanisedForm } from "./register-plan.mjs";   // sentence 3 — the Latin question a script question repeats
 import { registerCapabilities } from "./register-unreachable.mjs";
 import { validators } from "./verify.mjs"; import { declaredValidator } from "./stage-declarations.mjs";   // each stage's validator, by the name its declaration gives
 import { REGISTER_PROVIDER, PROVIDERS } from "./driver.config.mjs";
@@ -421,23 +421,6 @@ export function variantRungDirective(depth) {
 // `profile-selection.mjs` lists the ordinals. The directive that asked the seat to classify findings by disposition at review
 // time is retired.
 
-export function inquiryRungDirective(depth) {
-  const rung = String(depth?.inquiryTrace ?? "full");
-  if (rung !== "graded" && rung !== "graded-high") return "";
-  const breadth = rung === "graded-high"
-    ? "This is a WORLDWIDE search, and its bar is the higher one: across this much ground, only a candidate genuinely in the way earns the full written inquiry."
-    : "This is a MULTI-COUNTRY search — it trades breadth for depth per candidate, which is what a lawyer does when the question spans more ground.";
-  return `DEPTH OF WRITING — ${breadth}\n`
-    + "FIRST, WHAT DOES NOT CHANGE: every candidate you surface still gets a placement tier and its row, "
-    + "exactly as on a single-country search. Write down what you set aside and why; this says "
-    + "nothing about WHERE a candidate is placed — only about how much of your own reasoning you write "
-    + "down beside it.\n"
-    + "Write the full inquiry for the candidates you judge are genuinely in the way. For the rest, a "
-    + "placement line carrying your reason is the record. If you are unsure which side of that line a "
-    + "candidate falls, write the full inquiry — the later stages read this file, so a thin trace on a "
-    + "mark that mattered stays thin through everything downstream.";
-}
-
 // THE NARRATIVE'S PER-FINDING PROSE RULES LEFT THE SYNTHESIS DISPATCH (design, 2026-11-06): the synthesis call records
 // sections only, and its own message says per-finding write-ups are not a field, so rules for those write-ups contradicted the
 // message they rode in. The depth fields they read (`narrativeKeptBandRank`, `narrativeWriteUpWords`) stay, because the
@@ -478,7 +461,7 @@ export const OWNER_SWEEP_STEERING = `OWNER COVERAGE on this lane: an owner's mar
 // judgment reads the deterministic SHAPE whole and looks up the records it chooses through the band
 // tools, on the record — every lookup lands in the run's reading audit. This replaces the improvised,
 // unlogged shell-slicing of a multi-megabyte file that no Read call could ever take whole.
-export const FLOOR_FATE_ORDER = "Every floor has a fate on the form."; export const BAND_READING_HEAD = `THE REGISTER BAND — how you read it: call `+"`band_shape`"+` FIRST (the deterministic shape of the merged band: totals, mechanical similarity tiers, THE FLOORS — every live in-class identical/near-identical record, each marked on its line in the band — class/status/registry/recency census, owner concentrations, the `+"`incomplete`"+` crowd descriptors, and the blind spots the shape mechanically cannot see). A large shape is served in parts, each naming the next call. Then pull exactly the records and slices your reasoning needs via `+"`band_lookup`"+` (filter by owner / class / tier / qid / slice / text / goods; matching un-enumerated crowds ride along so a counted-only zone can never read as a clean) and `+"`band_record`"+` (the official registry record fetched into this run, when one exists).`; export const BAND_READING_STANDARDS = `A crowd descriptor is an open slice for judgment to act on (cleared / material-gap), never a cleared slice by default; the shape's tiers are mechanical string classes, never a relevance or risk call — both of those remain yours. Do NOT slice band or shape files with shell tools: the band tools are the reading layer, and they keep the reading on the record.`; export const BAND_READING_CONTRACT = `${BAND_READING_HEAD} ${FLOOR_FATE_ORDER} ${BAND_READING_STANDARDS}`;
+export const BAND_READING_HEAD = `THE REGISTER BAND — how you read it: call `+"`band_shape`"+` FIRST (the deterministic shape of the merged band: totals, mechanical similarity tiers, THE FLOORS — every live in-class identical/near-identical record, each marked on its line in the band — class/status/registry/recency census, owner concentrations, the `+"`incomplete`"+` crowd descriptors, and the blind spots the shape mechanically cannot see). A large shape is served in parts, each naming the next call. Then pull exactly the records and slices your reasoning needs via `+"`band_lookup`"+` (filter by owner / class / tier / qid / slice / text / goods; matching un-enumerated crowds ride along so a counted-only zone can never read as a clean) and `+"`band_record`"+` (the official registry record fetched into this run, when one exists).`; export const BAND_READING_STANDARDS = `A crowd descriptor is an open slice for judgment to act on (cleared / material-gap), never a cleared slice by default; the shape's tiers are mechanical string classes, never a relevance or risk call — both of those remain yours. Do NOT slice band or shape files with shell tools: the band tools are the reading layer, and they keep the reading on the record.`
 
 /**
  * `borderline` on a placement entry is an INTERNAL adjudication flag: placement declaring that its own
@@ -667,7 +650,7 @@ export const SKILL_COMPANIONS = Object.freeze({
   "clearance-common-law": Object.freeze(["perplexity-prompts.md"]),
   "clearance-register": Object.freeze([
     "register-recipes.md", "status-rules.md", "stealth-filer-indicators.md",
-    "providers/corsearch.md", "providers/clarivate.md", "providers/clarivate-questions.md",
+    // No provider file: only the unit reads one, its own provider's, which its opening message names (providerManuals).
   ]),
   "case-law-citation": Object.freeze(["sources/courtlistener.md", "sources/legaldatahunter.md", "sources/eurlex.md"]),
 });
@@ -701,7 +684,7 @@ export function resolveSkillReads(name, ctx = {}) {
  * blocks, then the input pointers. The instruction stays FIRST IN INTENT — the two reference lines that
  * bracket it are addressed to a session that has nothing, and neither states a task.
  */
-export function composeFollowup(name, ctx, { followup, extra = null, inputs = [], cleared = [], changedInputs = null, decisions = null } = {}) {
+export function composeFollowup(name, ctx, { followup, extra = null, inputs = [], cleared = [], changedInputs = null, decisions = null, forms = null } = {}) {
   const skills = [...new Set([...resolveSkillReads(name, ctx), ...(STAGES[name]?.followupSkillReads?.(ctx) ?? [])])];
   return lines(
     skills.length ? readsForReference(skills) : "",
@@ -710,6 +693,9 @@ export function composeFollowup(name, ctx, { followup, extra = null, inputs = []
     ...(STAGES[name]?.standing ?? []), STAGES[name]?.followupExcerpt?.(ctx) ?? "",   // and a section of a manual it is handed in place of the whole
     clearedConstraint(cleared),
     extra || "",
+    // A correction of the writer is handed the client's forms as the register searches left them, as its first session was
+    // (concern-record-run.mjs formsBlock): every correction can rewrite a coverage row.
+    forms || "",
     // A fresh session of the reading step or the writer is given placement's accepted set-asides as its first
     // dispatch was, as evidence beside its own task: the placements its inputs name leave them out.
     placementSetAsideBlock(decisions),
@@ -794,17 +780,26 @@ const REPORT_PROSE = "skills/clearance-search/report-prose.md";
 // review, the common-law seats and the register unit and write-up, and the Knockout's register reader. It was copied
 // word for word into each of their manuals, and one edit could leave the others behind.
 export const CROWD_DOC = "skills/clearance-search/look-at-what-you-have.md";
-// THE SPINE RIDES WITH synthesis-rules.md EVERYWHERE IT IS READ. 412 lines MOVED
-// out of that file into `firm-wide-reasoning.md` so the knockout lane can read the same copy instead of
-// carrying its own retired transcription. A move, not a copy — which means every stage that read
-// synthesis-rules.md for that material must now read both, or it silently LOSES doctrine it has had all
-// along. That is the one way this extraction could do harm, so the two lists are edited together and
-// the pairing is stated rather than left to be noticed.
-const SPINE_DOC = "skills/clearance-search/firm-wide-reasoning.md";
-const synthesisSkillReads = ({ profile, job }) => [
-  "skills/clearance-search/synthesis-rules.md", SPINE_DOC, frameworkFor(profile), workedExamplesFor(profile),
-  ...(pharmaMatter(job) ? ["skills/clearance-search/field-doctrine-pharma.md"] : []),
-  REPORT_PROSE, CROWD_DOC, "skills/clearance-search/synthesis-finding-rules.md",
+// THE JUDGING IS ONE STEP'S, AND EVERY STEP READS ITS MANUALS WHOLE. One decision per concern rates every concern before
+// the writer, from the judging manual in three files: the decision's own (clearance-decision/SKILL.md), the weighing
+// method (weighing.md), the ruled text the decision, the writer and the review all carry word for word (ruled-text.md), and
+// the ruled text for the clearance's finding record (record-rules.md). The writer's and the review's manuals hold their own parts and no rating. No step reads a manual cut.
+// The decision also reads an installation's own copies of the manuals whose judging it now holds (installation-copies.mjs).
+const DECISION_MANUAL = "skills/clearance-decision/SKILL.md";
+const WEIGHING = "skills/clearance-decision/weighing.md";
+const RULED_TEXT = "skills/clearance-decision/ruled-text.md";
+// The ruled text for the clearance's finding record, which Knockout does not keep and so does not read.
+const RECORD_RULES = "skills/clearance-decision/record-rules.md";
+const SYNTHESIS_FINDING_RULES = "skills/clearance-search/synthesis-finding-rules.md";
+const PHARMA_DOCTRINE = "skills/clearance-search/field-doctrine-pharma.md";
+export const concernDecisionSkillReads = ({ profile, job, installationCopies } = {}) => [
+  DECISION_MANUAL, WEIGHING, RULED_TEXT, RECORD_RULES, frameworkFor(profile), workedExamplesFor(profile),
+  ...(pharmaMatter(job) ? [PHARMA_DOCTRINE] : []),
+  SYNTHESIS_FINDING_RULES, CROWD_DOC,
+  ...(installationCopies ?? installationCopiesFor().overrides),
+];
+const synthesisSkillReads = ({ profile }) => [
+  "skills/clearance-search/synthesis-rules.md", RULED_TEXT, RECORD_RULES, frameworkFor(profile), REPORT_PROSE, SYNTHESIS_FINDING_RULES, CROWD_DOC,
 ];
 const reportOverviewSkillReads = (ctx) =>   // never rates or writes the narrative: a rating manual only where its section cannot stand in for it (overview-sections.mjs)
   [...overviewWholeManuals(ctx), frameworkFor(ctx?.profile), "skills/clearance-search/delivery-contract.md", REPORT_PROSE, CROWD_DOC];
@@ -825,8 +820,8 @@ const COMMON_LAW_WHOLE = Object.freeze([COMMON_LAW_SPINE, CROWD_DOC, COMMON_LAW_
 const commonLawSeatReads = ({ axis } = {}) => axis === MEANING_SEAT ? [COMMON_LAW_SPINE, CROWD_DOC, COMMON_LAW_MEANING]
   : axis ? [COMMON_LAW_SPINE, CROWD_DOC, COMMON_LAW_GRID] : [...COMMON_LAW_WHOLE];
 const reviewSkillReads = ({ profile, job }) => [
-  "skills/narrative-refutation/SKILL.md", frameworkFor(profile), SPINE_DOC,
-  ...(pharmaMatter(job) ? ["skills/clearance-search/field-doctrine-pharma.md"] : []),
+  "skills/narrative-refutation/SKILL.md", DECISION_MANUAL, WEIGHING, RULED_TEXT, RECORD_RULES, frameworkFor(profile),
+  ...(pharmaMatter(job) ? [PHARMA_DOCTRINE] : []),
   REPORT_PROSE, CROWD_DOC,
 ];
 
@@ -1909,7 +1904,7 @@ export const STAGES = {
     // real fix is the in-class scoping (unit.md) + the 600 enumerate ceiling, which cap the silent page-loop to
     // ~seconds; this is a safety margin only. stallSec stays < timeoutSec so a true silent wedge still trips.
     timeoutSec: 1500, stallSec: 1100,
-    skillReads: ["skills/clearance-register/SKILL.md", CROWD_DOC, "skills/clearance-register/unit.md"],
+    skillReads: ["skills/clearance-register/SKILL.md", "skills/clearance-register/read-the-identical-mark-first.md", CROWD_DOC, "skills/clearance-register/unit.md"],
     // Every follow-up is a fresh session that calls the same register tools, so its methodology line also names the
     // active provider's manual, which holds THIS provider's tool names and operator vocabulary and which the opening
     // message tells the first session to read and follow.
@@ -2009,7 +2004,7 @@ export const STAGES = {
     };
     const romanisedFiling = planEntries.some((e) => romanisedNote(e));
     return lines(
-      `First, read and follow exactly: skills/clearance-register/SKILL.md (the shared spine), ${CROWD_DOC}, then skills/clearance-register/unit.md (MODE A — UNIT). Do NOT read digest.md (digest-mode judgment a unit must never run).`,
+      `First, read and follow exactly: skills/clearance-register/SKILL.md (the shared spine), skills/clearance-register/read-the-identical-mark-first.md, ${CROWD_DOC}, then skills/clearance-register/unit.md (MODE A — UNIT). Do NOT read digest.md (digest-mode judgment a unit must never run).`,
       // WHAT THE KEY ALSO CARRIES — COMPOSED, NOT DOCTRINE.
       // `unit.md` used to name three tools flat, and on a deployment withholding two of them the seat was
       // told it holds tools its grant does not carry. The composer derives the list from the same table
@@ -2121,7 +2116,7 @@ export const STAGES = {
       planEntries.length ? lines(
         `For your audit context, the dictated entries the tool will run:`,
         romanisedFiling && `This register files foreign marks by their romanised form, and says so: a question below in another script is searched by the romanised form shown on it.`,
-        ...planEntries.map((e) => `- qid "${e.qid}": ${e.predicate} ${e.terms ? `names ${JSON.stringify(e.terms)} (one OR-stacked call)` : JSON.stringify(e.term)}${romanisedNote(e)}${e.owner ? ` · owner ${JSON.stringify(e.owner)}` : ""} · nice_classes ${JSON.stringify(e.nice_classes)}${e.regions?.length ? ` · regions ${JSON.stringify(e.regions)}` : ""}${e.when ? (awaitsReadingTurn(e.when) ? ` · WAITING FOR YOU: after reading the identical mark's list, release it or withhold it, with your reason` : ` · when: "${e.when.runs_if_enumerated}" enumerated`) : ""} · expected: ${e.expected_kind}${Array.isArray(e.covered_by) && e.covered_by.length ? ` · crowd context — coverage is ${e.covered_by.join(", ")}` : ""}`),
+        ...planEntries.map((e) => `- qid "${e.qid}": ${e.predicate} ${e.terms ? `names ${JSON.stringify(e.terms)} (one OR-stacked call)` : JSON.stringify(e.term)}${romanisedNote(e)}${carriedFormsNote(e, romanisedNote)}${e.owner ? ` · owner ${JSON.stringify(e.owner)}` : ""} · nice_classes ${JSON.stringify(e.nice_classes)}${e.regions?.length ? ` · regions ${JSON.stringify(e.regions)}` : ""}${e.when ? (awaitsReadingTurn(e.when) ? ` · WAITING FOR YOU: after reading the identical mark's list, release it or withhold it, with your reason` : ` · when: "${e.when.runs_if_enumerated}" enumerated`) : ""} · expected: ${e.expected_kind}${Array.isArray(e.covered_by) && e.covered_by.length ? ` · crowd context — coverage is ${e.covered_by.join(", ")}` : ""}`),
       ) : "",
       // After the entries, so its "the plan above" names them: the waiting families are among them (withheld-families.mjs).
       DECIDE_WAITING_FAMILIES,
@@ -2137,156 +2132,8 @@ export const STAGES = {
     },
   },
 
-  "placement-inquiry": {
-    // 1800s, not 600: a CROWDED band makes honest placement long — 2026-07-16 live (ZORVAPLUS cl.5/32,
-    // named band 1.9MB, 540 live in-class in-scope records) killed 4 straight attempts at the 600/900s
-    // hard wall (code:137, streaming healthily the whole time — the 600s stall guard never fired, so
-    // these were working turns cut mid-analysis, not wedges). Same fix pattern as the gather siblings
-    // (their 137-kill post-mortems above). stallSec stays 600 — a genuine silent wedge still dies fast.
-    // (History: 600 was itself a bump from 300 after the v14 post-mortem burned 2 attempts.)
-    //
-    // — 2700, and the number is the LADDER'S OWN ARITHMETIC, not a judgement about how long a model
-    // should take. 2026-08-09 R1, from _driver/placement-inquiry.jsonl:
-    //     att1  wall 1860.664  budget 1800  status timeout  hardWall  wrote:true  quiescentMs 371177
-    //     att2  wall 1844.05   budget 2700  status ok
-    // runStage's hard-wall arm already grants exactly `timeoutSec * 1.5` = 2700 on the retry, and the
-    // retry finished in 1844 s. So the run paid 1860 s to discover a budget the code was always willing
-    // to give, then paid it again — 62 minutes for one stage on a 192-minute run against a 120 benchmark,
-    // and placement-inquiry was the LARGEST stage on all four of that round's clearances. Setting the
-    // first budget to the one the second attempt would get costs nothing a walled retry did not already
-    // cost, and stallSec stays 600 so a genuinely silent wedge still dies in ten minutes.
-    //
-    // THIS IS NOT THE FIX, AND MUST NOT BE READ AS ONE. It makes the discard less likely; it does not make
-    // finished work survivable. Attempt 1 had WRITTEN a complete placement-recommendations.md and lain
-    // quiescent for 371 s against a 60 s bar — the wall rescue looked and refused, because
-    // validators.placement fails `placementmodel_missing` when the structured sibling placements.json is
-    // absent, and the seat writes the prose first (on that run: md at 09:08:58, json at 09:15:50 by
-    // attempt 2). The real cure is the driver-written placement form — placements.json rendered by the
-    // driver from a form the seat only fills tiers into, on the / union pattern, which makes
-    // partial progress survive a kill. That is its own build issue and its own review.
-    model: "opus", thinking: "high", timeoutSec: 2700, stallSec: 600,
-    // B2 — evidence of PROMPT VINTAGE for validators.placement's structured-sibling floor (the
-    // recordStageContract pattern): written at DISPATCH only, so archived/pre-B2 artifacts keep
-    // validating under the rules they were minted under and replay verdicts never flip.
-    // — `placementForm: 1` joins it rather than replacing it. Under the form era placements.json is
-    // DRIVER-RENDERED from the accumulator, so validators.placement must stop demanding it from the seat;
-    // archived runs carry the old key alone and keep validating under the rules they were minted under.
-    // `placementOwnerCheck: 1` marks a run whose placement step was asked to name the owners the driver looks up before
-    // the writer runs (clearance-owner-checks.mjs), so a run that named none is told apart from one never asked.
-    contract: { structuredPlacements: 1, placementForm: 1, placementAccount: 1, placementSaidBack: 1, placementOwnerCheck: 1 },   // placementAccount, placementSaidBack: see their Armed functions in verify.mjs
-    skillReads: ["skills/placement-inquiry/SKILL.md"],
-    out: (P) => P.placement,
-    // — `outSibs: [P.placementModel]` is DELETED, and the premise is retired rather than overruled.
-    // It existed because a FORCED re-run that rewrote the md but not the JSON would leave the previous
-    // pass's tiers on disk, so the JSON was snapshotted and REMOVED before every dispatch. placements.json
-    // is now rendered by the driver from a form that is regenerated against the current fold on every
-    // pass, so a stale-tier file is unreachable: there is no seat write to miss. Removing it also removes
-    // the R1 incident's own trigger — the destructive step ran, the seat wrote its prose, the wall killed
-    // the turn in the gap, and the wall rescue then refused because the JSON the driver had just deleted
-    // was absent.
-    validate: declaredValidator("placement-inquiry", validators),
-    // E1 — what this stage asks a model for, and what discharges each element. See THE STAGE-
-    // CONTRACT DECLARATION above STAGES for the enum and the rules; contract-audit.mjs enforces them.
-    contractElements: {
-      "tier — EXACTLY one of headline-candidate / sheet-2 / watchlist-annex / out-of-scope-filtered, per placed candidate": {
-        class: "judgment", tokens: ["placement_tier_invalid", "missing", "placement_unjudged", "placement_floors_without_fate", "placement_refused"],
-        why: "The answer to 'does this conflict change the advice, or only complete the record?' No artifact on disk holds it — the band supplies records, never a deliverable position. #850 keeps it J.",
-      },
-      "reason — the short paragraph carrying the stated ground for the tier (owner characterisation, customer/channel read, decisive ground, Stage-2 mitigant)": {
-        class: "judgment", tokens: ["placement_reason_missing", "placement_reason_bare"],
-        why: "Four downstream stages adopt or counter-reason BY ARGUING WITH THIS TEXT (the B2 comment in this stage's `message` says so). It is authored reasoning, not a value any artifact holds.",
-      },
-      "borderline: true — the declaration that the promotion question could be argued either way on this record": {
-        class: "judgment", tokens: ["placement_borderline_invalid"],
-        why: "A statement about the seat's own confidence in its own call. Nothing computes it. (placement_borderline_invalid polices only the TYPE — boolean — which is the envelope, not the call.)",
-      },
-      "owner_check: true — naming a row whose owner the driver asks one question about before the writer runs": {
-        class: "judgment", tokens: ["placement_owner_check_invalid"],
-        why: "Whether a rating could turn on what the owner sells today is the step's call; code never chooses which owners to ask, by a threshold or otherwise (the ruled design). placement_owner_check_invalid polices only the TYPE.",
-      },
-      "select — one record URI of the register candidate being placed": {
-        class: "mechanical:code-extracted", tokens: [],
-        why: "buildSelectionIndex() in placement-form.mjs already holds every selectable record, built from _driver/register-positions.json plus the band shape's floors, and resolves any URI of a family to the canonical row. #850 M1: the model should return the 1-based index into that driver-written list; code resolves index→id. WHICH candidate to place stays judgment — the row existing at all is the judgment; only the pointing token is mechanical. NO VALIDATOR TOKEN speaks about it: an unresolved select is recorded on the form as `unresolved[]` (pushSelection() in placement-union.mjs) and handed back in the next dispatch, never a fail.",
-      },
-      "seat rows for candidates the register does not hold — mark / owner / jurisdiction / records: [] written in full": {
-        class: "judgment", tokens: ["placement_mark_missing", "placement_owner_missing", "placement_jurisdiction_invalid", "placement_records_invalid"],
-        why: "There is nothing on disk to select — the register does not hold the candidate, so the seat writes the row. #850 keeps it J for exactly that reason.",
-      },
-      "the rulings tail prose — Band reconciliation, Disagreements / flags surfaced to downstream, Coverage rulings & open questions, Open questions for the client / reviewer": {
-        class: "judgment", tokens: ["too_short"],
-        why: "Cross-candidate reasoning about the band as a whole, plus the cleared/material-gap materiality calls. #850 keeps it J.",
-      },
-      "the identifier half of each `cleared:` / `material-gap:` line — the axis, the named slice and its count": {
-        class: "mechanical:code-extracted", tokens: [],
-        why: "The band's `incomplete` crowd descriptor carries query, total_hits, fetched and reason, and the driver already writes one coverage-form row per unaccounted crowd block with the qid, hit count and unaccounted classes/terms computed (coverage-form.mjs; digest.md, 'Coverage ledger'). The MATERIALITY CALL is judgment and stays in the element above; the descriptor's identity and count are transcription of the driver's own numbers.",
-      },
-      "the md's four tier sections — one per-candidate entry restating that candidate's tier and reasoning": {
-        class: "mechanical:code-rendered", tokens: ["missing", "too_short"],
-        why: "Since #562 the form carries tier + reason as data and the driver renders placements.json from it (renderPlacementsJson() in placement-form.mjs). The md's tier sections are a SECOND authoring of the same two fields — the E4 shape #850 names for synthesis's narrative.md/findings.json, one lane over. `missing:placement tiers` is the token that checks the md for tier words.",
-      },
-      "the 7-point structured inquiry trace per enumerated record (what the applicant does, customer, channels, overlap, convergence, enforcement posture, registration status)": {
-        class: "judgment", tokens: [],
-        why: "Commercial-relevance reasoning, written once per SURFACED CANDIDATE — not per enumerated record; this element's own key overstates it and is left alone only because that string is frozen in contract-arm2-baseline.json. Measured on delivered run ed1d7248: SIX `**Inquiry trace:**` bullets against a band of 412 enumerated records, each one compressed bullet with inline (1)…(7), 2,096 of the md's 44,131 chars — 4.7%. NO CODE PARSES IT and it carries no token, but that is not the same as having no consumer, and the previous wording here ('lands only in md prose nothing parses') invited exactly that misreading: placement-recommendations.md is dispatched as model context to register-digest, synthesis and narrative-refutation, and a reviewing lawyer reads it. Its consumer is the human audit trail. The `reason` contract forbids restating it there — see the tier-enum dispatch line's 'NEVER the full 7-point inquiry trace' (cited by its text, not a line number: the pointer this comment used to carry had drifted 756 lines and aimed at a bare brace). #1339 D2 proposed dropping the order; owner ruled DROP THE TRIM on the re-derivation: the trace is ~8 s of emission at 70 tok/s, and deleting the whole md would be 2.6-3.0 min against a claim needing 25-33, so no trim inside this artifact could ever have been the dominant term.",
-      },
-      "placements.json — the structured mirror, keys EXACTLY {mark, owner, jurisdiction, records, tier, reason} + optional borderline": {
-        class: "mechanical:code-rendered", tokens: ["placementmodel_missing", "placements_unparseable", "placements_key_unknown", "placement_invalid", "placement_key_unknown", "placement_form_unreadable"],
-        why: "The driver renders it: renderPlacementsJson() in placement-form.mjs over the union, landed by `syncPlacementForm` in gateway.mjs (the union-then-render block). Cited by SYMBOL because the number has now moved twice: an earlier :507 pointed at an engine-resolution comment, and :706 went blank when an unrelated block was inserted above it. The skill file was not updated with #562, so the stage's two sources contradict each other — the contract that escapes if E1 is authored against stages.mjs alone.",
-      },
-      "mark / owner / records / territories / classes on a SELECTED row": {
-        class: "mechanical:code-extracted", tokens: ["placement_register_unrendered"],
-        why: "renderEntry() in placement-form.mjs machine-copies all five from the canonical row built out of _driver/register-positions.json; SELECT_ROW_CONTRACT declared in placement-form.mjs states it in its do_not field. The driver already overwrites what the model types, which is the audit's own definition of mechanical.",
-      },
-      "retract: <row_id> — withdrawing a seat row already on the form": {
-        class: "judgment", tokens: [],
-        why: "Whether a placed candidate should come off is a call only the model makes. The row_id it names is driver-assigned (shortId 'PS'/'PR', in seatRows() and buildSelectionIndex() in placement-form.mjs), so the HANDLE is code-assigned even though the act is judgment.",
-      },
-      "return payload — the absolute output path plus a 2-3 line summary": {
-        class: "mechanical:pre-bound", tokens: [],
-        why: "The driver wrote that literal path into the same message and reads the artifact off disk at it. The matter-frame instructed-scope shape exactly: the driver knows the value, hands it over, asks for it back. Nothing consumes the summary.",
-      },
-    },
-    message: ({ paths: P, axes, registerOnly, depth }) => lines(
-      reads(["skills/placement-inquiry/SKILL.md"]),
-      // lever 2 — the inquiry trace rung. Empty on a one-country run; `lines` drops it.
-      inquiryRungDirective(depth),
-      `Inputs: matter frame ${P.matterContext}${registerOnly ? "" : `; common-law ${P.commonLaw}`}.`,
-      registerOnly ? REGISTER_ONLY_NOTE : "",
-      // judgment-relocation (2026-06-23): the COMPLETE named band crosses the firewall and is the AUTHORITATIVE
-      // material — place over the REAL records, not a pre-pruned per-axis prose digest (those are audit-only).
-      // PR-8: read via the band tools (shape whole + logged lookups), never by slicing the raw file.
-      `THE MATERIAL YOU PLACE OVER is the merged register band, read through the band tools. At every step: look at what you have before you work on it. ${BAND_READING_CONTRACT}`,
-      `The per-axis prose digests (${(axes ?? []).map((a) => P.registerUnit(a)).join(", ")}) are an audit summary only — where they differ from the band material the tools return, the band wins.`,
-      `Place every candidate you carry forward at headline-candidate / sheet-2 / watchlist-annex / out-of-scope-filtered with the structured-inquiry trace; what you set aside goes in set-aside rows, not here.`,
-      // The boundary package (2026-08-01): two runs of the same matter at identical settings disagreed on
-      // 29% of shared records' tiers, and NINE IN TEN of those disagreements sat on headline vs sheet-2 —
-      // a well-behaved model answering an UNDER-POSED question ("warrants the client narrative" is
-      // deliverable-shaped and moves with the band; the skill also forbids this stage the risk tier its old
-      // definition pointed at). One stated question, answered in writing on both sides, so a disagreement
-      // is about an ANSWER the digest can adjudicate rather than an unstated feeling. Never a threshold.
-      `THE HEADLINE / SHEET-2 LINE IS ONE QUESTION, ANSWERED IN WRITING ON EVERY ENTRY THAT REACHES EITHER TIER: does this conflict CHANGE THE ADVICE, or only COMPLETE THE RECORD? — i.e. would the reviewing lawyer signing this clearance need to discuss THIS conflict with the client before the client acts, because this owner can and plausibly would block adoption, or because resolving it changes what the client should DO (consent, scope-narrowing, a coexistence call, filing strategy)? Changes-the-advice → headline-candidate, and the entry NAMES what it changes (who blocks / what the client must decide); completes-the-record → sheet-2, and the entry states why this conflict does NOT change the advice. Not "warrants the client narrative" (that moves with the rest of the band) and NEVER a risk tier — tiering is the digest's job. If your answer could be argued either way by two competent lawyers on this record, SET "borderline": true on that entry and let the reason state both readings and which you chose: declaring a borderline is a correct professional outcome; a confident tier on a record the question does not decide is not.`,
-      // B2 (charter 2026-07-31) — the tier sections travel as DATA; the rulings tail travels as PROSE.
-      // Four consumers (register-digest, synthesis, narrative-refutation, report-overview) adopt or
-      // counter-reason each tier BY ARGUING WITH ITS REASON — five of fourteen digest departures on the
-      // measured run quoted placement's reason verbatim in order to contradict it — so the reason is the
-      // load-bearing field, never the tier alone.
-      // — the seat SELECTS and JUDGES; the driver COPIES and RENDERS. It no longer writes
-      // placements.json at all: the driver renders that file from the accumulator on every judgement,
-      // so a tier placed by an attempt that is then killed at its wall survives. The fields the seat
-      // used to re-type — mark, owner, records — are machine-copied from the register's own
-      // exact-identity fold, which is also why a family held across territories is ONE candidate.
-      `PLACEMENT FORM (MANDATORY): record every placement in ${P.placementForm} — {"rows":[…]}, and DO NOT WRITE placements.json (the driver renders it from this form).`,
-      `· A REGISTER candidate: {"select":"<one record URI it holds>","tier":"…","reason":"…"} (+ optional "borderline":true). Naming ONE record selects the whole position — a mark registered in several territories is one candidate and you tier it once. The driver fills mark, owner, records, territories and classes from the register record itself; anything you write in those fields on a selected row is ignored, so do not re-type them.`,
-      `· A COMMON-LAW candidate the register does not hold: write the row in full — {"kind":"seat","mark","owner","jurisdiction","records":[],"tier","reason"}. An empty records list is correct there, never a gap.`,
-      `· Add "owner_check": true to a row whose rating could turn on what its owner actually sells or does under that mark today; the driver then asks one research question about that owner before the writer runs, and hands the writer the answer. Leave it out otherwise.`,
-      `· EACH LINE THE SHAPE LISTS (one mark of one owner) gets one fate: place it, set it aside by name, or leave it to its group's row. A set-aside by name is a row naming one of the line's records, with the fields in the form's set_aside_row_contract. It covers that line's unplaced records and no other mark of the owner. A record that names no owner stands for its own position. A floor's set-aside gives its ground in "on": status, territory, goods or mark.\n· ONE ROW PER GROUP: for each of (a) to (d), and for the rest, one row with the fields the form's set_aside_group_contract gives sets aside every line in it you read and neither place nor name, with the group's count and your reason. Below a thousand records, and in (a) at any size, a row waits until you have read every line, paging (a) with band_lookup's group filter where the shape shows its first page; a crowd of a thousand or more outside (a) stands on its first page read and the count, and the lines the goods test could not place take such a row only in a crowd. Place a floor at headline-candidate or sheet-2, or set it aside by name. Only a crowd's row in (b) may cover a floor. Carry forward only what a lawyer would raise with the client. Write down what you set aside and why.`,
-      `· tier EXACTLY one of headline-candidate / sheet-2 / watchlist-annex / out-of-scope-filtered. reason = a SHORT PARAGRAPH carrying your STATED reasoning for the tier — the candidate characterisation (what the owner actually does, the customer/channel overlap read), the decisive placement ground, and any Stage-2 mitigant flag — substantial enough that a downstream stage can quote it and argue with it; NEVER a bare label, NEVER the full 7-point inquiry trace.`,
-      `· The form ACCUMULATES across attempts: a row you complete stays complete even if a later pass never mentions it, so a pass that only fixes two rows writes only those two. To remove a row, hand back {"retract":"<its row_id>"} — silence never removes anything.`,
-      `· The rulings tail of the md (Band reconciliation, Disagreements / flags surfaced to downstream, Coverage rulings & open questions, Open questions for the client / reviewer) is NOT mirrored into the form — it travels verbatim as prose.`,
-      writeReturn(P.placement, [P.placementForm]),
-    ),
-  },
-
-  // reads the shared spine (SKILL.md) + digest.md (MODE B); never unit.md.
+  // placement-inquiry, the step that placed each band record on a tier before the one decision, was removed with its
+  // manual: every run decides each concern once (concern-decision).
   "register-digest": {
     // 2400s, not 1500: same crowd-bound scaling as placement-inquiry above — on the 2026-07-16
     // ZORVAPLUS band (1.9MB named band, 540 live in-class records) the PRE-escalation digest took an
@@ -2309,7 +2156,7 @@ export const STAGES = {
     // CAVEAT the probe carries in its own words: it ran on a band trimmed 2,596 -> 300 records. The tiering
     // work is per-record, so the finding should hold at full size, but the first full-band arm is the test.
     model: "opus", thinking: "low", timeoutSec: 2400, stallSec: 900,
-    skillReads: ["skills/clearance-register/SKILL.md", CROWD_DOC, "skills/clearance-register/digest.md"],
+    skillReads: ["skills/clearance-register/SKILL.md", "skills/clearance-register/read-the-identical-mark-first.md", CROWD_DOC, "skills/clearance-register/digest.md"],
     out: (P) => P.registerFindings,
     validate: declaredValidator("register-digest", validators),
     // E1 — what this stage asks a model for, and what discharges each element. See THE STAGE-
@@ -2351,7 +2198,7 @@ export const STAGES = {
         class: "judgment", tokens: ["too_short", "missing"],
         why: "'The only relevance judge' — the funnel pre-gated nothing (clearance-register SKILL.md, `## Coverage = the band blocks`). #850 keeps findings prose / relevance gate / opposition / Option-D / position rows as J.",
       },
-      "every record the run carried into this stage ends somewhere — a findings row, a Negative-results drop, or a Disagreement resolution": {
+      "every record the run carried into this stage ends somewhere — a findings row or a Negative-results drop": {
         class: "judgment", tokens: ["registerdigest_unaccounted_records", "registerdigest_nothing_judged", "registerdigest_accounting_unreadable", "registerdigest_model_missing", "registerdigest_batch_unknown", "registerdigest_double_counted", "registerdigest_model_write_failed"],
         why: "A record that simply goes unmentioned is a silent recall loss — the one failure this stage's output exists to prevent, and the one no reader of the document can see, because a band judged in part looks exactly like a band judged in full. Armed by an era stamp, so archived runs replay to the verdicts they always had. It is checked at the CALL, scoped to the batch that call was handed, and again at the EXIT over the union: the call-time scope is what lets a dense band be recorded at all, and the exit is where that concession is paid for. Four of these are driver-written and say so — a run stamped for accounting whose own facts or stored model are missing is this driver's bug, not a model defect, and telling a seat to re-state cannot fix it.",
       },
@@ -2387,10 +2234,6 @@ export const STAGES = {
         class: "judgment", tokens: ["registerdigest_relied_records_invalid", "registerdigest_relied_record_unknown"],
         why: "WHICH records an answer rests on is the seat's to say: the reading audit proves a record was opened somewhere in the run, not which answer it supports, and rendering that run-wide list beneath every answer cited records the digest never read (measured in testing, 2026-11-25: 46 of 578 and 19 of 322). The seat names the held records each answer relies on in `records`, where applicable; the driver resolves each against the band and refuses one the run does not hold, and keeps the run's reads once under the audit trail.",
       },
-      "adopt-or-override each placement by engaging its reason, and the `### Disagreement resolutions` rows (one per surfaced disagreement and per borderline:true, each ADOPTED/OVERRODE in writing)": {
-        class: "judgment", tokens: ["registerdigest_adjudication_invalid", "registerdigest_adjudication_incomplete"],
-        why: "Answering the promotion question the other way, in writing, against a reason another stage authored. A ruling keeps it J. The row's SUBJECT is handed over as data (the driver appends the PLACEMENT RULINGS TAIL block in pipeline.mjs `digestDispatchExtra`), so nothing here is a fetch.",
-      },
       // ── REWRITTEN, NEVER DELETED (the ruling) — AND THE ROW THAT COST THIS CONVERSION A DESIGN ──
       //
       // What stood here described the no-form branch as a LIVE path: "hand-writing the `## Coverage
@@ -2422,8 +2265,8 @@ export const STAGES = {
         why: "CONVERTED (conversion 11): there is no path to hand back — the dispatch names no file, so the element's subject is gone rather than reassigned. The tool's own answer reports what it rendered (surfaced / incumbent / dropped counts). What stood here was the frame_scope_missing loop in miniature: the driver wrote the path into the message, gated on the file at that path, and asked for the path back.",
       },
     },
-    message: ({ paths: P, axes, lateBind, intakeAsks, placementSetAsides }) => lines(
-      `First, read and follow exactly: skills/clearance-register/SKILL.md (the shared spine), ${CROWD_DOC}, then skills/clearance-register/digest.md (MODE B — DIGEST).`,
+    message: ({ paths: P, axes, lateBind, intakeAsks, placementSetAsides, job }) => lines(
+      `First, read and follow exactly: skills/clearance-register/SKILL.md (the shared spine), skills/clearance-register/read-the-identical-mark-first.md, ${CROWD_DOC}, then skills/clearance-register/digest.md (MODE B — DIGEST).`,
       `You are register DIGEST mode. Combine the unit digests into the register findings file.`,
       // T9 (A2) — the owning stage executes its committed intake checks (see common-law twin).
       // PR-8: this stage holds the READ-ONLY band tools, not the live register — the old wording
@@ -2436,14 +2279,11 @@ export const STAGES = {
         ...(intakeAsks ?? []).filter((a) => a.owner === "register").map((a, i) => `  ${i + 1}. "${a.ask}"`),
       ) : "",
       `Unit digests: ${(axes ?? []).map((a) => P.registerUnit(a)).join(", ")}.`,
-      `Manifest: ${P.variantManifest}; matter frame: ${P.matterContext}; placements: ${P.placement} (structured tiers + reasons: ${P.placementModel} — when present, it is the authoritative per-candidate tier record; the md carries the rulings tail).`,
-      PLACEMENT_BORDERLINE_NOTE,
+      `Manifest: ${P.variantManifest}; matter frame: ${P.matterContext}.`,
       // B2 — the adopt-or-counter contract runs on the REASON, not the tier alone (digest.md §Consume).
       // AD-2 A9: the corrective pass does not re-read placement — and the rulings tail it still needs is
       // handed to it AS DATA by the driver (runDigest appends the PLACEMENT RULINGS TAIL block), never
       // left to the model to remember or to fetch back.
-      `Adopt or override each placement BY ENGAGING ITS reason — an override quotes the reason it contradicts (never silently re-tiers), and a kept tier may still tighten a label while reusing the reason. On a corrective/repair pass, do NOT re-read the whole placement file: the tiers are in ${P.placementModel}, and the md's rulings tail is handed to you verbatim in this dispatch (the PLACEMENT RULINGS TAIL block) — adjudicate against it there.`,
-      `Keep each placement decision that its evidence supports, with its reason. Before an entry goes to the writer, decide its relevance from the evidence you hold. Carry plausible conflicts and the questions the evidence leaves open. Drop every other entry once, with a substantive reason. The length of the report, thin use, a small owner and possible revocation are never substantive reasons. On its own, a sheet-2 tier, a class match or the words “completes the record” is no reason to carry an entry. Change a placement decision only by naming the evidence or the error that changes it. Send no row for a sheet-2 placement you keep: the driver writes it with placement's reason. Send a row for each headline position and for each placement you change.`,
       // judgment-relocation (2026-06-23): the COMPLETE named band — run the relevance gate over the REAL
       // material. PR-8: read via the band tools (shape whole + logged lookups), never by slicing the raw file.
       placementSetAsideBlock(placementSetAsides),
@@ -2499,7 +2339,7 @@ export const STAGES = {
       // ending rule. What goes is the seat retyping identifier cells, record URLs, summary counts and
       // audit rows out of artifacts the driver already holds, and laying them out as tables.
       `RECORD YOUR WORK WITH \`record_register_digest\`. THE DISPATCH NAMES NO FILE FOR YOU TO WRITE, deliberately — the driver renders the findings document from what you send. You hold no Write or Edit tool for it and nothing you write by hand is read.`,
-      `WHAT THE CALL TAKES, AND WHAT IT DOES NOT. \`findings_rows\` / \`incumbent_rows\`: one entry per POSITION that earns a row — the \`uri\` of any one constituent, your \`flag_reason\`, and \`verify\`. \`negative_rows\`: one entry per candidate screened out — its \`uri\`, your \`drop_reason\` and its \`ground\`. \`instructed_checks\`: {ask, answer, records}. \`disagreement_resolutions\`: {subject, ADOPTED|OVERRODE, reason}. Plus your prose sections: \`opposition\`, \`merch_sweep\`, \`cross_checks\`, \`open_flags\`.`,
+      `WHAT THE CALL TAKES, AND WHAT IT DOES NOT. \`findings_rows\` / \`incumbent_rows\`: one entry per POSITION that earns a row — the \`uri\` of any one constituent, your \`flag_reason\`, and \`verify\`. \`negative_rows\`: one entry per candidate screened out — its \`uri\`, your \`drop_reason\` and its \`ground\`. \`instructed_checks\`: {ask, answer, records}. Plus your prose sections: \`opposition\`, \`merch_sweep\`, \`cross_checks\`, \`open_flags\`.`,
       `YOU DO NOT SEND — AND MUST NOT RETYPE — any record's Mark, Owner, Country, Classes, Status, Filed or Expiry, the clickable record URL, the register name, the summary counts or the audit trail. Every one of those is rendered from the band record your \`uri\` names or from this run's own receipts. The uri IS the join: a uri no band record carries is refused on the call, naming it, rather than rendered as a row of blank cells.`,
       // The reading step is not asked to mark the list's lines with fate codes. That order named a field its tool
       // does not take and a fetch it cannot make, and only an operator metric read the result, which now says
@@ -2691,6 +2531,63 @@ export const STAGES = {
     ),
   },
 
+  // THE ONE JUDGEMENT PER CONCERN, on a graded clearance across several countries or worldwide: after the sceptic and
+  // before the writer, one decision per concern of concern-record.json, which the driver builds from the web notes'
+  // halves, the register's groups and kept lines, the coverage the searches left and the sceptic's flags. Its rating is
+  // the run's only one: the writer explains it, the review checks it, and a concern the review returns comes back here.
+  // 2700s, placement's budget: it reads the same register band, through the same band tools, as placement did.
+  "concern-decision": {
+    model: "opus", thinking: "high", timeoutSec: 2700, stallSec: 600, standing: Object.freeze([WEB_EVIDENCE_ONLY_THROUGH_RESEARCH]),
+    skillReadsFor: concernDecisionSkillReads,
+    out: (P) => P.concernRecord,
+    validate: declaredValidator("concern-decision", validators),
+    contractElements: {
+      "one decision per concern — outcome, the band for a finding, changesAdvice, for, against, reliesOnAbsence, and monitor, join, split and open where they apply": {
+        class: "judgment", tokens: ["concern_undecided", "concern_group_unread", "concern_part_nearest_missing", "concern_record_invalid", "concern_record_unparseable"],
+        why: "The run's only rating: would the reviewing lawyer raise this concern, and how serious is it under the framework in force. No artifact holds it; the record tool refuses only a decision that is incomplete or cites what the concern does not hold.",
+      },
+      "the run's own decisions — the assessment of the proposed name, the coverage judgement, the overall position": {
+        class: "judgment", tokens: ["concern_run_decisions_missing"],
+        why: "Decided once per run, so the writer carries them as decided and never decides them again.",
+      },
+    },
+    message: ({ paths: P, job, profile, framework, registerOnly, concernView, returnedConcerns, redecideWhy, runReturned, installationCopies, crowdContext, decisionBatch: B }) => lines(
+      reads(concernDecisionSkillReads({ profile, job, installationCopies })),
+      framework ? `FRAMEWORK IN FORCE: ${framework.title}. Its band words, verbatim, highest first: ${framework.bands.map((b) => b.label).join(" / ")}.` : "",
+      Array.isArray(returnedConcerns) && returnedConcerns.length
+        ? (redecideWhy === "evidence-changed"
+          ? `THIS PASS: the evidence of ${returnedConcerns.length} concern(s) changed after they were decided; they are listed below. Decide only those. The other decisions stand; send the run's own decisions again (\`run\`) where these change them.`
+          : `THIS PASS: the review returned ${returnedConcerns.length} concern(s), listed below with its question; decide only those. The other decisions stand; send the run's own decisions again (\`run\`) where these change them.`) : "",
+      runReturned ? `THIS PASS: the review returned the run's own decisions (\`run\`) with this question: ${runReturned}. Send \`run\` again, complete.${Array.isArray(returnedConcerns) && returnedConcerns.length ? "" : " Every concern's decision stands."}` : "",
+      // THE DECISION IS HANDED ITS CONCERNS IN BATCHES (decision-batches.mjs), each concern with the goods of each live record
+      // it holds; a register group too large for one batch comes in parts; the run's own decisions come last (design's text).
+      B?.kind === "run" && !runReturned ? "THIS PASS: every concern is decided. Below, for each finding, its decision as recorded; for each set-aside, its reason and monitor; for each concern, its coverage; and the client's forms as the searches left them. The evidence behind each decision was weighed in its batch and is not shown again. Send the run's own decisions (`run`) once, complete." : "",
+      B?.kind === "part" && B.k < B.of ? `THIS PART: part ${B.k} of ${B.of} of ${B.group}, with this part's filings and their goods. Split out each filing that would change the advice on its own, and decide it here. Then name under \`nearest\` the filing of this part that stays in the group and whose goods sit nearest the client's offer, with its term quoted. The group is answered in its last part.` : "",
+      B?.kind === "part" && B.k >= B.of ? `THIS PART: the last of ${B.of} parts of ${B.group}. Below are this part's filings and, served again with their goods, the filing each earlier part named as nearest. Split out any filing of this part that would change the advice on its own, then give the group its one answer.` : "",
+      B?.kind === "part" || B?.kind === "run" ? concernView?.text ?? ""
+        : B?.kind === "batch" ? `THIS BATCH: ${concernView?.concerns ?? 0} of the run's ${B.total} concerns (${concernView?.unverified ?? 0} with no owner identified), each with its evidence, coverage and the sceptic's flags, and the goods of each live record it holds, under that record's id:\n${concernView?.text ?? ""}`
+        : concernView?.inline
+          ? `THE CONCERNS (${concernView.concerns}; ${concernView.unverified} with no owner identified), each with its evidence, coverage and the sceptic's flags:\n${concernView.text}`
+          : `THE CONCERNS (${concernView?.concerns ?? 0}; ${concernView?.unverified ?? 0} with no owner identified) are in ${concernView?.file ?? P.concernRecord}; read them in parts.`,
+      (B?.kind === "batch" || B?.kind === "part") && B.others ? `THE RUN'S OTHER CONCERNS, each decided in its own batch unless you name it, by key with its owner line. A decision or a join that names one is answered with that concern, served with its goods, and it then joins this batch:\n${B.others}` : "",
+      `Inputs, for reference: matter frame ${P.matterContext}; variant manifest ${P.variantManifest}; register findings ${P.registerFindings}; coverage ledger ${P.registerCoverageLedger}; plan-execution receipt ${P.planExecution}; sceptic flags ${P.skepticFlags}${registerOnly ? "" : `; web notes ${P.commonLaw}`}.`,
+      job?.commercialFlexibility ? `Commercial flexibility (verbatim from intake): ${job.commercialFlexibility}` : "",
+      job?.campaignShape ? `Stated campaign shape (verbatim from intake): ${job.campaignShape}` : "",
+      registerOnly ? REGISTER_ONLY_NOTE : "",
+      `THE MATERIAL is the merged register band, read through the band tools. ${BAND_READING_CONTRACT_AFTER_PLACEMENT}`,
+      decisionOwnerChecks(framework),
+      WEB_EVIDENCE_ONLY_THROUGH_RESEARCH,
+      // crowd-context (2026-07-22) — EVIDENCE to the coverage judgement the decision owns, never a rule: gated on
+      // ctx.crowdContext, so a run without the artifact sends the message it always sent. The decision's manual says how
+      // it may be used (clearance-decision/SKILL.md, coverageJudgement).
+      crowdContext ? `CROWD CONTEXT (evidence for your coverage judgment — never a threshold): ${P.crowdContext} (readable mirror: ${P.crowdContextMd}) carries the driver's crowded-field evidence over ${crowdContext.slices} material un-enumerated slice(s): per-term live register counts, the same counts restricted to the in-scope classes, and — where the exact/near-identical subset was small enough — that subset FULLY enumerated, record by record. Read it alongside the named band's crowd descriptors before deciding coverageJudgement; the dictation below states how it may (and may not) be used.` : "",
+      B?.kind === "batch" || B?.kind === "part"
+        ? `RECORD with the \`record_concern_decisions\` tool: one decision per concern of this batch. Its answer names every refusal and every concern of this batch still undecided; finish them in this turn.${Array.isArray(returnedConcerns) && returnedConcerns.length ? "" : " The run's own decisions (`run`) are sent once, after every batch."}`
+        : B?.kind === "run" ? "RECORD with the `record_concern_decisions` tool."
+        : `RECORD with the \`record_concern_decisions\` tool, in batches: one decision per concern, and the run's own decisions once (\`run\`). Its answer names every refusal and every concern still undecided; finish them in this turn.`,
+    ),
+  },
+
   synthesis: {
     // A4 (teal-bastion): attempt 1 timed out at 1232s producing a long answer. Give the CORE judgment stage
     // headroom to finish on attempt 1 — timeoutSec 1200 → 1500. thinking = HIGH (resource the core judgment).
@@ -2715,7 +2612,7 @@ export const STAGES = {
     // F4 guaranteed-read: worked-examples.md is the analysis DEPTH TARGET (now carrying beverage exemplars
     // alongside the gaming ones) — it was previously reachable only by a model-discretion second hop, so the
     // depth target was silently absent on many runs. It is now in-context for every synthesis.
-    skillReads: ["skills/clearance-search/synthesis-rules.md", "skills/clearance-search/firm-wide-reasoning.md", "skills/clearance-search/risk-framework.md", "skills/clearance-search/worked-examples.md", "skills/clearance-search/report-prose.md"],
+    skillReads: ["skills/clearance-search/synthesis-rules.md", "skills/clearance-decision/ruled-text.md", "skills/clearance-decision/record-rules.md", "skills/clearance-search/risk-framework.md", "skills/clearance-search/report-prose.md"],
     skillReadsFor: synthesisSkillReads,
     standing: Object.freeze([WEB_EVIDENCE_ONLY_THROUGH_RESEARCH]),
     out: (P) => P.narrative,
@@ -2916,7 +2813,7 @@ export const STAGES = {
         why: "THE SECOND frame_scope_missing. The driver holds the value in _driver/framework.json, writes it into the dispatch, asks the model to retype it, and fails the file when the retyping does not match its own copy. The audit table groups it under the tool-written envelope row; pre-bound is the sharper discharge and either removes it from the model",
       },
     },
-    message: ({ paths: P, job, customerUnknown, profile, intakeAsks, enforcerSignals, framework, frameworkMethod, jxAim, registerOnly, crowdContext, dispatchBlocks, findingsSurface, depth, placementSetAsides, researchAnswered, savedSynthesis, orderedTitles }) => lines(
+    message: ({ paths: P, job, concernDecisions, customerUnknown, profile, intakeAsks, enforcerSignals, framework, frameworkMethod, jxAim, registerOnly, crowdContext, dispatchBlocks, findingsSurface, depth, placementSetAsides, researchAnswered, savedSynthesis, orderedTitles }) => lines(
       // C4 — pharma matters (class 5 / pharma-shaped goods) FORCE-READ the field module: the
       // therapeutic-goods discipline, no-use ≠ safety (pipelines run 5-10y), practitioner/pharmacist
       // confusion. Conditional read (frameworkFor pattern); doctrine TABLES live elsewhere, untouched.
@@ -2938,7 +2835,6 @@ export const STAGES = {
       // WS2 (spec 11) — ENFORCED, not advisory: validators.narrative HARD-REJECTS this file if a
       // use-dependent finding above the framework's lowest band asserts a use-negative without a searched
       // source line. So actually run the query.
-      `USE-CHECK (enforced): run the scoped use check (phase2-execution.md Step 3.5) on EVERY finding banded ${(framework && materialBandPhrase(framework)) || "medium risk or higher"} — the rungs this framework rates medium risk or higher; a lower rung is not checked — and ask in the SAME query for the owner's enforcement record (oppositions, disputes or court actions over this mark or a similar one). ${USE_CHECK_ANSWERS_HELD} After a completed search, use is "confirmed" or "not-confirmed", never "unknown". What the query finds about enforcement is a LEAD under ENFORCEMENT AUTHORITY below: enforcer basis "inferred-from-signal", its URL cited inline in that finding's prose; where it finds none, the enforcer is "low" with basis "inferred-from-signal" and the finding says the search found no enforcement record. ALSO, for EVERY finding whose mitigant/verdict turns on the ABSENCE of use (regardless of its band) ("not in actual use", "unused", "no marketplace use found", non-use revocation/cancellation as the mitigant), run ONE scoped \`perplexity_research\` query (owner + mark + the goods/field) unless an answer this run already holds answers that question, and record its result in that finding's use_check.source: <result URL | "perplexity_research — no result">. Mirror the result into the matching # Actions item (the deferred "confirm the owner's use" becomes a stated result). NEVER assert a use-negative you did not search — an inference from the owner's profile is not a searched result. ${NO_SEARCH_RESULT} ALSO populate that finding's use_check field in findings.json: {"source": "<the result URL | perplexity_research — no result>"}, and with a no-result also "question": "<the research question whose completed answer returned it, word for word as it was asked>" — the structured field is the authoritative cite the report renders from (the prose line is for narrative readability).`,
       // The route for every web check above: the research tool, never a fetch of the stage's own (standing, so every follow-up repeats it).
       WEB_EVIDENCE_ONLY_THROUGH_RESEARCH,
       // Spec-v3 A4 — ENFORCED the same way (validators.narrative): own-rights reliance needs its evidence.
@@ -2966,11 +2862,10 @@ export const STAGES = {
       // verdict's launch-shape reasoning must quote the client's stated facts, never re-invent a shape
       // (house-brand attachment / seasonality / scale). Context, never a rule that decides a finding.
       job?.campaignShape ? `Stated campaign shape (verbatim from intake — how the mark will be deployed; facts, not judgment): ${job.campaignShape}` : "",
-      `Inputs: register findings ${P.registerFindings}${registerOnly ? "" : `; common-law ${P.commonLaw}`}; placements ${P.placement} (structured tiers + reasons: ${P.placementModel}); matter frame ${P.matterContext}; manifest ${P.variantManifest}.`, job?.rawRequest ? CLIENT_REQUEST_AVAILABLE(P.inboundRequest) : "",
-      placementSetAsideBlock(placementSetAsides), WRITER_STARTS_FROM_THE_WORK, WRITER_RECORDS_AS_IT_GOES,
+      `Inputs: register findings ${P.registerFindings}${registerOnly ? "" : `; common-law ${P.commonLaw}`}; concern record ${P.concernRecord} (the decisions, below); matter frame ${P.matterContext}; manifest ${P.variantManifest}.`, job?.rawRequest ? CLIENT_REQUEST_AVAILABLE(P.inboundRequest) : "",
+      ...writerDecisionLines(concernDecisions), WRITER_RECORDS_AS_IT_GOES,
       // The skeptic's shipped sentence, word for word: a granted tool is named, or the seat cannot know it holds it.
       `Re-read any of this run's own artifacts with the \`search_run_artifacts\` tool — ONE file per call, named relative to the run directory (e.g. "register-findings.md"), with \`terms\` as literal substrings OR-matched per line.`,
-      PLACEMENT_BORDERLINE_NOTE,
       registerOnly ? REGISTER_ONLY_NOTE : "",
       // — THE DISPATCH RECORD, NAMED HERE AND DELIVERED AS DATA.
       //
@@ -3033,11 +2928,6 @@ export const STAGES = {
       // mint (a register-unit lane proposal / the escalation re-run) — never a live query from the
       // judgment seat (that is the un-frozen, un-audited search the plan freeze retired).
       `You hold NO live register tools on this stage — by design, never an outage or a permission fault; never report it as one. Register facts come from the band tools (the frozen, logged material); a register question the frozen material cannot answer is an honest open item for the coverage judgment, never a reason to improvise a search.`,
-      // crowd-context (2026-07-22) — EVIDENCE to the coverage judgment, same posture as the enforcer
-      // signals above (aim/evidence, never a rule): gated on ctx.crowdContext so a run without the
-      // artifact sends a byte-identical message; the COVERAGE JUDGMENT dictation below teaches the
-      // path unconditionally (files absent ⇒ that path simply never applies).
-      crowdContext ? `CROWD CONTEXT (evidence for your coverage judgment — never a threshold): ${P.crowdContext} (readable mirror: ${P.crowdContextMd}) carries the driver's crowded-field evidence over ${crowdContext.slices} material un-enumerated slice(s): per-term live register counts, the same counts restricted to the in-scope classes, and — where the exact/near-identical subset was small enough — that subset FULLY enumerated, record by record. Read it alongside the named band's crowd descriptors before deciding coverage_judgment; the dictation below states how it may (and may not) be used.` : "",
       // MACHINE FINDINGS contract (findings-model.mjs).
       // The report + Excel are DATA-DRIVEN — every value comes from this JSON, so the rated
       // findings must be mirrored into it. Same compose-instruction style as the register MACHINE COVERAGE
@@ -3079,17 +2969,12 @@ export const STAGES = {
       `- off_field_ground (MANDATORY on every off-field finding, FORBIDDEN on every other disposition): EXACTLY one bare token of: ${OFF_FIELD_GROUNDS.join(" / ")}. "different-field" = the goods/services genuinely do not meet — a claim ABOUT THE GOODS, and the validator checks it against your own meters: a different-field finding whose goods_proximity is not "low" is REJECTED, because one record cannot say "a different commercial field" and "the goods are proximate" at the same time. "no-material-risk" = the framework's clear win — a conflict ${framework ? framework.entity_label : "the client"} plainly wins, worth the client knowing, carrying no field claim at all. THE LABEL FOLLOWS THE ARGUMENT: if what separates you from this mark is the MARK — its sound, rhythm, syllable count, orthography, connotation — then the disposition is "distinguished", NOT off-field, whatever the fields are. "Placed off-field on rhythm" is a mark argument wearing a sector label, and a reader who is told a proprietor is not in our field when the goods wording covers ours has been given a conclusion with the wrong reason attached. Where the goods overlap and the marks are argued apart, say "distinguished" and rate it.`,
       `- manageable (MANDATORY on every notable-but-manageable finding — dispositions coexistence-partner / distinguished): {"category":"<EXACTLY one of large-competitor / commercial-partner / troll / well-known-enforcer>","reason":"<one-two lines: WHY this finding is manageable for THIS client — the fact that makes it notable-but-not-blocking>"}. PROMOTE-OR-OMIT: a finding you would place in the manageable band that fits NONE of the four categories is either relevant enough to drive the read (make it disposition adversarial — it belongs in the on-field section) or not worth the lawyer's line (omit it) — never a category-less parking spot. commercial-partner fits only where the client's authority for this use, or a documented coexistence, stands on the record; while that authority is open, the finding is placed by its evidence and the authority rides as a condition action. Never put manageable on an adversarial or off-field finding. FACTS THAT CONDITION, NEVER ADVICE (the overall_caption rule, same voice): these fields render VERBATIM on the report — they state what IS, never a step to take. NEVER prescribe ("narrow the goods", "seek consent before filing", "file first", "add a disclaimer") and NEVER use advice grammar ("we recommend", "you should", "the practical path is") — every forward ask lives in the actions register, code-built from it; a prescription typed here is a delivery defect the lint flags.`,
       COMMON_LAW_PARITY,
-      `CROWDING IS PER-MARKET ONLY (§L): every crowd / dilution / "crowded field" statement — in the narrative, a finding's reasoning, legal_position, or coverage prose — NAMES the market it was counted in (jurisdiction × goods lane: "the US class-32 register carries ~N live WAVO-formative marks"), because that is the only lane where the dilution is earned (the WP-56 rule above). A GLOBAL crowd statement ("the field is crowded", "WAVO is diluted worldwide") is FORBIDDEN on every surface — volume elsewhere earns nothing here, and a global sentence is how it leaks.`,
       // RATING CALIBRATION CHALLENGE (judgment-not-rules): symmetric self-check answered BEFORE committing each finding's band. The engine's guardrails all police OVER-rating; this adds the missing UNDER-rating probe and forces the band to match the prose, both directions. Not a formula — a question the reasoning must answer.
-      `RATING CALIBRATION CHALLENGE — for EACH rated finding, before you commit its band, answer the one that applies (this is symmetric: it catches BOTH over- and under-rating, and the band MUST match your own prose):
-      (a) OVER-RATING check — if this finding's own reasoning says the marks are "distinguishable as wholes", or "better-than-even is not reached", or there is no real commercial overlap (the senior's actual use does not meet ours), then the read belongs in the framework's LOWEST band — or is not a rated conflict at all — never the middle band. Do not pull a mark down one band and then stop when the same reasoning carries it lower.
-      (b) UNDER-RATING check — if this finding is an ACTIVE same-field brand operating in the applicant's CORE classes (a live competitor whose own marketplace use actually MEETS ours), it is a genuine conflict ABOVE the lowest band: do NOT hold it at the lowest band on a mark-shape distinction alone (an onset-letter / one-keystroke difference the market would not notice), and do NOT let a "sheet-2 / lower-tier" placement carry it down by default. Set its disposition=adversarial and rate it on the use-meets-use read — OR state explicitly, in one line, why the two uses do NOT meet in the market. An active in-field competitor is not diluted away by a crowd.`,
       // WP-56 (VIBRANTE): the calibration checks kept leaking on three evidence bases — the senior's trade
       // dress read the registration down, a remote-jurisdiction crowd diluted a local right, and the (b)
       // escape hatch accepted a sub-occasion read where the registered goods/channels/consumers meet. This
       // pins the BASIS both checks are answered on; THE KEEP preserves the legitimate
       // different-lane-within-a-class defence (the goods-meet vs manner-of-use-distinguishes pair).
-      `USE-MEETS-USE BASIS (governs BOTH checks above): "the uses do / do not meet" is judged against the senior right's OWN scope — for a REGISTERED senior, the mark AS REGISTERED and the G&S AS REGISTERED (read the specification; quote it when it decides the point) against the applicant's intended goods and channels; for a COMMON-LAW senior, their actual trade. OUR side stays our own actual/intended manner of use per the request form — that Stage-1 lever is untouched. Three bases NEVER establish that the uses do not meet: (i) the senior's current presentation / trade dress (how the owner happens to dress or position the mark today informs Stage-2 enforcement reality only — it never narrows the registered right); (ii) a consumption-occasion / sub-category distinction inside a goods lane where the registered goods, channels and consumers already meet (a different "moment" or "occasion" is not a different market); (iii) distancing mined from a use-check that CONFIRMED same-class, same-channel use (a confirming receipt cannot be re-read as a distinguishing one). THE KEEP: a genuinely different lane WITHIN a class — a different shelf, channel, consumer or purpose, read from the REGISTERED specification — remains a full Stage-1 defence carrying the read to the lowest band or out of the rated set; the class number decides nothing in either direction. And dilution is earned per conflict: a crowd counts for THIS conflict only when counted in THIS conflict's jurisdiction × goods lane — volume elsewhere earns nothing here.`,
       // WP-56 — the response may not stand in for the rating: reconcile the recommended path with the band's
       // own Practical-position words, with carve-outs so the question cannot inflate bands or add noise.
       RESPONSE_BAND_COHERENCE,
@@ -3143,14 +3028,6 @@ export const STAGES = {
       // grant carried and no dictation mentioned — "granted-but-never-ordered", which is the silent
       // capability hole in the other direction, and the one that shipped before. A seat that is never
       // told a tool exists does not use it, and nothing records that it did not.
-      `DECLINATIONS: what you do not deliver, you decline BY NAME through the \`record_declination\` tool. End each position and page on your list with a finding, or with a declination whose reason is a fact about that position or page. Exclusions made before your step are complete: keep their evidence and reasons, and do not write them again. Reopen one only when you can name the evidence against it or the error in its reasoning. Never write a finding whose only purpose is to account for a position.`,
-      ...(Array.isArray(findingsSurface) && findingsSurface.length ? [
-        `DECLINATIONS (MANDATORY): the register digest carried ${findingsSurface.filter((r) => r?.kind !== "page").length} position(s) onto your findings surface${findingsSurface.some((r) => r?.kind === "page") ? `, and the web notes marked ${findingsSurface.filter((r) => r?.kind === "page").length} page(s) as candidates or conflicts` : ""}. Each one leaves this stage by one of two routes and there is no third: it becomes a finding in ${P.findings}, or you decline it BY NAME with a reason and one ground for the position. A position you simply do not mention is reported as a defect of this run, named individually in its trace and shipped as an open doubt, so silence costs you more than a declination ever will.${findingsSurface.some((r) => r?.kind === "page") ? " A page you do not mention is counted as a defect of this run." : ""}`,
-        `Decline by calling the \`record_declination\` tool. Its schema names the fields it takes and what each is for — read them there, not here. The one thing to know before you call: you cite a record or page by its POSITION in the list below — there is no field for a mark name, a uri or a page address, so anything you were not handed cannot be expressed at all. The reason vocabulary is closed: ${DECLINATION_REASON_TOKENS.join(" / ")}, each an omission synthesis-rules.md already authorises, and if your ground is none of them the rules do not let you omit the record or page. ONE OF THEM IS NOT AVAILABLE ON A LIVE RECORD IN AN INSTRUCTED CLASS: \`not-worth-the-line\` is a statement about the report's budget rather than about the mark, and a live registration inside one of the matter's own classes is never omitted for want of room — carry it, or decline it on something true of THAT MARK. The call is refused if you try, so it costs you a turn. The grounds you write are one or two lines in your OWN words on why THIS record or page does not earn a line — never machine-parsed, and what the reviewing lawyer reads. Send them in one batch where you can; a refused row never voids its neighbours, and the answer names what is still undecided so you can finish in this turn.`,
-        `A REFUSAL FROM THAT TOOL IS ABOUT THE RECORD'S FACTS, NEVER YOUR LEGAL JUDGMENT. Besides the room refusal above, it refuses one case: a mark IDENTICAL to the applied-for mark, live in one of the matter's filed classes, declined on its field, for want of room, or on its sign. Decline such a mark as unrelated-goods when the run holds its goods in full and they do not meet the matter's goods; say how in the ground. Decline it as own-right or duplicate-of-delivered when that is true. Whether goods are related, and whether a name is off-field, is your call.`,
-        `The records on your findings surface, by position:`,
-        ...findingsSurface.flatMap((r, i) => r?.kind === "page" ? [] : [`  ${i}. ${r.mark ?? "(unnamed)"}${r.owner ? ` — ${r.owner}` : ""}${r.tier ? ` [${r.tier}]` : ""}${r.uri ? ` ${r.uri}` : ""}${r.goods_from ? ` — goods: ${r.goods_from}` : ""}`]), ...(findingsSurface.some((r) => r?.kind === "page") ? [`The pages the web notes marked as candidates or conflicts, continuing the same positions:`, ...findingsSurface.flatMap((r, i) => r?.kind === "page" ? [`  ${i}. ${r.url ?? r.page}`] : [])] : []),
-      ] : []),
       // A1 — the home for a famous neighbour the famous-neighbour rule keeps but no record grounds. WITHOUT
       // this, such a mark was forced into findings[] with an empty-uri registration, which the F-14 URI guard
       // (rightly) hard-rejects — the crash this fix closes. Keep it OUT of findings[]; never fake a registration.
@@ -3162,7 +3039,7 @@ export const STAGES = {
       // re-loop and NO no-deliver halt: a lawyer always gets a report unless something technically breaks.
       // WP-56 B2 — the standing "mark itself" read: every report carries it whether or not the brief asks
       // (a staff lawyer, teal-lattice). Typed field → code-rendered at the TOP of the report on both variants.
-      `MARK ASSESSMENT (MANDATORY top-level field of the findings record you send): emit "mark_assessment": {"distinctiveness":"<1-2 sentences>","connotation":"<1-2 sentences>"} — your standing read of the APPLICANT'S OWN mark, in your own lawyer voice. §L BUDGET: ONE OR TWO SENTENCES EACH, and the detail goes into the typed rows of the STRUCTURED FORM below rather than into a longer paragraph — the block ran 854 words on the delivered report and its job is two short reads. CONNOTATION LEADS WITH THE FLAGGED READING: if a loaded, subcultural or offensive secondary reading surfaced, it is the FIRST thing the field says; when the sweep genuinely came back clean, state that once as a data point and STOP. Never open with a list of what the mark is NOT ("no offensive reading, no gang association, no adverse political connotation, no…") — an inventory of absent problems is the most recognisable machine tell there is, and it buries the one reading that matters when there is one. It is advisory (for the reviewing lawyer to assess), frames the report, and NEVER moves any band or rating. distinctiveness: where the mark sits on the spectrum (coined / arbitrary / suggestive / descriptive) in the applicant's field, its dominant element, any obvious registrability flag (descriptive / generic / laudatory / geographic / deceptive — or "plainly distinctive, no flag"), AND the per-market read of the manifest's translated/transliterated forms (the variant manifest carries no distinctiveness read, so make that read here: e.g. "descriptive once translated in <market>"). connotation: what the mark READS as — English AND non-English (the meaning sweep's results incl. the non-Latin/translated forms): any loaded / subcultural / offensive secondary reading, or the clean result stated as a DATA POINT ("no adverse readings surfaced across <the languages/scripts searched>") — never an unsearched assertion, never a sweep dump. Plain client English ("coined and strong"). Real PR/reputational HITS still live in their own section — this block is the standing read, not the incident report. STRUCTURED FORM (preferred when your read carries per-class / per-market / counter-registration detail): either field may instead be an OBJECT {"read":"<1-2 SHORT sentences — the consequence for the client, e.g. \\"A weak name to own. SLUSH is simply what the product is, so the whole mark rests on WAVO.\\">","spectrum":"<the one-line placement>","per_class":[{"class":"5","note":"…"}],"per_market":[{"market":"CN","note":"…"}],"counter_registrations":[{"mark":"…","uri":"/mark/…","note":"…"}],"acquired":"<optional>","note":"<optional residual>"} — typed rows instead of one wall paragraph. ALWAYS include "read" on the structured form: it is the ONLY prose the reader sees up front (the report collapses the rows behind toggles; the audit workbook renders the rows in full). NEVER pack per-class/per-market rows into a single prose string when you have them as rows.`,
+      markAssessmentLine(true, `MARK ASSESSMENT (MANDATORY top-level field of the findings record you send): emit "mark_assessment": {"distinctiveness":"<1-2 sentences>","connotation":"<1-2 sentences>"} — your standing read of the APPLICANT'S OWN mark, in your own lawyer voice. §L BUDGET: ONE OR TWO SENTENCES EACH, and the detail goes into the typed rows of the STRUCTURED FORM below rather than into a longer paragraph — the block ran 854 words on the delivered report and its job is two short reads. CONNOTATION LEADS WITH THE FLAGGED READING: if a loaded, subcultural or offensive secondary reading surfaced, it is the FIRST thing the field says; when the sweep genuinely came back clean, state that once as a data point and STOP. Never open with a list of what the mark is NOT ("no offensive reading, no gang association, no adverse political connotation, no…") — an inventory of absent problems is the most recognisable machine tell there is, and it buries the one reading that matters when there is one. It is advisory (for the reviewing lawyer to assess), frames the report, and NEVER moves any band or rating. distinctiveness: where the mark sits on the spectrum (coined / arbitrary / suggestive / descriptive) in the applicant's field, its dominant element, any obvious registrability flag (descriptive / generic / laudatory / geographic / deceptive — or "plainly distinctive, no flag"), AND the per-market read of the manifest's translated/transliterated forms (the variant manifest carries no distinctiveness read, so make that read here: e.g. "descriptive once translated in <market>"). connotation: what the mark READS as — English AND non-English (the meaning sweep's results incl. the non-Latin/translated forms): any loaded / subcultural / offensive secondary reading, or the clean result stated as a DATA POINT ("no adverse readings surfaced across <the languages/scripts searched>") — never an unsearched assertion, never a sweep dump. Plain client English ("coined and strong"). Real PR/reputational HITS still live in their own section — this block is the standing read, not the incident report. STRUCTURED FORM (preferred when your read carries per-class / per-market / counter-registration detail): either field may instead be an OBJECT {"read":"<1-2 SHORT sentences — the consequence for the client, e.g. \\"A weak name to own. SLUSH is simply what the product is, so the whole mark rests on WAVO.\\">","spectrum":"<the one-line placement>","per_class":[{"class":"5","note":"…"}],"per_market":[{"market":"CN","note":"…"}],"counter_registrations":[{"mark":"…","uri":"/mark/…","note":"…"}],"acquired":"<optional>","note":"<optional residual>"} — typed rows instead of one wall paragraph. ALWAYS include "read" on the structured form: it is the ONLY prose the reader sees up front (the report collapses the rows behind toggles; the audit workbook renders the rows in full). NEVER pack per-class/per-market rows into a single prose string when you have them as rows.`),
       // P5 (charter 2026-07-30 + Round-2 §4) — the four answers as DATA where computable. Judgment
       // tokens are lawyer-authored with a stated basis, never a computed score (ROUND2-FINDINGS B11);
       // an answer the run cannot ground is OMITTED, never faked — the narrative carries the honest
@@ -3175,16 +3052,12 @@ export const STAGES = {
       // grep over prose (the spec's named failure mode). The report's "Only you can close these" section is
       // code-rendered FROM this register, so bucket prose and disposition can never drift apart.
       `ACTIONS REGISTER (MANDATORY top-level field of the findings record you send): emit "actions": [...] — ONE object per forward step your opinion names that a HUMAN must still take, each EXACTLY {"id","kind","text","ordinals"} plus an OPTIONAL "deadline" and an OPTIONAL "condition". RULE: if your narrative, your overall reasoning, or any finding names a forward legal step (consent, coexistence, territorial delimitation, narrowing the goods, changing the mark, responding to an examiner objection or opposition, clearing a senior right, a required in-jurisdiction counsel opinion), that step MUST exist here as a typed action whose kind matches your own words — a prose-only condition is a delivery defect the reviewer flags. id: 1-based unique integer. kind: EXACTLY one of — CONDITIONS (a forward legal act must happen before the client can rely on a clean result; any one of these makes the run deliver CONDITIONAL): consent / coexistence-agreement / territorial-delimitation / goods-amendment / mark-modification / senior-clearance / proceeding-response / counsel-opinion-required; ADVISORY (never gates a clean result): client-fact (a fact only the client holds — their own prior filing, intended markets; renders as a labelled open question) / commercial-decision (a risk-appetite call that is theirs) / monitoring / filing-routine (ordinary filing mechanics — the "nothing beyond ordinary filing" home). DECLARE the kind from your legal read of what must happen, never from how severe the band is — the kind, not the band, decides CLEAR vs CONDITIONAL. text: ONE client-plain sentence starting with a capital letter that a lay client can act on — it renders VERBATIM and WHOLE in the email's "subject to:" box and the report's action list, so nothing you write here is dropped and nothing is summarised for you. IT MUST FIT ONE LINE OF THE VERDICT STATEMENT: the delivered sentence every surface joins reads "<Tier> — conditional on: <this> (and N more)." and clips at ${STATEMENT_CLAUSE_MAX} characters with an ellipsis, so an ask longer than that ends "…" on the index, the run status, the report hero, the email headline and the workbook. A delivered report carried asks of 350-600 characters. THE ASK IS THE STEP, NOT THE ARGUMENT FOR IT: the reasoning belongs in the finding this action closes (its "ordinals"), where a reader who wants it will look. If the step will not fit in one short sentence, it is not yet clear enough to ask for. LAWYER ENGLISH, NEVER ENGINE ENGLISH (§L): write what a lawyer would actually say to a client — "Investigate whether <owner> is using the mark in <market>", never "Test for non-use". An ask may NEVER name one of this system's own mechanisms as the step: no "rerun the watchlist owner-by-owner screen", no "close the script gaps by the transliteration index route", no "read the N unread registry documents". What the run read, and what it set aside with its count and reason, is the ENGINE's record — printing it as something the reader must do is a defect, not an action. Test each one: if it does not read as a sentence a lawyer would say aloud to a client, it is not an action — it is either work this run owed, or it is nothing. condition (OPTIONAL, CONDITION kinds only): the SAME demand restated as the factual open-state it closes — a FACT, never an instruction, and a fact THIS RUN ESTABLISHED (§L — never assume the client's own file): "No consent from <owner> appears on the record searched", "The examiner's objection is unanswered". Do NOT write "consent is not in hand" or "no coexistence agreement is in place": the client may hold one and no search this run ran could see it — say what the record shows, scoped to the record. The delivered verdict statement's "conditional on:" lede prefers this field over the imperative text, so type it whenever the fact reads better than the ask. ordinals: the findings[] ordinals this action closes ([] for a run-level action). deadline: {"kind","date"} (ISO date) whenever the action has a hard date — an opposition window, a statement-of-use date; a recorded register deadline that demands action must ride here, never only in prose. A clean run with nothing beyond ordinary filing legitimately emits "actions": [] — never invent an action, and never leave a named one out. An action naming a conflict party must be supported by the surviving assessment. Use a delivered finding that introduces the party. If the run holds independent evidence for an otherwise eligible lead but cannot identify its proprietor, use an open coverage[] row ("state": "open") whose "area" or "note" names the lead and its supporting source. Give that lead a run-level action ("ordinals": []) whose "text" names the same lead and says what must be identified. Do not introduce a party only in the action, retain a demand whose basis you rejected, or create a finding solely to satisfy the reference check.`,
-      `COVERAGE JUDGMENT (MANDATORY top-level field of the findings record you send): emit "coverage_judgment": {"sufficient":<bool>, "reason":"<one line: what you have seen of the dangerous category and why it is / is not enough to sign>"} — EXACTLY those two keys. Do NOT emit "rows": the driver writes that register itself, one row per open slice, from the coverage ledger and the plan-execution receipt you were handed above; anything you type there is replaced wholesale. Retyping a slice identifier is how a slice comes to be named two ways that nothing makes agree — the machine writes the row, you rule on it. Decide it on the RISK PICTURE, never a count. Its ONLY effect: sufficient:false clamps the verdict CLEAR→CONDITIONAL (the report still ships, carrying your reason). Do NOT emit commands[] or halt — there is no re-enumeration loop and no human-halt; you deliver a conditional instead:`,
-      `- An `+"`incomplete`"+` crowd that is IMMATERIAL to the dangerous category (off-field noise, a saturated everyday-word substring pile that is not the named band) → sufficient:true. That is you, the lawyer, deciding it is enough; the run delivers clean (subject to the findings). A crowd-gated SKIPPED fringe is not itself a coverage hole, and a crowd descriptor is risk-REDUCING dilution evidence for your per-mark reasoning (cap-as-ceiling, synthesis-rules §Crowded field analysis) — only a MATERIAL uncleared slice (exact/near-identical named variant × in-scope class) drives sufficient:false, with the per-mark reason named. The descriptor's existence alone NEVER makes the verdict conditional.`,
-      `- An `+"`incomplete`"+` band that IS material (the exact mark / a near-identical named variant in an in-scope class was NOT enumerated to has_more:false) → sufficient:false, with a reason that NAMES the un-cleared slice specifically ("the exact-NOVA PULSE × cl.9 live slice returned ~N,NNN hits and could not be fully enumerated"). The run ships CONDITIONAL and names the un-cleared dangerous slice in the RISK READ as a substantive verdict input — analysis: you, the lawyer, stating what you could not fully clear and why it bears on the answer — NOT as a "[Gap] we should close" caveat in # Actions (the report states its reasoned view, it does not narrate an unfinished search as a client to-do). Be specific — name the slice, not "coverage limited".`,
+      WRITER_COVERAGE_AS_DECIDED,
       // crowd-context (2026-07-22) — the ubiquity path: ADDITIVE to the material path above, licensed
       // ONLY when the driver's crowd-context artifact is on disk and actually covers the slice. It moves
       // the sufficiency question from "did I look at everything" to the question a practitioner actually
       // answers on a crowded register: "have I SEEN the dangerous subset, and does the crowd evidence
       // carry an explicit ubiquity read". The counts remain evidence; the lawyer's named reasoning decides.
-      `- A MATERIAL un-enumerated slice WHERE the driver's CROWD CONTEXT is present (${P.crowdContext}, readable mirror ${P.crowdContextMd} — gathered precisely because the slice was too large to enumerate: per-term live counts, the same counts restricted to the in-scope classes, and the exact/near-identical subset FULLY enumerated when it was small enough) → the crowded-field/ubiquity path is OPEN to you: you may reach sufficient:true by EXPLICIT crowded-field/ubiquity reasoning that NAMES those counts and the clean enumerated sample in your reason ("the exact/near-identical <TERM> × cl.<N> subset — M records — was fully enumerated and every record is cleared or distinguished in the findings; the formative term rides ~N,NNN live registrations register-wide and ~N,NNN in the in-scope classes — ubiquity the per-mark confusion analysis already prices in"). The counts are evidence for the reasoning, never a threshold: no number makes the picture sufficient by itself — your reasoning over the named counts and the actually-seen sample does. It stays sufficient:false when the enumerated exact/near-identical sample is ABSENT (the subset was itself too large to enumerate, or no slice in the artifact matches the gap) or when that sample contains a mark your findings have NOT cleared — an unseen or uncleared dangerous subset is exactly the doubt the previous path exists for. With NO crowd-context artifact on disk, the previous path stands unchanged: a material un-enumerated slice is sufficient:false.`,
-      `- The band is COMPLETE and you are satisfied → sufficient:true → the run delivers (clear, subject to findings). NOTE: an OPEN JUDGMENT (the search IS complete but the legal/commercial answer genuinely admits more than one defensible call — "coexistence with a partner is the client's commercial call"; "get a second opinion on the EU class-25 angle") is NOT a coverage gap: it does NOT set sufficient:false. Surface it as reasoning in the narrative + # Actions and SHIP it. The test is "is the uncertainty about whether I LOOKED (→ sufficient:false, conditional), or about what the COMPLETE picture MEANS (→ open judgment, ships)?"`,
       // VOICE / PRIORITISATION (the Korvane-headline fix). Lead with the genuine top risk, not a partner by default.
       // P6 — the house prose contract (word budgets, each fact once at its rank, no prescriptions,
       // no disclaimers, two levels, the §L language rules). Carried by the four stages that author
@@ -3360,8 +3233,8 @@ export const STAGES = {
     // The reviewer reads the prose manual whose rules it enforces (approved 2026-10-02): the 25-word limit and
     // the word list it applies come from there, and so does the finding sentence's two-sentence limit.
     skillReads: ["skills/narrative-refutation/SKILL.md", "skills/clearance-search/report-prose.md"],
-    // The live read, which every recheck and review after a repair is pointed at too (resolveSkillReads): the run's own
-    // framework and the shared reasoning beside the two manuals above (reviewSkillReads).
+    // The live read, which every recheck and review after a repair is pointed at too (resolveSkillReads): the three judging
+    // files and the run's own framework beside the two manuals above (reviewSkillReads).
     skillReadsFor: reviewSkillReads,
     standing: Object.freeze([REVIEW_APPLIES_THE_SUPPLIED_FRAMEWORK, WEB_EVIDENCE_ONLY_THROUGH_RESEARCH]),
     out: (P) => P.seniorEyeReview,
@@ -3418,7 +3291,7 @@ export const STAGES = {
         why: "the items are code-found and driver-fed, so the FINDING is mechanical; what the model owes is the flag, the quote and the verdict consequence. NO TOKEN — unlike the plan-execution table, this driver-fed block has no section gate at all",
       },
     },
-    message: ({ paths: P, intakeAsks, job, profile, registerOnly, profileSelection, placementFloorDecisions, writerExclusions, reviewAddressLines, researchChecks }) => lines(
+    message: ({ paths: P, intakeAsks, job, profile, registerOnly, profileSelection, placementFloorDecisions, writerExclusions, reviewAddressLines, researchChecks, concernReview }) => lines(
       reads(reviewSkillReads({ profile, job })),
       REVIEW_APPLIES_THE_SUPPLIED_FRAMEWORK,
       WEB_EVIDENCE_ONLY_THROUGH_RESEARCH,
@@ -3427,8 +3300,8 @@ export const STAGES = {
       // the seat to judge: unlisted work is never asked for. Empty when every finding is profiled —
       // which is the one-country product always, and any run whose cut keeps everything.
       profileSelectionDirective(profileSelection),
-      `Adversarially refute the narrative ${P.narrative} against the source files: register findings ${P.registerFindings}${registerOnly ? "" : `, common-law ${P.commonLaw}`}, placements ${P.placement} (structured tiers + reasons: ${P.placementModel}), matter frame ${P.matterContext}.`, job?.rawRequest ? CLIENT_REQUEST_AVAILABLE(P.inboundRequest) : "",
-      ...refutationStandingLines({ registerOnly, job, floorDecisions: placementFloorDecisions, writerExclusions, addressLines: reviewAddressLines }),
+      `Adversarially refute the narrative ${P.narrative} against the source files: register findings ${P.registerFindings}${registerOnly ? "" : `, common-law ${P.commonLaw}`}, the findings ${P.findings} and the decisions ${P.concernRecord} (below), matter frame ${P.matterContext}.`, job?.rawRequest ? CLIENT_REQUEST_AVAILABLE(P.inboundRequest) : "",
+      ...refutationStandingLines({ registerOnly, job, floorDecisions: placementFloorDecisions, writerExclusions, addressLines: reviewAddressLines, concernReview }),
       // PR-8: the reviewer verifies register claims against the RECORD, on the record — the same
       // read-only band tools the drafting stages used, every lookup logged to the reading audit.
       // The skeptic's shipped sentence, word for word: a granted tool is named, or the seat cannot know it holds it.
@@ -3440,10 +3313,8 @@ export const STAGES = {
       // alone: the record writes that evidence beside the findings (research-checks.mjs), and the line names it when it is there.
       researchChecks ? reviewResearchLine(researchChecks) : "",
       // WP-56 — demotion-verification lens (the mirror of the anti-over-rating checks; see the skill section)
-      `DEMOTION VERIFICATION (per the skill): for every finding at the framework's lowest band, or disposition "distinguished"/"off-field", whose senior right is same-class and in use, verify the three demotion receipts (a registered-scope comparison with the specification quoted — never the senior's trade dress; any dilution counted in that conflict's jurisdiction × goods lane; a use-meets-use read consistent with the finding's own use-check result) and the response-band reconciliation line. A missing/dishonest receipt on the conflict that would otherwise drive the verdict is BLOCKING; elsewhere a FLAGGED CORRECTION. Where the receipts exist, the demotion STANDS — audit the evidence, never re-decide the band.`,
       // A3/A6 — verify the machine's own open items and the customer's explicit asks were HONOURED,
       // not narrated away: an unaddressed deferral/flag or an unanswered ask is a flagged correction.
-      refutationOpenItemsLine(P),
       // RETIRED. This ordered the reviewer to "verify the \"## Answers to your
       // instructions\" section answers EACH of these verbatim intake asks with a labelled line … A missing
       // or evasive answer is a FLAGGED CORRECTION." Every clause of it was true when it was written and
@@ -4148,11 +4019,9 @@ export function buildFrameReopenRetryMessage({ paths: P, axis, directives, suppl
 // the LLM stages only. doubt-closure is condition-only (it fires only when stitch-open doubts exist) and
 // absent for that reason.
 export const STAGE_ORDER = [
-  // — frame-diff moved AHEAD of placement-inquiry (2026-08-03). The frame settles before placement
-  // dispatches, so placement runs ONCE, on the settled frame. This list is what `--from <stage>` keys on,
-  // so it must track the executed order: `--from frame-diff` now forces placement + digest too.
+  // This list is what `--from <stage>` keys on, so it tracks the executed order: the frame settles before the reading step.
   "matter-frame", "clearance-variants", "blind-frame", "common-law", "common-law-half", "register-unit",
-  "frame-diff", "placement-inquiry", "register-digest", "skeptic", "synthesis",
+  "frame-diff", "register-digest", "skeptic", "concern-decision", "synthesis",
   "case-law", "narrative-refutation", "report-overview", "report-card",
 ];
 // — the stages deliberately OUTSIDE the forward order, each with the reason. STAGE_ORDER ∪ this map
@@ -4260,10 +4129,6 @@ export function stageOutputs(name, P, { axes = [], axis = null } = {}) {
     // blind-frame is NOT listed: since its structured model is `out` itself, which this function
     // already includes. A second entry would claim a sibling the stage does not have.
     "frame-diff": [P.frameDiffModel],
-    // — the seat authors the FORM; the driver renders placements.json from it. Both are the
-    // stage's authored surface for dependency purposes (a repair in dependency order has to know
-    // that a move here moves both), and this list is declarative — nothing deletes from it.
-    "placement-inquiry": [P.placementModel, P.placementForm],
     // synthesis authors findings.json beside the narrative, and it is the single most-consumed artifact
     // in the run — every report surface, the verdict, the actions register and the delivery gate are
     // keyed to it. It was undeclared, which is exactly how a repair could rebuild a tail from a findings
@@ -4348,10 +4213,13 @@ export function stageInputs(name, P, { axes = [], axis = null, registerOnly = fa
     "common-law-half": [P.variantManifest, P.matterContext],   // A1 split — same inputs, half-scoped spec sidecar
     "register-unit": [P.variantManifest, P.matterContext],
     // judgment-relocation (2026-06-23): the merged COMPLETE NAMED BAND crosses the firewall into Layer B.
-    "placement-inquiry": [P.matterContext, P.commonLaw, P.registerNamedBand, ...units],
-    // B2 — the structured placement mirror joins every placement consumer's declared inputs (OPTIONAL
-    // like crowdContext: absent fingerprints as absent, so pre-B2 runs are byte-identical).
-    "register-digest": [P.variantManifest, P.matterContext, P.placement, P.placementModel, P.placementDecisions, P.registerNamedBand, ...units],
+    // The one decision per concern: what its record is built from (concern-record-run.mjs readConcernInputs), so a moved
+    // input makes it stale and the stale repair rebuilds the record and decides again only what changed (redecideStale).
+    "concern-decision": [P.matterContext, P.variantManifest, P.variantManifestModel, P.commonLaw, ...(typeof P.commonLawHalf === "function" ? ["a", "b", "m"].map((h) => P.commonLawHalf(h)) : []),
+      P.registerFindings, P.registerCoverageLedger, P.registerPlan, P.planExecution, P.skepticFlags, P.registerNamedBand, P.registerGroups,
+      P.crowdContext, P.crowdContextMd],
+    // Placement's files left every consumer's inputs with placement itself: no run writes them now.
+    "register-digest": [P.variantManifest, P.matterContext, P.registerNamedBand, ...units],
     // A-4 (item 12) — planExecution and the coverage ledger are what skepticDeferralExtra is BUILT from,
     // and they were the two things this stage consumed without declaring, so they could change without
     // staling it. Declaring them was tried in Wave A and HELD BACK, because on its own it parks the run:
@@ -4383,9 +4251,9 @@ export function stageInputs(name, P, { axes = [], axis = null, registerOnly = fa
     // digest-funnel's settlement flush restamps the skeptic against both files and deliberately does
     // NOT restamp synthesis — "their staleness recompute is the contract" — which is the behaviour
     // this declaration extends, not a new one it introduces.
-    synthesis: [P.registerFindings, P.commonLaw, P.placement, P.placementModel, P.placementDecisions, P.registerNamedBand, P.matterContext, P.variantManifest, P.skepticFlags, P.frameReopenReceipt, P.crowdContext, P.crowdContextMd, P.planExecution, P.registerCoverageLedger, P.statedFacts, P.inboundRequest],   // A3/F8; the stated product: stage-context.mjs DECLARED_KIND says why
+    synthesis: [P.concernRecord, P.registerFindings, P.commonLaw, P.registerNamedBand, P.matterContext, P.variantManifest, P.skepticFlags, P.frameReopenReceipt, P.planExecution, P.registerCoverageLedger, P.statedFacts, P.inboundRequest],   // A3/F8; the stated product: stage-context.mjs DECLARED_KIND says why
     "case-law": [P.narrative],
-    "narrative-refutation": [P.narrative, P.registerFindings, P.commonLaw, P.placement, P.placementModel, P.placementDecisions, P.matterContext, P.skepticFlags, P.frameReopenReceipt, P.statedFacts, P.inboundRequest],   // A3/F8; the stated product, as synthesis
+    "narrative-refutation": [P.narrative, P.concernRecord, P.registerFindings, P.commonLaw, P.matterContext, P.skepticFlags, P.frameReopenReceipt, P.statedFacts, P.inboundRequest],   // A3/F8; the stated product, as synthesis
     // P2 clause 4 — P.findings joins the declared inputs of every stage that READS it. All three read it
     // today and none declared it, which is exactly how one run's delivery gate came to be evaluated
     // over a findings set that had moved: findings.json is authored by synthesis but rewritten afterwards
@@ -4607,15 +4475,15 @@ export function dispatchBlockWhy(ctx, stage, id) {
 // places; the citation check only fails when a cited span goes entirely blank, so a citation shifted
 // onto a different real line passes while describing the wrong code. Adding below the last cited line
 // is the one placement that cannot do that. See band-size.mjs for what reads this.
-export const BAND_READING_STAGES = new Set(["placement-inquiry", "register-digest", "synthesis"]);
-// THE STAGE THAT OWES THE SHAPE'S GROUPS THEIR FATES, and so the only one offered `band_lookup`'s group pages.
-// Every line a group lists gets a fate at placement; no other stage owes the band a read, and a synthesis that
-// was handed the same offer paged an exhausted group 2,498 times (measured on a test run, 2026-10-13).
-export const GROUP_READING_STAGES = new Set(["placement-inquiry"]);
-// The contract as the stages after placement read it: without "Every floor has a fate on the form.", which is an
-// order to placement, whose form it names. The digest and synthesis owe no floor a fate (the owner's ruling,
-// 2026-10-14). Built from the contract's other two parts, never restated, so the two cannot drift apart.
-// FLOOR_FATE_ORDER is declared with the contract, which is built from it and its two other parts.
+export const BAND_READING_STAGES = new Set(["register-digest", "concern-decision", "synthesis"]);
+// THE STAGE THAT OWES THE SHAPE'S GROUPS THEIR ANSWERS, and so the only one offered `band_lookup`'s group pages: the one
+// decision per concern answers each group once. No other stage owes the band a read, and a synthesis that was handed the
+// same offer paged an exhausted group 2,498 times (measured on a test run, 2026-10-13).
+export const GROUP_READING_STAGES = new Set(["concern-decision"]);
+// The contract the band-reading steps read. Placement's order "Every floor has a fate on the form." went with its step:
+// no step owes a floor a fate (the owner's ruling, 2026-10-14). Built from the contract's two parts, never restated, so
+// the parts cannot drift apart. The name is the one the steps after placement knew it by.
+//
 export const BAND_READING_CONTRACT_AFTER_PLACEMENT = `${BAND_READING_HEAD} ${BAND_READING_STANDARDS}`;
 
 // The register reading step's order on the waiting families. One constant, because the cross-check
@@ -4669,25 +4537,26 @@ export const writerExclusionLines = (block) => {
     ...webPositionLines(block)];
 };
 
-export const refutationStandingLines = ({ registerOnly = false, job = {}, floorDecisions = null, writerExclusions = null, addressLines = [] } = {}) => [
-  PLACEMENT_BORDERLINE_NOTE,
-  `REGISTER VERIFICATION TOOLS: you hold the read-only band tools — band_shape (the deterministic shape of the complete register band, including floors marked on their lines; crowded groups may show only their first page), band_lookup (pull any record the narrative relies on or omits) and band_record (the official registry record fetched this run). Check the narrative's register assertions against them. Each floor must be rated in the narrative, reasoned away in it, or accounted for by a decision listed below: placement's decisions on the floors, or the writer's exclusions of positions placement retained. A floor that is none of these is a FLAGGED CORRECTION. Check each of placement's listed decisions against the evidence, and flag one only when you can name the evidence against its ground or the error in its reasoning. The writer's exclusions are listed after them, under their own standard. They are read-only and logged; you hold no live register tools (by design, never an outage).`,
-  // The validated decisions themselves, written by the driver from the placement form (pipeline.mjs
-  // placementFloorDecisionLines); none stands where the list is empty.
-  ...(Array.isArray(floorDecisions) && floorDecisions.length ? floorDecisions : ["(none)"]),
-  ...writerExclusionLines(writerExclusions), ...(addressLines ?? []),
-  // The writer's research itself, as a file, to every review (stage-dispatch.mjs writerExclusionBlock): the owner block
-  // says only what the owner checks and use checks found, and the reviewer weighs the rest from the answers.
+// The review's run-artifacts tool, granted on every route (gather-config.mjs): a granted tool no dispatch names goes unused.
+const REVIEW_RUN_ARTIFACTS = `Re-read any of this run's own artifacts with the \`search_run_artifacts\` tool — ONE file per call, named relative to the run directory (e.g. "register-findings.md"), with \`terms\` as literal substrings OR-matched per line.`;
+// The review's scope note and pharma check hold on every route.
+const reviewPharmaLine = (job) => (pharmaMatter(job) ? `This is a PHARMA matter (Nice 5 / pharma goods): verify the narrative honoured the pharma field module (skills/clearance-search/field-doctrine-pharma.md) — therapeutic-area goods discipline (same therapeutic area ≈ proximate goods regardless of formulation), NO-USE never softens a pharma risk (pipelines run 5-10 years pre-launch), and practitioner/pharmacist confusion including handwriting/verbal look-alikes was weighed. A violation is a FLAGGED CORRECTION.` : "");
+// `narrowed`: a review of a repair or a recheck, shown only the concerns the change touched (repair-review-run.mjs).
+export const refutationStandingLines = ({ registerOnly = false, job = {}, floorDecisions = null, writerExclusions = null, addressLines = [], concernReview = null, narrowed = false } = {}) => [
+  // Every floor sits in a decided concern, so there is no floor to account for apart from the decisions: the review checks
+  // the register assertions with the same tools, and the concerns it must check follow.
+  REVIEW_REGISTER_TOOLS,
+  ...reviewConcernLines(concernReview, { narrowed }), ...(addressLines ?? []),
   ...(writerExclusions?.answered > 0 ? [reviewResearchHeldLine(writerExclusions.answered)] : []),
-  `Re-read any of this run's own artifacts with the \`search_run_artifacts\` tool — ONE file per call, named relative to the run directory (e.g. "register-findings.md"), with \`terms\` as literal substrings OR-matched per line.`,
+  REVIEW_RUN_ARTIFACTS,
   registerOnly ? REGISTER_ONLY_NOTE : "",
-  pharmaMatter(job) ? `This is a PHARMA matter (Nice 5 / pharma goods): verify the narrative honoured the pharma field module (skills/clearance-search/field-doctrine-pharma.md) — therapeutic-area goods discipline (same therapeutic area ≈ proximate goods regardless of formulation), NO-USE never softens a pharma risk (pipelines run 5-10 years pre-launch), and practitioner/pharmacist confusion including handwriting/verbal look-alikes was weighed. A violation is a FLAGGED CORRECTION.` : "",
+  reviewPharmaLine(job),
 ];
 export const refutationOpenItemsLine = (P) =>
   `Also verify against ${P.skepticFlags} and ${P.frameReopenReceipt} (JSON "deferrals"): every skeptic flag and every reopen deferral must be either visible as a coverage[]/narrative open item or explicitly reasoned immaterial — one that appears in neither place is a FLAGGED CORRECTION. Files absent ⇒ skip.`;
 export const REFUTATION_RECORDING_LINES = Object.freeze([
   `RECORD YOUR REVIEW WITH \`record_narrative_refutation\`. THE DISPATCH NAMES NO FILE FOR YOU TO WRITE, deliberately — the driver renders the review from what you send, so a flag the corrective ladder cannot parse cannot be written. You hold no Write or Edit tool for it and nothing you write by hand is read.`,
-  `WHAT THE CALL TAKES: \`verdict\` (CLEAR / CONDITIONAL / BLOCKING) and \`flags\`, one entry per flag. Each flag carries \`kind\`, \`text\` (one line, naming the file and the exact claim), optionally \`fix\` (one line — the targeted edit that would settle it) and optionally \`on\` (the finding ordinals it is about) and optionally \`positions\` (the record ids of the writer's excluded positions it is about, as their list names them, or of records placement set aside, or the ids of web-only positions as their list gives them) and optionally \`lines\` (the addresses of the other parts of the report it is about, copied from the address list). Omit all three for a flag about the document as a whole. You do NOT number the flags: render order is the numbering.`,
+  `WHAT THE CALL TAKES: \`verdict\` (CLEAR / CONDITIONAL / BLOCKING) and \`flags\`, one entry per flag. Each flag carries \`kind\`, \`text\` (one line, naming the file and the exact claim), optionally \`fix\` (one line — the targeted edit that would settle it) and optionally \`on\` (the finding ordinals it is about) and optionally \`lines\` (the addresses of the other parts of the report it is about, copied from the address list). Omit both for a flag about the document as a whole. You do NOT number the flags: render order is the numbering.`,
   `TYPE EACH CORRECTION: \`kind\` is ONE of coverage-disposition | fact | rating | narrative — pick the one your own legal read says the correction IS: coverage-disposition (a coverage row / disposition placement is wrong or dishonest), fact (a factual defect — record values, owners, statuses, dates, grounding), rating (a band/rating you challenge), narrative (prose, structure or voice of the narrative). DECLARE the kind from what the correction is about, never from how severe it is.`,
   `A BLOCKING verdict REQUIRES at least one flag. A refusal to sign that names nothing is refused by the call itself, in this turn, rather than at the gate — where its only repair is one forced re-ask of this whole stage.`,
 ]);
@@ -4700,6 +4569,39 @@ export const REFUTATION_RECORDING_LINES = Object.freeze([
 // relevance and kept the evidence. So the writer starts from that work: it inherits supported decisions, completes the
 // assessment that is its own, and reads or searches further only where the evidence it holds does not answer a
 // question. Its duties do not change: the ratings, the cross-finding read and the required checks stay with it.
+// THE WRITER ON THE ONE-JUDGEMENT ROUTE is handed the decisions, not placement's tiers or set-asides: each concern with
+// its outcome, band, prominence, reasons on both sides and sources, and the run's own decisions. What it may send back
+// about a decision is a contest, through its own tool; its findings carry the concern's key and the decided band.
+// A writer is never dispatched on this route without them (stage-dispatch.mjs fails the step where the record cannot be read).
+export const writerDecisionLines = (block) => [
+  `THE DECISIONS (one per concern, made before this step; the run's only rating). Each finding you write carries \`concern_key\`, the concern's key exactly as printed in brackets below, and \`band\` exactly as decided. A set-aside is not a finding. A contest of a decision goes through the \`record_write_ups\` tool, with its reason and evidence.`,
+  block,
+];
+// The review's register tools on the one-judgement route: the shipped sentence's tool and assertion clauses, without the
+// floor accounting that names placement's decisions and the writer's exclusions, which this route does not have.
+export const REVIEW_REGISTER_TOOLS = "REGISTER VERIFICATION TOOLS: you hold the read-only band tools — band_shape (the deterministic shape of the complete register band, including floors marked on their lines; crowded groups may show only their first page), band_lookup (pull any record the narrative relies on or omits) and band_record (the official registry record fetched this run). Check the narrative's register assertions against them. They are read-only and logged; you hold no live register tools (by design, never an outage).";
+// THE WRITER'S MARK ASSESSMENT ON THE ONE-JUDGEMENT ROUTE is the assessment of the proposed name the decision made once
+// for the run: the field's form is unchanged, and the writer writes the decided read into it rather than making its own.
+export const markAssessmentLine = (decided, line) => (decided
+  ? line.replace("— your standing read of the APPLICANT'S OWN mark, in your own lawyer voice.", "— the assessment of the proposed name as the decisions block gives it, in your own lawyer voice; you write it, and do not decide it again.")
+    .replace("(the variant manifest carries no distinctiveness read, so make that read here:", "(the decisions block carries that read:")
+  : line);
+export const WRITER_COVERAGE_AS_DECIDED = `COVERAGE JUDGMENT (top-level field of the findings record you send): emit "coverage_judgment": {"sufficient":<bool>, "reason":"<one line>"} — EXACTLY those two keys, as the decisions block's coverage judgement gives them. Do NOT emit "rows": the driver writes them.`;
+// THE REVIEW ON THE ONE-JUDGEMENT ROUTE: the concerns it must check, with the reasons on both sides, and where the
+// delivered findings contradict their decisions, in place of the writer's exclusions and the web-only positions.
+// A review is never dispatched on this route without them: the full review fails where the record cannot be read
+// (stage-dispatch.mjs), a narrowed one also where a concern it must show holds no decision (repair-review-run.mjs).
+// A narrowed review records a verdict for the concerns it is shown, not for every surfaced one.
+const REVIEW_RETURNS = `A flag about a band, about an answer's token, or for withdrawing a rating is a return, not a writing defect: return the concern it is about, or the run's own decisions by the key \`run\` for an answer's token.`;
+export const reviewConcernLines = (block, { narrowed = false } = {}) => (narrowed ? [
+  `Record a verdict for each concern listed below, and for \`run\` if it is listed, with the \`record_concern_review\` tool: upheld; returned, to the deciding step, with its question and the evidence; or rewrite, a writing defect for the writer.`,
+  block,
+  REVIEW_RETURNS,
+] : [
+  block,
+  `RECORD each surfaced concern's verdict with the \`record_concern_review\` tool: upheld; returned, to the deciding step, with its question and the evidence; or rewrite, a writing defect for the writer.`,
+  REVIEW_RETURNS,
+]);
 export const WRITER_STARTS_FROM_THE_WORK = lines(
   "Start from the retained entries, the recorded decisions, and the evidence this run already holds. Use completed work in your judgment and write what the findings mean together for this client. Complete the legal and practical assessment that remains yours under the framework.",
   "Reopen a settled decision only for identified contrary evidence or an identified error in its reasoning. Complete an outstanding required question from the evidence already held; read or search further only where that evidence does not answer it. Do not repeat the investigation because a new stage or attempt has started.",
@@ -4714,15 +4616,25 @@ export const BAND_READING_CONTRACT_FOR_THE_WRITER = "THE REGISTER BAND: Use the 
   + BAND_READING_STANDARDS;
 // An answer the run already holds can be a finding's check (ruled 2026-10-27): a use-check source needs evidence, not
 // a fresh call. The triggers are unchanged. Step 3.5 of phase2-execution.md carries the same words, and after them what counts
-// as a connection to the owner, which this line leaves to firm-wide-reasoning.md, read in the same message (design, 2026-12-15).
+// as a connection to the owner, which this line leaves to the dispute-type section of clearance-decision/ruled-text.md, read in the
+// same message (design, 2026-12-15).
 export const USE_CHECK_ANSWERS_HELD = "Apply the existing triggers for actual-use, enforcement, and owner checks after the relevant legal assessment. First use a suitable answer already held by this run, including an earlier stage or attempt, where it answers the same owner, mark, goods, territory, and material time question. A source requirement is not a requirement for a new call. One answer may support several findings only where it answers each finding's question. Ask only what remains unanswered and record the result against every finding it supports. Where the connection between a registered owner and a same-name product could change the advice, check who makes or operates the product, how the name is used and which market the evidence covers. Cite what connects the trader to the registered owner. If that connection remains unverified, say so, assess the live registration on the evidence available, and explain how confirmation would change the advice. An unanswered ownership question does not establish that the parties trade in different markets.";
 // Saving as it goes (ruled 2026-10-27): a try that is stopped keeps the findings and exclusions it accepted, and the
 // next try continues from them. Exclusions already go through record_declination in batches; record_synthesis takes
 // a part of the findings before the whole document exists.
+// THE DECISION'S OWNER CHECKS (design, 2026-12-22): the decision names the owners whose trade could change the advice and
+// asks each through its own tool, in the owner check's words; the answers the run holds are printed on each concern
+// (concern-record-run.mjs concernRecordForDecision). The manual says when; this line names the tool.
+// Design's words (2026-12-22): the trigger on every material concern stays, the owner check asks what the owner sells in
+// its own words so a replay matches its saved answer, and the owner's enforcement record is asked with the research tool.
+// No "(enforced)": no check refuses a material concern decided without an owner check.
+export const decisionOwnerChecks = (framework = null) => `OWNER CHECKS: on EVERY concern you would rate ${(framework && materialBandPhrase(framework)) || "medium risk or higher"}, and wherever an owner's trade could change the advice, ask what the owner sells with \`ask_owner_check\`. Name the owner and the record ids of the filings you ask about. For an owner known only from the web, give no record ids. The answers the run already holds are printed with each concern, as "owner check on …"; one that answers your question is not asked again. Ask the owner's enforcement record (oppositions, disputes or court actions over this mark or a similar one) with the research tool, and use it for any other question, such as a meaning or a store page. ${USE_CHECK_ANSWERS_HELD}`;
 export const WRITER_RECORDS_AS_IT_GOES = "Record completed findings (`record_synthesis`) and exclusions (`record_declination`) as you complete them, individually or in small groups; do not wait for the whole report. On a resumed attempt, continue from this run's accepted work and complete what remains. Revise accepted work only for identified contrary evidence, a reasoning error, or an applicable change in the instructions. Finish the overall conclusions against the complete set before declaring the assessment complete.";
 import { statedSlot } from "./stated-facts.mjs";   // last, so no line citation into this file moves
 import { readMeaningLanguagePlan, languageListText, unlistedMarkets, listSourceClause } from "./scope-languages.mjs";   // after the line above, for the same reason
 import { recordLinkExcerptFor, languageExcerptFor, overviewWholeManuals, overviewFollowupExcerpt } from "./overview-sections.mjs";   // the overview's two sections, unless its dispatch hands them; after the lines above, for the same reason
+import { onConcernRoute } from "./concern-record-run.mjs";   // the one judgement per concern: which runs take it
+import { installationCopiesFor } from "./installation-copies.mjs";   // an installation's own copies the decision reads
 
 // THE LINE THAT ASKS FOR THE MEANING IN THE ORDER'S LANGUAGES, composed from the plan the driver froze at intake
 // (scope-languages.mjs): the order's markets, the languages their buyers read, and the depth the report type sets.

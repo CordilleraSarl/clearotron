@@ -43,7 +43,8 @@ const JOB = {
   ref: "TMP8195", markName: "ORBANTIQ", classes: [9, 41], provider: "corsearch",
 };
 const ON_CODEX = { CLEAROTRON_AI: "openai-agent", CLEAROTRON_CODEX_PATH: CODEX, CLEAROTRON_AI_BILLING: "api-key", CODEX_API_KEY: "sk-codex-dummy" };
-const PLACEMENT_TURN = `placement-inquiry${sep}SKILL`;
+// The one decision, which reads the band in placement's place (no run dispatches placement).
+const DECISION_TURN = `clearance-decision${sep}SKILL`;
 const DIGEST_TURN = "You are register DIGEST mode";
 
 // The executor plays the code-side register: it writes the axis band itself. `padMb` grows the first merged band past
@@ -75,7 +76,7 @@ const json = (p) => JSON.parse(readFileSync(p, "utf8"));
 const events = (runDir) => readFileSync(driverDir(runDir, "run.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
 
 /** The delivery of a run whose register reading never completed: no rating, and both gap rows. */
-async function assertDeliveredWithoutTheReading(root, res, stage, label) {
+async function assertDeliveredWithoutTheReading(root, res, stage, label, { registerOpen = true } = {}) {
   assert.equal(res.ok, true, `${label}: the run did not deliver: ${JSON.stringify(res)}`);
   assert.equal(res.verdict, null);
   const rd = res.runDir;
@@ -91,19 +92,20 @@ async function assertDeliveredWithoutTheReading(root, res, stage, label) {
   assert.ok(!html.includes('class="tb-risk"') && !html.includes('class="panel gauge"') && !html.includes('id="countries"'), `${label}: the page draws a rating`);
   const parts = json(driverDir(rd, "degraded-parts.json")).parts;
   assert.ok(parts.some((d) => d.part === "assessment" && d.name === "Findings"), `${label}: no Findings row`);
-  assert.ok(parts.some((d) => d.part === "register" && d.name === "Register" && /register write-up/.test(d.cause)),
-    `${label}: no Register row for the reading the register never got: ${JSON.stringify(parts)}`);
+  // A step after the register write-up (the one decision) leaves the register's reading complete: no Register row then.
+  assert.equal(parts.some((d) => d.part === "register" && d.name === "Register" && /register write-up/.test(d.cause)), registerOpen,
+    `${label}: the Register row does not say whether the register's reading completed: ${JSON.stringify(parts)}`);
   return { rd, pool };
 }
 
 for (const [engine, env] of [["claude", {}], ["codex", ON_CODEX]]) {
-  test(`${engine}: a placement that cannot finish is delivered without the assessment, the register's reading stated open`, async () => {
-    const root = mkdtempSync(join(tmpdir(), "clearotron-open-placement-"));
+  test(`${engine}: a decision that cannot finish is delivered without the assessment, never a failed run`, async () => {
+    const root = mkdtempSync(join(tmpdir(), "clearotron-open-decision-"));
     const planExecutor = executor();
-    const p1 = await runPass(root, { ...env, MOCK_FAIL_STAGE: PLACEMENT_TURN }, { planExecutor });
+    const p1 = await runPass(root, { ...env, MOCK_FAIL_STAGE: DECISION_TURN }, { planExecutor });
     assert.equal(p1.postponed, true, `pass 1 did not park: ${JSON.stringify(p1)}`);
-    const p2 = await runPass(root, { ...env, MOCK_FAIL_STAGE: PLACEMENT_TURN }, { planExecutor }, p1.codename);
-    await assertDeliveredWithoutTheReading(root, p2, "placement-inquiry", `${engine} placement`);
+    const p2 = await runPass(root, { ...env, MOCK_FAIL_STAGE: DECISION_TURN }, { planExecutor }, p1.codename);
+    await assertDeliveredWithoutTheReading(root, p2, "concern-decision", `${engine} decision`, { registerOpen: false });
   });
 
   test(`${engine}: a register write-up that cannot finish is delivered without the assessment`, async () => {
@@ -115,18 +117,20 @@ for (const [engine, env] of [["claude", {}], ["codex", ON_CODEX]]) {
     await assertDeliveredWithoutTheReading(root, p2, "register-digest", `${engine} write-up`);
   });
 
-  test(`${engine}: a band too large for placement is refused at dispatch and delivered without the assessment at once, with recovery left`, async () => {
+  test(`${engine}: a band too large to read is refused at dispatch and delivered without the assessment at once, with recovery left`, async () => {
     const root = mkdtempSync(join(tmpdir(), "clearotron-open-band-"));
     const planExecutor = executor({ padMb: 37 });
     const p1 = await runPass(root, { ...env, CLEAROTRON_RECOVERY_MAX: "3" }, { planExecutor });
     assert.equal(p1.postponed, true, `pass 1 did not park: ${JSON.stringify(p1)}`);
     const ev1 = events(p1.runDir);
-    assert.ok(ev1.some((e) => e.event === "stage-input-over-ceiling" && e.stage === "placement-inquiry"), "guard: placement was not refused at dispatch");
-    assert.ok(ev1.some((e) => e.event === "part-not-completed" && e.stage === "placement-inquiry"), "a deterministic refusal was parked for recovery instead");
+    // The first step that reads the band is the register write-up, now that no run dispatches placement.
+    const refused = ev1.find((e) => e.event === "stage-input-over-ceiling")?.stage;
+    assert.ok(refused, "guard: no step was refused at dispatch");
+    assert.ok(ev1.some((e) => e.event === "part-not-completed" && e.stage === refused), "a deterministic refusal was parked for recovery instead");
     assert.ok(!ev1.some((e) => e.event === "auto-recovery-parked"), "a refusal no recovery can change took a recovery park");
     const p2 = await runPass(root, { ...env, CLEAROTRON_RECOVERY_MAX: "3" }, { planExecutor }, p1.codename);
-    await assertDeliveredWithoutTheReading(root, p2, "placement-inquiry", `${engine} band`);
-    assert.ok(!readdirSync(driverDir(p2.runDir)).some((f) => f.startsWith("placement-inquiry") && f.endsWith(".jsonl")
-      && readFileSync(driverDir(p2.runDir, f), "utf8").includes('"ok":true')), "a placement attempt ran over the refused band");
+    await assertDeliveredWithoutTheReading(root, p2, refused, `${engine} band`, { registerOpen: refused === "register-digest" });
+    assert.ok(!readdirSync(driverDir(p2.runDir)).some((f) => f.startsWith(refused) && f.endsWith(".jsonl")
+      && readFileSync(driverDir(p2.runDir, f), "utf8").includes('"ok":true')), "an attempt ran over the refused band");
   });
 }

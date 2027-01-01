@@ -153,6 +153,10 @@ async function resumeWithAddedRecord(engineEnv, axis, extra) {
     inNamedBand: json(join(rd, "register-named-band.json")).enumerated.some((r) => r.record_id === ADDED),
     floorInShape: json(driverDir(rd, "band-shape.json")).floors.in_class_identical_or_near.some((f) => f.record_id === ADDED),
     duty: existsSync(driverDir(rd, "floor-duty.json")) ? json(driverDir(rd, "floor-duty.json")) : null,
+    // The one decision's record, which every band record reaches through the register's groups file.
+    decided: (() => { const rec = existsSync(join(rd, "concern-record.json")) ? json(join(rd, "concern-record.json")) : null;
+      return (rec?.concerns ?? []).filter((c) => c.decision && [...(c.evidence?.records ?? []).map((x) => x.uri),
+        ...(c.evidence?.groups ?? []).flatMap((g) => g.recordIds ?? [])].includes(ADDED)).map((c) => c.concernKey); })(),
     verdict: existsSync(driverDir(rd, "verdict.json")) ? json(driverDir(rd, "verdict.json")) : null };
 }
 
@@ -174,13 +178,13 @@ for (const [engine, env] of [["claude", {}], ["codex", ON_CODEX]]) {
     const fresh = recall.find((e) => e.trigger === "fresh")?.candidates;
     assert.ok(Number.isInteger(fresh), `guard: the resumed pass reconciled no fresh digest: ${JSON.stringify(recall.map((e) => [e.trigger, e.candidates]))}`);
     assert.ok(recall.some((e) => e.trigger === "settlement-flush" && e.candidates === fresh + 1), `the record did not reach the recall reconciliation: ${JSON.stringify(recall.map((e) => [e.trigger, e.candidates]))}`);
-    // assessed in the run, and never held (the owner's rulings of 2026-10-19): placement placed nothing new for it and the
-    // reading step left it unended, so the delivered report names it once, as the floor it is
-    assert.deepEqual(r.ev2.filter((e) => e.event === "late-evidence").map((e) => e.records), [1], "the late record was not assessed");
+    // assessed in the run, and never held (the owner's rulings of 2026-10-19): the one decision, which runs after this
+    // seam, decides the concern the record reached through the rewritten groups file, and the floor duty counts it there
+    assert.equal(r.decided.length, 1, `the late record reached no decided concern: ${JSON.stringify(r.decided)}`);
     assert.equal(r.p2.res.ok, true, JSON.stringify({ fail: r.p2.res.fail, stage: r.p2.res.failedStage }));
     assert.ok(!r.ev2.some((e) => e.event === "failed"), "the run was stopped");
-    assert.equal(r.verdict?.verdict, "CONDITIONAL");
-    assert.ok(r.duty.rows.some((f) => f.record_id === ADDED && f.disposition === "unanswered"), "the floor does not count the record");
+    assert.ok(r.duty.rows.some((f) => f.record_id === ADDED), "the floor does not count the record");
+    assert.ok(!r.ev2.some((e) => e.event === "late-evidence"), "a placement pass ran for the late record");
     assert.ok(!r.ev2.some((e) => e.event === "recall-reconciliation-unended-delivered"), "the recall gate named a record the floor's clause names");
   });
 }
@@ -238,13 +242,13 @@ test(`${engine}: a record a refused merge left out is counted in the delivered r
 // The envelope closes the seat's own deferred row (MOCK_SEAT_DEFERS) on an axis the plan-execution receipt does not cover:
 // a row on an axis the receipt covers has no question left to send, so the envelope would hold it.
 for (const [engine, env] of [["claude", {}], ["codex", ON_CODEX]]) {
-test(`${engine}: a record the envelope close adds reaches the named band, the shape and the floor of the placement pass that assesses it`, async () => {
+test(`${engine}: a record the envelope close adds reaches the named band, the shape and the decision that assesses it`, async () => {
   const r = await resumeWithAddedRecord(env, "incumbent-class", { MOCK_SEAT_DEFERS: "incumbent-class" });
   assert.ok(r.ev2.some((e) => e.event === "stage" && e.stage === "register-unit:incumbent-class" && e.trigger === "envelope"), "guard: the envelope close re-ran the unit");
   assert.ok(r.inAxisBand, "guard: the re-run added the record to its axis band");
   assert.deepEqual(r.ev2.filter((e) => e.event === "named-band-remerged").map((e) => e.why), ["envelope"]);
   assert.ok(r.inNamedBand && r.floorInShape, "the record the envelope close found is not in the named band and its shape");
-  assert.ok(r.duty.rows.some((f) => f.record_id === ADDED && f.disposition === "unanswered"), "the repeated pass's floor does not count the record");
-  assert.equal(r.verdict.verdict, "CONDITIONAL");
+  assert.equal(r.decided.length, 1, `the record reached no decided concern: ${JSON.stringify(r.decided)}`);
+  assert.ok(r.duty.rows.some((f) => f.record_id === ADDED), "the decision's floor duty does not count the record");
 });
 }

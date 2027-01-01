@@ -85,9 +85,8 @@ descriptor's count alongside them.
 >   results read back from the band — counts, `term_counts`, record previews. Iterate freely: propose →
 >   read → propose narrower.
 > - You **never** run register coverage via `register_enumerate` and **never** write or edit band
->   blocks — a hand-authored (qid-less) block fails the stage (`band_block_unplanned`). Why this exists:
->   a SIGKILLed pass's hand-written 0/clean blocks have shipped a false clean on a delivered run;
->   the transcription lane is closed at the source, for dictated entries as well as judgment additions.
+>   blocks — a hand-authored (qid-less) block fails the stage (`band_block_unplanned`). The
+>   transcription lane is closed at the source, for dictated entries as well as judgment additions.
 > - The per-query doctrine below (class scope, crowd handling, dead-with-status, no self-acceptance)
 >   still governs WHAT you propose; steps 3–7's hand-write-the-band mechanics apply only to LEGACY
 >   (no-plan / pre-contract) runs.
@@ -110,7 +109,6 @@ You were spawned to run exactly ONE axis named in your task. Read the manifest, 
 3. **ENUMERATE the dangerous NAMED band with `register_enumerate` — class-scoped, never manual paginate-then-sample.** For each named query (the exact mark + each specific variant × in-scope class, across the order's scope), call **`register_enumerate`** with the query (`name`/`names`/`match_mode`/`nice_classes`/`regions`/`owner_country`/`in_scope_classes` + the usual `register_search` fields). **MANDATORY: every `register_enumerate` call MUST carry `nice_classes`=<the matter's in-scope Nice set> AND `in_scope_classes`=<the same set>.** An enumerate with `nice_classes` OMITTED runs an all-45-class crowd (the `default` / `starts_with` / `ends_with` / `phonetic` / `fuzzy` modes are unbounded unscoped) — it floods the band and TIMES OUT the stage, and it is **FORBIDDEN**: scope-by-class is breadth the matter instructed, not a "good enough" call. The **only** all-class exception is the exact-IDENTICAL cross-class merch check (`match_mode:exact`, `nice_classes:[25]`). `fuzzy` is **never** an enumerate mode. **The tool owns the page loop and CANNOT return a partial list** — you cannot get a partial result and call it done, and there is no top-N mode. It returns exactly **one of two states**:
    - **`{state:"enumerated", total_hits, count, records:[…]}`** — it paged to `has_more:false`; every named record is carried forward, already batch-screened (each record carries `record_id`, `mark_text`, `classes`, `status`, `owner_name`, `owner_country`, `application_date`, `registration_date`, `expiry_date`, `jurisdictions`, `screen_verdict`). Write this verbatim as an `enumerated` band block.
    - **`{state:"incomplete", total_hits, fetched, sample, reason}`** — it could **not** page to completion (the band is a genuine CROWD over the resource ceiling, the provider 5000-record window was hit, or a provider error occurred). Write this verbatim as an `incomplete` band block. **This is a SIGNAL to judgment, never a clean negative and never something you self-accept.** You do **not** "narrow to tractable and call it clean" — an incomplete result crosses the firewall as an incomplete block, and you decide on it by the narrowing steps: narrow it, or record it with its count and move on.
-
 
    - **Write each call's result as one block in `register-units/<axis>-band.json`** (the named-band array — see *Named-band artifact* below). One block per `register_enumerate` / count-probe call. An `enumerated` block carries its records; an `incomplete` block is carried forward **verbatim — never dropped, never "accepted", never silently re-narrowed-then-cleaned**.
    - **The completeness contract is UNIFORM — it applies to the named band too.** "The exact mark, in-class" is *usually* small and `enumerated` — but that is **not load-bearing**. If it ever runs to a few hundred and `register_enumerate` returns `incomplete`, it stays `incomplete` and crosses to judgment, exactly like the wider crowd. A search is done when it is `enumerated`, when a narrowed list has answered its crowd, or when a wider search's crowd is set aside with its count and a reason. The identical mark for the client's goods, still a crowd in a market on the one list your opening message names, is not done. A refused or failed search is never done. **Never self-accept "good enough" for a search that did not run.**
@@ -140,7 +138,6 @@ searched as the exact phrase + near-neighbours). It does **not** "detail-fetch e
 budget then mark coverage-limited on overrun" (that was the old sufficiency floor) — `register_enumerate`
 either enumerates the slice or returns `incomplete`, and the funnel writes the block. A sampled dangerous
 category is **structurally impossible** now: there is no sampling verb in the funnel.
-
 
 ## What else your grant carries, and why you do not call it
 

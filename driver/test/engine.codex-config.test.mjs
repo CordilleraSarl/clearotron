@@ -159,7 +159,7 @@ test("renderCodexConfigToml: the approval rides the servers a real stage is gran
 // under it there; an install's own smaller size still wins, and no other server is told anything.
 test("renderCodexConfigToml: the band server a real stage is granted answers under codex's cut", async () => {
   const { buildGatherMcpConfig, allowedToolsFor, toolGroupsForStage } = await import("../engine/mcp/gather-config.mjs");
-  const groups = toolGroupsForStage("placement-inquiry");
+  const groups = toolGroupsForStage("concern-decision");
   const cfg = buildGatherMcpConfig(groups, { sessionKey: "s", agent: "a", runDir: "/tmp/run-x" });
   const toml = renderCodexConfigToml({ mcpConfig: JSON.stringify(cfg), allowedTools: allowedToolsFor(groups), bandAnswerChars: codexBandAnswerChars({}) });
   const band = serverBlocks(toml).find((b) => b.startsWith("[mcp_servers.band]"));
@@ -177,7 +177,7 @@ test("renderCodexConfigToml: the band server a real stage is granted answers und
 // size: the register, the case-law bridges, the band and the page fetcher alike.
 test("renderCodexConfigToml: every server, the bridges and the page fetcher included, is given the answer size", async () => {
   const { buildGatherMcpConfig, allowedToolsFor, toolGroupsForStage } = await import("../engine/mcp/gather-config.mjs");
-  for (const stage of ["register-unit:identical", "placement-inquiry", "case-law", "synthesis"]) {
+  for (const stage of ["register-unit:identical", "concern-decision", "case-law", "synthesis"]) {
     const groups = toolGroupsForStage(stage);
     const cfg = buildGatherMcpConfig(groups, { sessionKey: "s", agent: "a", runDir: "/tmp/run-x" });
     const toml = renderCodexConfigToml({ mcpConfig: JSON.stringify(cfg), allowedTools: `${allowedToolsFor(groups)} WebFetch`, toolAnswerBytes: codexToolAnswerBytes({}) });
@@ -195,7 +195,7 @@ test("renderCodexConfigToml: every server, the bridges and the page fetcher incl
 // codex render writes the smaller codex size over it.
 test("buildGatherMcpConfig: in a run every server, the bridges included, is given Claude's answer size; codex writes its own over it", async () => {
   const { buildGatherMcpConfig, allowedToolsFor, toolGroupsForStage, CLAUDE_TOOL_ANSWER_BYTES, claudeToolAnswerBytes } = await import("../engine/mcp/gather-config.mjs");
-  for (const stage of ["register-unit:identical", "placement-inquiry", "case-law", "synthesis"]) {
+  for (const stage of ["register-unit:identical", "concern-decision", "case-law", "synthesis"]) {
     const groups = toolGroupsForStage(stage);
     const cfg = buildGatherMcpConfig(groups, { sessionKey: "s", agent: "a", runDir: "/tmp/run-x" });
     for (const [name, s] of Object.entries(cfg.mcpServers)) assert.equal(s.env?.CLEAROTRON_TOOL_ANSWER_BYTES, "45000", `${stage}/${name}`);

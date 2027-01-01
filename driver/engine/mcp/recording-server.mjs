@@ -38,7 +38,7 @@
 import { serve } from "./stdio-server.mjs";
 import { recordSynthesis } from "../../synthesis-record.mjs";   // the writer
 import { correctionPositionsFrom } from "./correction-positions.mjs";   // the positions a correction's dispatch hands its save
-import { recordRegisterDigest, DIGEST_DROP_REASON_TOKENS, VERIFY_VALUES, ADJUDICATION_DECISIONS } from "../../register-digest-record.mjs";   // conversion 11 — the findings document
+import { recordRegisterDigest, DIGEST_DROP_REASON_TOKENS, VERIFY_VALUES } from "../../register-digest-record.mjs";   // conversion 11 — the findings document
 import { FINDING_FIELDS, COVERAGE_AREA_STATES, KNOCKOUT_FINDING_KEYS, KNOCKOUT_FINDING_TYPES } from "../../findings-model.mjs";
 import { recordBlindFrame } from "../../blind-frame-record.mjs";
 import { VARIANT_DIRECTIONS, RANKING_BASES } from "../../blind-frame-model.mjs";
@@ -328,7 +328,7 @@ const knockoutFindingProperties = (fields) =>
 // refuse a missing field by name, in the turn, and a refusal at the schema leaves no call file.
 const FINDING_ITEM = "One complete finding object, as the findings record carries it. It takes the keys below and no others.";
 const findingProperties = (except = []) => Object.fromEntries(Object.entries(FINDING_FIELDS)
-  .filter(([k]) => !except.includes(k)).map(([k, f]) => [k, { type: f.type, description: f.about }]));
+  .filter(([k]) => !except.includes(k)).map(([k, f]) => [k, { type: f.type, ...(f.items ? { items: f.items } : {}), description: f.about }]));
 
 serve({
   name: "recording",
@@ -734,26 +734,13 @@ serve({
             },
           },
         },
-        disagreement_resolutions: {
-          type: "array",
-          description: "One entry per surfaced disagreement and per borderline placement — each ADOPTED or OVERRODE in writing, engaging the reason.",
-          items: {
-            type: "object", required: ["subject", "decision", "reason"],
-            properties: {
-              subject: { type: "string", description: "Which placement — the mark and, where it helps a reader, its uri." },
-              decision: { type: "string", enum: [...ADJUDICATION_DECISIONS], description: "EXACTLY one bare token." },
-              reason: { type: "string", description: "An override QUOTES the reason it contradicts; a kept tier still says why." },
-            },
-          },
-        },
         batch: {
           type: "integer",
           minimum: 1,
           description:
             "The batch of records this call accounts for, when the dispatch splits the band into " +
             "batches. Send one call per batch, carrying its number. Every record in THAT batch must end " +
-            "in this call — a findings row, an incumbent row, a Negative-results drop, or a " +
-            "Disagreement resolution — and the call is refused naming any that end nowhere; the records " +
+            "in this call — a findings row, an incumbent row or a Negative-results drop — and the call is refused naming any that end nowhere; the records " +
             "in every other batch are not this call's business. A batch call MERGES onto what you have " +
             "already recorded, so earlier batches are kept without re-sending them, and a record ended " +
             "under one batch cannot be ended again under another. Omit it only when you are sending the " +
@@ -763,7 +750,7 @@ serve({
           type: "boolean",
           description:
             "OPTIONAL. true MERGES what you send onto what you already sent. Row arrays join on `uri`; " +
-            "`instructed_checks` joins on `ask` and `disagreement_resolutions` on `subject`. An entry " +
+            "`instructed_checks` joins on `ask`. An entry " +
             "you name replaces the one with that key, a new key is appended, and everything you do not " +
             "name comes back byte-identical — including a whole array you omit. Use it for a correction " +
             "that ADDS or CHANGES named entries. Omit it (a whole re-send) when the correction is about " +
@@ -1103,7 +1090,6 @@ serve({
               fix: { type: "string", description: "Optional. One line describing the targeted edit that would settle it." },
               on: { type: "array", items: { type: "integer" }, description: "The finding ordinals this flag is about, 1-based. Omit for a flag about the document rather than a finding. An ordinal that names no finding this review was handed is refused." },
               lines: { type: "array", items: { type: "string" }, description: "The address of each part of the report this flag is about that is not a finding: a coverage line, an action, a mark assessment read or a narrative section. Copy each address from the address list in the dispatch. An address not on that list is refused. If none of the flag's targets has a listed address, omit `lines` and name the targets in `text`." },
-              positions: { type: "array", items: { type: "string" }, description: "The record id of each excluded position this flag is about, exactly as the writer's exclusions list names it, or of each record placement set aside that it is about, or the id of each web-only position it is about, as its list gives it. A flag about an exclusion, a set-aside record or a web-only position needs no finding ordinal." },
             },
           },
         },
@@ -1208,13 +1194,13 @@ serve({
         findings_patch: {
           type: "array",
           description:
-            "A TARGETED CORRECTION. Send complete finding objects in `findings_patch`. To change an existing finding, use its current `ordinal`. To add a finding for an excluded position named in this correction's review flags, use a new `ordinal` after the highest in the current record and cite a record from that position. Include `narrative` only for sections you changed, and a `findings` object only for changed registers or the corrections marker. Do not send a `findings[]` list. The driver keeps everything the patch does not change. A patch does not delete findings; withdraw a finding using its existing disposition fields.",
+            "A TARGETED CORRECTION. Send complete finding objects in `findings_patch`. To change an existing finding, use its current `ordinal`. To add a finding for an excluded position named in this correction's review flags, use a new `ordinal` after the highest in the current record and cite a record from that position. To add the finding for a decided concern the message names as owed, use a new `ordinal` after the highest in the current record and carry its `concern_key`, citing its records, or its pages where it holds no record. Include `narrative` only for sections you changed, and a `findings` object only for changed registers or the corrections marker. Do not send a `findings[]` list. The driver keeps everything the patch does not change. A patch does not delete findings; withdraw a finding using its existing disposition fields.",
           items: {
             type: "object",
             required: ["ordinal"],
-            description: "One complete finding object. `ordinal` identifies the finding being changed or the new finding being added for a flagged excluded position.",
+            description: "One complete finding object. `ordinal` identifies the finding being changed or the new finding being added for a flagged excluded position or an owed decided concern.",
             properties: {
-              ordinal: { type: "number", description: "For an existing finding, use its current ordinal. For a new finding answering a review flag about an excluded position in this correction, use an unused positive whole number after the highest ordinal in the current record." },
+              ordinal: { type: "number", description: "For an existing finding, use its current ordinal. For a new finding answering a review flag about an excluded position in this correction, or for a decided concern the message names as owed, use an unused positive whole number after the highest ordinal in the current record." },
               // ── — THE ROW IS A FINDING, AND THE SCHEMA NOW SAYS WHICH KEYS THAT MEANS ──
               //
               // The description above has always called this "one complete finding object" while the

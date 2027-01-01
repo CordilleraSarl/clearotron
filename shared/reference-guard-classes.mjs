@@ -56,6 +56,7 @@
 // because neither is added by anything. That is the mechanism, not an exemption list to maintain.
 
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { CUT_RECORD_PRESENT, isWithheld } from "./withheld-paths-access.mjs";
 import { sourceSpans, isScript } from "./source-spans.mjs";
 
@@ -176,7 +177,8 @@ export const CLASSES = [
     // boundaried pattern let every prefixed spelling of the id through — a setting name carrying it as a
     // prefix read as clean, which is the shape a returning identifier actually takes. The id is a coined
     // word, so an unanchored match has no innocent population to refuse.
-    pattern: /clawdi/i,
+    // HELD BY ITS DIGEST, NOT SPELT: the id is matched anywhere inside a word, as the spelled pattern did (heldTokens).
+    held: Object.freeze({ inside: Object.freeze(["61bb6759ad5572ccea665ba6d26848fd1b58d18ddf1f3f5090a0fdc0eefeb63d"]) }),
     why: "the agent id this product used to default to. It was a path segment in every run directory and "
       + "named in the install instructions until it was taken out of the product; a new line carrying it "
       + "is either residue or a reference to a different product. Name the setting that holds the agent, "
@@ -184,7 +186,9 @@ export const CLASSES = [
   },
   {
     id: "login",
-    pattern: /\b(?:testuser|azureuser|devuser)[0-9]*\b/i,
+    pattern: /\b(?:testuser|devuser)[0-9]*\b/i,
+    // One deployment's operator account is held by its digest, with any digits after it (heldTokens).
+    held: Object.freeze({ word: Object.freeze(["3b4e330eb1c006261b9bdf9cf1f1abd49edc7ca9cb77bfa74eadf31a3a4a0014"]) }),
     why: "an account name from the machines this is built on. Say what the account is for — 'the "
       + "account the timer runs as' — not what it is called.",
   },
@@ -193,7 +197,8 @@ export const CLASSES = [
     // and docs/E2E.md tell a reader to write, and it is the first thing a stranger copies. A
     // `/home/<anything>/` rule would refuse the install instructions, so the accounts are named.
     id: "home-path",
-    pattern: /\/home\/(?:testuser|azureuser|devuser|clearotron)[0-9]*\b/i,
+    pattern: /\/home\/(?:testuser|devuser|clearotron)[0-9]*\b/i,
+    held: Object.freeze({ home: Object.freeze(["3b4e330eb1c006261b9bdf9cf1f1abd49edc7ca9cb77bfa74eadf31a3a4a0014"]) }),
     why: "a home directory on one of the machines this is built on. Use the placeholder the install "
       + "documentation uses, or name the setting rather than the path.",
   },
@@ -276,6 +281,76 @@ export const CLASSES = [
 // a floored line quietly gain a second one. The permissive half of a gate is the dangerous half.
 const EVERY_MATCH = new Map(CLASSES.filter((c) => c.pattern).map((c) => [c.id, new RegExp(c.pattern.source, c.pattern.flags + "g")]));
 
+// ── VALUES HELD BY THEIR DIGEST ────────────────────────────────────────────────────────────
+//
+// A value this tree must refuse but must not spell, because spelling it here would publish what it refuses (one
+// deployment's account, an identifier the product retired), is held as the SHA-256 of its lowercased letters. A class
+// carries it under `held`, by the shape the spelled pattern had: `word`, a whole word with any digits after it; `home`,
+// the account part of a home path; `inside`, anywhere inside a run of letters, as an unanchored pattern matched. The
+// private blocklist carries the same values as written. A digest of a word refuses exactly what the word did, and reads
+// as nothing to anyone without it.
+export const digestOf = (s) => createHash("sha256").update(String(s).toLowerCase(), "utf8").digest("hex");
+/** The lengths a held value may have, and so the only runs of letters the matcher reads: every length, none named. */
+export const HELD_INSIDE_LENGTHS = Object.freeze({ min: 4, max: 16 });
+// A guard reads the same words on every line of a tree, so each run of letters is worked out once: its digest, and
+// where a list held inside words sits in it. Bounded, so a very large tree does not grow it without end.
+const runs = new Map();
+const runOf = (w) => {
+  let r = runs.get(w);
+  if (r === undefined) {
+    r = { key: w.toLowerCase(), digest: null, inside: new Map() };
+    r.digest = digestOf(r.key);
+    if (runs.size > 1000000) runs.clear();
+    runs.set(w, r);
+  }
+  return r;
+};
+// Leftmost first and never overlapping, as a regular expression's every-match iteration reads a run.
+const insideHits = (r, list) => {
+  let hits = r.inside.get(list);
+  if (hits !== undefined) return hits;
+  hits = [];
+  const { key } = r, max = (i) => Math.min(HELD_INSIDE_LENGTHS.max, key.length - i);
+  for (let i = 0; i + HELD_INSIDE_LENGTHS.min <= key.length;) {
+    let n = HELD_INSIDE_LENGTHS.min;
+    while (n <= max(i) && !list.includes(n === key.length ? r.digest : digestOf(key.slice(i, i + n)))) n++;
+    if (n <= max(i)) { hits.push([i, n]); i += n; } else i++;
+  }
+  r.inside.set(list, hits);
+  return hits;
+};
+const isWordChar = (code) => (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95;
+const HELD_RUN = new RegExp(`[a-z]{${HELD_INSIDE_LENGTHS.min},}`, "gi");
+
+/**
+ * Every offending token `text` carries for each held list, as written in `text`, in one pass over its runs of letters:
+ * `[{ held, token }]`. `word` is \b<value>[0-9]*\b, `home` is /home/<value>[0-9]*\b and `inside` is <value> anywhere,
+ * each case-insensitive: the patterns the held values replace, read without spelling them. PURE but for its cache.
+ */
+function heldHits(text, helds) {
+  const out = [];
+  const t = String(text ?? "");
+  for (const m of t.matchAll(HELD_RUN)) {
+    const w = m[0], at = m.index, r = runOf(w);
+    let e = -1;
+    for (const held of helds) {
+      if (held.inside?.length) for (const [i, n] of insideHits(r, held.inside)) out.push({ held, token: w.slice(i, i + n) });
+      const inWord = held.word?.includes(r.digest), inHome = held.home?.includes(r.digest);
+      if (!inWord && !inHome) continue;
+      if (e < 0) { e = at + w.length; while (e < t.length && t.charCodeAt(e) >= 48 && t.charCodeAt(e) <= 57) e++; }
+      if (e < t.length && isWordChar(t.charCodeAt(e))) continue;   // no word boundary after the value and its digits
+      if (inWord && !(at > 0 && isWordChar(t.charCodeAt(at - 1)))) out.push({ held, token: t.slice(at, e) });
+      if (inHome && at >= 6 && t.slice(at - 6, at).toLowerCase() === "/home/") out.push({ held, token: t.slice(at - 6, e) });
+    }
+  }
+  return out;
+}
+
+/** Every offending token `text` carries for one class's held values, as written in `text`. */
+export const heldTokens = (text, held) => heldHits(text, [held ?? {}]).map((h) => h.token);
+const HOLDERS = CLASSES.filter((c) => c.held);
+const HELD_OF = new Map(HOLDERS.map((c) => [c.held, c]));
+
 /**
  * ── A CITATION THAT WRAPPED IS IN NEITHER LINE ─────────────────────────────────────────────────────
  *
@@ -331,9 +406,16 @@ export function classesIn(line) {
     // the table so the census keeps its column and a reader meets the limit where the rule is, rather
     // than inferring it from an absence.
     const re = EVERY_MATCH.get(c.id);
-    if (!re) continue;
-    // A capture group, where a class has one, is the offending text with its surroundings dropped.
-    for (const m of text.matchAll(re)) out.push({ id: c.id, token: m[1] ?? m[0], why: c.why });
+    if (re) {
+      // A capture group, where a class has one, is the offending text with its surroundings dropped.
+      for (const m of text.matchAll(re)) out.push({ id: c.id, token: m[1] ?? m[0], why: c.why });
+    }
+
+  }
+  // The held values of every class, in one pass over the line's words.
+  for (const { held, token } of heldHits(text, HOLDERS.map((c) => c.held))) {
+    const c = HELD_OF.get(held);
+    out.push({ id: c.id, token, why: c.why });
   }
   return out;
 }

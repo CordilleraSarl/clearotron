@@ -1,5 +1,5 @@
 {
-  "total": 309,
+  "total": 305,
   "files": {
     "driver/test/a-backgrounded-install-can-actually-run-a-clearance.test.mjs": [
       0,
@@ -30,10 +30,6 @@
       0
     ],
     "driver/test/a-class-the-client-reaches-is-added-and-costs-one-question.test.mjs": [
-      1,
-      0
-    ],
-    "driver/test/a-clearance-asks-the-owners-placement-named-before-the-writer.test.mjs": [
       1,
       0
     ],
@@ -101,6 +97,10 @@
       0,
       1
     ],
+    "driver/test/a-demoted-stamp-is-matched-by-its-own-record.test.mjs": [
+      1,
+      0
+    ],
     "driver/test/a-door-that-is-not-there-is-not-a-door-that-agrees.test.mjs": [
       0,
       1
@@ -149,6 +149,10 @@
       1,
       0
     ],
+    "driver/test/a-line-that-calls-searched-forms-unsearched-goes-to-the-repair-of-the-part-that-wrote-it.test.mjs": [
+      0,
+      1
+    ],
     "driver/test/a-mark-too-short-for-contains-is-asked-exactly.test.mjs": [
       1,
       0
@@ -192,10 +196,6 @@
     "driver/test/a-placement-boundary-is-a-notice-not-a-failed-check.test.mjs": [
       0,
       1
-    ],
-    "driver/test/a-placement-pass-the-delivery-gate-repeats-is-recorded-like-the-first.test.mjs": [
-      1,
-      0
     ],
     "driver/test/a-printed-command-runs-from-where-the-reader-stands.test.mjs": [
       1,
@@ -292,10 +292,6 @@
     "driver/test/a-warm-turn-that-never-landed-costs-no-rung.test.mjs": [
       1,
       0
-    ],
-    "driver/test/a-web-page-is-declined-like-a-record.test.mjs": [
-      0,
-      1
     ],
     "driver/test/a-worldwide-orders-scope-is-worldwide.test.mjs": [
       1,
@@ -477,10 +473,6 @@
       0,
       1
     ],
-    "driver/test/declination-is-stated-not-inferred.test.mjs": [
-      1,
-      0
-    ],
     "driver/test/delivery-style.test.mjs": [
       1,
       0
@@ -565,10 +557,6 @@
       1,
       0
     ],
-    "driver/test/every-dispatch-carries-the-charter.test.mjs": [
-      1,
-      0
-    ],
     "driver/test/every-engine-call-asks-for-the-refreshed-credential.test.mjs": [
       1,
       0
@@ -582,7 +570,7 @@
       0
     ],
     "driver/test/every-own-pass-digest-is-declared.test.mjs": [
-      2,
+      1,
       0
     ],
     "driver/test/every-page-carries-its-own-fonts.test.mjs": [
@@ -1136,10 +1124,6 @@
     "driver/test/the-wider-families-wait-on-the-identical-question.test.mjs": [
       0,
       2
-    ],
-    "driver/test/the-words-the-step-reads-match-what-the-driver-checks.test.mjs": [
-      2,
-      5
     ],
     "driver/test/the-worker-holds-no-signing-key.test.mjs": [
       0,

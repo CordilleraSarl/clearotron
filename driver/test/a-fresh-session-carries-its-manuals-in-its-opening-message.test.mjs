@@ -60,7 +60,8 @@ function witnessLines(ref) {
 }
 const commonPrefix = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return i; };
 
-const PAIRS = [["report-card", "report-card:1"], ["common-law-half", "common-law-half:b"], ["register-unit", "register-unit:primary-sweep"]];
+// The decision is dispatched as one session per batch (decision-batches.mjs): two batches of one decision are two of a kind.
+const PAIRS = [["report-card", "report-card:1"], ["common-law-half", "common-law-half:b"], ["register-unit", "register-unit:primary-sweep"], ["concern-decision", "concern-decision"]];
 
 for (const engine of Object.keys(ENGINES)) {
   test(`${engine}: two of a kind carry their manuals whole, share the manuals as their leading text, and neither carries the other's case`, async () => {

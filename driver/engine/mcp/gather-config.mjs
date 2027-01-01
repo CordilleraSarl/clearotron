@@ -621,6 +621,19 @@ const LOCAL = {
   // would be enumerated into every register-unit seat's grant AND every other holder's. Same rule the
   // three entries above follow.
   "unit-note": { script: "unit-note-server.mjs", tools: ["record_unit_note", "record_withheld_families", "record_released_families"] },
+  // ── THE ONE JUDGEMENT PER CONCERN: three record tools, one script, three keys ─────────────────────
+  //
+  // The deciding step, the writer and the review each write one part of concern-record.json: the decision,
+  // the write-up choice, the review's verdict. Three keys, each granted to exactly one stage, so no step
+  // holds another's writer, the rule the four entries above follow. `bridges: []` below for the same
+  // load-bearing reason as theirs: none of the three widens any retrieval surface.
+  // The script serves only the tool its key names (its argument), so no step is shown another's writer either.
+  "concern-decision": { script: "concern-server.mjs", args: ["record_concern_decisions"], tools: ["record_concern_decisions"] },
+  "write-ups": { script: "concern-server.mjs", args: ["record_write_ups"], tools: ["record_write_ups"] },
+  "concern-review": { script: "concern-server.mjs", args: ["record_concern_review"], tools: ["record_concern_review"] },
+  // THE ONE DECISION'S OWNER CHECK, on its own key: a research tool on `perplexity` would be enumerated into every
+  // holder's grant, and only the decision names the owners it asks about (decision-owner-checks.mjs).
+  "owner-check": { script: "owner-check-server.mjs", tools: ["ask_owner_check"] },
   // ── RECORDING — DERIVED from the registry above, one entry per stage, in registry order ──────────
   //
   // These rows were hand-written here until the collapse. They are LAST in this object on purpose:
@@ -739,6 +752,10 @@ function resolveGroup(group) {
     // ALSO holds `register`, the heaviest retrieval key in the tree, and the point of the split is that
     // the note's transport travels without carrying any of it.
     case "unit-note":  return { local: ["unit-note"], bridges: [], extra: [] };
+    case "concern-decision": return { local: ["concern-decision"], bridges: [], extra: [] };
+    case "write-ups":        return { local: ["write-ups"], bridges: [], extra: [] };
+    case "concern-review":   return { local: ["concern-review"], bridges: [], extra: [] };
+    case "owner-check":      return { local: ["owner-check"], bridges: [], extra: [] };
     case "caselaw":    return { local: [], bridges: CASELAW_BRIDGES, extra: CASELAW_TOOLS };
     // RECORDING is resolved above this switch, from the registry — see the top of this function.
     default: throw new Error(`[gather-config] unknown tool group "${group}"`);
@@ -1181,7 +1198,7 @@ export const RECORDING_TOOLS = Object.freeze({
   // still carried Write after the conversion would leave exactly that contradiction standing, one table
   // over from the fix.
   //
-  // No search tool: this stage's reads are enumerable — its skill doc, the deck, the firm-wide spine, the
+  // No search tool: this stage's reads are enumerable — its skill doc, the deck, the judging manual's weighing and ruled text, the
   // plan, and the per-mark payloads the dispatch names by path. `Read` serves all of them.
   "knockout-assess": Object.freeze(["Read", "mcp__recording-knockout-assess__read_register_list", "mcp__recording-knockout-assess__record_knockout_assess"]),
   // THE LANE'S SECOND AND LAST CONVERSION. BY HAND, like every row here — O1 asserts the resolved grant
@@ -1218,6 +1235,7 @@ export const RECORDING_TOOLS = Object.freeze({
     "mcp__perplexity__perplexity_research",
     "mcp__recording-synthesis__record_synthesis",
     "mcp__recording-synthesis__search_run_artifacts",
+    "mcp__write-ups__record_write_ups",
   ]),
   // Conversion 9. BY HAND, like every row here — O1 asserts the resolved grant EQUALS this row, so a
   // derived row would compare a value with itself. The retrieval groups this stage keeps are resolved
@@ -1235,6 +1253,7 @@ export const RECORDING_TOOLS = Object.freeze({
     "mcp__band__band_shape",
     "mcp__recording-narrative-refutation__record_narrative_refutation",
     "mcp__recording-narrative-refutation__search_run_artifacts",
+    "mcp__concern-review__record_concern_review",
   ]),
   // Conversion 11 — THE THIRD MIXED ROW, and the only one holding a SECOND typed transport beside its
   // own. BY HAND, like every row here — O1 asserts the resolved grant EQUALS this row, so a derived row

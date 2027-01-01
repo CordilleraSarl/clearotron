@@ -73,12 +73,18 @@ import { parseManifestVariants } from "../common-law-receipts.mjs";   // the ter
 import { MAX_ROWS_PER_CALL as MAX_DISPOSITION_ROWS_PER_CALL } from "../disposition-call.mjs";
 import { toolWrittenArtifact } from "../gateway.mjs";   // the one lookup for artifacts a seat must not write
 import { coverageFormStamp, coverageFormPaths, readCoverageForm } from "../coverage-form-io.mjs";
-import { FINDINGS_SCHEMA_VERSION } from "../findings-model.mjs";
+import { FINDINGS_SCHEMA_VERSION, FOUR_ANSWER_TOKENS } from "../findings-model.mjs";
 import { kebab } from "../search-policy.mjs";   // — the mock cites what the mark's payload holds
+import { ratingContext, readConcernRecord, recordConcernDecisionsCall, recordConcernReviewCall } from "../concern-record-run.mjs";   // the one decision, through the real record tool
+import { keptApartRecords, undeliveredFindingKeys } from "../concern-record.mjs";
+import { readBatchScope } from "../decision-batches.mjs";   // the batch a deciding session is handed
+import { heldFiling, isLiveRegistration } from "../held-records.mjs";
 
 // The writer's delivery-check repair, by either opening its message has had: the old one every stage shares, and the
 // writer's own, which names the faults found in content rendered from its record.
 const WRITER_LINT_REPAIR = /the deterministic pre-delivery lint failed these checks|The deterministic pre-delivery checks found these faults in content rendered from that record/;
+// The opening of the block a writer correction carries for the decisions a review's returns were given (steps/corrections.mjs).
+const RETURNED_BLOCK = "THESE CONCERNS WERE DECIDED AGAIN after the review returned them.";
 const PAD = (s, n = 260) => (s.length >= n ? s : s + "\n" + "lorem ipsum ".repeat(Math.ceil((n - s.length) / 12)));
 
 // THE GOODS THE REGISTER CUT, AND THE WHOLE TEXT THE RUN HOLDS LATER (MOCK_BAND_GOODS_CUT, MOCK_RECORD_GOODS_WHOLE,
@@ -506,7 +512,11 @@ export function fixture(name, msg, dir = null) {
         ...q.map((x, i) => `| ${i + 1} | Meaning (sandbox) | ${x} | recorded |`), "",
       ].join("\n") + prSection);
     }
-    return PAD("# Common-law findings\n\n## Findings — Mark: PROJECT NOVAPULSE\n\n| Finding | Platform | URL | developer_of_record | publisher_of_record |\n|---|---|---|---|---|\n| (none risk-relevant) | - | - | - | - |\n\n### Negative results (per-platform per-variant)\n| Variant | Platform | Result |\n|---|---|---|\n" + matrix + `\n\n### Coverage ledger\n| Coverage unit | Status | Reason |\n|---|---|---|\n| ${storeCount} mandatory platforms | confirmed-clean | ${storeCount}/${storeCount} searched |` + exemptRow + `\n\n### Audit trail\n| Call # | Type | Prompt summary | Results returned |\n|---|---|---|---|\n| 1 | Grid (sandbox) | all variants × ${PLATFORMS.length} platforms | ${variants.length * PLATFORMS.length} cells, 0 gaps |` + prSection);
+    // MOCK_WEB_PAGE_ROW=<finding>|<url>|<holder> — the web notes file one page under their findings, as a listing the web
+    // search found: the concern record then holds a concern of that page alone, with no register record.
+    const [webTitle, webUrl, webHolder] = String(process.env.MOCK_WEB_PAGE_ROW ?? "").split("|").map((x) => x.trim());
+    const webRow = webUrl ? `| ${webTitle || "listing"} | Shop | ${webUrl} | ${webHolder || "not extracted"} | - |` : "| (none risk-relevant) | - | - | - | - |";
+    return PAD("# Common-law findings\n\n## Findings — Mark: PROJECT NOVAPULSE\n\n| Finding | Platform | URL | developer_of_record | publisher_of_record |\n|---|---|---|---|---|\n" + webRow + "\n\n### Negative results (per-platform per-variant)\n| Variant | Platform | Result |\n|---|---|---|\n" + matrix + `\n\n### Coverage ledger\n| Coverage unit | Status | Reason |\n|---|---|---|\n| ${storeCount} mandatory platforms | confirmed-clean | ${storeCount}/${storeCount} searched |` + exemptRow + `\n\n### Audit trail\n| Call # | Type | Prompt summary | Results returned |\n|---|---|---|---|\n| 1 | Grid (sandbox) | all variants × ${PLATFORMS.length} platforms | ${variants.length * PLATFORMS.length} cells, 0 gaps |` + prSection);
   }
   if (name === "placement-recommendations.md")
     // The RULINGS TAIL closes the real file (placement-inquiry SKILL contract) and travels as prose —
@@ -833,6 +843,48 @@ export const REGISTER_STEPS = Object.freeze({
   "permission-to-register": "Confirm you hold written permission to use and register NOVAPULSE in Japan.",
   "check-the-register": "Confirm the register shows no earlier NOVAPULSE filing.",
 });
+// An invented condition step longer than the clause the verdict statement carries, and the two steps a writer's correction
+// restates them to (MOCK_ACTIONS_REPAIR=restate): each fits the clause and asks for nothing a search can do.
+export const OVERLONG_STEP = "Obtain written consent from Mystery Owner LLC to the filing in the US, because its live registration covers the same goods and its owner has opposed two similar filings in recent years.";
+// A step whose own text is short and whose open-state clause is longer than the verdict's clause: the clause is what
+// the statement carries, so it is what the length check measures (MOCK_ACTIONS=long-condition).
+export const OVERLONG_CONDITION = "Consent from Mystery Owner LLC to the filing in the US is not yet in hand, and its live registration covers the same goods, so the filing cannot be relied on until that consent is given in writing.";
+export const RESTATED_STEPS = Object.freeze([
+  "Obtain consent from Mystery Owner LLC before filing in the US.",
+  "Obtain a letter of consent from Mystery Owner LLC before filing in the EU.",
+]);
+// MOCK_LINT_REPAIR_RECORDS_NOTHING=<stages> — the named stages' delivery-check repair turns end without recording anything,
+// as a turn whose one call was refused does. A comma list of "synthesis", "report-overview" and "report-card".
+const recordsNothingOnRepair = (stage) => String(process.env.MOCK_LINT_REPAIR_RECORDS_NOTHING ?? "").split(",").includes(stage);
+
+// MOCK_ANSWERS=decided — the writer's whole saves carry all four answers at the tokens of the run decision as it stands in
+// the record, each with an invented read and basis. MOCK_ANSWERS_AGAINST=<key>:<token> — that one answer is written at that
+// token instead, on every whole save until a repair corrected it (MOCK_ANSWERS_REPAIR=fix below). MOCK_ANSWERS_FROZEN=1 —
+// every whole save carries the tokens the first save saw, as a writer that does not carry a run decision taken again.
+const answersRepairedAt = (runDir) => `${runDir}.mock-answers-repaired`;
+const answersFrozenAt = (runDir) => `${runDir}.mock-answers-frozen`;
+function decidedAnswerTokens(runDir) {
+  const pos = readConcernRecord(runPathsForMock(runDir))?.run?.overallPosition ?? null;
+  return pos ? Object.fromEntries(Object.keys(FOUR_ANSWER_TOKENS).map((k) => [k, pos[k]?.token ?? null]).filter(([, t]) => t)) : null;
+}
+function answersAsKnobbed(runDir, text) {
+  if (process.env.MOCK_ANSWERS !== "decided" || !runDir) return text;
+  let tokens = decidedAnswerTokens(runDir);
+  if (process.env.MOCK_ANSWERS_FROZEN) {
+    if (existsSync(answersFrozenAt(runDir))) tokens = JSON.parse(readFileSync(answersFrozenAt(runDir), "utf8"));
+    else if (tokens) writeFileSync(answersFrozenAt(runDir), JSON.stringify(tokens));
+  }
+  if (!tokens) return text;
+  const repaired = existsSync(answersRepairedAt(runDir)) ? JSON.parse(readFileSync(answersRepairedAt(runDir), "utf8")) : {};
+  const [againstKey, againstToken] = String(process.env.MOCK_ANSWERS_AGAINST ?? "").split(":");
+  const doc = JSON.parse(text);
+  doc.four_answers = Object.fromEntries(Object.entries(tokens).map(([k, t]) => [k, {
+    read: `The invented record supports this answer on ${k.replace(/_/g, " ")} (mock).`,
+    token: repaired[k] ?? (k === againstKey && againstToken ? againstToken : t),
+    basis: "the findings and the register coverage of this invented run",
+  }]));
+  return JSON.stringify(doc);
+}
 
 export function synthesisFindings(runDir = null, msg = "") {
   // Repair-first A4 knob: MOCK_BAD_FINDING — the finding object carries an invented key (a per-finding
@@ -854,12 +906,18 @@ export function synthesisFindings(runDir = null, msg = "") {
   // `finding_ask_answer_key_unknown`. Heals on the repair turn that NAMES the ask_answers array, and on
   // nothing else, so the test shows the named repair is what recovers the run.
   const askAnswerBad = process.env.MOCK_ASK_ANSWER_BAD === "1" && !/"ask_answers" array/.test(msg);
-  const text = synthesisFindingsInner(runDir, badFinding, actionsAbsent, { actionBroken, askAnswerBad });
+  const text = answersAsKnobbed(runDir, synthesisFindingsInner(runDir, badFinding, actionsAbsent, { actionBroken, askAnswerBad }));
   // MOCK_LINT_REPAIR_ACTIONS — the writer's delivery-check repair edits the record's forward legal steps, as a repair
   // that withdraws findings or restates a step does: "rewrite" restates action 1's open-state clause, "drop" removes
   // action 1, "add" adds a step where the record had none. MOCK_ACTION_CITES=<ordinals> sets what MOCK_ACTIONS=condition's step
   // cites. Keyed on the repair message, so every earlier save carries
   // the steps as MOCK_ACTIONS wrote them.
+  // MOCK_ACTIONS_REPAIR=restate — once the steps were restated, every later whole save carries them as restated.
+  if (process.env.MOCK_ACTIONS_REPAIR && runDir && existsSync(`${runDir}.mock-actions-restated`)) {
+    const restated = JSON.parse(text);
+    restated.actions = JSON.parse(readFileSync(`${runDir}.mock-actions-restated`, "utf8"));
+    return JSON.stringify(restated);
+  }
   if (!process.env.MOCK_LINT_REPAIR_ACTIONS || !WRITER_LINT_REPAIR.test(msg)) return text;
   const doc = JSON.parse(text);
   if (process.env.MOCK_LINT_REPAIR_ACTIONS === "add" && Array.isArray(doc.actions) && !doc.actions.length) {
@@ -894,7 +952,7 @@ function synthesisFindingsInner(runDir = null, badFinding = false, actionsAbsent
       // from this uri). MOCK_REPORT_URI must therefore move BOTH, or the run cites two records for one
       // finding and the V4-2 closure fires a second targeted fetch for a record nothing is missing.
       { uri: process.env.MOCK_REPORT_URI || "/mark/us/90000001", classes: ["9"], status: "Registered", filed: "2020-01-01", expiry: "2030-01-01", jurisdiction: "US" },
-      ...(process.env.MOCK_MULTI_LEG ? [{ uri: "/mark/tr/2009-53984", classes: ["9"], status: "Registered", filed: "2009-10-14", jurisdiction: "TR" }] : []),
+      ...(process.env.MOCK_MULTI_LEG ? [{ uri: "/mark/no/2011-04417", classes: ["9"], status: "Registered", filed: "2011-03-14", jurisdiction: "NO" }] : []),
     ] },
     band: "High", disposition: "adversarial",
     // The v6 contract, which stages.mjs dictates to the real model on every synthesis: BOTH positions on
@@ -967,6 +1025,9 @@ function synthesisFindingsInner(runDir = null, badFinding = false, actionsAbsent
     const f = findings.find((x) => String(x.ordinal) === ord.trim());
     if (f && uri && !f.owner.registrations.some((r) => r.uri === uri)) f.owner.registrations.push({ ...f.owner.registrations[0], uri });
   }
+  // MOCK_FINDING_KEY=<key> — the default writer's first finding carries that concern's key, as a writer handed the decisions
+  // block writes it.
+  if (process.env.MOCK_FINDING_KEY) findings[0].concern_key = process.env.MOCK_FINDING_KEY;
   // MOCK_WRITE_UP=<ordinal>:<full|grouped>[,…] — the writer's write-up call on that finding, as a writer that groups a
   // live right which does not change the advice sends it. Ordinals are the writer's, before any fold.
   for (const pair of String(process.env.MOCK_WRITE_UP || "").split(",").filter(Boolean)) {
@@ -1039,6 +1100,13 @@ function synthesisFindingsInner(runDir = null, badFinding = false, actionsAbsent
         : process.env.MOCK_ACTIONS === "two-conditions"
           ? [{ id: 1, kind: "consent", text: "Obtain consent from Mystery Owner LLC before filing in the US.", condition: "Consent from Mystery Owner LLC is not yet in hand.", ordinals: [1] },
               { id: 2, kind: "consent", text: "Obtain a letter of consent from Mystery Owner LLC before filing in the EU.", ordinals: [1] }]
+        // two condition steps, one asking the reader to check the register and one longer than the verdict's clause, each
+        // citing what MOCK_ACTION_CITES names (finding 1 by default)
+        : process.env.MOCK_ACTIONS === "long-condition"
+          ? [{ id: 1, kind: "consent", text: "Obtain consent from Mystery Owner LLC before filing in the US.", condition: OVERLONG_CONDITION, ordinals: [1] }]
+        : process.env.MOCK_ACTIONS === "both-faults"
+          ? [REGISTER_STEPS["check-the-register"], OVERLONG_STEP].map((text, i) => ({ id: i + 1, kind: "consent", text,
+              ordinals: process.env.MOCK_ACTION_CITES ? process.env.MOCK_ACTION_CITES.split(",").map(Number) : [1] }))
         // one condition step from REGISTER_STEPS: a private permission to register, or a register the search covers
         : REGISTER_STEPS[process.env.MOCK_ACTIONS]
           ? [{ id: 1, kind: "consent", text: REGISTER_STEPS[process.env.MOCK_ACTIONS], ordinals: [1] }]
@@ -1266,12 +1334,12 @@ export function namedBand(axis, msg = "") {
       { record_id: "/mark/us/90000001", mark_text: "NOVAPULSE", classes: [9], status: "Registered",
         owner_name: "Mystery Owner LLC", owner_country: "US", screen_verdict: "surface:in-scope-live",
         ...(process.env.MOCK_MULTI_LEG ? { screen: { applicationDate: "2020-01-01", registrationDate: "2023-04-18", status: "Valid", live_status: "live" } } : {}) },
-      // WP-receipts senior-right knob: a SENIOR Turkish leg of the same owner family (the VENZY shape) —
+      // WP-receipts senior-right knob: a SENIOR leg of the same owner family in another office —
       // older application, live, screen-dated, and NOT fetched by any stage: the driver's senior-right
       // closure must redirect ONE fetch to it (or state the open item when the fetch fails).
-      ...(process.env.MOCK_MULTI_LEG ? [{ record_id: "/mark/tr/2009-53984", mark_text: "NOVAPULSE", classes: [9], status: "Registered",
-        owner_name: "Mystery Owner LLC", owner_country: "TR", screen_verdict: "surface:in-scope-live",
-        screen: { applicationDate: "2009-10-14", registrationDate: "2011-11-30", status: "Valid", live_status: "live" } }] : []),
+      ...(process.env.MOCK_MULTI_LEG ? [{ record_id: "/mark/no/2011-04417", mark_text: "NOVAPULSE", classes: [9], status: "Registered",
+        owner_name: "Mystery Owner LLC", owner_country: "NO", screen_verdict: "surface:in-scope-live",
+        screen: { applicationDate: "2011-03-14", registrationDate: "2012-01-09", status: "Valid", live_status: "live" } }] : []),
       // MOCK_SCREEN_DROP's subject, AND IT HAS TO BE IN THE BAND NOW (conversion 11). The screen-gate
       // fixtures used to type this record straight into a hand-written Negative-results row — mark
       // KINETIC, uri /mark/cn/88001-42, verdict typed beside it — with nothing in the band to match. The
@@ -1638,8 +1706,191 @@ function appendMockRecordBody(runDir, argv, target, body) {
 // and the file is at the unescaped path. A Linux path has no backslashes, so there it is unchanged.
 const fromJsonText = (p) => (p == null ? p : p.replace(/\\\\/g, "\\"));
 
+// THE ONE DECISION PER CONCERN (steps/concern-decision.mjs), through the real record tool. The seat reads what each group
+// owes, and the goods of the records each concern holds, before it answers it, as the band tools log a real step's reads,
+// then decides every undecided concern once: a
+// finding at MOCK_DECISION_BAND (default the scale's highest band) citing its first item and every filing the register
+// kept apart, and the run's own decisions with all four answers. Nothing here judges; it fills the form the tool accepts.
+function mockConcernDecisions(argv, msg = "") {
+  const runDir = runDirFromWiring(argv);
+  if (!runDir) return "mock concern-decision: no run dir in the engine wiring — the driver wires CLEAROTRON_BAND_RUN_DIR per run and this branch refuses rather than guessing one";
+  recordMockToolCall(runDir, "record_concern_decisions", "concern-decision");
+  const P = runPathsForMock(runDir);
+  const record = readConcernRecord(P);
+  if (!record) return "mock concern-decision: no concern record in this run";
+  // Its reads carry the session the driver handed it, as the band tools log a real session's reads: a decision counts
+  // what its own session read.
+  const session = readBatchScope(runDir)?.session || "clearance-mock-concern-decision";
+  const reads = [];
+  for (const c of record.concerns) for (const r of c.evidence?.records ?? []) {
+    if (r?.uri) reads.push({ ts: new Date().toISOString(), tool: "band_record", args: { record_id: r.uri, goods: true }, ok: true, goods_view: "listed", session });
+  }
+  for (const c of record.concerns) for (const g of c.evidence?.groups ?? []) {
+    for (const id of g.goodsToRead ?? []) reads.push({ ts: new Date().toISOString(), tool: "band_record", args: { record_id: id }, ok: true, session });
+    if (g.group === "other_script" && (g.lineKeys ?? []).length) reads.push({ ts: new Date().toISOString(), tool: "band_lookup", args: {}, ok: true, served_lines: g.lineKeys, session });
+  }
+  if (reads.length) { mkdirSync(dirname(P.readingLog), { recursive: true }); appendFileSync(P.readingLog, reads.map((r) => JSON.stringify(r)).join("\n") + "\n"); }
+  const scale = record.scale ?? [];
+  // MOCK_REDECIDED_BAND=<band> — a concern the review returned is decided again on that band, so a test can see the new
+  // decision reach the writer; every first decision keeps MOCK_DECISION_BAND or the scale's top.
+  const returnedPass = /THIS PASS: the review returned/.test(msg);
+  const band = (returnedPass && process.env.MOCK_REDECIDED_BAND) || process.env.MOCK_DECISION_BAND || scale[scale.length - 1];
+  // MOCK_REDECIDED_REASONS=<text> — that decision taken again gives those reasons: its wording moves, its basis does not.
+  // MOCK_REDECIDED_GROUNDS=moved — it cites a further item of the concern for each input, or, for an input on an ordered
+  // scale where the concern holds no further item, the same goods; where the framework rates no input, its last item is
+  // weighed against instead of for: a structured field moves whatever its band.
+  const redecidedReasons = returnedPass ? process.env.MOCK_REDECIDED_REASONS : null;
+  const groundsMoved = returnedPass && process.env.MOCK_REDECIDED_GROUNDS === "moved";
+  const firstId = (c) => c.evidence.records[0]?.id ?? c.evidence.groups[0]?.id ?? c.evidence.pages[0]?.id ?? null;
+  // A finding names the grounds of each input the run's framework rates, as a real step must: here its first item, with
+  // the position a mock reads off nothing, so no ruled call applies.
+  const { inputs } = ratingContext(P);
+  // Where the run's framework rates no input, the basis moves in the evidence instead: its last item is weighed against.
+  const evidenceOf = (ids) => (groundsMoved && !inputs.length && ids.length > 1 ? { for: ids.slice(0, -1), against: ids.slice(-1) } : { for: ids });
+  const nextId = (c) => [...c.evidence.records, ...c.evidence.groups, ...c.evidence.pages].map((x) => x?.id).find((id) => id && id !== firstId(c)) ?? null;
+  const groundsOf = (c) => (inputs.length ? { grounds: inputs.map((i) => { const items = [firstId(c), ...(groundsMoved ? [nextId(c)] : [])].filter(Boolean); return { input: i.label, value: i.values[i.values.length - 1],
+    items, shows: "mock: the concern's first item", ...(i.ordered ? { position: "none", sameGoods: groundsMoved && !nextId(c), terms: termsFor(c, items) } : {}) }; }) } : {});
+  // A SESSION HANDED A BATCH decides its batch (decision-batches.mjs); a part of a group that is not its last names the
+  // part's first filing that stays as nearest, quoting its first statement; the run's own decisions are sent where owed.
+  const scope = readBatchScope(runDir);
+  const part = scope?.part ?? null;
+  const inBatch = (c) => !scope || (scope.keys ?? []).includes(c.concernKey) || (part && part.k >= part.of && c.concernKey === part.group);
+  // A level on a registration quotes, for each live one it cites, a statement of its goods, as the record holds it.
+  const termOf = (uri) => { const f = heldFiling(runDir, uri, {}); return f.held && f.listed && isLiveRegistration(f.kind) ? (f.statements[0] ?? null) : null; };
+  const termsFor = (c, ids) => ids.map((id) => c.evidence.records.find((r) => r.id === id)).filter((r) => r?.uri && termOf(r.uri)).map((r) => ({ record: r.id, term: termOf(r.uri) }));
+  if (part && part.k < part.of) {
+    const g = record.concerns.find((c) => c.concernKey === part.group);
+    const slice = g?.parts?.slices?.[part.k - 1] ?? [];
+    const near = slice.find((u) => termOf(u)) ?? slice[0];
+    const entry = { concernKey: part.group, nearest: near ? [{ record: near, term: termOf(near) ?? "" }] : [] };
+    const r = recordConcernDecisionsCall(P, { decisions: [entry] });
+    return `mock concern-decision: part ${part.k} of ${part.of}${(r?.refused ?? []).length ? `, refused: ${JSON.stringify(r.refused).slice(0, 400)}` : ""}`;
+  }
+  const decisions = record.concerns.filter((c) => !c.decision && inBatch(c)).map((c) => {
+    const ids = [...new Set([firstId(c), ...keptApartRecords(c).map((r) => r.id)].filter(Boolean))];
+    return ids.length && band
+      ? { concernKey: c.concernKey, outcome: "finding", band, ...evidenceOf(ids), ...groundsOf(c), changesAdvice: { value: true, why: "mock: the concern meets the client's goods" }, reasons: redecidedReasons || "mock: decided once on the concern's evidence" }
+      : { concernKey: c.concernKey, outcome: "set-aside", changesAdvice: { value: false, why: "mock: nothing in the concern meets the client's goods" }, reasons: "mock: set aside on the concern's evidence" };
+  });
+  // MOCK_DECISION_SPLIT=<key> — the first decision takes the second register record of the first concern holding two out as
+  // a concern of its own under that key, with a reason, and sets it aside, as a decision splitting off a distinct risk of the
+  // same owner does. A review can then return it, and its decision again makes it a finding (MOCK_RETURN_KEY).
+  const splitKey = process.env.MOCK_DECISION_SPLIT;
+  if (splitKey && !record.concerns.some((c) => c.concernKey === splitKey)) {
+    const parent = decisions.find((d) => d.outcome === "finding" && (record.concerns.find((c) => c.concernKey === d.concernKey)?.evidence.records.length ?? 0) >= 2);
+    // MOCK_SPLIT_TAKES=page — the concern taken out is the owner's web page instead (MOCK_WEB_PAGE_ROW naming the same owner):
+    // a concern of the same owner on web evidence alone.
+    const from = parent ? record.concerns.find((c) => c.concernKey === parent.concernKey).evidence : null;
+    const taken = from ? (process.env.MOCK_SPLIT_TAKES === "page" ? from.pages[0]?.id : from.records[1]?.id) ?? null : null;
+    if (parent && taken) {
+      parent.for = (parent.for ?? []).filter((id) => id !== taken);   // the filing it takes out is answered by its own decision
+      parent.split = [{ key: splitKey, ids: [taken], reason: "mock: a second filing of the invented owner, in other goods" }];
+      // MOCK_SPLIT_OUTCOME=finding — the concern taken out is decided a finding of its own instead.
+      decisions.push(process.env.MOCK_SPLIT_OUTCOME === "finding"
+        ? { concernKey: splitKey, outcome: "finding", band, for: [taken], ...(inputs.length ? { grounds: inputs.map((i) => ({ input: i.label, value: i.values[i.values.length - 1], items: [taken], shows: "mock: its own filing", ...(i.ordered ? { position: "none", sameGoods: false, terms: (() => { const u = from.records.find((r) => r.id === taken)?.uri; const t = u ? termOf(u) : null; return t ? [{ record: taken, term: t }] : []; })() } : {}) })) } : {}), changesAdvice: { value: true, why: "mock: the filing claims the client's goods" }, reasons: "mock: decided on its own filing" }
+        : { concernKey: splitKey, outcome: "set-aside", against: [taken], changesAdvice: { value: false, why: "mock: the filing's goods sit apart from the client's" }, reasons: "mock: set aside on its own goods" });
+    }
+  }
+  // MOCK_REDECIDED_RUN=<key>:<token> — the run's own decisions, decided again on a pass after the review returned them
+  // (the run section then stands empty), move that answer to that token.
+  const [movedKey, movedToken] = String(process.env.MOCK_REDECIDED_RUN ?? "").split(":");
+  const runReturned = movedKey && movedToken && !record.run && returnedPass;
+  const run = record.run ?? {
+    nameAssessment: "mock: the proposed name is distinctive for the goods",
+    coverageJudgement: { sufficient: true, reason: "mock: every material slice of the invented band was read", gaps: [] },
+    overallPosition: {
+      // third_party_rights agrees with the one answer the default writer states ("strong"), so a run with no knob carries
+      // no answer written against its decision.
+      third_party_rights: { read: "mock", token: "strong" }, objection_likelihood: { read: "mock", token: "possible" },
+      registrability: { read: "mock", token: "registrable" }, client_enforceability: { read: "mock", token: "moderate" },
+    },
+  };
+  if (runReturned && run.overallPosition?.[movedKey]) run.overallPosition = { ...run.overallPosition, [movedKey]: { read: "mock: decided again", token: movedToken } };
+  const r = recordConcernDecisionsCall(P, { decisions, ...(scope?.run === "refused" ? {} : { run }) });
+  if (r?.error) return `mock concern-decision: ${r.error}`;
+  return `mock concern-decision: ${decisions.length} decided${(r?.refused ?? []).length ? `, ${r.refused.length} refused: ${JSON.stringify(r.refused).slice(0, 400)}` : ""}`;
+}
+
+// MOCK_WRITER_KEYS=1 — the writer writes what was decided: one finding per concern decided a finding, carrying its
+// `concern_key` and its decided band, its owner, and its first register record (or, for a concern of pages only, its first
+// page as a web source). MOCK_WRITER_OMITS=<key>[,<key>…][@always] — the writer leaves those concerns' findings out of
+// every whole record it sends, unless the record it last saved already holds one; told of them by the owed-findings block,
+// it adds each in a patch, except with "@always", where it never supplies them. MOCK_OWED_WRITE_UP=grouped — a finding
+// added that way is a short entry. Without MOCK_WRITER_KEYS the writer's findings are as they always were: no key.
+const OWED_BLOCK = "THESE CONCERNS ARE DECIDED FINDINGS, AND THE FINDINGS RECORD HAS NO FINDING FOR THEM.";
+const writerOmits = () => {
+  const [list, mode] = String(process.env.MOCK_WRITER_OMITS ?? "").split("@");
+  return { keys: list.split(",").map((s) => s.trim()).filter(Boolean), always: mode === "always" };
+};
+function decidedFindingFor(c, template, ordinal) {
+  const f = structuredClone(template);
+  f.ordinal = ordinal;
+  f.concern_key = c.concernKey;
+  f.band = c.decision.band;
+  if (ordinal > 1) f.mark = `${template.mark} ${ordinal}`;
+  f.owner = { ...f.owner, name: c.owner?.name || `Holder ${ordinal}` };
+  const uri = c.evidence?.records?.[0]?.uri ?? c.evidence?.groups?.[0]?.recordIds?.[0] ?? null;
+  const page = c.evidence?.pages?.[0]?.url ?? null;
+  if (uri) {
+    f.owner.registrations = [{ ...(template.owner?.registrations?.[0] ?? {}), uri }];
+    f.meters = { ...f.meters, mark_similarity: { ...f.meters?.mark_similarity, source: uri } };
+    f.source = { ...f.source, resolved_link: f.source?.resolved_link ? `https://tm.corsearch.com${uri}` : "" };
+  } else if (page) {
+    f.owner.registrations = [];
+    f.source = { source_type: "common-law-web", resolved_link: page };
+    f.meters = { ...f.meters, mark_similarity: { ...f.meters?.mark_similarity, source: page } };
+  }
+  return f;
+}
+function keyedToDecisions(runDir, doc) {
+  if (!process.env.MOCK_WRITER_KEYS || !runDir || !Array.isArray(doc?.findings) || !doc.findings.length) return doc;
+  const record = readConcernRecord(runPathsForMock(runDir));
+  const decided = (record?.concerns ?? []).filter((c) => c.decision?.outcome === "finding");
+  if (!decided.length) return doc;
+  const held = new Set((lastAcceptedCall(runDir)?.findings?.findings ?? []).map((f) => f?.concern_key).filter(Boolean));
+  const { keys: omit } = writerOmits();
+  const template = doc.findings[0];
+  const findings = decided.filter((c) => !omit.includes(c.concernKey) || held.has(c.concernKey)).map((c, i) => decidedFindingFor(c, template, i + 1));
+  return { ...doc, findings };
+}
+// THE DEFAULT WRITER FOLLOWS THE OWED-FINDINGS BLOCK TOO. It writes the record whole, so a decided finding it is told the
+// record lacks is written into the record it sends, carrying its key and decided band, as a writer that reads its message
+// does. Only the concerns the block names, and only those no finding in the record delivers.
+function owedAppended(runDir, msg, doc) {
+  const at = String(msg ?? "").indexOf(OWED_BLOCK);
+  if (at < 0 || process.env.MOCK_WRITER_KEYS || writerOmits().always || !Array.isArray(doc?.findings) || !doc.findings.length) return doc;
+  const record = readConcernRecord(runPathsForMock(runDir));
+  if (!record) return doc;
+  const told = msg.slice(at);
+  const owed = undeliveredFindingKeys(record, doc.findings).filter((k) => told.includes(`[${k}]`));
+  if (!owed.length) return doc;
+  let next = Math.max(0, ...doc.findings.map((f) => Number(f?.ordinal) || 0));
+  const byKey = new Map(record.concerns.map((c) => [c.concernKey, c]));
+  return { ...doc, findings: [...doc.findings, ...owed.map((k) => decidedFindingFor(byKey.get(k), doc.findings[0], ++next))] };
+}
+function owedPatchRows(runDir, msg) {
+  const at = msg.indexOf(OWED_BLOCK);
+  if (at < 0 || writerOmits().always) return null;
+  const record = readConcernRecord(runPathsForMock(runDir));
+  const stored = lastAcceptedCall(runDir)?.findings?.findings ?? [];
+  const template = stored[0];
+  if (!record || !template) return null;
+  const told = msg.slice(at);
+  const have = new Set(stored.map((f) => f?.concern_key).filter(Boolean));
+  const owed = record.concerns.filter((c) => c.decision?.outcome === "finding" && !have.has(c.concernKey) && told.includes(`[${c.concernKey}]`));
+  if (!owed.length) return null;
+  let next = Math.max(0, ...stored.map((f) => Number(f?.ordinal) || 0));
+  return owed.map((c) => {
+    const f = decidedFindingFor(c, template, ++next);
+    if (process.env.MOCK_OWED_WRITE_UP) f.write_up = process.env.MOCK_OWED_WRITE_UP;
+    return f;
+  });
+}
+
 export function applyStageWrites(msg, argv) {
   let summary = "mock stage ok";
+  // Keyed on the decision step's own recording line: the review's manual excerpt names the same tool.
+  if (/RECORD with the `record_concern_decisions` tool/.test(msg)) return mockConcernDecisions(argv, msg);
   // — BLIND-FRAME IS FIRST BECAUSE IT NAMES NO PATH. Every branch below matches an absolute output
   // path out of the dispatch; the converted dispatch carries none, which is the whole point of it. Keyed on
   // the tool name it orders, and the run dir comes from the WIRING rather than from a path in the prose —
@@ -1925,6 +2176,74 @@ export function applyStageWrites(msg, argv) {
     // post-hoc validator to the call, and a mock that stops at the refusal models a seat that ignores an
     // error response — reporting the stage as exhausted where the PRODUCT withheld nothing.
     if (/record_synthesis/.test(msg)) {
+      if (recordsNothingOnRepair("synthesis") && WRITER_LINT_REPAIR.test(msg)) return "mock writer: the correction was not recorded";
+      // MOCK_RETURN_WRITE=carry|update|nothing|old-band|stray|knock-on — the writer turn handed the decisions a review's
+      // returns were given (its message carries RETURNED_BLOCK). "carry": ONE patch setting each handed finding to its
+      // decided band. "update": that, and each handed finding's legal position carries its decision's reasons. "nothing":
+      // the turn records nothing. "old-band": the record it last saved is saved again as it stands, each finding at the
+      // band it had. "stray": the decided bands, and the legal position of a finding it was not handed, or, where the
+      // record holds no other, the note of its first coverage line. "knock-on": "stray", with a corrections note naming
+      // that finding and why.
+      if (process.env.MOCK_RETURN_WRITE && msg.includes(RETURNED_BLOCK)) {
+        const mode = process.env.MOCK_RETURN_WRITE;
+        if (mode === "nothing") return "mock writer: the correction for the returned decisions was not recorded";
+        const held = lastAcceptedCall(runDir);
+        if (held) {
+          recordMockToolCall(runDir, "record_synthesis", "recording-synthesis");
+          if (mode === "old-band") {
+            const r = recordSynthesis(runDir, structuredClone(held));
+            return r.refused ? `mock writer refused re-saving its record: ${r.refused}` : "mock writer re-saved its record, every band as it was";
+          }
+          const record = readConcernRecord(runPathsForMock(runDir));
+          const byKey = new Map((record?.concerns ?? []).map((c) => [c.concernKey, c]));
+          const named = [...msg.slice(msg.indexOf(RETURNED_BLOCK)).matchAll(/\[([^\]\n]+)\]/g)].map((m) => m[1]).filter((k) => byKey.has(k));
+          const banded = (f, band) => ({ ...f, band, ...(f.risk && typeof f.risk === "object" ? { risk: { ...f.risk, band } } : {}) });
+          const rows = (held.findings?.findings ?? []).filter((f) => named.includes(f?.concern_key) && byKey.get(f.concern_key)?.decision?.outcome === "finding")
+            .map((f) => banded(f, byKey.get(f.concern_key).decision.band))
+            .map((f) => (mode === "update" ? { ...f, legal_position: `${f.legal_position ?? ""} The decision taken again rests on: ${byKey.get(f.concern_key).decision.reasons}`.trim() } : f));
+          let knockOn = null;
+          let coverage = null;
+          if (mode === "stray" || mode === "knock-on") {
+            const other = (held.findings?.findings ?? []).find((f) => f?.concern_key && !named.includes(f.concern_key));
+            if (other) rows.push({ ...other, legal_position: `${other.legal_position ?? ""} The mock writer also changed this.`.trim() });
+            if (other && mode === "knock-on") knockOn = `finding ${other.ordinal} changed too: applying the decision required it (mock).`;
+            else if (Array.isArray(held.findings?.coverage) && held.findings.coverage.length) {
+              coverage = structuredClone(held.findings.coverage);
+              coverage[0] = { ...coverage[0], note: `${coverage[0].note ?? ""} The mock writer also changed this.`.trim() };
+            }
+          }
+          const r = recordSynthesis(runDir, { findings_patch: rows, ...(coverage || knockOn ? { findings: { ...(coverage ? { coverage } : {}),
+            ...(knockOn ? { corrections: { applied: true, note: knockOn } } : {}) } } : {}) });
+          return r.refused ? `mock writer's patch of the returned decisions refused: ${r.refused}` : `mock writer patched the returned decisions (${mode})`;
+        }
+      }
+      // MOCK_ACTIONS_REPAIR=<mode> — the writer's delivery-check repair, handed the two step checks' faults, sends ONE patch
+      // carrying the actions register alone. "restate": each step is restated to fit the clause and ask for nothing a search
+      // can do, and loses any citation of the withdrawn finding (MOCK_RECORD_WITHDRAWS). "resave": the steps are sent back
+      // as they stand. "shorten-step": each step's own text is shortened and its open-state clause kept. "advisory": the
+      // steps keep their words and move to advisory kinds, which takes them out of the verdict's conditions. "marker": the
+      // restated steps are sent beside a corrections marker given as `true`, a shape the save refuses.
+      if (process.env.MOCK_ACTIONS_REPAIR && WRITER_LINT_REPAIR.test(msg)
+        && /commission work this system can run itself|character clause the verdict statement carries/.test(msg)) {
+        const steps = structuredClone(lastAcceptedCall(runDir)?.findings?.actions ?? null);
+        if (Array.isArray(steps)) {
+          const gone = String(process.env.MOCK_RECORD_WITHDRAWS ?? "");
+          const mode = process.env.MOCK_ACTIONS_REPAIR;
+          const restate = () => steps.map((a, i) => {
+            const { condition: _dropped, ...rest } = a;
+            return { ...rest, text: RESTATED_STEPS[i % RESTATED_STEPS.length], ordinals: (a.ordinals ?? []).filter((o) => String(o) !== gone) };
+          });
+          const sent = mode === "restate" || mode === "marker" ? restate()
+            : mode === "shorten-step" ? steps.map((a) => ({ ...a, text: "Obtain consent before filing." }))
+            : mode === "advisory" ? steps.map((a, i) => ({ ...a, kind: ["monitoring", "filing-routine"][i % 2] }))
+            : steps;
+          recordMockToolCall(runDir, "record_synthesis", "recording-synthesis");
+          const r = recordSynthesis(runDir, { findings: { ...(mode === "marker" ? { corrections: true } : {}), actions: sent } });
+          // A later whole save keeps the steps this patch restated, as a writer keeps what it is not asked to change.
+          if (!r.refused && mode === "restate") writeFileSync(`${runDir}.mock-actions-restated`, JSON.stringify(sent));
+          return r.refused ? `mock writer's actions patch refused: ${r.refused}` : `mock writer patched the actions (${process.env.MOCK_ACTIONS_REPAIR})`;
+        }
+      }
       // MOCK_LINT_REPAIR_SAME_VALUES — the writer's delivery-check repair saves its accepted record again with
       // the same values and its verdict spaced differently: the narrative's bytes move, its values do not.
       if (process.env.MOCK_LINT_REPAIR_SAME_VALUES && WRITER_LINT_REPAIR.test(msg)) {
@@ -1948,6 +2267,27 @@ export function applyStageWrites(msg, argv) {
           registrability: { read: "The coined mark is inherently distinctive for the filed goods.", token: "registrable", basis: "the assessment of the mark and the register coverage" },
         } } });
         return r.refused ? `mock writer's four-answers patch refused: ${r.refused}` : "mock writer added the four answers it can ground";
+      }
+      // MOCK_ANSWERS_REPAIR=fix|keep — the writer's delivery-check repair is handed an answer written against the run
+      // decision, in the fault's own line "<key>: decided <token>, written <token>". "fix": ONE patch carrying the four
+      // answers with each named answer at its decided token, kept by every later whole save. "keep": the accepted record is
+      // saved again as it stands, as a writer that does not change the answer.
+      const againstLines = [...msg.matchAll(/\b(third_party_rights|objection_likelihood|registrability|client_enforceability): decided ([a-z-]+), written ([a-z-]+)/g)];
+      if (process.env.MOCK_ANSWERS_REPAIR && WRITER_LINT_REPAIR.test(msg) && againstLines.length) {
+        const held = lastAcceptedCall(runDir);
+        if (held) {
+          recordMockToolCall(runDir, "record_synthesis", "recording-synthesis");
+          if (process.env.MOCK_ANSWERS_REPAIR === "keep") {
+            const r = recordSynthesis(runDir, structuredClone(held));
+            return r.refused ? `mock writer refused re-saving its record: ${r.refused}` : "mock writer kept the answers as written";
+          }
+          const answers = structuredClone(held.findings?.four_answers ?? {});
+          const repaired = existsSync(answersRepairedAt(runDir)) ? JSON.parse(readFileSync(answersRepairedAt(runDir), "utf8")) : {};
+          for (const [, k, decided] of againstLines) { if (answers[k]) answers[k].token = decided; repaired[k] = decided; }
+          const r = recordSynthesis(runDir, { findings: { four_answers: answers } });
+          if (!r.refused) writeFileSync(answersRepairedAt(runDir), JSON.stringify(repaired));
+          return r.refused ? `mock writer's four-answers repair refused: ${r.refused}` : "mock writer set the named answers to their decided tokens";
+        }
       }
       // MOCK_ANSWERS_CITE — the writer's delivery-check repair corrects the four answers as its repair message orders: ONE
       // patch carrying the corrected register alone, which the receiver merges onto the record it last accepted. Each
@@ -2030,7 +2370,18 @@ export function applyStageWrites(msg, argv) {
       // three tests whose whole subject is that the run RECOVERS. So the mock restates once, the way a
       // competent seat does, by re-deriving with the family's own heal phrase. It restates ONCE: a
       // second refusal is returned, so a genuinely unfixable call still fails rather than looping.
-      const build = (m) => savedAfterTheCards(runDir, () => JSON.parse(synthesisFindings(runDir, m)));
+      const build = (m) => owedAppended(runDir, m, keyedToDecisions(runDir, savedAfterTheCards(runDir, () => JSON.parse(synthesisFindings(runDir, m)))));
+      // MOCK_WRITER_KEYS — a writer handed decided findings it has no finding for adds each, by its concern's key, in a
+      // PATCH its correction's save takes (correctionPositionsFromWiring), as a real writer's correction does.
+      if (process.env.MOCK_WRITER_KEYS) {
+        const added = owedPatchRows(runDir, msg);
+        if (added) {
+          recordMockToolCall(runDir, "record_synthesis", "recording-synthesis");
+          const r = recordSynthesis(runDir, { findings: { corrections: { applied: true, note: `added the decided finding(s) ${added.map((f) => f.concern_key).join(", ")}` } },
+            findings_patch: added }, { correction: correctionPositionsFromWiring(argv) });
+          return r.refused ? `mock synthesis: the owed finding(s) were REFUSED: ${r.refused}` : `mock synthesis: added ${added.length} owed finding(s)`;
+        }
+      }
       let doc;
       try { doc = build(msg); }
       catch (e) { return `mock synthesis: could not build the findings record (${String(e?.message ?? e).slice(0, 120)})`; }
@@ -2145,7 +2496,7 @@ export function applyStageWrites(msg, argv) {
       }
       // MOCK_CORRECTION_MARKS=<text> — the correction after a post-repair review writes this text into finding 1's `net`
       // and the verdict section, so a test can tell that save from every other; keyed on the correction's own opening.
-      if (process.env.MOCK_CORRECTION_MARKS && /After the delivery check, that record was repaired/.test(msg)) {
+      if (process.env.MOCK_CORRECTION_MARKS && /Since then, that record was changed again/.test(msg)) {
         const f0 = (doc.findings ?? [])[0];
         if (f0) f0.net = `${f0.net ?? ""} ${process.env.MOCK_CORRECTION_MARKS}`.trim();
         sections.verdict = `${sections.verdict} ${process.env.MOCK_CORRECTION_MARKS}`;
@@ -2326,6 +2677,34 @@ export function applyStageWrites(msg, argv) {
         return r;
       };
 
+      // MOCK_CONCERN_RETURN=<pass>[,<pass>…][:run] — those reviews return the first concern decided a finding to the
+      // deciding step, through the real record_concern_review, with an invented question; with ":run", the run's own
+      // decisions too. "first" is the run's first whole review, "recheck" the recheck after the correction, "late" any review
+      // the delivery check runs after the recheck, "repair" the review after a delivery-check repair. Each review is then
+      // recorded as the knobs below say.
+      if (process.env.MOCK_CONCERN_RETURN && runDir) {
+        const [list, alsoRun] = process.env.MOCK_CONCERN_RETURN.split(":");
+        const recheck = /you do NOT redo it from scratch/.test(msg);
+        const marker = `${runDir}.mock-concern-return-first`;
+        const late = !recheck && existsSync(driverDir(runDir, "corrective-recheck.json"));
+        const repair = /This is a review of a repair, not a full review\./.test(msg);
+        const on = { first: !recheck && !late && !repair && !existsSync(marker), recheck, late, repair };
+        if (list.split(",").some((p) => on[p])) {
+          if (on.first) writeFileSync(marker, "1\n");
+          const P = runPathsForMock(runDir);
+          // MOCK_RETURN_KEY=<key> — the concern returned is that one, whatever its decision: a set-aside among them.
+          const all = readConcernRecord(P)?.concerns ?? [];
+          const c = process.env.MOCK_RETURN_KEY ? all.find((x) => x.concernKey === process.env.MOCK_RETURN_KEY && x.decision)
+            : all.find((x) => x.decision?.outcome === "finding");
+          // MOCK_RETURN_NAMES_PASS=1 — the question names the review that asked it ("[late review]"), so a forced failure can
+          // fall on the decision that answers one review's return and not another's.
+          const named = process.env.MOCK_RETURN_NAMES_PASS ? ` [${Object.keys(on).find((p) => on[p] && list.split(",").includes(p))} review]` : "";
+          const verdicts = [...(c ? [{ concernKey: c.concernKey, verdict: "returned", question: `Does the invented owner's use reach the client's goods? (mock)${named}` }] : []),
+            ...(alsoRun ? [{ concernKey: "run", verdict: "returned", question: "Is the coverage judgement sound on the invented crowd? (mock)" }] : [])];
+          recordConcernReviewCall(P, { verdicts });
+          recordMockToolCall(runDir, "record_concern_review", "concern-review");
+        }
+      }
       // MOCK_POST_REPAIR_UNREAD — the review after a delivery-check repair ends without recording a review
       // ("narrowed"), and with "both" so does the whole review the driver then falls back to. MOCK_WHOLE_FALLBACK_FLAGS
       // gives that whole review its flags (a JSON array; CONDITIONAL when there are any, or MOCK_WHOLE_FALLBACK_VERDICT,
@@ -2529,6 +2908,8 @@ export function applyStageWrites(msg, argv) {
       return `mock doubt-closure: ${r.accepted} accepted, ${r.refused.length} refused, ${r.still_open.length} still open`;
     }
     if (/record_report_card/.test(msg)) {
+      if (recordsNothingOnRepair("report-card") && /failed these checks on the previous rendering of THIS card/.test(msg))
+        return "mock report-card: the correction was not recorded";
       // CONVERSION 5 — and THE BOUND ORDINAL IS READ FROM THE REAL ARGV, not re-derived from the prompt.
       //
       // The driver binds the card index by putting `CLEAROTRON_RECORD_AXIS` into the recording server's env
@@ -2595,6 +2976,8 @@ export function applyStageWrites(msg, argv) {
       return `mock report-card ${bound} recorded through record_report_card`;
     }
     if (/record_report_overview/.test(msg)) {
+      if (recordsNothingOnRepair("report-overview") && /your earlier report-overview work is not in your context/.test(msg))
+        return "mock report-overview: the correction was not recorded";
       // CONVERSION 4 — the SHELL, and the knob-translation rule again. The retired fixture wrote
       // front-matter the seat typed key by key, a dictated `### ` sub-heading and a bullet whose source
       // link was laid out by hand. Every one of those is the driver's now, so what the mock sends is what
@@ -3376,7 +3759,7 @@ export function beforeForcedFailure(argv, msg) {
         server: "register", seq: Date.now(), tool: "register_execute_plan", axis: killedAxis }) + "\n");
     }
   }
-  if (process.env.MOCK_POST_REPAIR_OWES_MORE !== "persist" || !/After the delivery check, that record was repaired/.test(msg)) return;
+  if (process.env.MOCK_POST_REPAIR_OWES_MORE !== "persist" || !/Since then, that record was changed again/.test(msg)) return;
   const dir = runDirFromWiring(argv);
   if (!dir) return;
   const at = driverDir(dir, "declination-spec.json");

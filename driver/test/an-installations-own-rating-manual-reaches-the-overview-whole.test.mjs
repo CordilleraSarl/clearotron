@@ -57,6 +57,7 @@ const heldTo = (m) => m.split("\n").find((l) => l.startsWith("METHODOLOGY (refer
 async function withStore(files, fn, { unreadable = [], folder = null } = {}) {
   const root = folder ?? temp("own-manual-store-");
   if (!folder) {
+    for (const rel of Object.keys(files)) mkdirSync(dirname(join(root, rel)), { recursive: true });
     mkdirSync(join(root, "skills", "clearance-search"), { recursive: true });
     for (const [rel, text] of Object.entries(files)) writeFileSync(join(root, rel), text);
     for (const rel of unreadable) chmodSync(join(root, rel), 0o000);
@@ -139,7 +140,7 @@ test("an unreadable store copy is named for the engine to read, as before, never
     assert.deepEqual(s.missing, [BASE_MANUAL], "the inliner records it as not inlined");
     assert.ok(s.text.includes(`${BASE_MANUAL}.`), "and its read line stays for the engine");
     assert.ok(heldTo(followup(ctx)).includes(BASE_MANUAL), "the follow-up is held to it too");
-    assert.deepEqual(overviewSectionsMissing(resolve), [{ section: "Language discipline", manual: "firm-wide-reasoning.md", instead: "the whole manual", reason: "cannot be read" }]);
+    assert.deepEqual(overviewSectionsMissing(resolve), [{ section: "Language discipline", manual: "ruled-text.md", instead: "the whole manual", reason: "cannot be read" }]);
   }, { unreadable: [BASE_MANUAL] });
 });
 
@@ -202,7 +203,7 @@ for (const engine of ["claude", "codex"]) {
       for (const w of wires) for (const r of ["ZQOUTW", "ZQOUTB"]) assert.ok(w.includes(r), `${r} reached the overview as sent`);
       const logged = readFileSync(driverDir(res.runDir, "run.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((e) => e.event === "overview-section-missing");
       assert.deepEqual([...new Set(logged.map((e) => `${e.manual} ${e.instead} ${e.reason}`))].sort(),
-        ["firm-wide-reasoning.md the whole manual differs outside the section", "synthesis-rules.md the whole manual differs outside the section"]);
+        ["ruled-text.md the whole manual differs outside the section", "synthesis-rules.md the whole manual differs outside the section"]);
     });
   });
 }

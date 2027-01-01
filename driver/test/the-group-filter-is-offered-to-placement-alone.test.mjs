@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 //
-// THE GROUP FILTER IS OFFERED TO PLACEMENT ALONE.
+// THE GROUP FILTER IS OFFERED TO THE GROUP-READING STAGE ALONE.
 //
 // Placement owes every line the shape's groups list a fate, so `band_lookup` offers it the group filter and says
 // a group is read page by page. Every other band-reading stage was handed the same offer. A synthesis took it:
@@ -67,11 +67,11 @@ async function session(dir, groupPages, call) {
   });
 }
 
-test("placement is offered the group filter and its pages; every other stage, the lookup it had before them", async (t) => {
+test("the group-reading stage is offered the group filter and its pages; every other stage, the lookup it had before them", async (t) => {
   const dir = runDir(t);
-  const placement = await session(dir, true, { group: "b" });
+  const placement = await session(dir, true, { group: "b" });   // the flag the driver sets for the decision
   const other = await session(dir, false, { group: "b" });
-  assert.ok(placement.lookup?.inputSchema?.properties?.group, "placement lost the group filter");
+  assert.ok(placement.lookup?.inputSchema?.properties?.group, "the group-reading stage lost the group filter");
   assert.ok(placement.lookup.description.includes(GROUP_CLAUSE) && placement.lookup.description.includes(OFFSET_GROUPS));
   assert.equal(other.lookup?.inputSchema?.properties?.group, undefined, "a stage that owes the groups nothing is offered their pages");
   assert.ok(other.lookup.description.includes(OFFSET_BAND), "the other stages' offset clause is not the one they had before group pages");
@@ -82,8 +82,9 @@ test("placement is offered the group filter and its pages; every other stage, th
   for (const s of [placement, other]) assert.equal(JSON.parse(s.answer.content[0].text).lines_total, 1);
 });
 
-test("the driver flags the band server for placement alone, on both engines", () => {
-  assert.deepEqual([...GROUP_READING_STAGES], ["placement-inquiry"]);
+test("the driver flags the band server for the one decision alone, on both engines", () => {
+  // The one decision answers each group once, so it alone is offered the groups' pages (stages.mjs GROUP_READING_STAGES).
+  assert.deepEqual([...GROUP_READING_STAGES], ["concern-decision"]);
   for (const s of GROUP_READING_STAGES) assert.ok(BAND_READING_STAGES.has(s), `${s} reads the groups but not the band`);
   const cfg = (bandGroups) => buildGatherMcpConfig(["band"], { sessionKey: "s", agent: "a", runDir: "/run", bandGroups });
   assert.equal(cfg(true).mcpServers.band.env.CLEAROTRON_BAND_GROUPS, "1");

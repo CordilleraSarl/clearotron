@@ -43,16 +43,18 @@ test("medium risk or higher is read off each rung's own tag, so Manageable is lo
   assert.equal(materialBandPhrase(FOUR), "Very High, High or Moderate");
 });
 
-test("the writer is told which rungs to check, by name, and to ask the same search about enforcement", () => {
-  const msg = STAGES.synthesis.message({ paths: paths("/r"), job: {}, profile: null, framework: FOUR });
-  assert.ok(msg.includes("run the scoped use check (phase2-execution.md Step 3.5) on EVERY finding banded Very High, High or Moderate"),
-    "the rungs to check are not named from the client's own ladder");
-  assert.ok(msg.includes("ask in the SAME query for the owner's enforcement record"), "the enforcement question is not asked");
-  assert.ok(msg.includes('where it finds none, the enforcer is "low" with basis "inferred-from-signal"'), "the nothing-found answer is not set");
-  assert.ok(msg.includes('on a finding banded Very High, High or Moderate, not only use-negatives'), "the use_check line still draws the line by position");
+// THE DECISION ASKS THE OWNER CHECKS NOW (stages.mjs decisionOwnerChecks), on every concern it would rate on a material
+// rung of the client's own ladder, and asks the owner's enforcement record with the research tool.
+test("the decision is told which rungs to check, by name, and to ask the owner's enforcement record too", () => {
+  const msg = STAGES["concern-decision"].message({ paths: paths("/r"), job: {}, profile: null, framework: FOUR });
+  assert.ok(msg.includes("on EVERY concern you would rate Very High, High or Moderate"), "the rungs to check are not named from the client's own ladder");
+  assert.ok(msg.includes("Ask the owner's enforcement record (oppositions, disputes or court actions over this mark or a similar one) with the research tool"),
+    "the enforcement question is not asked");
   assert.ok(!msg.includes("ABOVE the framework's lowest band"), "a line by position is still dictated");
-  const bare = STAGES.synthesis.message({ paths: paths("/r"), job: {}, profile: null });
-  assert.ok(bare.includes("on EVERY finding banded medium risk or higher"), "with no framework, the rule is stated in words");
+  const bare = STAGES["concern-decision"].message({ paths: paths("/r"), job: {}, profile: null });
+  assert.ok(bare.includes("on EVERY concern you would rate medium risk or higher"), "with no framework, the rule is stated in words");
+  const writer = STAGES.synthesis.message({ paths: paths("/r"), job: {}, profile: null, framework: FOUR });
+  assert.ok(!writer.includes("ABOVE the framework's lowest band"), "the writer is still told a line by position");
 });
 
 test("on a five-rung ladder, a Manageable finding is no longer held to the use receipt, and a Medium one still is", () => {

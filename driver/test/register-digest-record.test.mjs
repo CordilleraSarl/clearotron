@@ -19,7 +19,7 @@ import {
   acceptRegisterDigest, renderRegisterFindings, emptyFacts, readDigestFacts, joinKey,
   identifierCells, mergeDigestPatch, recordRegisterDigest, refusalsFor, registerDigestCallPaths,
   registerDigestWasRecorded, lastAcceptedModel, FACTS_FILE, FINDINGS_FILE,
-  VERIFY_VALUES, ADJUDICATION_DECISIONS, negativeMarkCell,
+  VERIFY_VALUES, negativeMarkCell,
 } from "../register-digest-record.mjs";
 
 // THE REAL PARSERS. Every import here is a live consumer of the document this module renders.
@@ -131,8 +131,6 @@ test("every field the call requires is refused BY NAME when missing or off-enum"
     [{ negative_rows: [{ uri: REC_B.record_id, drop_reason: "", ground: "off-field" }] }, /^registerdigest_drop_reason_missing:/],
     [{ negative_rows: [{ uri: REC_B.record_id, drop_reason: "x" }] }, /^registerdigest_drop_ground_invalid:/],
     [{ ...FULL_CALL, instructed_checks: [{ ask: "q", answer: "" }] }, /^registerdigest_instructed_incomplete:/],
-    [{ ...FULL_CALL, disagreement_resolutions: [{ subject: "s", decision: "MAYBE", reason: "r" }] }, /^registerdigest_adjudication_invalid:/],
-    [{ ...FULL_CALL, disagreement_resolutions: [{ subject: "", decision: "ADOPTED", reason: "" }] }, /^registerdigest_adjudication_incomplete:/],
   ];
   for (const [params, re] of cases) {
     const v = acceptRegisterDigest(params, f);
@@ -330,7 +328,7 @@ test("every record carried into the digest must end somewhere — armed, it refu
   assert.match(v.reason, /\/mark\/us\/99999/, "the refusal names the record the seat can act on");
 });
 
-test("…and all three exits discharge it — a finding, a drop, or a disagreement resolution", () => {
+test("…and both exits discharge it — a finding or a drop", () => {
   const f = factsWith(REC_A, REC_B);
   f.armed = true;
   f.owed = [REC_A.record_id, REC_B.record_id].map(joinKey);
@@ -339,12 +337,12 @@ test("…and all three exits discharge it — a finding, a drop, or a disagreeme
     negative_rows: [{ uri: REC_B.record_id, drop_reason: "d", ground: "dead-status" }],
   }, f);
   assert.ok(viaDrop.ok, `a drop must discharge the duty: ${viaDrop.reason}`);
-  // The third exit is the one a reader is least likely to expect, so it is asserted rather than assumed.
+  // A disagreement resolution was a third exit while placement ruled on records; the call takes none now.
   const viaAdjudication = acceptRegisterDigest({
     findings_rows: [{ uri: REC_A.record_id, flag_reason: "r", verify: "no" }],
     disagreement_resolutions: [{ subject: `ACME GADGET ${REC_B.record_id}`, decision: "ADOPTED", reason: "tier stands" }],
   }, f);
-  assert.ok(viaAdjudication.ok, `a disagreement resolution must discharge the duty: ${viaAdjudication.reason}`);
+  assert.equal(viaAdjudication.ok, false, "a disagreement resolution still discharges a record");
 });
 
 test("an ARCHIVED run is never refused — the era stamp is what arms it, so replay verdicts do not move", () => {
@@ -374,8 +372,7 @@ test("the two closed vocabularies are exported as frozen lists the skill guard c
   // vocabulary closed must enumerate a set the CODE owns. A vocabulary with no code counterpart is one
   // that guard exempts, and an exemption is how the next one drifts.
   assert.deepEqual([...VERIFY_VALUES], ["yes", "no"]);
-  assert.deepEqual([...ADJUDICATION_DECISIONS], ["ADOPTED", "OVERRODE"]);
-  assert.ok(Object.isFrozen(VERIFY_VALUES) && Object.isFrozen(ADJUDICATION_DECISIONS));
+  assert.ok(Object.isFrozen(VERIFY_VALUES));
 });
 
 test("a cell carrying a pipe cannot open a column, and a newline cannot end a row", () => {

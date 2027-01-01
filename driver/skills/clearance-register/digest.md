@@ -6,12 +6,10 @@
 
 - **Digest mode (judgment — Layer B)** — the task gives the paths to the per-axis prose digests (audit
   summaries) and the manifest; the driver has already MERGED the per-axis bands into the run's complete
-  band. The worker reads the candidates placement carried forward and their supporting evidence **through the band tools** (`band_shape` first, then
+  band. The worker reads the band's candidates and their supporting evidence **through the band tools** (`band_shape` first, then
   `band_lookup` / `band_record` — every call lands in the reading audit; never by opening or slicing band
   files), performs all cross-cutting judgment (relevance, owner aggregation, opposition, Option-D),
   DECIDES SUFFICIENCY, and hands the register-side findings back as typed rows — the driver renders the document synthesis reads; the seat writes no file.
-
-**Digest mode also reads**: `placement-recommendations.md` at `studio/clearance-search/<slug>/<date>/placement-recommendations.md` (Touchpoint 2 per-candidate placements — informs digest tiering), and its structured mirror `placements.json` beside it (one `{mark, owner, jurisdiction, records, tier, reason}` entry per candidate; when present, the authoritative per-candidate tier record — the md carries the rulings tail as prose).
 
 Writes:
 - Digest mode: you write no file. The driver renders `studio/clearance-search/<slug>/<date>/register-findings.md` from what you send. Coverage statuses are NOT a file you write: they ride the `record_coverage` tool into a driver-held record, and the driver renders the `## Coverage ledger` table and its JSON mirror from it (see *Coverage ledger* below).
@@ -28,10 +26,9 @@ band and from its own receipts. Nothing you write by hand is read, and you hold 
 | Field | One entry per | You send | The driver renders |
 |---|---|---|---|
 | `findings_rows` | Sheet-1 position | `uri`, `flag_reason`, `verify` (`yes`/`no`) | URI, Mark, Owner, Country, Classes, Status, Filed, Expiry + the clickable URL |
-| `incumbent_rows` | Sheet-2 position you change or add; send no row for a sheet-2 placement you keep (the driver writes it with placement's reason) | the same three | the same cells |
+| `incumbent_rows` | Sheet-2 position | the same three | the same cells |
 | `negative_rows` | dropped candidate | `uri`, `drop_reason`, `ground`, optional `variant` | the Mark cell and the Notes provenance (URI, `screen_verdict`, class, status) |
 | `instructed_checks` | requester ask | `ask`, `answer`, and `records`: the held record identifiers the answer relies on, where applicable | each answer's records, beneath it |
-| `disagreement_resolutions` | disagreement / borderline | `subject`, `ADOPTED`\|`OVERRODE`, `reason` | the section and its rows |
 | `opposition` / `merch_sweep` / `cross_checks` / `open_flags` | — | your prose | the headings around it |
 
 **`uri` IS THE JOIN, and the join is the check.** You cite any one constituent record uri; the driver
@@ -153,9 +150,6 @@ unended positions stated. An ENDING is exactly one of:
    records, replacing whatever is in that section — so a row typed into the table is erased before
    anything reads it.
 
-4. **placement's own set-aside of that position** — by name, or, for a residual position, by its group's row. The
-   driver counts it; you add nothing.
-
 The **code-ranked top slice** (closest positions: registered rights first, then the freshest in-class
 pendings) must ALWAYS end individually (1 or 2) — the crowd never ends a top-slice position. The
 crowd is a legitimate reasoned ending for the residual: rule it once, count it, and spend your
@@ -213,18 +207,16 @@ there is nothing for them to disagree about:
   states what is true about the run rather than a reconstruction of it. A run with no coverage ledger
   supports no coverage claim anywhere in the findings.
 
-
 ### Coverage ledger — you rule the driver's form rows through `record_coverage` (the driver renders the `## Coverage ledger` section and `register-coverage-ledger.json` from what the tool records; synthesis lifts the rolled-up sufficiency into `coverage_judgment`)
 
 You are JUDGMENT (Layer B), not the funnel. The funnel handed up the band in **two states only**: `enumerated`
 (paged to `has_more:false` — complete) or `incomplete` (a crowd descriptor it could not exhaust). The funnel wrote
-**no** clearance verdict — **you** author this per-slice coverage reconciliation from the band evidence and placement's recorded decisions. The
+**no** clearance verdict — **you** author this per-slice coverage reconciliation from the band evidence. The
 decider of "does an `incomplete` gap matter" is your judgment on the risk picture, **never** a count threshold.
 The unit narrows a crowd or records it with its count. A `sufficient:false` does not re-search; a `deferred` row may be re-run by the driver. There is **no halt**: a material slice you could not fully clear ships as a **CONDITIONAL**
 with an honest, specific flag — a lawyer always gets a report unless something technically breaks.
 
-For each crowd descriptor in the band (the shape's `crowds` list; each rides along on matching lookups too) — and each expectation-mismatch from the band reconciliation — consuming
-`placement-inquiry`'s `### Coverage rulings & open questions` rulings, rule ONE status per slice:
+For each crowd descriptor in the band (the shape's `crowds` list; each rides along on matching lookups too) — and each expectation-mismatch from the band reconciliation — rule ONE status per slice:
 
 | Ruling | When | Status you write | Effect |
 |---|---|---|---|
@@ -332,8 +324,7 @@ else it is an `incomplete` crowd you rule on here.
 **Open judgment vs incomplete search — hold the line.** A **genuine open judgment** (the search IS complete and
 the legal/commercial answer honestly admits more than one defensible call — "coexistence with the partner is the
 client's commercial call"; "get a second opinion on the EU class-25 angle"; an unsettled dispute-type) is the
-lawyer's product: it is **surfaced as reasoning and it SHIPS** (carry placement-inquiry's `### Open questions`
-into the synthesis narrative). It is **not** a coverage gap — it does NOT set `sufficient:false`. The test: *is the
+lawyer's product: it is **surfaced as reasoning and it SHIPS**. It is **not** a coverage gap — it does NOT set `sufficient:false`. The test: *is the
 uncertainty about whether I LOOKED, or about what the COMPLETE picture MEANS?* Whether-I-looked → a coverage gap (`coverage-limited`, weighed in `coverage_judgment`); what-it-means → open judgment, ships. Do not throw the second out with the first.
 
 **Axis labelling is the driver's on every row the driver wrote — and yours on every row you add.** Each
@@ -371,57 +362,20 @@ genuinely cannot answer is answered honestly AND recorded as an open coverage ro
 query. Include the held record identifiers this answer relies on, where applicable, in `records`. An answer
 that rests on a search's count, a verified zero or an open question names none: its receipt is its basis.
 
-#### `disagreement_resolutions` — one entry per disagreement, and per borderline
-
-One entry per disagreement `placement-inquiry` surfaced in its "Disagreements / flags surfaced to
-downstream" section, AND one per entry it declared `"borderline": true` in `placements.json` — each
-EXPLICITLY resolved, the borderline ones by answering the promotion question (does this conflict change
-the advice, or only complete the record?) either way in writing. Send nothing when placement-inquiry
-surfaced and declared none.
-
-- **`subject`** — which placement, by mark and, where it helps a reader, its uri.
-- **`decision`** — EXACTLY one bare token of: `ADOPTED` / `OVERRODE`.
-- **`reason`** — an override QUOTES the reason it contradicts; a kept tier still says why.
-
-For example: subject `AXLEVORN — placed at watchlist-annex, class-match said headline (cl.12 overlap)`,
-decision `ADOPTED`, reason `the cl.12 overlap is auto-parts vs the applicant's software; off-field`.
-
-**Coverage ledger → the `coverage_judgment` contract.** You rule every row of the driver's coverage form
-through `record_coverage` (a `confirmed-clean` / `coverage-limited` / `deferred` / `withheld-by-judgment` status and a reason on
-every row — the driver renders both the `## Coverage ledger` table and `register-coverage-ledger.json`
-from what the tool records). The FORM is the
-single source of truth; the rendered table and the JSON mirror are both derived from it, so they agree by
-construction and neither can be the thing that drifts. Driver
-semantics: The named gap surfaces in # Actions (the report still ships); `sufficient:true` ⇒ deliver.
-There are **no `commands[]` and no `halt`** — a material gap is a delivered conditional, never a re-enumeration
-loop and never a no-deliver halt.
-
 # MODE B — DIGEST (combine the complete named band → register findings)
 
-You are JUDGMENT, not the machine. The funnel (the unit-mode workers) either **enumerated** a search to completion or reported it **incomplete** (a crowd descriptor). The band retains every enumerated record and crowd descriptor; its outside-class goods omissions are named. Read the candidates placement carried forward and their supporting evidence through the band tools. Carry placement's accepted set-asides forward with their grounds and exceptions under the placement rules.
+You are JUDGMENT, not the machine. The funnel (the unit-mode workers) either **enumerated** a search to completion or reported it **incomplete** (a crowd descriptor). The band retains every enumerated record and crowd descriptor; its outside-class goods omissions are named. Read the candidates and their supporting evidence through the band tools.
 
-Your task gives the paths to: the per-axis prose digests (`register-units/<axis>.md` — audit-trail summary only), the variant manifest, `matter-context.md`, and `placement-recommendations.md`. The **band itself is read through the band tools** — you hold `band_shape` / `band_lookup` / `band_record`, and every call you make lands in the run's reading audit (that on-the-record trail is the point: the reading layer is as auditable as the frozen search plan).
+Your task gives the paths to: the per-axis prose digests (`register-units/<axis>.md` — audit-trail summary only), the variant manifest, and `matter-context.md`. The **band itself is read through the band tools** — you hold `band_shape` / `band_lookup` / `band_record`, and every call you make lands in the run's reading audit (that on-the-record trail is the point: the reading layer is as auditable as the frozen search plan).
 
 **The band is the material you judge — read it through the band tools (never by slicing files with shell):**
-- **`band_shape` FIRST** — the deterministic shape of the complete merged band (all axes, de-duplicated): totals, mechanical similarity tiers, floors, class/status/registry/recency census, owner concentrations, crowd descriptors, and blind spots. A floor is marked on its line in the band; a crowded group may show only its first page. A large shape is served in parts. Read the parts and records your reasoning about the carried candidates and accepted placement decisions needs. The tiers are string mechanics, never a relevance or risk judgment. Use the existing placement rules when checking a floor's ending: a validated decision counts only for the records it covers, and an unsupported decision must be flagged.
+- **`band_shape` FIRST** — the deterministic shape of the complete merged band (all axes, de-duplicated): totals, mechanical similarity tiers, floors, class/status/registry/recency census, owner concentrations, crowd descriptors, and blind spots. A floor is marked on its line in the band; a crowded group may show only its first page. A large shape is served in parts. Read the parts and records your reasoning about the candidates needs. The tiers are string mechanics, never a relevance or risk judgment.
 - **`band_lookup`** — pull the records your reasoning needs: by owner, class, tier, plan entry (`qid` — the exact join to the frozen plan's execution ledger), slice (`_query`), mark text, status. Records carry `record_id, mark_text, classes, status, owner_name, owner_country, application_date, registration_date, expiry_date, jurisdictions, screen_verdict` (+ `_query`). These are the real records — the firewall is lifted, nothing was pre-gated. Every record is kept; only the goods text of a class outside the order's classes is set aside. The band row names omitted classes in `goods_set_aside`. When the goods served come from the trimmed search answer, `goods_from` names those omissions; a separately fetched official record may supply their wording. Matching un-enumerated crowds ride along on every lookup, so a counted-only zone can never read back as a clean.
 - **`band_record`** — the official registry record fetched into this run for a given `record_id`, served whole, when detail beyond the band row decides a point. For a record not fetched, it serves the goods the register's search answer listed, each with its source and completeness, and names a class whose goods text the band set aside. Read-only: what it cannot serve is an honest gap to state, never a value to guess.
 - An incomplete crowd descriptor is a count, not a finding or a clean search. Carry forward the recorded crowd decision. Where a narrowed list that was read answered the question, or the reading step validly set the crowd aside with its count and reason, apply the coverage form's withheld-by-judgment status: that is finished work. An unanswered slice that matters remains a material gap under the coverage rules. Never label an unenumerated crowd confirmed-clean merely because it is immaterial, or reopen a settled crowd merely because its descriptor remains in the evidence.
 - Where the prose digest and the band disagree about records, counts, or search execution, use the band. The merged band omits goods descriptions for classes outside the order; that omission does not contradict wording in an earlier unit digest. Use `band_record` for the goods evidence it can serve, and state any remaining limitation. The unit's summary is not a fetched official record. If the shape reports an axis absent, or a lookup errors because the band is missing/unreadable, that axis's complete band did not cross the firewall — that is a **coverage failure → set that axis's form row `coverage-limited`/`deferred` (CONDITIONAL), never an empty/clean result**, do not fall back to calling the axis clean off the prose. (The fresh-run fan-in gate also hard-fails a missing band, so a clean can never ship over an unsearched band.)
 
 Every judgment below spans the band and/or needs data a single unit cannot have, so it MUST happen here.
-
-**Consume `placement-recommendations.md` (from Touchpoint 2 `placement-inquiry`).** The per-candidate tiers ALSO arrive structured in `placements.json` beside the md — `{mark, owner, jurisdiction, records[], tier, reason}` per candidate (plus an optional `borderline: true` — see below), `reason` carrying placement's stated reasoning. When present, the JSON is the authoritative tier record: adopt or override each tier BY ENGAGING ITS `reason` (an override quotes the reason it contradicts — never a silent re-tier; a kept tier may tighten a label while reusing the reason). The md remains the home of the rulings tail (Disagreements, Coverage rulings, Open questions), which you carry forward exactly as below. On a corrective/repair pass do NOT re-read the whole md — the tiers are in the JSON, and the driver hands you the md's rulings tail verbatim in the dispatch (a `PLACEMENT RULINGS TAIL` block): adjudicate against it there, adopting or counter-reasoning each ruling. For each candidate `placement-inquiry` placed:
-- Find the matching entry in `placements.json` (mark text + owner + jurisdiction match; fall back to the md's tier sections on runs that predate the JSON)
-- Adopt the graduated outcome (`headline-candidate` / `sheet-2` / `watchlist-annex` / `out-of-scope-filtered`) as the placement
-- Keep each placement decision that its evidence supports, with its reason. Before an entry goes to the writer, decide its relevance from the evidence you hold. Carry plausible conflicts and the questions the evidence leaves open. Drop every other entry once, with a substantive reason. The length of the report, thin use, a small owner and possible revocation are never substantive reasons. On its own, a sheet-2 tier, a class match or the words “completes the record” is no reason to carry an entry. Change a placement decision only by naming the evidence or the error that changes it.
-- **Between `headline-candidate` and `sheet-2`, what you are adopting is an ANSWER, not a label.** Those two tiers are placement-inquiry's written answer to one question — *does this conflict change the advice, or only complete the record?* (a headline entry names what it changes; a sheet-2 entry states why the advice reads the same either way). Adopting means adopting that answer. **Overriding means answering the SAME question the other way, in writing**, in your `### Disagreement resolutions` row — never re-labelling the tier and never substituting a risk-tier argument for the question. An override that does not say what the conflict does (or does not do) to the advice has not engaged the placement
-- **A `"borderline": true` entry in `placements.json` is placement declaring that its own answer could be argued either way on this record.** That is the expected place for your judgment to differ, and it is a correct declaration rather than a defect — but it must be **resolved either way, explicitly**, in a `### Disagreement resolutions` row (`ADOPTED placement-inquiry — <the reading you took, and why>` / `OVERRODE — <the other reading, and why>`), never silently carried and never left as a shrug. **The declaration is internal adjudication only**: it belongs in your audit trail beside the other open verification flags, and no borderline mark, no "arguably", no "either way" derived from it goes into the findings prose the client reads — you resolve it here so the report does not have to hedge it there
-- The "Disagreements / flags surfaced to downstream" section names cases where placement-inquiry deviated from class-match — read those reasonings carefully
-- **Resolve EVERY disagreement explicitly (#7).** For each item in that section, send ONE `disagreement_resolutions` entry — `{subject, decision: ADOPTED|OVERRODE, reason}`. A disagreement that just vanishes (neither adopted nor overridden) is the miss the driver's grading tripwire flags; a blank / `tbd` / `pending` reason trips it too, and a `decision` outside the two tokens is refused on the call. Send none only when placement-inquiry surfaced no disagreements.
-- You MAY override placement-inquiry's placement with your own counter-reasoning, but you MUST state that counter-reasoning as the `reason` on its `disagreement_resolutions` entry (never silently). The narrative-refutation gate downstream will flag any override that isn't defensible against the source files
-- Candidates placed `out-of-scope-filtered` take no findings row; end each with a `negative_rows` entry on its ground. Candidates at `watchlist-annex` go to the audit-tab plus optionally a brief narrative mention with the monitor-trigger condition
-- **Carry placement-inquiry's `### Coverage rulings & open questions` into the coverage form (through `record_coverage`)** (its per-crowd-descriptor cleared/material-gap rulings + band-reconciliation mismatches) — onto the driver row each ruling is about, or as a seat row where it is about a slice the driver did not write. Adopt or counter-reason each, exactly as you do its placements. **Carry its `### Open questions for the client / reviewer` (genuine open judgment) into the synthesis narrative** — those ship; they are NOT coverage gaps.
 
 **Per-jurisdiction sub-query attribution.** Each enumerated record carries `_query` (the slice that surfaced it — the driver stamps it at merge; `band_lookup`'s `query` filter selects on it) and `jurisdictions`, so a record from a materially-matters-jurisdiction sub-query is identifiable by its `_query`. Carry the attribution forward in the findings file's audit trail — `matter-context` says PH matters, the PH sub-query (`_query`) returned this record, so the audit trail records the chain explicitly.
 
@@ -441,7 +395,7 @@ apparel block merchandising plans even when target classes are clear. If no iden
 
 ### Step 2 — Relevance gate
 
-**The gate decides field-relevance, never filer-importance.** Run it over the candidates placement carried forward, using their supporting band evidence. Where a conclusion depends on an accepted set-aside, check its ground against the supporting evidence and flag an unsupported decision. For each carried candidate, ask only: **is the mark on-point — identical / near-identical, sharing the dominant element —
+**The gate decides field-relevance, never filer-importance.** Run it over the band's candidates, using their supporting band evidence. For each candidate, ask only: **is the mark on-point — identical / near-identical, sharing the dominant element —
 and in or adjacent to the target field?** If yes, it is surfaced and characterised, full stop. **Who**
 filed it (a multinational, a one-person studio, a tail-market individual) and **how vulnerable** it
 looks (dormant, revocable, within the non-use grace period) are NOT gate criteria — they are Stage-2
@@ -494,8 +448,7 @@ for the same URI across fields or sources, OR an EUIPO cross-check disagrees wit
 owner identity, OR a portfolio-size signal (many filings clustering under a normalised owner) would
 materially change the enforcement-appetite read, do NOT silently pick one. Surface both readings in the
 row's `flag_reason`, with the reason "owner-identity conflict — confirm before enforcement
-read.", and set `verify` to `yes`. Owner identity drives enforcer-profiling (see `clearance-search/firm-wide-reasoning.md`, *Enforcer profiling*
-rule) — a wrong owner is a wrong risk read.
+read.", and set `verify` to `yes`. Owner identity drives the owner's posture (see `clearance-decision/weighing.md`, *The owner's posture*) — a wrong owner is a wrong risk read.
 
 ### Step 4 — Owner slices, and the applicant's own rights
 
@@ -511,8 +464,7 @@ reason. Three rules follow, and they are not stylistic:
 - An owner listed **count-only** was never enumerated: report the portfolio size as crowd context and
   say the record-by-record answer is outstanding.
 Never write that the owner screen "produced no records" while the receipt says records were
-attributed — that sentence shipped on a live run whose screen had returned eleven, and it turned a
-working instrument into a disclaimer.
+attributed.
 
 **Applicant own-rights sweep (gated on priority-live — surfacing only, never a conflict).** When a unit has
 surfaced a senior on-point conflict (an identical / near-identical in-class incumbent) AND `matter-context` /
@@ -586,7 +538,7 @@ spelling: `source.resolved_link` is `""`**, the empty string. NOT the `uri`, not
 vendor's host. "Leave the `uri` as it is" means do not MODIFY the record's own `uri` field; it has never
 meant carry that path into a link field. Wherever you still state a link in your own prose or in a field
 you set, the same rule binds you: a relative path presented as an address is a dead link in a lawyer's
-table, and it cost a synthesis attempt to learn once already.
+table.
 
 ## Provider adapter pattern
 
@@ -595,12 +547,11 @@ This skill's universal logic — per-axis funnel, status filter, relevance gate,
 ## Checklist before handing off — digest mode
 
 **Digest mode:**
-- [ ] Candidates placement carried forward read through the band tools, and accepted set-asides carried forward with their grounds and exceptions under the placement rules; any missing/unreadable band ruled a coverage failure (`coverage-limited`/`deferred` → CONDITIONAL), never called clean off the prose digest; identical-match test run over the band; class-25 merch slice checked in the band (or its absence written as an open Coverage row)
+- [ ] The band's candidates read through the band tools; any missing/unreadable band ruled a coverage failure (`coverage-limited`/`deferred` → CONDITIONAL), never called clean off the prose digest; identical-match test run over the band; class-25 merch slice checked in the band (or its absence written as an open Coverage row)
 - [ ] **Band reconciled against the expectation for THIS mark** — saturated field with no enumerated exact-owner slice, and no narrowed list that was read answering it, ruled a material gap (`coverage-limited`, weighed in `coverage_judgment`), anything famous-missing surfaced, partner-as-headline flagged for de-prioritisation
-- [ ] `matter-context.md` read and informing placement (jurisdiction attribution, off-field framing, watchlist seeds)
-- [ ] `placement-recommendations.md` read and informing tiering; each candidate's graduated outcome adopted or counter-reasoned with audit-trail justification; its coverage-commands/open-questions carried forward
+- [ ] `matter-context.md` read and informing the relevance gate (jurisdiction attribution, off-field framing, watchlist seeds)
 - [ ] Per-jurisdiction sub-query attribution (`_query`) carried forward in the findings file's audit trail
-- [ ] Relevance gate applied per archetype over the candidates placement carried forward (field-relevance only — filer size/dormancy held for Stage-2, never a drop reason); drops logged
+- [ ] Relevance gate applied per archetype over the band's candidates (field-relevance only — filer size/dormancy held for Stage-2, never a drop reason); drops logged
 - [ ] Owner aggregation across the band; owner-identity conflicts flagged with `verify` set to `yes` (never silently picked)
 - [ ] **Every coverage-form row ruled through `record_coverage`** — the tool's answer reports nothing outstanding; every `incomplete` crowd descriptor ruled cleared/material-gap; reconciled against `matter-context`'s material-jurisdiction list (every material jurisdiction enumerated-and-cleared, or written `coverage-limited`/`deferred` → CONDITIONAL — never a self-accepted clean over an unsearched slice); genuine open judgment surfaced to ship (not a coverage gap)
 - [ ] Applicant own-rights sweep run **if priority is live** (never a conflict / Findings row / gate)

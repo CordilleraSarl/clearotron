@@ -45,7 +45,7 @@ import { recordEntryHtml, registrationNumberLabel, logoFigureHtml, webFigureHtml
 import { axisTwin, kindsForFollowUp, followUpKindsFrom } from '../follow-up-twins.mjs';   // when a written row stands in for a Follow-up row   // a record entry and a logo, drawn once for both report pages
 import { normalizeRecordUri, sameName } from '../registry-fidelity.mjs';   // the register's own record of a cited registration
 import { readerRowHead } from '../coverage-ledger.mjs';   // an engine-token row head in the reader's words   // the document shell, shared with the knockout template
-import { EVIDENCE_LABEL, USE_EVIDENCE_LABEL, meterEvidence } from './evidence-words.mjs';   // the meters' evidence words, shared with the audit workbook
+import { EVIDENCE_LABEL, EVIDENCE_BASIS_LABEL, USE_EVIDENCE_LABEL, meterEvidence } from './evidence-words.mjs';   // the meters' evidence words, shared with the audit workbook
 import { inlineMarkdown } from '../../shared/inline-markdown.mjs';   // the inline-markdown dialect, shared with the knockout template
 import { escapeText, escapeAttr } from '../../shared/html-escape.mjs';   // the one escaper for text and for an attribute's value
 import { isEntrypoint } from "../../shared/is-entrypoint.mjs";   // — realpath both sides, or a symlinked invocation exits 0 silently
@@ -94,6 +94,7 @@ let ENFORCER_SIGNALS = new Map();  // E6: registration uri (lowercase) → {aggr
 // inference and no receipt line renders ⇒ archived output stays byte-identical.
 let RECORD_ORIGIN = null;
 let RECORD_ORIGINS = null;   // — the run's ALLOW-LIST, not one origin
+const RECORD_HANDLE_RE = /\/mark\/[a-z]{2,8}\/[^\s,|;()]+/gi;   // a register record's handle, as the run's records carry it (`/mark/us/…`)
 let RECORD_CITATION = null, RECORD_LINKS = null;  // — what a card shows where a link cannot go (provider table); the office's own page per fetched record (office-record-links.mjs)
 let PROVIDER_LABEL = null;
 // WP-receipts W3/W4 — senior-right rows by finding ordinal (from _driver/senior-rights.json via
@@ -207,7 +208,12 @@ function ratingExtras(fm, findings, coverage, fourAnswers, opts, bandWord, condi
       const targets = (Array.isArray(a.ordinals) ? a.ordinals : []).map(cardTarget).filter((t) => t && shown.has(t));
       const ords = targets.length
         ? ` <span class="fa-ords">${targets.map((t) => `<a href="#${t}">#${t.slice(1)}</a>`).join(' ')}</span>` : '';
-      const basis = a.basis ? inline(String(a.basis).trim()).trim() : '';
+      // A BASIS THAT IS ONLY THE EVIDENCE STAMP PRINTS NO LINE. The basis names what the answer rests on, in words. A
+      // writer that puts the stamp itself there printed an internal token beside "rests on", and the stamp's own word
+      // ("verified") would claim what no check on this field backs. The answer's read and its token still print.
+      const basisText = String(a.basis ?? '').trim();
+      const basis = basisText && !Object.hasOwn(EVIDENCE_BASIS_LABEL, basisText.toLowerCase().replace(/[.\s]+$/, ''))
+        ? inline(basisText).trim() : '';
       // THE PER-CLASS OBSTACLES RIDE WITH THE ANSWER THEY QUALIFY. An answer that reads "registrable with
       // conditions" and does not say in which classes leaves the reader with the conclusion and none of
       // the thing they act on. Internal-labelled rows drop, like every other internal line.
@@ -413,7 +419,7 @@ const STOP_LEFT = ['10%', '30%', '52%', '78%', '94%'];             // marker lef
 const STOP_VAR = ['--clear', '--low', '--med', '--high', '--severe'];
 // wp50 — ONE display vocabulary: the five client tier words (CLIENT_TIER_BY_COMPOSITE) everywhere a
 // level is worded. The gauge/topbar spoke a THIRD scale ("SEVERE") while cards said "VERY HIGH" and
-// prose said "High" — three words for one level on one page (VENZY ashen-vault). Display-label
+// prose said "High" — three words for one level on one page. Display-label
 // layer only, gated on VERDICT_INFO: RISK_STOPS stays untouched (STOP_VAR CSS keys off it) and
 // sidecar-less archived runs render byte-identically. Stop 1 covers composites 1–2 (GAUGE_BY_COMPOSITE),
 // so its tick is labelled with both words.
@@ -1865,15 +1871,38 @@ function fullDetail(f, card, recordsByUri = new Map()) {
   // A4 (senior lawyer) — each cite carries the joined four-tuple (verified / assumed / inferred / not
   // checked) plus, on the use-check, what KIND of page backed it (owner site / independent / register
   // mirror). No `_status` (join never ran) ⇒ the legacy cite, byte-identical.
+  // The register number of each record entry: the office's label as plain text, the text a handle-cited record shows,
+  // and the page's own cell for a label. Where the run's office links do not name a record, the record still holds its
+  // office number, and the row prints that, opening the record where its handle did, rather than the bare handle.
+  const numberOf = (u, rec) => {
+    const office = RECORD_LINKS?.get(String(u || '').toLowerCase())?.label ?? null;
+    const own = office ? null : (officeRecordLink(rec, u)?.label ?? null);
+    const note = RECORD_CITATION ? NO_LINK_NOTE[RECORD_CITATION] : null;
+    return {
+      label: office ?? own,
+      fallbackText: u || 'registration',
+      cell: (label) => {
+        if (!own) return officeRecordCell(u, regUri, note, label);
+        const h = hrefAttr(regHref(u));
+        return h ? `<a href="${h}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>` : esc(label);
+      },
+    };
+  };
   const cite = (src, label, status) => {
     if (!src) return '';
     // D4 — the status is LABELLED as what it is. A bare "· not yet verified" hung off the end of a
     // cite with nothing saying which of the two facts on the line it qualified.
     const stat = status ? ` <i class="evstat">${esc(R.evidence(status))}</i>` : '';
     const urls = (String(src).match(/https?:\/\/[^\s,|]+/g) || []).map(u => u.replace(/[).,;:]+$/, ''));
-    if (!urls.length) return `<li><b>${label}</b> ${esc(src)}${stat}</li>`;
-    const links = urls.map(u => (hrefAttr(u) ? `<a href="${hrefAttr(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https?:\/\//, '').slice(0, 48))}</a>` : esc(u))).join(' · ');
-    const rest = String(src).replace(/https?:\/\/[^\s,|]+/g, ' ').replace(/[\s,|]+/g, ' ').trim().replace(/^[—–-]\s*/, '');
+    // A REGISTER RECORD CITED AS A SOURCE PRINTS AS THE RECORD ENTRIES PRINT IT: its office number, linked where the
+    // office has a page (numberOf). Its handle names the vendor's record, which a reader can look up nowhere, and a
+    // source that held one, such as a use check resting on a register record, printed the handle as text.
+    const outsideUrls = String(src).replace(/https?:\/\/[^\s,|]+/g, ' ');
+    const handles = [...new Set((outsideUrls.match(RECORD_HANDLE_RE) || []).map(u => u.replace(/[).,;:]+$/, '')))];
+    if (!urls.length && !handles.length) return `<li><b>${label}</b> ${esc(src)}${stat}</li>`;
+    const records = handles.map((u) => { const n = numberOf(u, recordsByUri.get(u.toLowerCase()) ?? null); return n.label ? n.cell(n.label) : regUri(u); });
+    const links = [...urls.map(u => (hrefAttr(u) ? `<a href="${hrefAttr(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https?:\/\//, '').slice(0, 48))}</a>` : esc(u))), ...records].join(' · ');
+    const rest = outsideUrls.replace(RECORD_HANDLE_RE, ' ').replace(/[\s,|]+/g, ' ').trim().replace(/^[—–-]\s*/, '');
     return `<li><b>${label}</b> ${links}${rest ? ` — ${esc(rest)}` : ''}${stat}</li>`;
   };
   const useStatus = useEvidence(f.meters?.use);
@@ -1997,23 +2026,6 @@ function fullDetail(f, card, recordsByUri = new Map()) {
   const proseHasRead = READ_LEAD_RE.test(proseFull || '');
   const positions = `${proseHasRead ? '' : lpSplit(f)}${manageableLine(f)}`;
   const body = `${positions}${regs || seniorLine || fetchFailLine || enfLine || enfTelemetry || useChk || ownR || impactLine ? `<ul>${fetchFailLine}${seniorLine}${regs}${enfLine}${enfTelemetry}${useChk}${ownR}${impactLine}</ul>` : ''}${proseFullShown ? renderProse(proseFullShown) : ''}${caseLawStrand}${prov}`;
-  // The register number of each record entry: the office's label as plain text, the text a handle-cited record shows,
-  // and the page's own cell for a label. Where the run's office links do not name a record, the record still holds its
-  // office number, and the row prints that, opening the record where its handle did, rather than the bare handle.
-  const numberOf = (u, rec) => {
-    const office = RECORD_LINKS?.get(String(u || '').toLowerCase())?.label ?? null;
-    const own = office ? null : (officeRecordLink(rec, u)?.label ?? null);
-    const note = RECORD_CITATION ? NO_LINK_NOTE[RECORD_CITATION] : null;
-    return {
-      label: office ?? own,
-      fallbackText: u || 'registration',
-      cell: (label) => {
-        if (!own) return officeRecordCell(u, regUri, note, label);
-        const h = hrefAttr(regHref(u));
-        return h ? `<a href="${h}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>` : esc(label);
-      },
-    };
-  };
   const recordBlock = registerRecordBlock(f, recordsByUri, numberOf);
   return `${recordBlock}<details class="drill"><summary>${R.detail.fold}</summary><div class="drillbody">${body}</div></details>`;
 }

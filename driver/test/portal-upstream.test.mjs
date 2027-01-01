@@ -308,7 +308,7 @@ test("END TO END: the getProfile ROUTE applies the role filter, not just the hel
   assert.ok(!seen.includes("risk-framework-demo.md"), "no framework path reaches a client, anywhere in the body");
   assert.ok(!seen.includes("worked-examples-demo.md"), "nor the worked-examples path");
   // The whole-body check that matters for the pitch: `demo-brand-owner` is a synthetic demo account, and its
-  // manifest says so in words. Sylvain logging into a demo tenant must not be told the ratings he is
+  // manifest says so in words. A visitor logging into a demo tenant must not be told the ratings they are
   // being shown were invented.
   assert.ok(!seen.includes("content invented"), "no provenance note reaches a client, anywhere in the body");
   assert.equal(asClient.json.framework.hasWorkedExamples, true, "but the FACT survives as a boolean");

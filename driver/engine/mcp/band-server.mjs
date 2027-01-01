@@ -16,7 +16,7 @@
 //
 // Env (from gather-config serverEnv): CLEAROTRON_BAND_RUN_DIR (the run dir — required),
 // CLEAROTRON_GATHER_SESSION_KEY / CLEAROTRON_GATHER_AGENT (attribution for the reading log).
-import { readFileSync, readdirSync, appendFileSync, existsSync, mkdirSync } from "node:fs";
+import { readFileSync, readdirSync, appendFileSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { paths, readJson } from "../../run-record.mjs";   //
 import { serve } from "./stdio-server.mjs";
@@ -25,9 +25,10 @@ import { classifyRecord, prepareTargets, SHAPE_TIERS, isLiveRecord, niceClassKey
 import { recordQids } from "../../named-band.mjs";
 import { normalizeRecordUri } from "../../registry-fidelity.mjs";
 import { recordBodyFromLog } from "../../../providers/_shared/ledger.mjs";   // the run record log's own index, which the fetches write through
-import { bandGoodsIndex, goodsFor, goodsWordCounter, goodsWordsMatched, recordAsServed, untaggedIsEnglish, rowGoods } from "../../record-goods.mjs";
-import { recordGoodsEvidence, heldRecordProvenance, recordFetchOutcomes, readRunCallRows, goodsFromLabel, registerPageLabel } from "../../goods-evidence.mjs";
+import { bandGoodsIndex, goodsFor, goodsWordCounter, goodsWordsMatched, recordAsServed, untaggedIsEnglish, rowGoods, recordGoodsView, recordGoodsViewText } from "../../record-goods.mjs";
+import { recordGoodsEvidence, heldRecordProvenance, recordFetchOutcomes, readRunCallRows, goodsFromLabel, registerPageLabel, BATCH_LEFT_OUT_REASONS } from "../../goods-evidence.mjs";
 import { savedStatusPages } from "../../saved-register-pages.mjs";
+import { resolveRecordFile, headOf } from "../../held-records.mjs";
 import { DEFAULT_LEDGER_PATH } from "../../provider-usage.mjs";
 
 const RUN_DIR = process.env.CLEAROTRON_BAND_RUN_DIR || "";
@@ -68,7 +69,14 @@ function recordFromLedger(uri) {
 }
 
 // ── the reading log: EVERY lookup lands here, success or failure — the audit is the point ──────────
+/** The multi-record parameter's description, for the decision that reads them (design's text). */
+export const RECORD_IDS_DESCRIPTION = "Several held records' ids, read together. Each is answered as a record_id call naming it alone would answer it. A record that would come in parts, or that does not fit in this answer, is listed as not read: open it alone with record_id.";
+/** The goods parameter's description, for the decision that reads a held record's goods (design's text). */
+export const GOODS_VIEW_DESCRIPTION = "true: instead of the whole record, its goods in the ordered classes, each statement whole. A statement is shown in English where the record holds English, saying whether that is as registered or the provider's translation; otherwise as registered, with its language. Other language versions of a statement shown in English are left out. The view also gives what the record says beside its goods that bears on them, the ordered classes it lists nothing in, and its other classes by name. With record_id or record_ids. A long view comes in named parts, and a view in parts is read alone, every part.";
+// A batch of records holds each record's lines here until it knows the record arrived whole (`bandRecords`).
+let readsHeld = null;
 function logRead(tool, args, result) {
+  if (readsHeld) { readsHeld.push([tool, args, result]); return; }
   if (!RUN_DIR) return;
   try {
     mkdirSync(dirname(readingLogPath()), { recursive: true });
@@ -165,74 +173,8 @@ const project = (r) => Object.fromEntries(Object.entries(r).filter(([k, v]) => {
 }).map(([k, v]) => (k === "goods_set_aside" && v && typeof v === "object" ? [k, { classes: v.classes, reason: v.reason }] : [k, v])));
 
 const norm = (s) => String(s ?? "").trim().toLowerCase();
-// A3 (addendum 2026-07-30): the READER lowercases the incoming uri — reader-side ONLY. The archived
-// store is lowercase by construction (writeRecordArtifacts receives the run's canonical lowercase uris,
-// and readRecordArtifacts lowercases on the way back), but the uri arriving HERE is MODEL-CITED text —
-// findings/band prose quotes "/mark/US/…" in whatever case the narrative used — and the case-preserving
-// read turned every such cite into a false MISS: a record sitting in _records/ the whole time reported
-// as an honest coverage gap. Do NOT "re-converge" this expression with the writer's in
-// registry-fidelity.mjs (they look identical apart from the fold, which is exactly how the defect
-// shipped): the writer keeps the store's canonical case, the reader folds what the model typed. The
-// uppercase-uri regression test in test/band-server.test.mjs pins this asymmetry.
-const recordUriFile = (uri) => String(uri ?? "").toLowerCase().replace(/^\/mark\//, "").replace(/[^a-z0-9]+/g, "-") + ".json";
-
-// ── resolving a MODEL-CITED reference to the archived document ───────────────────────────────────────
-// The filename above is a lossy squash of ONE exact uri string, and the digest does not type exact uri
-// strings: it quotes what the band prose, the findings table or a provider page gave it. Every form
-// below is the same document and only the first one resolved before this ladder:
-//   /mark/ae/229552                       the bare uri (the only form that resolved) → ae-229552.json
-//   https://tm.corsearch.com/mark/ae/229552   a provider URL (the VENZY join defect's shape)
-//   `/mark/ae/229552`, "…/mark/ae/229552."    a cite carrying markdown/punctuation
-//   /mark/ch/30419  vs  ch-30419-2014.json    the store holds the registration-INSTANCE uri while
-//                                             judgment cites the record (`findScreenGateViolations` in screen-gate.mjs — a
-//                                             false hard-halt, the same fact at a different
-//                                             granularity)
-// So: canonicalise the CITE through normalizeRecordUri (registry-fidelity.mjs) — the canonical form
-// pipeline, recall-reconciliation and presence-reconciliation already join on, and the
-// same idea screen-gate.mjs re-implements as its own `toGateUri` fold — then resolve it against the
-// directory. A fifth copy of that idea is the last thing this defect class needs. The FILENAME
-// transform stays local and stays asymmetric to the writer's (the A3 note above); what is shared is the
-// uri canonicaliser, which is a pure string function — no vendor call and no vendor-shaped path enters
-// the reading layer through it, so the server stays provider-neutral by construction.
-//
-// An instance expansion is only ever accepted when the artifact's own embedded `_uri` canonicalises to
-// the cite: the squash conflates "-" and "/", so a filename-prefix match alone would serve
-// /mark/cn/37554073-42 to a cite of /mark/cn/37554073 — a WRONG document, which is worse than the miss
-// it replaces. A legacy artifact carrying no `_uri` therefore resolves on its exact name only.
-// Two instance documents under one cite is an ANSWERED ambiguity (both named), never a silent pick.
-const listRecordFiles = (dir) => { try { return readdirSync(dir).filter((f) => f.endsWith(".json")).sort(); } catch { return []; } };
-
-/** Resolve `uri` (as the model typed it) to an archived record file.
- *  → {file, via, resolved?} | {ambiguous: [uri…], files} | {miss: <reason>, files}. Never throws. */
-function resolveRecordFile(dir, uri) {
-  const files = listRecordFiles(dir);
-  const names = [recordUriFile(uri)];
-  // "" when the cite names no /mark/ record at all; the second form recovers a leading slash the model
-  // dropped ("record mark/us/90000001"), which the canonicaliser requires.
-  const canon = normalizeRecordUri(uri) || normalizeRecordUri(`/${uri.replace(/^\/+/, "")}`);
-  if (canon && recordUriFile(canon) !== names[0]) names.push(recordUriFile(canon));
-  for (const [i, name] of names.entries()) {
-    const via = i === 0 ? "exact" : "canonical";
-    if (existsSync(join(dir, name))) return { file: join(dir, name), via, files };
-    // …and the same name in another CASE: the writer (registry-fidelity.mjs) keeps the store's case
-    // while this reader folds, so an upper-case-keyed archive would be invisible to a folded read.
-    const ci = files.filter((f) => f.toLowerCase() === name);
-    if (ci.length === 1) return { file: join(dir, ci[0]), via: `${via}-case`, files };
-  }
-  if (!canon) return { miss: "unparsable-uri", files };
-  const base = recordUriFile(canon).slice(0, -".json".length);
-  const confirmed = [];
-  for (const f of files) {
-    if (!f.toLowerCase().startsWith(base + "-")) continue;   // an instance suffix, or an unrelated id
-    let body;
-    try { body = readJson(join(dir, f)); } catch { continue; }
-    if (typeof body?._uri === "string" && normalizeRecordUri(body._uri) === canon)
-      confirmed.push({ file: join(dir, f), uri: body._uri });
-  }
-  if (confirmed.length === 1) return { file: confirmed[0].file, via: "instance", resolved: confirmed[0].uri, files };
-  if (confirmed.length > 1) return { ambiguous: confirmed.map((c) => c.uri), files };
-  return { miss: "not-fetched", files };
-}
+// The archived record a cite names is resolved by `resolveRecordFile` (held-records.mjs), shared with the driver, which
+// serves the decision the same goods view this tool serves.
 
 // WHAT A PART OF THE SHAPE HOLDS. A group's row is checked against the lines the step READ, so each md part
 // served logs the listed lines printed in it, found through the md line the shape's data records for each
@@ -261,7 +203,7 @@ function bandShape(params) {
   const p = format === "json" ? shapeJsonPath() : shapeMdPath();
   if (!RUN_DIR) { logRead("band_shape", { format }, { ok: false }); return { isError: true, text: "ERROR: CLEAROTRON_BAND_RUN_DIR not set — band tools are wired per run by the driver." }; }
   if (!existsSync(p)) { logRead("band_shape", { format }, { ok: false }); return { isError: true, text: `ERROR: ${p} not found — the driver derives it after the register fan-in; if the band exists but the shape does not, report this as a driver defect (do NOT slice the raw band instead).` }; }
-  const text = format === "md" && !GROUP_PAGES ? withoutPlacementOrders(readFileSync(p, "utf8")) : readFileSync(p, "utf8");
+  const text = format === "md" && !PLACEMENT_ORDERS ? withoutPlacementOrders(readFileSync(p, "utf8")) : readFileSync(p, "utf8");
   const parts = splitAtLines(text, SHAPE_PART_SERVED);
   const total = parts.length;
   const read = format === "md" ? linesByPart(parts) : null;
@@ -274,7 +216,7 @@ function bandShape(params) {
     ...(read ? { served_lines: read.keys[part - 1], group_parts: read.groupParts } : {}) });
   const head = format === "json"
     ? `[band_shape part ${part}/${total} of the json; concatenate the parts before parsing it.]`
-    : `[band_shape part ${part}/${total}. ${GROUP_PAGES ? "Read each group by the size sentence at its head; the next part continues the groups." : "The next part continues the groups."}]`;
+    : `[band_shape part ${part}/${total}. ${PLACEMENT_ORDERS ? "Read each group by the size sentence at its head; the next part continues the groups." : "The next part continues the groups."}]`;
   const tail = part < total
     ? `\n[end of part ${part}/${total} — part ${part + 1} is available with {"part": ${part + 1}}]`
     : `\n[end of the shape]`;
@@ -455,7 +397,130 @@ function bandLookup(params = {}) {
   return out;
 }
 
+// ── SEVERAL HELD RECORDS IN ONE CALL ─────────────────────────────────────────────────────────────────────────────────
+//
+// The decision opened records one call at a time: on three saved runs, 89 of its 345 turns did nothing but open records.
+// `record_ids` asks for several at once. Each is served by the one-record path above, unchanged, so it resolves, misses
+// and errs exactly as a call naming it alone would. A record goes into the answer only when it arrives WHOLE and the
+// answer still fits the size a single answer is held to: only then does its reading-log line, the line a single call
+// writes, reach the log, so a read is never recorded for a record that did not arrive in full. A record served in parts
+// is never part of a batch: it is listed, with no read recorded, to be opened alone. A record that no longer fits is
+// listed the same way. Nothing here fetches, and nothing is served that a single call would not serve.
+export const BATCH_HEAD = (asked, whole, notRead) =>
+  `[band_record: ${asked} record(s) asked; ${whole} served whole below${notRead ? `; ${notRead} not read in this answer, listed at the end` : ""}]`;
+export const BATCH_RECORD = (i, n, uri) => `[record ${i} of ${n}: ${uri}]`;
+export const BATCH_END = (uri) => `[end of ${uri}]`;
+export const BATCH_NOT_READ = (list) => `[not read in this answer: ${list.join(", ")}. Open each with {"record_id": "<uri>"}; a record served in parts is read part by part that way]`;
+// A batch of goods views points to the goods view of each record it left out, never to the whole record (design's text).
+export const BATCH_GOODS_NOT_READ = (list) => `[not read in this answer: ${list.join(", ")}. Read the goods of each with band_record {"record_id": "<uri>", "goods": true}; goods that come in parts are read alone, every part]`;
+function bandRecords(params = {}) {
+  if (!RUN_DIR) return { isError: true, text: "ERROR: CLEAROTRON_BAND_RUN_DIR not set — band tools are wired per run by the driver." };
+  const raw = params.record_ids;
+  const ids = Array.isArray(raw) ? [...new Set(raw.map((x) => (typeof x === "string" ? x.trim() : "")))] : null;
+  const bad = !ids ? "record_ids must be an array of record ids (/mark/... uris)"
+    : !ids.length ? "record_ids names no record"
+    : ids.includes("") ? "each entry of record_ids must be a record id (/mark/... uri); one entry is empty or not a string"
+    : params.record_id !== undefined ? "send record_id or record_ids, not both"
+    : params.part !== undefined ? "part is for one record: open a record served in parts with record_id" : null;
+  if (bad) { logRead("band_record", { record_ids: Array.isArray(raw) ? raw.slice(0, 50) : raw }, { ok: false, reason: "bad-request" }); return { isError: true, text: `ERROR: ${bad}.` }; }
+  const blocks = [], notRead = [], flush = [];
+  let whole = 0;
+  const notReadNote = params.goods === true ? BATCH_GOODS_NOT_READ : BATCH_NOT_READ;
+  const compose = (bs, n, unread) => [BATCH_HEAD(ids.length, n, unread.length), ...bs, ...(unread.length ? [notReadNote(unread)] : [])].join("\n");
+  for (const [i, uri] of ids.entries()) {
+    readsHeld = [];
+    let served;
+    let held;
+    try { served = params.goods === true ? bandRecordGoods({ record_id: uri }) : bandRecord({ record_id: uri }); } finally { held = readsHeld; readsHeld = null; }
+    const isError = Boolean(served && typeof served === "object" && served.isError);
+    const text = typeof served === "string" ? served : String(served?.text ?? "");
+    const inParts = held.some(([, a, r]) => Number(a?.parts ?? r?.parts ?? 1) > 1);
+    const block = [BATCH_RECORD(i + 1, ids.length, uri), text, BATCH_END(uri)].join("\n");
+    // The answer as it would stand with this record in it and every record after it still to come: it must fit.
+    if (inParts || !fits(compose([...blocks, block], whole + (isError ? 0 : 1), [...notRead, ...ids.slice(i + 1)]))) {
+      notRead.push(uri);
+      // Not tried alone, so neither read nor missing: these reasons are none of those that mean the run cannot serve a record (goods-evidence.mjs `RECORD_NOT_SERVED_REASONS`).
+      flush.push(["band_record", { record_id: uri }, { ok: false, reason: inParts ? BATCH_LEFT_OUT_REASONS.inParts : BATCH_LEFT_OUT_REASONS.noRoom }]);
+      continue;
+    }
+    blocks.push(block);
+    if (!isError) whole++;
+    flush.push(...held);
+  }
+  for (const [tool, a, r] of flush) logRead(tool, a, r);
+  return compose(blocks, whole, notRead);
+}
+
+// ── A HELD RECORD'S GOODS IN THE ORDER'S CLASSES ─────────────────────────────────────────────────────────────────────
+//
+// The goods view (record-goods.mjs `recordGoodsView`) of the record a record_id call names, from the same document that
+// call serves. A record the run cannot serve, for whatever reason, is answered by the record_id call itself, exactly as
+// it answers alone, and logged by it: the view never says anything of a record it does not hold. A view is logged with
+// `goods: true` in its args, its state and the classes it read, and its part where it comes in parts.
+let shapeClasses = null;
+function orderedClasses() {
+  try {
+    const path = shapeJsonPath(), at = statSync(path).mtimeMs;
+    if (shapeClasses?.path === path && shapeClasses.at === at) return shapeClasses.classes;
+    const shape = loadJson(path);
+    const classes = Array.isArray(shape?.in_scope_classes) ? shape.in_scope_classes.map((c) => String(c)) : [];
+    shapeClasses = { path, at, classes };
+    return classes;
+  } catch { return []; }
+}
+// A goods view breaks between statements, never inside one: a statement's limit often comes at its end. Only a statement
+// longer than a part is cut, between words where it has them, and says at the break that it continues (design's text).
+export const STATEMENT_CONTINUES = "[this statement continues in the next part]";
+export const STATEMENT_CONTINUED = "[this statement continues from the previous part]";
+function splitGoodsView(text, budget) {
+  const room = STATEMENT_CONTINUES.length + STATEMENT_CONTINUED.length + 2;
+  const maxChars = Math.max(64, budget - room), maxBytes = RESPONSE_BYTES ? Math.max(64, RESPONSE_BYTES - PART_ROOM - 2 * room) : Infinity;
+  const fitsPiece = (t) => t.length <= maxChars && (!RESPONSE_BYTES || quotedBytes(t) <= maxBytes);
+  const lines = [];
+  for (const line of String(text).split("\n")) {
+    if (fitsPiece(line)) { lines.push(line); continue; }
+    const pieces = [];
+    let cur = "";
+    for (const token of line.split(/(\s+)/)) {
+      for (const bit of fitsPiece(token) ? [token] : Array.from(token)) {
+        if (cur && !fitsPiece(cur + bit)) { pieces.push(cur); cur = ""; }
+        cur += bit;
+      }
+    }
+    if (cur) pieces.push(cur);
+    pieces.forEach((piece, i) => lines.push(`${i ? `${STATEMENT_CONTINUED} ` : ""}${piece}${i < pieces.length - 1 ? ` ${STATEMENT_CONTINUES}` : ""}`));
+  }
+  return splitAtLines(lines.join("\n"), budget);
+}
+function bandRecordGoods(params = {}) {
+  if (!RUN_DIR) return { isError: true, text: "ERROR: CLEAROTRON_BAND_RUN_DIR not set — band tools are wired per run by the driver." };
+  const uri = String(params.record_id ?? "").trim();
+  const alone = () => bandRecord({ record_id: params.record_id, ...(params.part !== undefined ? { part: params.part } : {}) });
+  if (!uri) return alone();
+  const hit = resolveRecordFile(join(RUN_DIR, "_records"), uri);
+  let text = null, via = null;
+  if (hit.file && !hit.ambiguous) { try { text = readFileSync(hit.file, "utf8"); } catch { text = null; } }
+  else if (!hit.ambiguous) { const fromLedger = recordFromLedger(uri); if (fromLedger) { text = JSON.stringify(fromLedger); via = "ledger"; } }
+  if (text == null) return alone();
+  let body = null;
+  try { body = JSON.parse(text); } catch { body = null; }
+  const classes = orderedClasses();
+  const view = recordGoodsView(body, { classes, english: untaggedIsEnglish(normalizeRecordUri(uri) || uri) });
+  const full = recordGoodsViewText(uri, view, { classes, head: headOf(Array.isArray(body) ? body[0] : body) });
+  const parts = splitGoodsView(full, RESPONSE_CHARS);
+  const total = parts.length;
+  const part = Math.min(Math.max(1, Math.floor(Number(params.part)) || 1), total);
+  const resolution = via ? { via } : hit.via && hit.via !== "exact" ? { via: hit.via, ...(hit.resolved ? { resolved: hit.resolved } : {}) } : {};
+  logRead("band_record", { record_id: uri, goods: true, ...(total > 1 ? { part, parts: total } : {}) },
+    { ok: true, bytes: parts[part - 1].length, goods_view: view.state, classes: classes.length ? classes : "all", ...resolution });
+  if (total === 1) return full;
+  return `[band_record goods part ${part}/${total}. These goods are served in ${total} parts; the next part continues them.]\n${parts[part - 1]}`
+    + (part < total ? `\n[end of goods part ${part}/${total} — part ${part + 1} is available with band_record {"record_id": "${uri}", "goods": true, "part": ${part + 1}}]` : "\n[end of the goods]");
+}
+
 function bandRecord(params = {}) {
+  if (params.record_ids !== undefined) return bandRecords(params);
+  if (params.goods === true) return bandRecordGoods(params);
   if (!RUN_DIR) return { isError: true, text: "ERROR: CLEAROTRON_BAND_RUN_DIR not set — band tools are wired per run by the driver." };
   const uri = String(params.record_id ?? "").trim();
   if (!uri) { logRead("band_record", { record_id: uri }, { ok: false, reason: "no-record-id" }); return { isError: true, text: "ERROR: record_id is required (the /mark/... uri from the band or the findings)." }; }
@@ -595,9 +660,12 @@ function bandRowFor(uri) {
 // arrives anyway is served as before: the offer changes, not what the tool answers.
 const GROUP_PAGES = process.env.CLEAROTRON_BAND_GROUPS === "1";
 // The same holds for the shape's own orders under the groups: placement reads them, and every other stage is
-// served the shape without them (the owner's ruling, 2026-10-14). Each is removed with the space before it, inside
+// served the shape without them (the owner's ruling, 2026-10-14). The one decision per concern is offered the group
+// pages too, since it answers each group once, and is still served the shape without placement's orders: its session
+// names it (stage-dispatch.mjs `stageSessionKey`). Each is removed with the space before it, inside
 // its line, so no line moves and the line each listed mark is printed on, which `linesByPart` reads, still holds.
 // (band-shape.mjs `withoutPlacementOrders` removes them, with the shape's other placement-only orders and its group-page commands.)
+const PLACEMENT_ORDERS = GROUP_PAGES && !/-concern-decision(?:$|[-_.])/.test(SESSION);
 const LOOKUP_DESCRIPTION = "Look up enumerated records in this run's frozen register band (read-only; logged to the reading audit). Filters AND together: record_id (exact uri), owner (substring), nice_class, tier (identical|near-identical|same-family|other|unclassifiable — classified against the shape's frozen targets), qid (exact plan-entry id — the plan-execution ledger join; a record surfaced by several slices matches under EVERY one of them), query (the _query slice that surfaced the record), text (substring of mark_text), status (substring), live_only, goods (words: records whose goods contain any of them, as whole words, singular or plural; a record with no goods on file matches too, and so does one with a class's goods text set aside where the rest holds none of the words), group (a, b, c, d, rest or no_goods: that list's lines in the shape's order, one per mark of an owner), limit (default 20, max 100), offset (default 0: where in the matching records or lines to start — a capped answer names the offset where the next page starts). On each record served, `goods_words` gives the client's goods words its goods hold, as the shape tests them (k of N: the words), or null where its goods cannot be read; `goods_from` says what those goods rest on: official record; official record, cut by the register; official record, completeness not established; official record, no goods listed; search answer; search answer, cut by the register; search answer, completeness not established; the register's own page, saved by research question <N>; fetch failed; or nothing held. The band row names omitted classes in `goods_set_aside`. When the goods served come from the trimmed search answer, `goods_from` names those omissions; a separately fetched official record may supply their wording. A saved goods-word result records the outcome of the shape's stated word test on the wording available when the band was merged. It supports grouping and order. It does not establish that the omitted goods are legally unrelated. `band_record` shows what wording is available to read now. The goods text is in band_record, except a set-aside class's text where no official record was fetched. Matching un-enumerated crowd descriptors ride along so a lookup can never mistake a counted-only zone for a clean.";
 const LOOKUP_GROUP_CLAUSE = "group (a, b, c, d, rest or no_goods: that list's lines in the shape's order, one per mark of an owner), ";
 const LOOKUP_OFFSET_GROUPS = "offset (default 0: where in the matching records or lines to start — a capped answer names the offset where the next page starts)";
@@ -632,7 +700,9 @@ serve({
     {
       name: "band_record",
       description: "The OFFICIAL registry record the driver fetched into this run's _records/ for a given record_id (/mark/... uri) — the fetched document itself, for detail the band row does not carry. Cite the uri in whatever form the band, the findings or the provider gave you: case, a wrapping provider URL and the registration-instance suffix are all resolved to the same document. Read-only: it never fetches. A fetched record is served whole, every class. An unfetched record returns an honest miss listing what is on file, with the goods the register's search answer listed for it where it listed any, except the text of a class outside the order's classes, which this run's band set aside and names as set aside; a record that IS on file but cannot be opened says so — both are gaps to state, never records without documents. Every call is logged to the reading audit.",
-      inputSchema: { type: "object", required: ["record_id"], properties: { record_id: { type: "string", description: "the /mark/<cc>/<id> uri" }, part: { type: "number", description: "1-based part number when an oversize record is served in parts (default 1)" } } },
+      inputSchema: { type: "object", properties: { record_id: { type: "string", description: "the /mark/<cc>/<id> uri" }, part: { type: "number", description: "1-based part number when an oversize record is served in parts (default 1)" },
+        record_ids: { type: "array", items: { type: "string" }, description: RECORD_IDS_DESCRIPTION },
+        goods: { type: "boolean", description: GOODS_VIEW_DESCRIPTION } } },
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       handler: bandRecord,
     },

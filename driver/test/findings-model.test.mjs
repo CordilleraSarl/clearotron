@@ -534,27 +534,27 @@ test("compareBlockingPower: disposition mode — adversarial outranks a higher-c
 // ── wp50: deterministic client-summary block → finding join ─────────────────────────────────────────────
 import { joinFindingToBlock, parseBlockOrd } from "../findings-model.mjs";
 
-test("joinFindingToBlock: the VENZY fixture — exact mark beats containment; ambiguity never guesses", () => {
-  // the real ashen-vault shape: VENZY (C5), DEMVENZY (C3), VENZY-India (C3), VENZ (C3)
+test("joinFindingToBlock: an invented fixture — exact mark beats containment; ambiguity never guesses", () => {
+  // the shape: TOLVENQ (C5), PRETOLVENQ (C3), TOLVENQ again under an unidentified owner (C3), TOLVEN (C3)
   const findings = [
-    { ordinal: 1, mark: "VENZY", owner: { name: "Doruk İlkay" }, composite: 5 },
-    { ordinal: 2, mark: "DEMVENZY", owner: { name: "Norvanta Pharma AG" }, composite: 3 },
-    { ordinal: 3, mark: "VENZY", owner: { name: "not extracted" }, composite: 3 },
-    { ordinal: 4, mark: "VENZ", owner: { name: "SAMI Pharmaceuticals" }, composite: 3 },
+    { ordinal: 1, mark: "TOLVENQ", owner: { name: "Corrowick Systems AS" }, composite: 5 },
+    { ordinal: 2, mark: "PRETOLVENQ", owner: { name: "Harlstead Devices AG" }, composite: 3 },
+    { ordinal: 3, mark: "TOLVENQ", owner: { name: "not extracted" }, composite: 3 },
+    { ordinal: 4, mark: "TOLVEN", owner: { name: "Ombray Controls SA" }, composite: 3 },
   ];
-  // the old containment join bound this to ordinal 1 (head contains "venzy") → enforced VERY HIGH
-  assert.equal(joinFindingToBlock({ ord: null, head: "DEMVENZY — Norvanta Pharma AG" }, findings)?.ordinal, 2);
-  assert.equal(joinFindingToBlock({ ord: null, head: "VENZ — SAMI Pharmaceuticals (Pakistan)" }, findings)?.ordinal, 4);
-  // two live VENZY findings → head "VENZY — …" is ambiguous without an ord line: honest null, never a guess
-  assert.equal(joinFindingToBlock({ ord: null, head: "VENZY — Owner not identified (India)" }, findings), null);
+  // a containment join binds this to ordinal 1 (head contains "tolvenq") → enforced VERY HIGH
+  assert.equal(joinFindingToBlock({ ord: null, head: "PRETOLVENQ — Harlstead Devices AG" }, findings)?.ordinal, 2);
+  assert.equal(joinFindingToBlock({ ord: null, head: "TOLVEN — Ombray Controls SA (Uruguay)" }, findings)?.ordinal, 4);
+  // two live TOLVENQ findings → head "TOLVENQ — …" is ambiguous without an ord line: honest null, never a guess
+  assert.equal(joinFindingToBlock({ ord: null, head: "TOLVENQ — Owner not identified (Chile)" }, findings), null);
   // the ord line resolves it exactly
-  assert.equal(joinFindingToBlock({ ord: 3, head: "VENZY — Owner not identified (India)" }, findings)?.ordinal, 3);
+  assert.equal(joinFindingToBlock({ ord: 3, head: "TOLVENQ — Owner not identified (Chile)" }, findings)?.ordinal, 3);
   // withdrawn findings never join
   const withdrawn = findings.map((f) => f.ordinal === 2 ? { ...f, disposition: "withdrawn" } : f);
-  assert.equal(joinFindingToBlock({ ord: 2, head: "DEMVENZY — Norvanta" }, withdrawn), null);
+  assert.equal(joinFindingToBlock({ ord: 2, head: "PRETOLVENQ — Harlstead" }, withdrawn), null);
   // unique containment still works when nothing collides (legacy summaries without ord lines)
-  assert.equal(joinFindingToBlock({ ord: null, head: "OPTIVENZY tablets — Laboratoires Majorelle" },
-    [{ ordinal: 6, mark: "OPTIVENZY", composite: 2 }])?.ordinal, 6);
+  assert.equal(joinFindingToBlock({ ord: null, head: "MAXTOLVENQ sensors — Fennick Electrique SARL" },
+    [{ ordinal: 6, mark: "MAXTOLVENQ", composite: 2 }])?.ordinal, 6);
 });
 
 test("parseBlockOrd: reads the ord line, tolerates absence", () => {
@@ -655,7 +655,7 @@ import {
   remapActionOrdinals, riskStatement, verdictStance, sentenceCaseLead,
 } from "../findings-model.mjs";
 
-const ACTION = { id: 1, kind: "consent", text: "Obtain consent or a territorial delimitation from Doruk İlkay before filing in TR/AE/QA/SA.", ordinals: [1] };
+const ACTION = { id: 1, kind: "consent", text: "Obtain consent or a territorial delimitation from Corrowick Systems before filing in NO/SE/CL.", ordinals: [1] };
 
 test("spec 64: kind partition — every kind is exactly one of condition/advisory", () => {
   assert.deepEqual(ACTION_KINDS, [...CONDITION_KINDS, ...ADVISORY_KINDS]);
@@ -745,7 +745,7 @@ test("spec 64: deriveActionConditions — author's kind partitions; withdrawn-on
 
 test("PR-3 report voice: action.condition — the factual open-state clause, validated and surfaced index-aligned", () => {
   // valid: a condition kind carrying its factual open-state
-  const withCond = { ...ACTION, condition: "consent from Doruk İlkay is not yet in hand" };
+  const withCond = { ...ACTION, condition: "consent from Corrowick Systems is not yet in hand" };
   assert.equal(validateAction(withCond, 0, new Set(), new Set([1])).condition, withCond.condition);
   // defects throw token-first for the corrective ladder
   assert.throws(() => validateAction({ ...ACTION, condition: " " }, 0, new Set(), new Set([1])), /finding_action_condition_invalid:1/);
@@ -757,7 +757,7 @@ test("PR-3 report voice: action.condition — the factual open-state clause, val
     withCond,
     { id: 2, kind: "proceeding-response", text: "Respond to the examiner's objection.", ordinals: [] },
   ], [v4finding({ ordinal: 1 })]);
-  assert.deepEqual(d.conditionClauses, ["consent from Doruk İlkay is not yet in hand", "Respond to the examiner's objection."]);
+  assert.deepEqual(d.conditionClauses, ["consent from Corrowick Systems is not yet in hand", "Respond to the examiner's objection."]);
   assert.equal(d.conditionClauses.length, d.conditions.length, "index-aligned with the ask texts");
 });
 
@@ -766,8 +766,8 @@ test("spec 64: riskStatement — one coherent sentence per verdict; null on a le
     "High — clear to proceed: no conditions beyond ordinary filing.");
   assert.equal(riskStatement({ tier: NO_RATED_CONFLICTS, verdict: "CLEAR" }),
     "No rated conflicts — clear to proceed: no conditions beyond ordinary filing.");
-  assert.equal(riskStatement({ tier: "High", verdict: "CONDITIONAL", reasons: ["obtain consent from Doruk İlkay before filing."] }),
-    "High — conditional on: Obtain consent from Doruk İlkay before filing.",
+  assert.equal(riskStatement({ tier: "High", verdict: "CONDITIONAL", reasons: ["obtain consent from Corrowick Systems before filing."] }),
+    "High — conditional on: Obtain consent from Corrowick Systems before filing.",
     "the reason is sentence-cased and de-duplicated punctuation-wise");
   const three = riskStatement({ tier: "Medium", verdict: "CONDITIONAL", reasons: ["fix A", "fix B", "fix C"] });
   assert.match(three, /^Medium — conditional on: Fix A \(and 2 more\)\.$/);

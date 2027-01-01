@@ -16,7 +16,7 @@
 // review. A quote is not proof that the form is established there; a false hit only adds a disclosure that is already true.
 import { existsSync, readFileSync } from "node:fs";
 import { romanizationSpellings } from "../providers/_shared/script-form.mjs";
-import { nonLatinScriptsOf, SCRIPT_ALREADY_ASKED_REASON } from "./registration-scripts.mjs";
+import { nonLatinScriptsOf, SCRIPT_ALREADY_ASKED_REASON, SCRIPT_TOO_LONG_REASON } from "./registration-scripts.mjs";
 import { runResearchAnswers } from "./research-answers.mjs";
 import { atomicWrite, driverDir, paths } from "./run-record.mjs";
 
@@ -25,18 +25,23 @@ export const LOCAL_NAMES_NOT_SEARCHED_FILE = "local-names-not-searched.json";
 const upper = (s) => String(s ?? "").trim().toUpperCase();
 
 /**
- * The forms set aside because their market already had its script question, which an answer the run's research returned
- * quotes and no completed search asked, each with the markets whose script question went to another form. A completed
- * search is one the execution receipt calls `enumerated`. On a register that searches these filings by romanisation alone
+ * The forms set aside because their market already had its script question or the register takes none so long, or carried by
+ * that question (`also` on its plan entry), which an answer the run's research returned quotes and no completed search asked, each with the markets
+ * whose script question went to another form. A completed search is one the execution receipt calls `enumerated`, and it
+ * asked the forms it carried only where the receipt names them (`also_asked`): a question too large to read with them is
+ * asked in its first form alone. On a register that searches these filings by romanisation alone
  * (`nativeScriptIndex === false`), a completed question carrying the form's romanisation asked it too. PURE.
  * @returns {{ term: string, scripts: string[], markets: string[], answers: number }[]}
  */
 export function localNamesNotSearched({ plan = null, execution = null, manifest = null, answers = [], nativeScriptIndex = null } = {}) {
-  const setAside = (plan?.scripts_set_aside ?? [])
-    .filter((s) => s?.reason === SCRIPT_ALREADY_ASKED_REASON && typeof s?.term === "string" && s.term.trim());
+  const carried = (plan?.entries ?? []).flatMap((e) => (Array.isArray(e?.also) ? e.also.map((f) => ({ term: f?.term, reason: SCRIPT_ALREADY_ASKED_REASON })) : []));
+  const setAside = [...new Map([...(plan?.scripts_set_aside ?? []), ...carried]
+    .filter((s) => [SCRIPT_ALREADY_ASKED_REASON, SCRIPT_TOO_LONG_REASON].includes(s?.reason) && typeof s?.term === "string" && s.term.trim()).map((s) => [s.term, s])).values()];
   if (!setAside.length) return [];
-  const done = new Set((execution?.executed ?? []).filter((x) => x?.state === "enumerated").map((x) => x?.qid).filter(Boolean));
-  const completed = (plan?.entries ?? []).filter((e) => done.has(e?.qid));
+  const done = new Map((execution?.executed ?? []).filter((x) => x?.state === "enumerated" && x?.qid).map((x) => [x.qid, new Set(x.also_asked ?? [])]));
+  // Each completed question with the carried forms it asked, as entries of their own.
+  const completed = (plan?.entries ?? []).filter((e) => done.has(e?.qid))
+    .flatMap((e) => [e, ...(Array.isArray(e.also) ? e.also.filter((f) => done.get(e.qid).has(f?.term)) : [])]);
   const readingsOf = new Map((manifest?.variants ?? []).filter((v) => typeof v?.value === "string" && v.romanization)
     .map((v) => [v.value, new Set(romanizationSpellings(v.romanization).map(upper))]));
   const asked = (form) => completed.some((e) => e?.term === form || (Array.isArray(e?.terms) && e.terms.includes(form))

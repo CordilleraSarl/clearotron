@@ -272,12 +272,12 @@ test("the check is handed the findings the rating step amended after losing a so
 test("the check reads the knockout's own doctrine and the frozen framework, and no writing standard", () => {
   const K = koPaths(mkdtempSync(join(tmpdir(), "ko-doctrine-")));
   const msg = KO_STAGES["knockout-review"].message({ K });
-  for (const manual of ["skills/knockout-assess/SKILL.md", "skills/clearance-search/firm-wide-reasoning.md"]) {
+  for (const manual of ["skills/knockout-assess/SKILL.md", "skills/clearance-decision/weighing.md", "skills/clearance-decision/ruled-text.md"]) {
     assert.ok(msg.includes(manual), `the check is not given ${manual}`);
     assert.ok(KO_STAGES["knockout-review"].skillReads.includes(manual), `${manual} is not declared`);
   }
   assert.ok(!msg.includes("report-prose.md") && !KO_STAGES["knockout-review"].skillReads.includes("skills/clearance-search/report-prose.md"), "the check rewrites nothing, so it reads no writing standard");
-  assert.match(msg, /Apply the frozen framework, the knockout assessment manual and shared firm-wide reasoning\. An unidentified owner is an explicit evidence gap, not by itself grounds to remove or lower a finding's band\./);
+  assert.match(msg, /Apply the frozen framework, the knockout assessment manual and the judging manual's weighing and ruled text\. An unidentified owner is an explicit evidence gap, not by itself grounds to remove or lower a finding's band\./);
 });
 
 test("a correction brings classesDriving with the other answers that rest on its repair", () => {

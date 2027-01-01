@@ -360,14 +360,14 @@ test("senior-right closure: the SENIOR leg of a multi-leg family gets the ONE re
     fetched.push(uri);
     mkdirSync(dirname(recordLog), { recursive: true });
     writeFileSync(recordLog, JSON.stringify({ ts: "2026-07-06T00:00:00Z", sessionKey, target: uri,
-      body: { applicationDate: "2009-10-14", registrationDate: "2011-11-30", statusText: "Valid", jurisdiction: "TR", classList: ["9"] } }) + "\n");
+      body: { applicationDate: "2011-03-14", registrationDate: "2012-01-09", statusText: "Valid", jurisdiction: "NO", classList: ["9"] } }) + "\n");
     return { ok: true };
   };
   const { res, root, events } = await runPipeline({ MOCK_VERDICT: "CLEAR", MOCK_SKEPTIC: "no flags surfaced",
     MOCK_MULTI_LEG: "1" }, {}, { recordFetcher });
   assert.equal(res.ok, true, JSON.stringify(res));
   // THE REDIRECT IS THE GUARANTEE, AND ITS PRIMACY IS WHAT SAYS SO. This read `deepEqual(fetched,
-  // ["/mark/tr/2009-53984"])` — one fetch, the senior leg. The closure now also pulls the records the
+  // ["/mark/no/2011-04417"])` — one fetch, the senior leg. The closure now also pulls the records the
   // FINDINGS cite (ruled 2026-09-26: a register that publishes no record page prints no address in the
   // report, so the findings are the second source), and this fixture's finding cites both legs, so the
   // junior one arrives too. The count moved; the guarantee did not.
@@ -376,7 +376,7 @@ test("senior-right closure: the SENIOR leg of a multi-leg family gets the ONE re
   // FIRST, because the ranking happens in code before any citation is followed. Relaxing this to "at
   // least one fetch" would have kept it green and stopped protecting the redirect, which is the only
   // reason the arm exists.
-  assert.equal(fetched[0], "/mark/tr/2009-53984", "the senior leg is not the FIRST fetch — the closure ranked after following a citation, or not at all");
+  assert.equal(fetched[0], "/mark/no/2011-04417", "the senior leg is not the FIRST fetch — the closure ranked after following a citation, or not at all");
 
   // AND THE REST IS THE CITATION CLOSURE, NOTHING ELSE. The junior leg is read off the delivered findings
   // rather than written here, so this cannot pass against a hard-coded address and fails if the fixture's
@@ -384,12 +384,12 @@ test("senior-right closure: the SENIOR leg of a multi-leg family gets the ONE re
   const { findingUris } = await import("../record-carry.mjs");
   const delivered = JSON.parse(readFileSync(join(res.runDir, "findings.json"), "utf8"));
   const cited = [...findingUris(delivered.findings ?? []).keys()];
-  assert.ok(cited.includes("/mark/tr/2009-53984") && cited.length === 2,
+  assert.ok(cited.includes("/mark/no/2011-04417") && cited.length === 2,
     `guard: this fixture's finding should cite both legs, and cites ${JSON.stringify(cited)}`);
   assert.deepEqual([...fetched].sort(), [...new Set(cited)].sort(), "a record was fetched that nothing cited, or a cited record was fetched twice");
   const sr = JSON.parse(readFileSync(driverDir(res.runDir, "senior-rights.json"), "utf8"));
   assert.equal(sr.rows.length, 1);
-  assert.equal(sr.rows[0].seniorUri, "/mark/tr/2009-53984");
+  assert.equal(sr.rows[0].seniorUri, "/mark/no/2011-04417");
   assert.equal(sr.rows[0].verified, true);
   assert.ok(events.some((e) => e.event === "senior-rights" && e.verified === 1 && e.open === 0));
   // poolRoot is frozen at the process's FIRST driver.config import — resolve it via the cached module

@@ -852,6 +852,17 @@ test("settled-before-placement: passes only when the decision precedes placement
   assert.match(noPlacement.saw, /NOT PROBED/);
   assert.match(noPlacement.saw, /never reached the stage/);
 
+  // a run with no placement step: the reading step is the first stage to read the sweep, and the order is the same
+  const digest = { event: "stage", stage: "register-digest", ok: true };
+  writeRun(dir, [{ event: "plan-execution", executed: 128 }, decision, digest]);
+  const read = evalAssertion({ op: "settled-before-placement", path: "_driver/run.jsonl" }, dir);
+  assert.equal(read.ok, true);
+  assert.match(read.saw, /register-digest at 2/);
+  writeRun(dir, [{ event: "plan-execution", executed: 128 }, digest, decision]);
+  const readLate = evalAssertion({ op: "settled-before-placement", path: "_driver/run.jsonl" }, dir);
+  assert.equal(readLate.ok, false);
+  assert.match(readLate.saw, /register-digest ran at row 1, BEFORE the decision/);
+
   // an absent log is a failure, not an absence of evidence
   rmSync(driverDir(dir, "run.jsonl"));
   assert.equal(evalAssertion({ op: "settled-before-placement", path: "_driver/run.jsonl" }, dir).ok, false);

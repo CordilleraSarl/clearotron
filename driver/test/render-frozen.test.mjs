@@ -161,7 +161,7 @@ const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 //   1. Reachable from a republish — YES, and the answer is that it changes NOTHING there. Publish
 //      supplies `scopeBasis` only from a plan carrying `scope_basis`, which no archived run has, so
 //      `SCOPE_WORLDWIDE` is null and the prose sniff decides exactly as before. Verified the way the
-//      third break was, not by assertion: all 9 archived runs under workspace-clawdi (2026-06 and
+//      third break was, not by assertion: all 9 archived runs under workspace-wsfixt (2026-06 and
 //      2026-07 archives + the live run) re-rendered through BOTH the frozen and the modified module,
 //      in BOTH modes — 18 renders, sha256-identical on every pair.
 //   2. Could it live in report.css / brand.mjs — no. It is a factual claim about search scope, not a
@@ -1403,8 +1403,8 @@ const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 //
 //   1. REACHABLE FROM A REPUBLISH — YES, and the scope is WIDER than the issue implies: every archived run
 //      whose Methodology block has more than one line re-renders differently, telemetry or not. Runs whose
-//      Methodology is ONE paragraph — the shape in mcp-server/test/fixtures/report.internal.md, taken from
-//      a real delivered run — are byte-identical, and rows A and B are that fact rather than a hope.
+//      Methodology is ONE paragraph — the shape a delivered report has, and the one
+//      mcp-server/test/fixtures/report.internal.md carries — are byte-identical, and rows A and B are that fact rather than a hope.
 //
 //      MEASURED, not claimed, by the method of the third, eighth, fourteenth, fifteenth, sixteenth, seventeenth
 //      and eighteenth breaks: `git show origin/main:driver/publish/render.mjs` written as a SIBLING inside
@@ -1661,7 +1661,7 @@ const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 //   1. REACHABLE from a republish, and NOT inert — which is the point. A republished archived run on a
 //      provider that publishes no record page LOSES links it used to render. Those links were wrong:
 //      every one pointed at a host the provider does not publish (measured on this tree before the fix
-//      existed — 28 absolute anchors on one clarivate run, publish/index.mjs:778 recordsByUri). The acceptance
+//      existed — 28 absolute anchors on one clarivate run, publish/index.mjs:799 recordsByUri). The acceptance
 //      criterion is that a republish introduces no link it did not have; removing false ones is the
 //      requirement, not a side effect. A run on corsearch, EUIPO or USPTO republishes byte-identically.
 //   2. It could NOT live elsewhere. The hrefs are CONSTRUCTED here, from `registrations[].uri` paths, at

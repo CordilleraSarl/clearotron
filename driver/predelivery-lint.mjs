@@ -34,6 +34,7 @@ import { recordGoods, untaggedIsEnglish } from "./record-goods.mjs";   // a held
 import { parseFront } from "./publish/parse.mjs";
 import { clearedNames } from "./publish/search-depth.mjs"; // the web and marketplace names the delivered page lists
 import { citedFindingNumbers } from "./finding-citations.mjs";   // every written form of a citation, read one way
+import { positionContradictions, renderConcernRecord } from "./concern-record.mjs";   // one wording of a written answer against the decided one
 export { citedFindingNumbers };
 import { CLIENT_TIER_BY_COMPOSITE, joinFindingToBlock, parseBlockOrd, worstLiveBand, NO_RATED_CONFLICTS, deriveActionConditions, isUnconditionalProceed, verdictStance, statedConditions, joinAskToAnswer, projectAssessmentField, POSITION_REQUIRED_DISPOSITIONS, OFF_FIELD_GROUNDS, FINDINGS_SCHEMA_VERSION, netChainMarkers, STATEMENT_CLAUSE_MAX } from "./findings-model.mjs";
 import { normalizeBand } from "./framework.mjs";
@@ -263,6 +264,12 @@ export function textNamesParty(text, name) {
   return Boolean(n) && norm(stripHtml(text)).includes(n);
 }
 
+// THE WRITER'S REPAIR LINE FOR A STEP THAT NAMES A PARTY NO FINDING IDENTIFIES, in design's words (2026-12-31). The
+// names are the only part that varies. An engine message: it reaches the writer, never a reader.
+export const STEP_NAMES_UNCARDED_REPAIR = (names) => `A step names ${names.join(", ")}, and no finding in this report identifies them. `
+  + "Remove each such name from the step, or, where a finding this report cards is that same party by its own record, name that finding instead. "
+  + "Do not introduce the party anywhere else. A step that rests on no carded finding once the name is gone is removed.";
+
 // Reference integrity (A2 + V4-3): no owner/mark named in the ASK bucket ("Only you can close") that is
 // introduced nowhere else in the same surface (the RTVE failure). V4-3 precision, from the two real
 // delivered TMP8552 surfaces (the 2026-06-12 banner fired nine false positives, missed nothing real):
@@ -277,7 +284,7 @@ export function textNamesParty(text, name) {
 // Orphans are reported in ONE check so a noisy heuristic costs one flag line, not many.
 // `introducedIn` is text outside the surface that still introduces a party to its reader: for the email, the report
 // it links, outside the report's own action block.
-export function referenceChecks({ actionsText, fullSurface, searchedNames, surface = "report", extraVocab = null, markNames = null, structural = false, introducedIn = "" }) {
+export function referenceChecks({ actionsText, fullSurface, searchedNames, surface = "report", extraVocab = null, markNames = null, structural = false, introducedIn = "", handed = null }) {
   const body = stripHtml(fullSurface);
   const actions = stripHtml(actionsText);
   const rest = body.replace(actions, " ");
@@ -305,7 +312,20 @@ export function referenceChecks({ actionsText, fullSurface, searchedNames, surfa
     if (segments.filter((seg) => seg.includes(n)).length >= 2) return false; // contextualized in-surface
     return true;
   });
-  const list = orphans.join(", ");
+  // NOW THE REPORT'S FAILURE GOES TO THE WRITER'S REPAIR OF ITS STEPS (design, 2026-12-31), bounded so that the redo
+  // above cannot recur. The steps are the writer's register, and its repair already takes the bound-line and
+  // reachability checks. It is handed one line (STEP_NAMES_UNCARDED_REPAIR): take the name out, or name the carded
+  // finding that is the same party, or remove a step that then rests on nothing carded. It never cards the party.
+  //
+  // A NAME HANDED TO THAT REPAIR IS NEVER INTRODUCED BY IT. `handed` holds the names this run's repair was given. Each
+  // was introduced nowhere outside the steps when it was handed, so wherever the surface shows it afterwards, in a step
+  // or in any prose, card or added finding, the repair named it rather than removing it, and the check fails again.
+  // The repair is attempted once; what is left ships flagged, as the email's own surface always does.
+  const handedN = `${body} ${stripHtml(introducedIn)}`;
+  const stillShown = (Array.isArray(handed) ? handed : [])
+    .filter((h) => norm(h) && norm(handedN).includes(norm(h)) && !orphans.some((o) => norm(o) === norm(h)));
+  const named = [...orphans, ...stillShown];
+  const list = named.join(", ");
   // The flag is prose on the delivered email's opening: say what is wrong and what to do,
   // in one readable sentence — never a bare token dump.
   const detail = surface === "email"
@@ -326,9 +346,9 @@ export function referenceChecks({ actionsText, fullSurface, searchedNames, surfa
   // party was made the re-lint PASS with nothing carded — the engine satisfying the check by writing the
   // "verify who this is" note its own detail forbids, and no artifact recording that it had.
   //
-  // So on a run whose actions are code-built this is STRUCTURAL, on the codebase's own existing meaning:
-  // no drafting surface can repair it, it ships as a visible flag, and the redo is not attempted.
-  // Pre-v4 runs keep the redo — there the authored section survives assembly and the redo IS the owner.
+  // So on a run whose actions are code-built that redo is not attempted. The report's failure goes to the writer's
+  // repair instead (below), and the email's is STRUCTURAL: nothing drafting the email can repair it, and it ships as a
+  // visible flag. Pre-v4 runs keep the redo — there the authored section survives assembly and the redo IS the owner.
   // The flag rides a FAILURE only. `modelFixable` reads it off failures, so a structural bit on a pass
   // would be a state nothing means and a reader would have to guess at.
   //
@@ -336,9 +356,11 @@ export function referenceChecks({ actionsText, fullSurface, searchedNames, surfa
   // conditions the email carries. The names it could not place ride the failure, for the run's record. A
   // citation of a withdrawn or absent finding in the overview's prose is read by a check of its own
   // (overviewCitationChecks), whose failure goes to the overview's repair.
-  return [{ ...check("reference-integrity", "reference", surface, orphans.length === 0,
-    orphans.length ? detail : ""), ...(structural && orphans.length ? { structural: true } : {}),
-    ...(orphans.length ? { orphans } : {}) }];
+  const toWriter = structural && surface === "report";
+  return [{ ...check("reference-integrity", "reference", surface, named.length === 0,
+    named.length ? detail : ""),
+    ...(structural && named.length ? (toWriter ? { register: "actions" } : { structural: true }) : {}),
+    ...(named.length ? { orphans: named } : {}) }];
 }
 
 /**
@@ -407,6 +429,12 @@ export function overviewCitationChecks({ overviewMd, findings }) {
 // nobody made.
 //
 // Flag-only, like every check here, and it names the offenders with their lengths so the fix is obvious.
+//
+// THE FIX IS THE WRITER'S, so a failing row names the register. The steps are the writer's actions register in
+// findings.json, and no other part of the report can change them: the overview's own tool has no field for a step. A row
+// that named nothing was placed nowhere by the repair router (repair-targets.mjs), and an unplaced fault goes to the
+// overview's repair, which could only record the overview again and leave the check failing. Named, it joins the
+// writer's one repair with its own words, as a step citing a withdrawn finding does (actionCitationChecks).
 export function actionBoundLineChecks(actionsRegister, findings) {
   if (!Array.isArray(actionsRegister) || !actionsRegister.length) return [];
   const { conditionActions } = deriveActionConditions(actionsRegister, findings ?? []);
@@ -414,10 +442,12 @@ export function actionBoundLineChecks(actionsRegister, findings) {
     .map((a) => ({ id: a?.id, len: String(a?.condition ?? a?.text ?? "").trim().length }))
     .filter((a) => a.len > STATEMENT_CLAUSE_MAX)
     .sort((x, y) => y.len - x.len);
-  return [check("action-fits-bound-line", "actions", "report", over.length === 0,
+  const c = check("action-fits-bound-line", "actions", "report", over.length === 0,
     over.length
       ? `${over.length} condition${over.length === 1 ? "" : "s"} longer than the ${STATEMENT_CLAUSE_MAX}-character clause the verdict statement carries, so the delivered "conditional on:" sentence ends in an ellipsis wherever ${over.length === 1 ? "that condition leads it" : "one of them leads it"}: ${over.slice(0, 4).map((a) => `action ${a.id} at ${a.len}`).join(", ")}${over.length > 4 ? ` (+${over.length - 4} more)` : ""}. State the step; the reasoning belongs in the finding the action closes.`
-      : "")];
+      : "");
+  if (!c.pass) c.register = "actions";
+  return [c];
 }
 
 // ── V4-5: actions-contract — reachability is checkable ─────────────────────────────────────────────────
@@ -443,14 +473,20 @@ export function actionsReachabilityChecks({ onlyYouText, actionsRegister, findin
   // actions[], never in the rendered prose. Condition-kind actions only — advisory kinds (monitoring
   // legitimately names a register to watch) never gate and never flag here, mirroring the prose
   // path's tag exclusion.
+  //
+  // A FAILING ROW NAMES THE REGISTER, so its repair reaches the writer, who alone can re-author the entry (see
+  // actionBoundLineChecks). The prose path below names none: with no register there is no store to correct, and its
+  // fault keeps the route it had.
   if (Array.isArray(actionsRegister)) {
     const { conditionActions } = deriveActionConditions(actionsRegister, findings ?? []);
     const reachable = conditionActions.filter((a) =>
       MACHINE_WORK_RE.test(String(a?.text ?? "")) || (a?.condition != null && MACHINE_WORK_RE.test(String(a.condition))));
-    return [check("actions-reachability", "actions", "report", reachable.length === 0,
+    const c = check("actions-reachability", "actions", "report", reachable.length === 0,
       reachable.length
         ? `condition action(s) in findings.json actions[] ask the reader to commission work this system can run itself — fix the action at the store (re-author the register entry), never the rendered prose: ${reachable.map((a) => `#${a.id} "${String(a.text ?? "").replace(/\s+/g, " ").slice(0, 90)}"`).join(" | ")}`
-        : "")];
+        : "");
+    if (!c.pass) c.register = "actions";
+    return [c];
   }
   // Legacy path (no typed register — archived/replay surfaces): scan the rendered section.
   const items = stripHtml(onlyYouText ?? "").split("\n")
@@ -468,13 +504,30 @@ export function actionsReachabilityChecks({ onlyYouText, actionsRegister, findin
 
 // Counting consistency (A2): "N live registrations/marks" cited for the same owner must agree across
 // surfaces. Conservative: owner = nearest preceding proper-name within 90 chars.
+//
+// WHAT IS NOT A COUNT, AND WHERE AN OWNER CANNOT COME FROM. A class is not a count: "the class 9 registration" names a
+// class of goods, and "classes 9 and 28 registrations" two. A single class takes one number, or a pair written 9/28, so
+// "in class 9, 12 registrations" still counts 12: only "classes" takes a list. And an owner is named in the count's own
+// section, in its words: a name on a line before a heading belongs to the section above, and a word inside an address
+// (a store page's last path segment) is no name at all. Reading across either gave one mark three counts that counted
+// three different things, a class, one group's size and another's, and the reader was told a figure disagreed when none
+// did.
+// A list of classes closes at its "and" or "or": "classes 9 and 28, 12 registrations" counts 12.
+const CLASS_BEFORE_COUNT = /\b(?:class\s+(?:\d{1,2}\s*\/\s*)?|classes\s+(?:\d{1,2}\s*(?:,|&|\/)\s*)*(?:\d{1,2}\s*(?:and|or)\s+)?)$/i;
+/** The text a count's owner may be read from: after the last heading line before it, with every address taken out. */
+const countOwnerWindow = (before) => {
+  let cut = 0;
+  for (const h of before.matchAll(/(?:^|\n)(?=#{1,6}\s)/g)) cut = h.index + (before[h.index] === "\n" ? 1 : 0);
+  return before.slice(cut).replace(/https?:\/\/\S+/g, " ");
+};
 export function countingChecks(surfaces, extraVocab = null) {
   const claims = []; // {owner, n, surface}
   for (const [surface, text] of Object.entries(surfaces)) {
     const t = stripHtml(text);
     for (const m of t.matchAll(/(\d{1,4})\s+(?:live\s+)?(?:registrations?|marks?)\b/gi)) {
       const before = t.slice(Math.max(0, m.index - 90), m.index);
-      const owner = properNameCandidates(before, extraVocab).pop() ?? null;
+      if (CLASS_BEFORE_COUNT.test(before)) continue;
+      const owner = properNameCandidates(countOwnerWindow(before), extraVocab).pop() ?? null;
       if (owner) claims.push({ owner: norm(owner), n: Number(m[1]), surface });
     }
   }
@@ -962,6 +1015,232 @@ export function coverageClaimChecks({ text, searchedJurisdictions = null, surfac
   return violations.map((v) => check("coverage-claim-vs-searched", "scope", surface, false,
     `prose claims coverage of ${v.name} (${v.code}), which the run did not search — searched: ${searched.join(", ")}. `
     + `The stamped coverage line and this sentence disagree about what was searched: "${v.sentence}"`));
+}
+
+// ── A FORM THE REGISTER SEARCHED, CALLED UNSEARCHED ───────────────────────────────────────────────────────────────
+//
+// The record holds each of the client's forms as the register searches left it (search-coverage.mjs): searched, with
+// records or without; counted and not read; asked and unanswered; or not searched. A register that indexes marks in
+// other scripts by their Latin spelling answers a form in another script through that spelling, and refuses the
+// question put in the script itself. Both are true, and a reader's line that turns the refusal into "those forms could
+// not be searched" contradicts the record: a report said it in a coverage row, a passage and the coverage judgement's
+// reason while the forms list it was written beside held the forms as searched by their Latin spelling, with records.
+//
+// WHAT IT READS, AND ONLY THAT. The writer's narrative, its coverage rows and its coverage judgement's reason, and the
+// overview: the texts a repair can correct. A line code composes, and the register step's own notes, are not read here.
+// In each, a line fires where it names a script by its name beside a form noun ("the Cyrillic forms"), says they were
+// not searched, could not be searched or run, or were refused, and at least one form in that script was searched. A line
+// that names one searched form itself and says it was not searched fires too. One line is judged with the sentence
+// before and after it in its paragraph, so a Latin-spelling result stated beside a refusal keeps the line.
+//
+// WHERE IT STOPS, so it never has to guess, each stop named (searchedFormsLineStop): a line whose window states a
+// search by the Latin spelling; one about a search in a script ("in its own script", "native-script"), though not "the
+// forms in Cyrillic script"; a script word that names no forms ("the Greek register"); a kind of form ("meaning",
+// "translation"), which excuses only the script whose forms it describes ("the Cyrillic meaning forms"), never one
+// named beside it; a part ("two of", "the others", "set aside"), which excuses only the script in its own clause,
+// though not "all 2" or a count equal to the script's own; a line with no form noun. Each is left alone. A script no
+// form carries, or whose forms were none of them
+// searched, is a real gap and never fires. Chinese and Japanese are not read: the list does not say which language a Han
+// form belongs to. A form whose letters mix Latin with another script belongs to no script here. The script names read
+// are Cyrillic, Greek, Arabic, Hebrew, Korean or Hangul, kana, katakana or hiragana, Thai, Devanagari, Georgian and
+// Armenian; a language named for a script (Russian, Hindi) is not read.
+//
+// THE FAULT GOES TO THE PART THAT WROTE THE LINE, in the one repair the delivery pass already makes: the narrative, the
+// coverage rows and the reason to the writer's, the overview's to the overview's. Its line names the script and its
+// counts, repeats the approved clause on Latin spellings and carries the record's own rows for those forms. A line still
+// there after the repair stays in the run's record only: it reaches no delivery surface (publish/index.mjs).
+//
+// ABSENT ⇒ SILENT: a run whose record holds no forms, or no form in a script read here, emits nothing. PURE.
+export const SEARCHED_FORMS_CHECK = "searched-forms-called-unsearched";
+
+const FORM_SCRIPTS = [
+  ["Cyrillic", /\p{Script=Cyrillic}/u, /\bcyrillic\b/i],
+  ["Greek", /\p{Script=Greek}/u, /\bgreek\b/i],
+  ["Arabic", /\p{Script=Arabic}/u, /\barabic\b/i],
+  ["Hebrew", /\p{Script=Hebrew}/u, /\bhebrew\b/i],
+  ["Korean", /\p{Script=Hangul}/u, /\b(?:korean|hangul)\b/i],
+  ["Japanese kana", /[\p{Script=Hiragana}\p{Script=Katakana}]/u, /\b(?:kana|katakana|hiragana)\b/i],
+  ["Thai", /\p{Script=Thai}/u, /\bthai\b/i],
+  ["Devanagari", /\p{Script=Devanagari}/u, /\bdevanagari\b/i],
+  ["Georgian", /\p{Script=Georgian}/u, /\bgeorgian\b/i],
+  ["Armenian", /\p{Script=Armenian}/u, /\barmenian\b/i],
+];
+const SEARCHED_STATES = new Set(["searched-found", "searched-negative"]);
+const FORM_NOUN_RE = /\b(?:forms?|renderings?|spellings?|versions?|variants?|transliterations?|equivalents?)\b/i;
+const NOT_SEARCHED_RE = new RegExp([
+  String.raw`\bnot\s+(?:been\s+)?(?:searched|run|checked|queried|covered|reached|searchable)\b`,
+  String.raw`\bun(?:searched|searchable)\b`,
+  String.raw`\b(?:could|can)\s*not\s+be\s+(?:searched|run|checked|queried|covered|reached)\b`,
+  String.raw`\bcannot\s+be\s+(?:searched|run|checked|queried|covered|reached)\b`,
+  String.raw`\b(?:was|were|are|is|been)\s+refused\b`,
+  String.raw`\brefused\s+by\s+the\s+register\b`,
+  String.raw`\bregister\s+refused\b`,
+  String.raw`\bno\s+register\s+(?:read|search(?:es)?|results?)\b`,
+  String.raw`\bno\s+search\s+(?:was|could|of)\b`,
+].join("|"), "i");
+// A statement that forms were searched by their Latin spelling: a search word within a clause of "Latin" (or "romanised").
+// The word alone is not one: "the register indexes filings in other scripts by transliteration" states no search.
+const LATIN_ROUTE_RE = /\b(?:searched|asked|queried|run|returned|found)\b[^.!?;]{0,60}\b(?:latin|romani[sz]ed)\b|\b(?:latin|romani[sz]ed)\b[^.!?;]{0,60}\b(?:searched|asked|queried|run|returned|found)\b/i;
+// A part of the forms: a quantity before the form noun ("two of the Cyrillic forms", "some forms"), the others, those set
+// aside; or a kind of form apart from the script's own ("the meaning forms", "the translations"). A count is the WHOLE, and
+// not a part, where "all" leads it or it equals the number of forms the record holds in a script the count names ("all 2
+// Cyrillic forms", "the 3 Greek forms" of 3). A number elsewhere in the line, a class number, is not a count of forms; nor
+// is "phonetic", since the phonetic transliterations are the script's forms.
+const FORM_NOUNS = String.raw`(?:forms?|renderings?|spellings?|versions?|variants?|transliterations?|equivalents?)`;
+const NUMBER_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const COUNT_OF_FORMS_RE = new RegExp(String.raw`\b(all\s+)?(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:of\s+(?:the|its|their)\s+)?((?:[\p{L}-]+\s+){0,2})${FORM_NOUNS}\b`, "giu");
+const QUANTITY_PART_RE = new RegExp(String.raw`\b(?:some|several|few|most|certain)\s+(?:of\s+(?:the|its|their)\s+)?(?:[\p{L}-]+\s+){0,2}${FORM_NOUNS}\b`, "iu");
+const OTHERS_PART_RE = /\b(?:other|others|remaining|rest|partly|set\s+aside)\b|\bin\s+part\b/i;
+const A_KIND_RE = /\b(?:meaning|meanings|translations?|translated|semantic)\b/i;
+/**
+ * Whether a kind word describes the forms of the script its `words` name: directly, with at most one word between and no
+ * "and", "or" or comma ("the Cyrillic meaning forms", "Greek-script translations"), or as "the translations of the Cyrillic
+ * forms". "The Cyrillic, Greek and meaning forms" names three sets, and describes none of the scripts' as a kind. PURE.
+ */
+function kindDescribes(sentence, words) {
+  const w = words.source.replace(/^\\b|\\b$/g, "");
+  const kind = String.raw`(?:meaning|meanings|translations?|translated|semantic)`;
+  const before = new RegExp(String.raw`\b${w}(?:-script)?\s+(?:(?!(?:and|or|nor)\b)[\p{L}-]+\s+)?${kind}\b`, "iu");
+  const after = new RegExp(String.raw`\b${kind}\s+of\s+(?:the\s+|its\s+|their\s+)?(?:(?!(?:and|or|nor)\b)[\p{L}-]+\s+)?${w}\b`, "iu");
+  return before.test(sentence) || after.test(sentence);
+}
+// A search in a script ("in its own script", "the question in Cyrillic script", "native-script"), which a refusal may truly
+// describe. Not where "in … script" describes the forms themselves ("the forms in Cyrillic script"): that is the claim.
+const IN_A_SCRIPT_RE = /\bin\s+(?:its|their)\s+own\s+script\b|\bin\s+(?:the\s+)?[a-z]+\s+script\b|\bnative[-\s]script\b|\bscript\s+(?:question|search|query)/i;
+const FORMS_IN_A_SCRIPT_RE = new RegExp(String.raw`\b${FORM_NOUNS}\s+in\s+(?:the\s+)?[a-z]+(?:\s+(?:and|or)\s+[a-z]+)?\s+scripts?\b`, "i");
+
+/**
+ * Why a line that reads as a claim about a script's forms is left alone, or null where nothing excuses it: the stops, by
+ * name, in the order they are read. `window` is the line with the sentence before and after it in its paragraph; `totals`
+ * the number of the record's forms in each script, by script name. PURE.
+ */
+export function searchedFormsLineStop(sentence, window = sentence, totals = new Map()) {
+  if (!NOT_SEARCHED_RE.test(sentence)) return "no-unsearched-claim";
+  if (LATIN_ROUTE_RE.test(window)) return "latin-search-stated";
+  if (IN_A_SCRIPT_RE.test(sentence) && !FORMS_IN_A_SCRIPT_RE.test(sentence)) return "a-search-in-a-script";
+  if (A_KIND_RE.test(sentence)) return "a-kind-of-form";
+  if (speaksOfAPart(sentence, totals)) return "a-part-of-the-forms";
+  if (!FORM_NOUN_RE.test(sentence)) return "no-form-noun";
+  return null;
+}
+
+/** Whether a text speaks of a part of the forms: a quantity, the others, those set aside, or a count short of the whole. PURE. */
+function speaksOfAPart(text, totals = new Map()) {
+  if (QUANTITY_PART_RE.test(text) || OTHERS_PART_RE.test(text)) return true;
+  for (const m of text.matchAll(COUNT_OF_FORMS_RE)) {
+    if (m[1]) continue;                                       // "all N": the whole
+    const n = NUMBER_WORDS[m[2].toLowerCase()] ?? Number(m[2]);
+    const named = FORM_SCRIPTS.filter(([, , words]) => words.test(m[3] ?? "")).map(([name]) => name);
+    if (named.length && named.every((s) => totals.get(s) === n)) continue;   // every form the record holds in it: the whole
+    return true;
+  }
+  return false;
+}
+
+/** The clauses of a line, between its commas and semicolons: where a part is judged for the script it sits with. PURE. */
+const clausesOf = (sentence) => sentence.split(/[,;]/).map((c) => c.trim()).filter(Boolean);
+/** Whether a part of the forms sits in a clause of the line that names this script. PURE. */
+function partInItsClause(sentence, words, totals) {
+  return clausesOf(sentence).some((c) => words.test(c) && speaksOfAPart(c, totals));
+}
+
+/**
+ * Whether a script's name in the line names FORMS: beside a form noun, alone or in a list ("the Cyrillic forms", "the
+ * Cyrillic, Greek and meaning forms", "Cyrillic-script spellings"), or as "the forms in Cyrillic script". A script word
+ * that names something else ("the Greek register") is no claim about forms, and a line is then left alone for it. PURE.
+ */
+function namesForms(sentence, words) {
+  const w = words.source.replace(/^\\b|\\b$/g, "");
+  const list = String.raw`(?:\s*,\s*(?:and\s+|or\s+)?(?:the\s+)?[\p{L}-]+|\s+(?:and|or|nor)\s+(?:the\s+)?[\p{L}-]+){0,6}`;
+  const beside = new RegExp(String.raw`\b${w}(?:-[\p{L}]+)?${list}\s+(?:[\p{L}-]+\s+)?${FORM_NOUNS}\b`, "iu");
+  const inScript = new RegExp(String.raw`\b${FORM_NOUNS}\s+in\s+(?:the\s+)?(?:[\p{L}-]+\s+(?:and|or)\s+)?${w}(?:\s+(?:and|or)\s+[\p{L}-]+)?\s+scripts?\b`, "iu");
+  return beside.test(sentence) || inScript.test(sentence);
+}
+
+/** The script a form is written in, of those this check reads, or null: exactly one, and no Latin letter. PURE. */
+export function formScript(form) {
+  const t = String(form ?? "");
+  if (/\p{Script=Latin}/u.test(t)) return null;
+  const hits = FORM_SCRIPTS.filter(([, letters]) => letters.test(t));
+  return hits.length === 1 ? hits[0][0] : null;
+}
+
+// Paragraphs, then sentences inside each: a line is judged with its neighbours in the same paragraph only. A table row
+// is a paragraph of its own.
+const formLinesOf = (text) => String(text ?? "").split(/\n+/).map((p) => p.trim()).filter(Boolean)
+  .map((p) => p.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean));
+
+/**
+ * Lines of one text that call searched forms unsearched, against the record's forms. `register` marks a text a register of
+ * the writer's record holds (its coverage rows, its coverage judgement's reason), so the fault goes to the writer's repair.
+ * Returns [] where the record gives nothing to compare; else one passing row, or one failing row per line. PURE.
+ */
+export function searchedFormsChecks({ text, forms, surface = "report", register = null } = {}) {
+  const scripted = (Array.isArray(forms) ? forms : []).map((f) => ({ f, script: formScript(f?.form) })).filter((x) => x.script);
+  if (!scripted.length) return [];
+  const body = stripHtml(String(text ?? ""));
+  if (!body.trim()) return [];
+  const byScript = new Map();
+  for (const x of scripted) byScript.set(x.script, [...(byScript.get(x.script) ?? []), x.f]);
+  const searchedIn = (s) => (byScript.get(s) ?? []).filter((f) => SEARCHED_STATES.has(f?.state));
+  const totals = new Map([...byScript].map(([s, list]) => [s, list.length]));
+  const searchedForms = scripted.filter((x) => SEARCHED_STATES.has(x.f?.state)).map((x) => x.f);
+  const faults = [];
+  for (const sentences of formLinesOf(body)) {
+    sentences.forEach((sentence, i) => {
+      const window = sentences.slice(Math.max(0, i - 1), i + 2).join(" ");
+      let stop = searchedFormsLineStop(sentence, window, totals);
+      // A line naming a searched form itself is read past a part, a kind or a missing form noun, never past the rest.
+      if (["no-unsearched-claim", "latin-search-stated", "a-search-in-a-script"].includes(stop)) return;
+      // A KIND OF FORM EXCUSES ONLY THE SCRIPT IT DESCRIBES. "The Cyrillic meaning forms" is about a kind; "the Cyrillic and
+      // Greek forms could not be searched, nor the translation forms" names a kind beside the claim, and the claim stands.
+      // So a script whose own words a kind word describes is left alone, and the rest of the line is read with the kind
+      // words taken out, for its other stops.
+      let kindOf = () => false;
+      if (stop === "a-kind-of-form") {
+        kindOf = (words) => kindDescribes(sentence, words);
+        stop = searchedFormsLineStop(sentence.replace(new RegExp(A_KIND_RE.source, "gi"), " "), window, totals);
+        if (["no-unsearched-claim", "latin-search-stated", "a-search-in-a-script"].includes(stop)) return;
+      }
+      // A PART EXCUSES ONLY THE SCRIPT IN ITS OWN CLAUSE. "Two of the Cyrillic forms were set aside, and the Greek forms could
+      // not be searched" is about a part of the Cyrillic forms and a claim about the Greek ones; the claim stands.
+      const partOf = stop === "a-part-of-the-forms" ? (words) => partInItsClause(sentence, words, totals) : () => false;
+      if (stop === "a-part-of-the-forms") stop = FORM_NOUN_RE.test(sentence) ? null : "no-form-noun";
+      const named = searchedForms.filter((f) => String(f.form ?? "").trim() && sentence.includes(String(f.form).trim()));
+      const scripts = stop ? []
+        : FORM_SCRIPTS.filter(([name, , words]) => namesForms(sentence, words) && !kindOf(words) && !partOf(words) && searchedIn(name).length).map(([name]) => name);
+      for (const f of named) { const s = formScript(f.form); if (s && !scripts.includes(s)) scripts.push(s); }
+      if (scripts.length) faults.push({ sentence: sentence.slice(0, 240), scripts });
+    });
+  }
+  const id = SEARCHED_FORMS_CHECK;
+  if (!faults.length) return [check(id, "content-model", surface, true, "no line calls a searched form unsearched")];
+  return faults.map((v) => {
+    const c = check(id, "content-model", surface, false, searchedFormsRepairLine(v, byScript));
+    Object.assign(c, { scripts: v.scripts, ...(register ? { register } : {}) });
+    return c;
+  });
+}
+
+// The repair's words for one line, as design approved them (private: the writer's and the overview's repair, and the run's
+// record). They name the line and each script with its counts, ask for the correction in place and at about the same
+// length, repeat the approved instruction's clauses on Latin spellings and on each form's own state word for word, keep a
+// refusal as a refusal of its question, then give the record's own rows for the forms of those scripts.
+export const SEARCHED_FORMS_REPAIR = "Correct that line from the forms list below, which is the record, in the same place and at about the same length: say which of those forms were searched and which were not. "
+  + "A form whose state is searched-found or searched-negative was searched; where it was searched only by its Latin spelling, say that, and claim no search in its own script. "
+  + "A question the register refused in another script does not make that form unsearched; the refusal itself may stay, as a refusal of that question. "
+  + "Call a form not searched only where its state is not-searched, asked but unanswered where it is no-answer, and counted but not read where it is counted-not-read. "
+  + "Change nothing else.";
+function searchedFormsRepairLine(v, byScript) {
+  const counts = v.scripts.map((s) => {
+    const all = byScript.get(s) ?? [];
+    const searched = all.filter((f) => SEARCHED_STATES.has(f?.state));
+    const byLatin = searched.filter((f) => /latin spelling/i.test(String(f?.why ?? ""))).length;
+    return `${s}: ${searched.length} of ${all.length} form(s) searched, ${byLatin} of them only by their Latin spelling`;
+  });
+  const rows = renderConcernRecord({ forms: v.scripts.flatMap((s) => byScript.get(s) ?? []), concerns: [] }).text.trim();
+  return `A line says the ${v.scripts.join(" and ")} forms were not searched, or were refused, and does not say that any were searched: "${v.sentence}". `
+    + `By the record: ${counts.join("; ")}. ${SEARCHED_FORMS_REPAIR}\n${rows}`;
 }
 
 /**
@@ -1607,8 +1886,12 @@ export function intakeAskChecks({ reportMd, clientSummaryMd, intakeAsks, askAnsw
   if (Array.isArray(askAnswers)) {
     asks.forEach((a, i) => {
       const hit = joinAskToAnswer(a.ask, askAnswers);
-      out.push(check(`intake-ask:${i + 1}:register`, "intake", "report", Boolean(hit),
-        hit ? "" : `the requester's explicit ask "${a.ask}" joins no entry in the findings.json ask_answers register — the code-built "Answers to your instructions" section cannot answer it (emit an ask_answers entry carrying the ask verbatim)`));
+      const c = check(`intake-ask:${i + 1}:register`, "intake", "report", Boolean(hit),
+        hit ? "" : `the requester's explicit ask "${a.ask}" joins no entry in the findings.json ask_answers register — the code-built "Answers to your instructions" section cannot answer it (emit an ask_answers entry carrying the ask verbatim)`);
+      // The register is the writer's, so an unjoined instruction goes to the writer's repair (repair-targets.mjs), which
+      // can add its answer; the overview's repair cannot write the record.
+      if (!c.pass) c.register = "ask_answers";
+      out.push(c);
     });
     const csText = ` ${norm(clientSummaryMd ?? "")} `;
     if (String(clientSummaryMd ?? "").trim()) {
@@ -1996,6 +2279,25 @@ export function fourAnswersCoherenceChecks({ fourAnswers, findings, verdictDoc }
     `four_answers.registrability reads "registrable" (the clean token) while carrying ${obstacles.length} obstacle row(s) — ${obstacles.map((r) => `class ${r.class}`).join(", ")}. An answer that names its own obstacles is "registrable-with-conditions" or "obstructed"; the clean token states the position the rows refute`);
 
   return out;
+}
+
+// AN ANSWER WRITTEN AGAINST THE RUN'S OWN DECISION. The run's decision states the four answers' tokens, and the writer is
+// handed them; a written token other than the decided one is a contradiction between the report and the decision behind
+// it, whatever the route that left it: a first-time order, a returned run decision, a repair, a resume. Two tokens of a
+// closed set are compared and nothing else: no prose is read, and no finding, band or decision moves. The fault is the
+// writer's (its register of the record holds the answers), so it goes to the writer's one repair; if the answer still
+// differs after it, the report ships with the flag, and no code writes a token. An answer the writer left out is not this
+// fault: a missing answer keeps its own rule (FOUR_ANSWERS_CHECK, design 2026-11-26).
+// ABSENT ⇒ SILENT: no decided position, or no four answers (every archived run, and the replay harness), emits nothing.
+export const FOUR_ANSWERS_DECISION_CHECK = "four-answers-vs-decision";
+export function fourAnswersDecisionChecks({ fourAnswers, decided }) {
+  if (!fourAnswers || typeof fourAnswers !== "object" || !decided || typeof decided !== "object") return [];
+  const written = Object.fromEntries(Object.entries(fourAnswers).filter(([, a]) => typeof a?.token === "string"));
+  // Only the answers written are read against their decision; one left out is not this fault.
+  const differ = positionContradictions({ run: { overallPosition: Object.fromEntries(Object.entries(decided).filter(([k]) => k in written)) } }, written);
+  const c = check(FOUR_ANSWERS_DECISION_CHECK, "content-model", "report", differ.length === 0, differ.map((x) => x.detail).join("; "));
+  if (differ.length) Object.assign(c, { register: "four_answers", answers: differ.map((x) => x.detail) });
+  return [c];
 }
 
 // ── B2 (review 2026-07-31) — placements.json presence-of-content flag ──────────────────────────────────
@@ -2541,7 +2843,7 @@ export function cardBudgetChecks({ cardFolds }) {
     `assembly folded ${folds.length} surface(s) to the level budgets (moved, never deleted): ${folds.map((f) => `${f.surface} → +${f.movedSentences} sentence(s)/${f.movedWords} word(s) into depth`).join("; ")}`)];
 }
 
-export function runLint({ followUpKinds = null, depth, commonLawGrid, matterContext, clientPartyName, reportMd, overviewMd = null, emailConditions = null, clientSummaryMd, narrativeMd, auditMd, recordsByUri, searchedNames, headerName, ratedNames, actionsText, fetchFailures, extraPlatformNames, findings, narrativeFindings = null, findingsRaw, actionsRegister, coverageRegister = null, actionsExpected, intakeAsks, askAnswers, cardFolds, verdictDoc, manifest, seniorRights, seniorRightsExpected, markAssessment, markAssessmentExpected, fourAnswers, contentModelExpected, findingsSchemaVersion, placements, ownerScreen, recordCarry, commonLawCarries, searchedJurisdictions = null, goodsEvidence = null, goodsHanded = null }) {
+export function runLint({ followUpKinds = null, depth, commonLawGrid, matterContext, clientPartyName, reportMd, overviewMd = null, emailConditions = null, clientSummaryMd, narrativeMd, auditMd, recordsByUri, searchedNames, headerName, ratedNames, actionsText, fetchFailures, extraPlatformNames, findings, narrativeFindings = null, findingsRaw, actionsRegister, coverageRegister = null, actionsExpected, intakeAsks, askAnswers, cardFolds, verdictDoc, manifest, seniorRights, seniorRightsExpected, markAssessment, markAssessmentExpected, fourAnswers, decidedPosition = null, contentModelExpected, findingsSchemaVersion, placements, ownerScreen, recordCarry, commonLawCarries, searchedJurisdictions = null, goodsEvidence = null, goodsHanded = null, stepNamesHanded = null, forms = null, coverageJudgmentReason = null }) {
   // WS-B: the run's profile platforms join the vocabulary for this run. Profiles carry store
   // DOMAINS by contract, so derive the name tokens a report would actually print: the raw norm
   // ("thomasnetcom"), the separator-spaced phrase ("thomasnet com" / "made in china com"), and the
@@ -2583,7 +2885,7 @@ export function runLint({ followUpKinds = null, depth, commonLawGrid, matterCont
       try { webNames = auditMd ? clearedNames(auditMd).web : []; } catch { /* an unreadable audit lists no names */ }
       return pageNameLines({ coverage, webNames, followUpKinds }).join("\n");
     })();
-    checks.push(...referenceChecks({ actionsText: onlyYou, fullSurface: reportMd, searchedNames, surface: "report", extraVocab, markNames, structural: actionsExpected === true, introducedIn: onThePage }));
+    checks.push(...referenceChecks({ actionsText: onlyYou, fullSurface: reportMd, searchedNames, surface: "report", extraVocab, markNames, structural: actionsExpected === true, introducedIn: onThePage, handed: stepNamesHanded }));
     // V4-5 (+ PR-3): with a typed register the reachability check asserts over the STORE the
     // rendered lines are code-built from; the prose scan remains the legacy fallback.
     checks.push(...actionsReachabilityChecks({ onlyYouText: onlyYou, actionsRegister, findings }));
@@ -2650,6 +2952,15 @@ export function runLint({ followUpKinds = null, depth, commonLawGrid, matterCont
   const commonLawSearched = commonLawGridSearched(commonLawGrid);
   if (reportMd) checks.push(...coverageClaimChecks({ text: reportMd, searchedJurisdictions, surface: "report", commonLawSearched }));
   if (narrativeMd) checks.push(...coverageClaimChecks({ text: narrativeMd, searchedJurisdictions, surface: "narrative", commonLawSearched }));
+  // A searched form called unsearched, in each text a repair can correct (searchedFormsChecks): the writer's narrative, coverage
+  // rows and coverage judgement's reason, which go to the writer's repair, and the overview, which goes to its own.
+  if (forms) {
+    if (narrativeMd) checks.push(...searchedFormsChecks({ text: narrativeMd, forms, surface: "narrative" }));
+    if (overviewMd) checks.push(...searchedFormsChecks({ text: overviewMd, forms, surface: "report" }));
+    const rows = (Array.isArray(coverageRegister) ? coverageRegister : []).map((r) => [r?.area, r?.note].filter(Boolean).join(" — ")).filter(Boolean);
+    if (rows.length) checks.push(...searchedFormsChecks({ text: rows.join("\n"), forms, surface: "report", register: "coverage" }));
+    if (coverageJudgmentReason) checks.push(...searchedFormsChecks({ text: coverageJudgmentReason, forms, surface: "report", register: "coverage_judgment" }));
+  }
   if (reportMd) checks.push(...deadRecordLinkChecks({ text: reportMd, surface: "report" }));
   if (clientSummaryMd) checks.push(...deadRecordLinkChecks({ text: clientSummaryMd, surface: "client-summary", idSuffix: ":client" }));
   if (narrativeMd) checks.push(...deadRecordLinkChecks({ text: narrativeMd, surface: "narrative", idSuffix: ":narrative" }));
@@ -2692,6 +3003,7 @@ export function runLint({ followUpKinds = null, depth, commonLawGrid, matterCont
   checks.push(...actionCitationChecks({ actionsRegister, findings }));   // a forward step resting on a finding that is gone: the writer's repair
   checks.push(...coverageCitationChecks({ coverageRegister, findings: narrativeFindings ?? findings }));   // an open coverage row citing a finding that is gone: the writer's repair, in its numbering
   checks.push(...fourAnswersCoherenceChecks({ fourAnswers, findings, verdictDoc }));   // P5 review — the four answers must not contradict the verdict or the findings (flag-only, absent ⇒ silent)
+  checks.push(...fourAnswersDecisionChecks({ fourAnswers, decided: decidedPosition }));   // an answer written against the run's decision: the writer's repair
   checks.push(...placementsChecks({ placements }));   // B2 — an empty structured mirror is a flag a human reads, never an unrepairable validator kill
   checks.push(...recordCarryChecks({ recordCarry }));   // — a retrieved record dropped with no recorded ground, and a drop that is really an incomplete stage
   checks.push(...commonLawCarryChecks({ carries: commonLawCarries }));   // — the same self-check on the common-law and jx carries, which no arm read at all

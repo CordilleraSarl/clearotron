@@ -10,13 +10,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { INQUIRY_SENTENCES } from "./ruled-sentences-placement-inquiry.mjs";
+import { RULED_TEXT_SENTENCES } from "./ruled-sentences-ruled-text.mjs";
 
-const MANUAL = readFileSync(new URL("../skills/placement-inquiry/SKILL.md", import.meta.url), "utf8");
-const MEANING = INQUIRY_SENTENCES.markWhoseMeaningTheClient;
+// The family rule moved with the judging into the ruled text the decision carries word for word.
+const MANUAL = readFileSync(new URL("../skills/clearance-decision/ruled-text.md", import.meta.url), "utf8");
+const MEANING = RULED_TEXT_SENTENCES.markWhoseMeaningTheClient;
 
 test("the family rule weighs a mark that means the client's mark or its dominant element as a same-family mark, in the ruled words", () => {
-  const family = MANUAL.split("\n").filter((l) => l.startsWith(INQUIRY_SENTENCES.donDumpLookAlikeShared));
+  const family = MANUAL.split("\n").filter((l) => l.startsWith(RULED_TEXT_SENTENCES.donDumpLookAlikeShared));
   assert.equal(family.length, 1, "guard: the manual holds one family rule");
   assert.ok(family[0].includes(MEANING), "the family rule does not carry the meaning sentence word for word");
   assert.equal(MANUAL.split(MEANING).length - 1, 1, "the sentence stands once, in the family rule");

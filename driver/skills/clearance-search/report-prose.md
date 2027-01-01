@@ -191,7 +191,7 @@ Reusing a defined term is **not** repetition — it is the reader recognising th
 read three findings ago. Minting a synonym (*"seems cancellable"*, *"looks shaky"*, *"a bit exposed"*)
 makes them work out whether you meant something new, and usually you did not.
 
-[firm-wide-reasoning.md](firm-wide-reasoning.md)'s revocability rule states the same assessment in its
+A non-use assessment has one standard `legal_position` and `practical_position` statement: "Registration covers [G&S text]. Owner's identifiable commercial use is [description / not found]. Registration [is / does not appear to be] vulnerable to partial revocation in [specific classes/goods] on non-use grounds." It states the same assessment in its
 `legal_position` and `practical_position` form (*"vulnerable to partial revocation in [classes] on non-use grounds"*). That is the **same
 term**, not a second one — do not mint a third phrasing for it.
 

@@ -24,7 +24,6 @@ import { RunCancelled } from "../cancel.mjs";
 import { STAGES } from "../stages.mjs";
 import { sandboxManifest } from "../stage-context.mjs";
 import { ownerUseFromRun } from "../../scripts/owner-use-from-run.mjs";
-import { driverSource, onlyAt } from "./driver-source.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -84,14 +83,6 @@ test("the placement form carries the step's owner_check as judgment, through the
   assert.throws(() => validatePlacement({ ...PLACEMENTS[0], owner_check: "the owner sells cider" }, 0), /^Error: placement_owner_check_invalid:/);
 });
 
-test("the placement stage asks for it in one sentence, declares it judgment, and stamps the runs it asked", () => {
-  const def = STAGES["placement-inquiry"];
-  assert.equal(def.contract[OWNER_CHECK_CONTRACT_KEY], 1);
-  const el = Object.entries(def.contractElements).find(([k]) => k.startsWith("owner_check: true"));
-  assert.equal(el?.[1].class, "judgment");
-  assert.ok(el[1].tokens.includes("placement_owner_check_invalid"));
-});
-
 test("the owners named: one per owner, its rows' marks with their records' classes, none for a row with no owner, and no limit", () => {
   const owed = ownersNamedForACheck({ placements: PLACEMENTS }, BAND);
   assert.deepEqual(owed.map((o) => [o.owner, o.recordIds, o.classes, o.filingMarks.map((f) => `${f.mark}:${f.classes.join(",")}`)]), [
@@ -140,25 +131,6 @@ test("a resumed run asks only what it holds no answer to; the held-answer rule i
     assert.deepEqual(seen.asked.map((a) => a.task.match(/"([^"]+)"/)[1]), ["Sedgewater Foods"], "only the one that did not answer");
     assert.equal(rec.checks.length, 4);
     assert.deepEqual([events(P)[1].reused, events(P)[1].asked], [3, 1]);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
-});
-
-test("a repeated placement pass that names a new owner: the writer's stale-repair re-dispatch asks it, and only it, first", async () => {
-  const src = driverSource("repair-review-run.mjs");
-  const entry = src.slice(onlyAt(src, "  synthesis: async (ctx) => {"), onlyAt(src, '"placement-inquiry": async (ctx) =>'));
-  assert.ok(entry.indexOf("await askNamedOwners(ctx.paths.runDir)") > -1 && entry.indexOf("await askNamedOwners(ctx.paths.runDir)") < entry.indexOf('repairStage("synthesis")'),
-    "the owners are asked before the writer is dispatched again");
-  const { dir, P } = run();
-  try {
-    await askNamedOwners(dir, { exec: executor().exec, service: "s" });
-    // The repeated pass names one more owner.
-    const again = [...PLACEMENTS, { mark: "MARROWBY", owner: "Marrowby Ltd", jurisdiction: "EU", records: ["/mark/em/0005"], tier: "sheet-2", reason: "r", owner_check: true }]
-      .map((r) => (r.owner === "Marrowby Ltd" && !r.owner_check ? null : r)).filter(Boolean);
-    writeFileSync(P.placementModel, JSON.stringify({ schema_version: 1, placements: again }));
-    const { exec, seen } = executor();
-    const rec = await askNamedOwners(dir, { exec, service: "s" });
-    assert.deepEqual(seen.asked.map((a) => a.task.match(/"([^"]+)"/)[1]).sort(), ["Marrowby Ltd", "Sedgewater Foods"], "the new owner, and the one that did not answer before");
-    assert.equal(rec.named, 5);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -250,8 +222,10 @@ test("offline: a saved run's named owners are counted with nothing sent, and ask
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("a fact decides nothing: only the writer's two dispatches and the offline command ask, and only the owner blocks read the checks", () => {
+// THE ONE DECISION ASKS ITS OWN OWNERS (decision-owner-checks.mjs, engine/mcp/owner-check-server.mjs): no step of a run
+// asks placement's named owners any more, and the offline command is the module's one caller.
+test("a fact decides nothing: only the offline command asks placement's named owners, and only the owner blocks read the checks", () => {
   const importers = execFileSync("git", ["grep", "-l", "-E", String.raw`from "\.\.?/(driver/)?clearance-owner-checks\.mjs"|from "\.\./driver/clearance-owner-checks\.mjs"`, "--", "*.mjs"], { cwd: REPO, encoding: "utf8" })
     .trim().split("\n").filter((f) => !f.includes("/test/")).sort();
-  assert.deepEqual(importers, ["driver/repair-review-run.mjs", "driver/steps/synthesis.mjs", "scripts/owner-checks-from-run.mjs"]);
+  assert.deepEqual(importers, ["scripts/owner-checks-from-run.mjs"]);
 });

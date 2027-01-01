@@ -36,8 +36,8 @@ export const GATHERED = Object.freeze({
   "driver/skills/clearance-common-law/grid.md": "driver/test/ruled-sentences-common-law-grid.mjs",
   "driver/skills/clearance-variants/SKILL.md": "driver/test/ruled-sentences-variants.mjs",
   "driver/skills/knockout-assess/SKILL.md": "driver/test/ruled-sentences-knockout-assess.mjs",
-  "driver/skills/placement-inquiry/SKILL.md": "driver/test/ruled-sentences-placement-inquiry.mjs",
   "driver/skills/clearance-register/SKILL.md": "driver/test/ruled-sentences-register.mjs",
+  "driver/skills/clearance-register/read-the-identical-mark-first.md": "driver/test/ruled-sentences-identical-mark.mjs",
   "driver/skills/narrative-refutation/SKILL.md": "driver/test/ruled-sentences-narrative-refutation.mjs",
   "driver/skills/clearance-register/register-recipes.md": "driver/test/ruled-sentences-register-recipes.mjs",
   "driver/skills/clearance-search/phase2-execution.md": "driver/test/ruled-sentences-phase2-execution.mjs",
@@ -47,7 +47,9 @@ export const GATHERED = Object.freeze({
   "driver/skills/blind-frame/SKILL.md": "driver/test/ruled-sentences-blind-frame.mjs",
   "driver/skills/clearance-register/providers/corsearch.md": "driver/test/ruled-sentences-corsearch.mjs",
   "driver/skills/clearance-register/providers/signa-questions.md": "driver/test/ruled-sentences-signa.mjs",
-  "driver/skills/clearance-search/firm-wide-reasoning.md": "driver/test/ruled-sentences-firm-wide-reasoning.mjs",
+  "driver/skills/clearance-decision/ruled-text.md": "driver/test/ruled-sentences-ruled-text.mjs",
+  "driver/skills/clearance-decision/record-rules.md": "driver/test/ruled-sentences-record-rules.mjs",
+  "driver/skills/clearance-decision/weighing.md": "driver/test/ruled-sentences-weighing.mjs",
   "driver/skills/knockout-frame/SKILL.md": "driver/test/ruled-sentences-knockout-frame.mjs",
 });
 

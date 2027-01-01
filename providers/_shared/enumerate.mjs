@@ -493,7 +493,12 @@ export function makeEnumerate(deps) {
     return stampTotalCounts(await enumerateQuestion(auth, params, tctx, opts, said), said.totalCounts);
   }
 
-  async function enumerateQuestion(auth, params, tctx, { split = true, width = null } = {}, said = { totalCounts: null }) {
+  // A STACK ASKED WHOLE, OR NOT AT ALL (`whole: true`). The plan executor asks a script question with every spelling it
+  // carries, and asks its first spelling alone when that answer cannot be read whole (execute-plan.mjs, `besideQuery`).
+  // So such a stack is never counted spelling by spelling, halved or cut into windows here: each would add a request per
+  // spelling or per part to a question the plan counts as one. It is answered, or it says why not, in one ask. The flag
+  // is for this kernel, and no request carries it.
+  async function enumerateQuestion(auth, { whole = false, ...params }, tctx, { split = true, width = null } = {}, said = { totalCounts: null }) {
     if (!hasAnyElement(params)) return { type: "text", text: missingElementError };
     const hear = (p) => { if (typeof p?.total_counts === "string") said.totalCounts = p.total_counts; };
 
@@ -509,11 +514,11 @@ export function makeEnumerate(deps) {
     const incomplete = (total, fetched, sample, reason, extras) =>
       ({ type: "text", text: JSON.stringify({ state: "incomplete", total_hits: total, fetched, sample: (sample ?? []).slice(0, 20), reason, ...(extras ?? {}) }, null, 2) });
     // A provider with no total anywhere cannot run a count-first rescue — there is nothing to count.
-    const countFirst = countProbe !== "none";
+    const countFirst = countProbe !== "none" && !whole;
     // A question over more than one region can be asked again in halves when the gateway times out. A half
     // asked as it stands (`split: false`) reports its timeout instead, so the caller can see both halves'.
-    const splittable = split && Array.isArray(params?.regions) && params.regions.length > 1;
-    const timeoutMark = (text) => (!split && isGatewayTimeout(text) ? { gateway_timeout: true } : undefined);
+    const splittable = split && !whole && Array.isArray(params?.regions) && params.regions.length > 1;
+    const timeoutMark = (text) => ((!split || whole) && isGatewayTimeout(text) ? { gateway_timeout: true } : undefined);
     // The per-class rescue's trigger shape: an owner-scoped query (bare-owner sweep or owner×term
     // slice) spanning >1 class — the portfolio-shaped crowd a single blind count dies as. The per-term rescue
     // keeps precedence on multi-name stacks (its accounting is the finer truth there).
@@ -534,6 +539,9 @@ export function makeEnumerate(deps) {
     const namesChunk = Number.isFinite(shapeChunk) && shapeChunk >= 1
       ? Math.floor(shapeChunk) : envInt("CLEAROTRON_ENUMERATE_NAMES_CHUNK", namesChunkDefault);
     const allNames = Array.isArray(params[namesKey]) ? params[namesKey].filter(Boolean) : null;
+    if (whole && allNames && allNames.length > namesChunk) {
+      return incomplete(null, 0, [], `${allNames.length} spellings are more than one request of this register takes (${namesChunk}), so the stack was not asked whole.`);
+    }
     if (allNames && allNames.length > namesChunk) {
       const merged = new Map();
       const termCounts = {};            // count-first accounting aggregated across windows
@@ -668,7 +676,7 @@ export function makeEnumerate(deps) {
         // A LIST THE REGISTER REFUSES IS ASKED AGAIN IN HALVES. Each half goes through the whole enumerate, so a
         // half it refuses is halved again, down to a spelling on its own. Asked one spelling at a time instead, a
         // list of 100 cost 100 requests to find the one spelling the register would not take in a list.
-        if (page === 0 && allNames && allNames.length > 1 && listRefusal?.test(String(r.text ?? ""))) {
+        if (page === 0 && !whole && allNames && allNames.length > 1 && listRefusal?.test(String(r.text ?? ""))) {
           return enumerateQuestion(auth, params, tctx, { split, width: Math.ceil(allNames.length / 2) }, said);
         }
         if (splittable && isGatewayTimeout(r.text) && !pastSendUntil(tctx)) return regionHalves(auth, params, tctx, { ceiling, incomplete, cause: String(r.text), hear });

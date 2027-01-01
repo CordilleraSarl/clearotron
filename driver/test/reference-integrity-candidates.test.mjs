@@ -142,14 +142,17 @@ test("arm 5 — the bullet rule is Title-Case ONLY; an ALL-CAPS opener is still 
 // So on a run whose actions are code-built this is STRUCTURAL, in the meaning this codebase already
 // uses for registry-record-coverage and permission-prose: no drafting surface can repair it, the redo
 // is not attempted, and it ships as a visible flag on the internal surfaces.
-test("a code-built action register makes this structural; an authored one keeps its redo", () => {
+test("a code-built action register sends this to the writer's repair of its steps; an authored one keeps its redo", () => {
   const actions = "## Only you can close these\n- Decide how RTVE should be approached before filing.\n";
   const args = { actionsText: actions, fullSurface: actions, searchedNames: ["MOONBERRY"] };
 
+  // A code-built register is the writer's, so its repair is the writer's, never the warm redo that could clear the
+  // flag by writing the note the detail forbids (design, 2026-12-31). The email's surface has no repair of its own.
   const v4 = referenceChecks({ ...args, structural: true })[0];
   assert.equal(v4.pass, false, "premise: the check still fires, or this proves nothing");
-  assert.equal(v4.structural, true,
-    "THE DEFECT: a doomed warm redo that can clear the flag by writing the note the detail forbids");
+  assert.equal(v4.register, "actions", "the writer's repair of its steps is not named");
+  assert.equal(v4.structural, undefined, "the report's failure is still marked as having no repair");
+  assert.equal(referenceChecks({ ...args, structural: true, surface: "email" })[0].structural, true, "the email lost its structural flag");
 
   // Pre-v4: the authored section survives assembly, so the redo IS the right owner and keeps it.
   const legacy = referenceChecks(args)[0];

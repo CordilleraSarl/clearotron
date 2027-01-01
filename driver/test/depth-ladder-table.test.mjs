@@ -163,6 +163,8 @@ const DECLARED_ONLY = {
   // selects them itself from `profileKeptBandRank` (profile-selection.mjs). The row stays as the products' stated rung until the
   // product table is next revised.
   groundedProfiles: "read by no code since the profile rung became driver selection on profileKeptBandRank",
+  // The placement step's written trace: its rung went with the step, and the row stays until the product table is next revised.
+  inquiryTrace: "read by no code since the placement step and its inquiry rung were removed",
 };
 
 test("every depth row is either CONSUMED by the driver or listed as declared-only, with a reason", () => {

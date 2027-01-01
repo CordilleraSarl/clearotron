@@ -298,6 +298,25 @@ export function readGoodsEvidenceAsWritten(runDir) {
 }
 
 /**
+ * A RECORD A BATCH LEFT OUT HAS NOT BEEN TRIED ALONE. Asked for several records at once, `band_record` serves none of a
+ * record whose answer has no room left in the batch's, or comes in parts (engine/mcp/band-server.mjs `bandRecords`), and
+ * writes the line a failed read writes, with one of these reasons. Nothing was read, and nothing says the run lacks it:
+ * opened alone, its own answer says which, a record served or a miss. So it is never a record the run has no body of,
+ * and never a record read. A miss, an unreadable file and a malformed request keep their own reasons. PURE.
+ */
+export const BATCH_LEFT_OUT_REASONS = Object.freeze({ noRoom: "batch-answer-full", inParts: "batch-record-in-parts" });
+
+/**
+ * THE REASONS THAT MEAN THE RUN CANNOT SERVE A RECORD, named, so that no other reason can be read as one: a record never
+ * fetched (`not-fetched`), a reference no record answers to (`unparsable-uri`), and a document on file that could not be
+ * read (`unreadable`), as `band_record` writes them (engine/mcp/band-server.mjs `resolveRecordFile`). A request without an
+ * id, one that names several documents, a malformed batch and a record a batch left out are none of these. PURE.
+ */
+export const RECORD_NOT_SERVED_REASONS = Object.freeze(["not-fetched", "unparsable-uri", "unreadable"]);
+const NOT_SERVED = new Set(RECORD_NOT_SERVED_REASONS);
+export const recordNotServed = (row) => row?.tool === "band_record" && row?.ok === false && NOT_SERVED.has(row?.reason);
+
+/**
  * WHAT THE STAGES READ, per record, from the band tools' reading log: canonical uri → {opened, shown, missed}, each
  * a set of session keys. `opened` is a `band_record` that served the record; `missed`, one that could not; `shown`,
  * a lookup that served the record's row with its goods words. Only the band tools' own rows count; the lines a part

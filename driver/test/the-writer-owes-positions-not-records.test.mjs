@@ -76,16 +76,6 @@ test("the writer owes every position the write-up carried, one row each on a liv
   assert.deepEqual(rows[0].members.map((m) => [m.status, m.classes]), [["Expired", ["9"]], ["Registered", ["42"]], ["Registered", ["9"]]]);
 });
 
-test("the writer is told it owes positions, ended by a finding naming any of their records or one declination each", (t) => {
-  const { ctx, rows } = seed(t);
-  const text = String(STAGES.synthesis.message({ ...ctx, customerUnknown: false, profile: null, intakeAsks: [], enforcerSignals: null, framework: null,
-    jxAim: null, registerOnly: false, crowdContext: null, dispatchBlocks: {}, findingsSurface: rows }));
-  assert.ok(text.includes("End each position and page on your list with a finding, or with a declination whose reason is a fact about that position or page. Exclusions made before your step are complete: keep their evidence and reasons, and do not write them again. Reopen one only when you can name the evidence against it or the error in its reasoning. Never write a finding whose only purpose is to account for a position."), "the writer is not told D as approved");
-  assert.doesNotMatch(text, /there is no third way out\./, "the writer is still told every position needs a line of its own");
-  assert.match(text, /the register digest carried 4 position\(s\) onto your findings surface/);
-  assert.match(text, /or you decline it BY NAME with a reason and one ground for the position\. A position you simply do not mention/);
-});
-
 test("a ground closed to any record of an entry is closed to the entry", (t) => {
   const { rows } = seed(t);
   const spec = { rows, scope: SCOPE };

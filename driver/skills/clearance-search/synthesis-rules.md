@@ -1,25 +1,34 @@
 # Synthesis rules — combining common-law and register findings
 
-How synthesis turns two findings files (one per layer) into a single risk assessment per finding, with the `Source Layer` column on the unified Findings sheet driving the final read.
+How synthesis writes the report from the decisions and the two findings files (one per layer), with the `Source Layer` column on the unified Findings sheet driving the final read. Read it with `../clearance-decision/ruled-text.md` and `../clearance-decision/record-rules.md`, the ruled text carried word for word.
 
-## Reasoning posture — default to the reviewing lawyer's judgment as ground truth
+## Writing from the decisions
 
-Across the synthesis, two postures are load-bearing:
+Write the report from the decisions. Each finding carries its concern's key as `concern_key`, and its band as decided. For each finding, choose a full or a short write-up; a short one is the finding's `write_up: "grouped"`. A short entry is still the finding, with its band, owner and record. A group's finding is its entry, with the group's reason as decided. A concern joined into another has no finding of its own. Of its pages and records, each one the decision weighs is named in the finding it joined: a record from a concern joined as the same owner on the register among this owner's registrations, and any other in `weighed_sources`, never as this owner's. One the decision answers neither, or left unanswered in an older record, is not named as weighed. Keep:
+- the outcome, the band and the prominence each decision gives;
+- its reasons on both sides, which become the finding's legal and practical positions;
+- its sources, the result and source of each check it ran included.
 
-1. **If synthesis rates a candidate higher than the reviewing lawyer's calibration would** (e.g. promoting a sheet-2 candidate to client-facing headline), it MUST defend the promotion explicitly with reasoning rooted in `matter-context.md` and placement's own record — the structured `placements.json` (tier **and its stated reason**, per candidate) plus the rulings tail in `placement-recommendations.md`. A defence ENGAGES the reason placement gave: quote it and say why it does not hold. Divergences require defense, not assumption.
+Use the assessment of the name, the coverage judgement and the overall position as decided.
+- Explain a crowd or a descriptive meaning once, where the decision placed it.
+- Name every condition and open point the decisions carry.
+- A date the client must act on, such as an opposition window, a statement-of-use deadline or a renewal to contest, is written only once verified. It goes on its finding as the structured deadline and in the actions as a typed action.
+- The writing rules for the finding sentence, plain words, record numbers and terms of art still apply.
 
-2. **Carry forward matter-context and placement-recommendations.** Synthesis reads `matter-context.md` (the strategic anchor produced at Phase 0 by `matter-frame`) and `placement-recommendations.md` (the per-candidate placements produced at Phase 2 Step 2C by `placement-inquiry`). The off-field reasoning, the named jurisdictions, the watchlist seeds, and the per-candidate placements are inputs to synthesis — not optional context. Disagreements with either MUST be surfaced explicitly ("matter-context flagged X as off-field; this candidate may warrant re-evaluation because Y"), not silently reframed. The facts extracted from the order are in `_driver/stated-facts.json`, each with its source. If that file is absent or does not identify the product, use the product stated in the original order, including in an ordinary sentence. If the order gives no product, say so and use the matter frame. If the original request is unavailable and the product is still unclear, say that the request was unavailable and use the matter frame. Where the matter frame disagrees with the product the client stated, assess every right for the product the client stated.
+You never rate. If you think a decision is wrong, write it as decided and file a contest with the `record_write_ups` tool: the concern, your reason and the evidence. The contest goes to the review.
 
-   **`placements.json` — the structured tier record.** When it is on disk beside `placement-recommendations.md`, it is the **authoritative per-candidate tier record**: one entry per placed candidate, `{mark, owner, jurisdiction, records[], tier, reason}`, `tier` exactly one of `headline-candidate` / `sheet-2` / `watchlist-annex` / `out-of-scope-filtered`. `reason` is placement's own short paragraph — the candidate characterisation, the decisive placement ground, any Stage-2 mitigant flag. **Adopt or counter each placement BY ENGAGING ITS REASON**: an override quotes the reason it contradicts and says what is wrong with it (never a silent re-tier), and a kept tier may still tighten the label while reusing the reason. The md keeps the **rulings tail** (band reconciliation, disagreements, coverage rulings, open questions) as prose — it travels verbatim and is adjudicated the same way: adopt each ruling or counter-reason it, never silently drop one. A run minted before this contract has no `placements.json`; the md's tier sections are then the record, read the same way.
-
-3. **Optics is annotation, not a rating.** Partner-relationship, channel-conflict, PR, and reputational concerns — however prominently `matter-context` or the manifest raise them — are surfaced as client-facing annotations (the separate PR / reputational section below; a "relationship-level heads-up"). PR is a separate category, **never rated on the framework's bands**, and an existing business relationship is an *either-way* practical factor, not a band multiplier. **A relationship is not evidence about the market.** Whether the two offerings meet is read from the evidence: the use found, the goods, whether it is the same offering. The client's authority to use the ordered title, and what the agreement covers, is a separate condition, stated as a condition action naming the finding, open until the agreement is on the record. A partner's own permission to use the name is a different question. Neither the relationship nor that open question selects a rating input that says the markets do not meet, and neither places the conflict among the marks that can coexist. The rating answers what the framework in force asks — anchored in *if this party sued us, would they win?*, set by the consumer-confusion read (mark-as-whole × G&S). Never let optics/PR/partner/size move the band; annotate beside it.
-
-4. **The framework in force rates the matter.** Every run reads exactly one risk framework — **the customer's own framework if the profile has one on file, else the house default. Nothing in between.** That framework is the customer's own legal judgment written down: reason each conflict *with* it — its band definitions (Legal position × Practical position × Potential outcomes), or its matrix where it states one — and state the rating as **its band word, verbatim**. It is a reasoning authority, never a lookup table: no numeric thresholds, no score-to-band mapping, no vocabulary borrowed from another framework. **The band follows the words** — state the likelihood in plain words first (*"the prior owner is likely to win, though credible defences exist"*), then give the band those words require under the framework's own definitions; the prose read and the band are one judgment and may not disagree. Where the framework states **ceilings or matrix mappings, honour them exactly as written** — they are that framework's own anti-escalation mechanism, and no practical or optics factor lifts a rating past what its stated method yields. A conflict the client **clearly wins with no material risk is not a rated conflict at all** (most frameworks' lowest band still describes *real* residual risk — nuisance claims, weak strategic complaints, registration obstacles — never clear wins): surface it unrated as commercial awareness if worth knowing, else omit it. Voice the client side as the framework's **entity** names it (*"the company"*, *"Foxglade Interactive"*). The three-question discipline stays: **legal risk** (*would they win?* — the confusion read net of merits defences), **practical risk** (*would they act?* — enforcement reality), and **impact** (*if they did, what follows?*). The framework's band definitions integrate the first two — reason both, in that order, through its own terms. **Impact stays client-surfaced, never rating-moving**: name the consequences for the client to weigh (we do not conclude acceptability), beside the band, exactly as before.
-
-Cross-references in this file:
-- the framework in force (`risk-framework.md` house default, or the profile-selected `risk-framework-<customer>.md`) — THE rating authority: its band definitions rate every conflict
-- [worked-examples.md](worked-examples.md) — the spine + per-finding reasoning depth (per-customer variants calibrate under that customer's framework)
-- [report-prose.md](report-prose.md) — the report prose standard: what a good finding READS like. The general rules (fact · assessment · prescription; hedge the assessment never the fact; numbers over adjectives; say it once; concision never trades away a fact; the controlled assessment vocabulary) are stated there ONCE and are not repeated here. This file carries only the forms synthesis itself writes — the finding sentence and the grouped reasoned negative, below.
+> **Internal-reasoning vocabulary — never surface (rule 8).** The shorthand in this file, in the decisions and in the ruled text is for the analyst's
+> reasoning, NOT for the report, the email, or the HTML report the reviewer reads. Never echo it into output;
+> translate to plain words: "dominant-element spine" → "we ranked by the dominant element"; "saturation" /
+> "saturated" → "crowded field" / "many similar marks"; "apex" → "the single highest-risk conflict";
+> "[mark]-formative" → "marks built on / containing [mark]"; "incumbents" → "other / existing owners". A smart
+> non-lawyer must be able to follow every finding line without a glossary.
+>
+> **The substitutions are illustration; the rule is the test.** They are examples of one failure, not its
+> boundary, and a list cannot be the boundary: this list says translate *"saturation"*, and a delivered
+> report wrote *"a diluted concern"* and *"reduce the concentration of beverage-facing wording"* — the same
+> engine idea in words the list never anticipated. Ask the question of every noun (*does the reader already
+> own this word?*), never only of the words below.
 
 ## Coverage honesty — a coverage-limited negative is not a clean negative
 
@@ -80,131 +89,45 @@ element and then call it clean. If a market or element is searched shallowly, it
 VELTRIPHEN US-thinning failure: the US was searched less hard *because* the advice would not block on it,
 then rendered as confirmed-clean. Depth follows the cost of a miss; posture follows separately.)
 
-## Three-way source classification
+## Register evidence in the rating
 
-Each finding's `source.source_type` names its actual source.
+With register evidence available, two rules apply to what you write:
 
-| Source Layer | Meaning |
+### RF-10: when a rating carries the common-law caveat
+
+When register analysis ran AND surfaced live filings related to the finding, the assessment is confirmed. Use a caveat only when:
+
+1. Register skipped (e.g., provider failed mid-run): "Ratings reflect our common law assessment. Register analysis may adjust ratings in either direction."
+2. Register completed but no live filings surfaced for the finding's entity — note: "Register search returned no live filings for [entity] in target classes; rating reflects common-law evidence only." **Only sayable when that entity's material jurisdictions are `confirmed-clean` in the coverage ledger.**
+3. Register completed and surfaced live filings — drop the caveat entirely. Synthesis cites the register evidence directly.
+4. Register ran but the entity's material jurisdictions are `deferred` / `coverage-limited` in the ledger — do NOT say "no live filings." Caveat per the Coverage-honesty rule: "Register coverage for [entity] in [jurisdiction] was [deferred/limited] this run — not a clean negative" (the verdict carries it). Do NOT append "[scope] sweep recommended" — a search-reachable gap is closed or an internal note, never a client commission-a-sweep caveat.
+
+### RF-15: the register note
+
+When the register ran, the note confirms rather than estimates. Write one of four states:
+
+| State | Wording |
 |---|---|
-| **Common-law** | Surfaced by `clearance-common-law` only. Marketplace presence, no register evidence. |
-| **Register** | Surfaced by `clearance-register` only. Filed protection, no visible marketplace use yet (or no marketplace evidence captured). |
-| **Both** | Same entity / mark / owner surfaced on BOTH sides. Strongest evidence type. |
-| **Cross-pollination** | Surfaced by a deterministic cross-check (one of the four cross-check triggers) — not in either layer's primary first-pass. Audit-trail proof-of-work. |
-
-`Both` rows get cluster-aggregated during synthesis: one row per matched entity, with both layers' evidence merged in the Description column.
-
-## Cross-pollination synthesis rules
-
-Cross-pollination rows (Source Layer = "Cross-pollination") follow special rules:
-
-1. **Negative cross-check (checked, found nothing)** — does NOT generate a Findings row. Goes only into the Audit Trail. Why: a "we checked HP register and they have nothing" result is proof-of-work, not a risk finding.
-2. **Positive cross-check (found something)** — generates a Findings row AND merges with any existing row for the same entity (becomes Source Layer = "Both" if the same entity was already surfaced by both first-pass layers).
-3. **Cross-check evidence weight** — same weight as first-pass evidence; do NOT down-weight just because it came from a cross-check trigger. The trigger fired because the rule said it should.
-
-## Conflict ranking & selection — the dominant-element spine
-
-> **Internal-reasoning vocabulary — never surface (rule 8).** The shorthand in this file is for the analyst's
-> reasoning, NOT for the report, the email, or the HTML report the reviewer reads. Never echo it into output;
-> translate to plain words: "dominant-element spine" → "we ranked by the dominant element"; "saturation" /
-> "saturated" → "crowded field" / "many similar marks"; "apex" → "the single highest-risk conflict";
-> "[mark]-formative" → "marks built on / containing [mark]"; "incumbents" → "other / existing owners". A smart
-> non-lawyer must be able to follow every finding line without a glossary.
->
-> **The substitutions are illustration; the rule is the test.** They are examples of one failure, not its
-> boundary, and a list cannot be the boundary: this list says translate *"saturation"*, and a delivered
-> report wrote *"a diluted concern"* and *"reduce the concentration of beverage-facing wording"* — the same
-> engine idea in words the list never anticipated. Ask the question of every noun (*does the reader already
-> own this word?*), never only of the words below.
-
-Before rating individual findings, **rank and select them by the consumer-confusion gate** (see *The consumer confusion test — the governing gate* in `firm-wide-reasoning.md`), centred on the proposed mark's
-**dominant element**. The variant manifest proposes that element before the register is read. **Reconsider the
-proposed lead when live rights for the ordered goods challenge it.** Compare each complete ordered title, in its word
-order, with the goods and the earlier mark. A single right can be decisive, and several unrelated owners can indicate a
-crowded field. Rank by the element the evidence supports, and say in the narrative which element leads and why. This
-is what turns a pile of hits into the reviewing lawyer's analysis:
-
-1. **Centre on the dominant element.** Rank by: shares the dominant element (no distinguishing affix) ×
-   same/related G&S. Bare-dominant-element-in-field = top; dominant-element-plus-distinctive-matter
-   (a third-party house mark in front of the shared element) = lower; unrelated-G&S = excluded as a legal
-   finding (commercial awareness only).
-2. **Never drop an on-point identical or near-identical mark in the relevant class, even if it looks revocable or
-   shelved.** A position placement put on sheet 2 is written up in full when it changes the advice.
-   Otherwise it stays a finding marked `"write_up": "grouped"`, or is declined with its ground where a declination is
-   open to it. The staff lawyer: *"until it has actually been revoked it remains a live legal
-   risk."* Surface it, rank it high, flag the non-use vulnerability as a Stage-2 mitigation. **Non-use is
-   a revocation DEFENCE, never an injunction shield (spec-48 C5): a registered right can support an
-   injunction without the owner's own use (country-dependent; grace periods run ~5 years). Never reason
-   "no use → procedural risk only / no injunction exposure" — the registration is enforceable today.** (This is also
-   why the file-truth precondition matters: a prior run found an identical-mark registration but dropped
-   it from the deliverable because the register-findings file never reached synthesis.)
-   **This holds regardless of filer profile.** A tail-market individual or single-class small-entity
-   filer of an in-class identical / near-identical mark is a real paper conflict — surface it,
-   characterise the owner (individual / tail-market / small entity), and apply revocation-vulnerability
-   and enforcement-appetite as Stage-2 mitigants that may land it in the framework's **lowest band**
-   (the client more likely than not prevails, though material risk remains). "Small individual filer"
-   is a reason a conflict may settle cheaply or prove revocable —
-   **not** a reason it never appears in the findings.
-   **This holds regardless of word frequency, too (the COLORA→色彩 everyday-word case).** A live, in-scope-class
-   registration covering the matter goods is cited at its **goods-proximity** risk REGARDLESS of how common /
-   saturated / everyday the word is — the word being a frequent dictionary term (an everyday-word meaning
-   translation, e.g. CN 色彩 "colour") is **never** a reason to drop or down-rate a live in-class hit behind it.
-   Word genericness becomes a **weak-distinctiveness / revocability note** — the negotiation / coexistence angle:
-   a weak, descriptive senior mark is a **weaker claim** (a Stage-1 merits defence — descriptiveness / weak
-   distinctiveness of the senior mark, priced into the legal read by the per-finding structure) and more
-   vulnerable to revocation (a Stage-2 business-read mitigant) — but this is worked through the normal merits +
-   practical machinery, **not** as a drop or down-rate of the finding before it is rated. The
-   `translit-too-generic` flag (from the saturation probe) caps only **how many** of a crowd are cited; it never screens out or down-rates a live in-class
-   registration covering the matter goods.
-3. **Headline the right finding.** Overall risk is driven by the highest-ranked on-point conflicts — not
-   by a high-visibility-but-distinguished mark (a house-mark-prefixed incumbent) or by volume of unrelated-field noise.
-4. **Write up what changes the advice, and group the rest.** Look at how many conflicts you hold before you write.
-   Write up in full each right that changes the advice: the overall risk, the filing advice, or a decision the client
-   now has to make. Mark each of them `"write_up": "full"`, and number them in the order you rank them for the complete
-   ordered title and goods: within a rating, the report shows them in that order. Keep every other live right as a
-   finding, rated as it stands, and mark it `"write_up": "grouped"`.
-   On a worldwide or multi-country search, a grouped finding keeps its rating and uses the short entry without a
-   separate card-writing session. A one-country search writes every finding in full. Set aside, with its
-   ground, only what a declination allows. There is no fixed number of full write-ups:
-   write up every right that changes the advice, however many there are.
-
-The [`worked-examples.md`](worked-examples.md) deliverables demonstrate this ranking and the per-finding
-reasoning depth — read them as the standard before writing the synthesis.
-
-## Per-finding synthesis structure
-
-For each material finding, reason through the following and carry the result in `legal_position` and `practical_position`; the report card is written from those.
-
-1. **Factual basis:** what was found, on which layer(s), how significant
-2. **The LEGAL read — the claim's strength net of credible merits defences.** It answers one question — *if this party sued us, would they win?* — so it is the probability the claim **prevails**, assessed **net of the client's credible merits defences** and stated **with its bounds**. **State that probability in plain words, in the vocabulary THE FRAMEWORK IN FORCE uses** — read its Legal position definitions and answer in their terms, whether that is a likelihood-of-winning ladder, a probability band or a lettered level. These words are what that framework's band definitions key on, and the read and the band are one judgment that may not disagree (Reasoning posture 4: *the band follows the words*). If your reasoning reaches "better-than-even is not reached" / "distinguishable as wholes" / "confusion is unlikely", the read is the client-favoured one. Start from the whole-mark confusion read (marks compared *as wholes*, centred on the dominant element, × G&S proximity — see *The consumer confusion test* in `firm-wide-reasoning.md`); element-overlap alone is not a legal read. Then **price in, by name, the merits defences that bear on whether the claim prevails** — descriptiveness / weak distinctiveness of the senior mark, the opponent's own undermining conduct (their own descriptive or off-field use of the term — from the Step 3.6 workup), **no real commercial / manner-of-use overlap between our actual use and theirs** (judged against the senior right's own scope — a registered senior meets us on its mark and G&S **as registered**, a common-law senior on its **actual trade**: our use is an in-product / descriptive label vs their standalone brand, or the two sit in genuinely different commercial fields — the goods-half of the confusion test, so it lowers the read; the senior's *current presentation / trade dress* never narrows its registered scope — that is Stage-2 enforcement reality), the client's descriptive / fair-use defence, and relative priority. The **gross identity read** ("identical mark, identical class, prior filing — direct identity on the register") is stated *inside* the finding as the starting observation; it is **not** the headline read. The headline carries the **net** strength **plus its bounds** — the jurisdiction and time it holds in, and the named triggers that would move it (e.g. "more likely than not to prevail — Germany only, only while the application remains live; rises if [named trigger]"). This **replaces** a gross-identity assignment — it does not footnote the defences under a maximal headline. **Practical** factors (enforcement appetite, coexistence, the senior's own market presentation / trade dress) are *not* merits — they sit in the business read (item 4) and enter the band through the framework's own **Practical position** definitions (or its matrix inputs where it states one); they never move the legal read directly. **Name the theory setting the read.** If the mark is distinguished by its own distinctive matter (a house mark or distinctive prefix), that distinguished read is the ceiling — any escalation above it must be a named consumer-confusion theory (e.g. evidence of actual confusion). Optics, PR, partner-sensitivity, audience overlap, and owner size are **not** confusion theories: they annotate (Reasoning posture 3), they never raise the read. Compare the signs as wholes and identify what the registered right covers in this country. If the registration reproduces the title or its leading word for the same goods or services, explain what that gives its owner. The position of a registered mark in a form of the title is one of these. `whole`: the mark is the whole form. `begins`: the mark is the form's opening word or words. `part`: the mark is a whole later part that the form sets apart. `later`: the mark is a word or words inside the form that do not open it. `none`: anything else, a near spelling or a mark with any further word included. Work the position out from the mark and the title by these definitions; a mark that gives the word in another script, as a translation or a rendering of its sound, counts as the word. A position is not a rating: every registration is still compared with the title as a whole. For a registration at `later`, that its word is the more distinctive word of the title does not by itself make a claim better than even. In these rules a registration reproduces the title or its leading word only where its position is `whole` or `begins`; a registration at `later` never does, whichever word is the more distinctive and whatever the earlier words mean. Judge every registration's goods and services against what the order states the client will offer, never against the classes it lists. Quote the term of the registration that comes closest to that offer and say whether the offer falls within it. They are the same goods or services only where it does: goods that sit near the offer or share its class are not the same, and that the registration lacks some other term does not answer the question. Where the order states no product, say so and use the matter frame's. Assess any vulnerability to cancellation for non-use from the applicable period and the evidence for those goods. A right within its protection period remains enforceable, and absence of use inside that period does not lower the likelihood. Where the period has ended and the record indicates no use for those goods by the owner or a business connected with it, say that the right may be vulnerable; that can lower the likelihood. Where the registration reproduces the title or its leading word for the same goods or services, explain the ordinary meaning of the word and widespread unregistered use once, in the assessment of the proposed name, and weigh the client’s descriptive or in-product manner of use there too, not against that registration. To reduce a particular registration’s likelihood for crowding, identify relevant third-party registrations for those goods in that market. If a registration that reproduces the title or its leading word for the same goods or services is assessed below the framework’s read that the owner is likely to win (Level D where the framework letters its levels), name the fact specific to that right that explains the result. The defences, mitigants and top-band conditions this manual names elsewhere apply only to a registration that does not reproduce the title or its leading word for the same goods or services. For one that does, the rules stated for such a registration govern, and none of those lowers it.
-3. **Business / practical read (separate from the legal read):** actual use, revocation-vulnerability, owner enforcement appetite, coexistence likelihood, channels, commercial-relationship / partnership context — the practical exposure stated *beside* the legal read, never folded into it. **For high-risk findings, this read must carry a practical-likelihood statement — how likely this owner is to actually create a problem — grounded in the Step 3.6 owner workup (their own use of the term, portfolio under owner-name variants, enforcement posture), not inferred from the register row alone.**
-4. **The BAND — reasoned through the framework in force.** Take the legal read (item 2) and the practical read (item 3) through the framework's own band definitions — its Legal position / Practical position / Potential outcomes per band, or its Level × Dispute Type matrix where it states one, recording the framework's inputs on the finding — and state the band **word**, verbatim from that framework. The two reads move the framework's *inputs*; its stated method yields the band, honouring any ceilings it states — a practical or optics factor never lifts the band past what the framework's method produces. A clear win with no material risk yields **no band** (not a rated conflict — Reasoning posture 4), and so does a conflict whose proprietor you could not identify on the record searched: with no party there is no legal read to take through the framework, so it is carried as an open item naming the identification step, never rated.
-5. **Elevation / mitigation factors observed** (if any) — tag each as bearing on the legal read or the business read (the factor lists live under *Firm-wide reasoning discipline* in `firm-wide-reasoning.md`).
-6. **Source-layer note:** which layer(s) surfaced this; whether cross-pollination ran for it
-7. **Client prior-use adjacency check:** examine the request form's "Manner of Use" and "Additional Information" fields for evidence of prior use of the proposed mark by the client. If found, apply the *client prior-use rule* (under Firm-wide reasoning discipline in `firm-wide-reasoning.md`; adjacency tiers — same/adjacent-goods/adjacent-industry/none) to weigh the applicant's prior-use defence on the **business** read. When same-goods or adjacent-goods prior use exists, headline-frame it in the narrative summary's scope statement (not just in the per-finding `legal_position` and `practical_position`). Example framing: "the applicant may own common-law rights in the mark for [its prior goods], or at least a right to continued use for those goods and highly similar ones." **When a senior conflict makes priority live, resolve the *filing* branch instead of punting it:** consume the applicant own-rights sweep (`clearance-register/digest.md` Step 4 — rows tagged `applicant_own_rights`) and state the client's own filing/footprint position as a **separate "client's own prior rights" note** (e.g. "no prior client filing predating [conflict] was found" or "the client holds earlier filing [X] covering [Y]"). This note is **never a conflict / Findings-sheet row, never gates or down-rates the conflict sweep, and never feeds the rating** — it surfaces as an own-rights note, and as a typed entry in the `actions` register only where the client must act on it. The *internal / undocumented-use* branch is invisible to any external search, so leave it as a one-line client question, framed as such ("confirm any unregistered prior use of the mark by the client").
-8. **Impact / consequences (surfaced for the client to weigh — never moves the rating):** for each material finding, name the practical consequences *if* the rights-holder enforced — injunction scope, damages / account of profits, reputational harm, legal costs — and tie them to the client's actual use as the matter states it (a brand printed on physical stock already shipping vs. a removable app listing; the scale and reversibility of the use). State these as **information for the client's own risk-acceptance decision, not a conclusion we draw**: we often lack the client's internal exposure data, so name the *kind* of exposure honestly rather than quantifying what we cannot see. Impact is **client-specific** and **must never move the band** — the band is what the framework in force's method yields; it is surfaced *beside* the rating, in the narrative and the report, the way the PR / reputational note is (see Reasoning posture 4 and *PR / reputational risk* in `firm-wide-reasoning.md`). Where the matter gives no usable signal on the client's exposure, say so in one line rather than inventing it.
+| Register ran, found filings | "Register search surfaced [N] live filings related to this entity (see Findings #X, #Y)." |
+| Register ran, no filings (material jurisdictions `confirmed-clean`) | "Register search returned no live filings for [entity] in target classes — common-law-only basis." |
+| Register ran, but material jurisdictions `deferred` / `coverage-limited` | "Register coverage for [entity] in [jurisdiction(s)] was [deferred/limited] — not confirmed clean" (the verdict carries it; no "sweep recommended" caveat — closed in the run or an internal note). |
+| Register skipped | "Ratings reflect our common law assessment. Register analysis may adjust ratings in either direction." |
 
 ## Content model — the typed fields the report renders from
 
-The per-finding structure above (items 2 and 3) has a **structured mirror** in `findings.json`, and four
+The decision's reasons on both sides have a **structured mirror** in `findings.json`, and four
 rules govern it:
 
-- **`borderline_between` — declare a band the framework does not decide.** Where the framework's **own**
-  criteria do not cleanly settle which of two of its bands a conflict belongs in — where a competent
-  lawyer reasoning through the *same* framework on the *same* record could land on either — say so: add
+- **`borderline_between` — carry a band the framework does not decide.** Where the decision's reasons say the
+  framework's **own** criteria do not cleanly settle which of two of its bands the concern belongs in, add
   `"borderline_between": ["<band A>", "<band B>"]` to that finding, naming exactly those two of the
-  framework's band words. You **still** give `band` your best answer, and it must be one of the two you
-  named: the declaration records that the criteria left the question open, never that you declined to
-  answer it. **Declaring one is a correct professional outcome**; what is a failure is a confident band
-  on a record the framework does not decide. Omit the key entirely when the criteria *do* decide — the
-  ordinary case. It is **internal** routing and audit data between stages and runs, exactly like
-  placement's `borderline`: it never travels into the client's report as hedge language, and it never
-  softens the prose. **This is a declaration, not a criterion.** Nothing here tells you how to choose
-  between two bands — that is the framework's own doctrine and it stays the framework's; a rule of ours
-  that decided one band from another would be our doctrine wearing the customer's vocabulary.
+  framework's band words. `band` stays as decided, and it is one of the two. Omit the key entirely when the
+  criteria *do* decide — the ordinary case. It is **internal** routing and audit data between stages and runs:
+  it never travels into the client's report as hedge language, and it never softens the prose.
 - **`legal_position` / `practical_position` — the split, on every finding a reader sees.** `legal_position` is
-  item 2 compressed to one-two sentences (the legal read alone — similarity × goods proximity × the
+  the decision's legal read compressed to one-two sentences (the legal read alone — similarity × goods proximity × the
   senior right's scope under the framework's own definitions; high similarity + high goods proximity is
-  a HIGH legal read whatever the owner's posture). `practical_position` is item 3 compressed the same
+  a HIGH legal read whatever the owner's posture). `practical_position` is the decision's practical read compressed the same
   way (owner posture and capability, marketplace presence, coexistence history, a delisted retailer /
   no visible revenue). They are stated **apart, never averaged**: "high similarity but the owner looks
   dormant, so call it low" is the blur this split forbids — the framework's own stated method takes
@@ -236,15 +159,12 @@ rules govern it:
   wrong reason attached.
 - **`manageable` — category + reason on every notable-but-manageable finding** (dispositions
   `coexistence-partner` / `distinguished`): `{"category": large-competitor | commercial-partner |
-  troll | well-known-enforcer, "reason": "<why manageable for THIS client>"}`. **Promote-or-omit**: a
-  finding that fits none of the four categories is either `adversarial` or not worth the lawyer's line (omit it) —
+  troll | well-known-enforcer, "reason": "<why manageable for THIS client>"}`. **No category-less finding**: a
+  finding that fits none of the four categories is `adversarial` —
   there is no category-less parking spot. `commercial-partner` fits only where the partner's authority for the
-  client's use, or a documented coexistence, stands on the record; while that authority is open, the finding is placed
-  by its evidence and the authority rides as a condition action (Reasoning posture 3). An `adversarial` finding that
-  does not change the advice is marked `"write_up": "grouped"` (item 4 under *Conflict ranking & selection*).
-- **Commercial awareness is majors only** (`off-field` items): a major brand, an active dispute or
-  proceeding, or a well-known enforcer — an off-field name that is none of these is omitted, never
-  listed for completeness.
+  client's use, or a documented coexistence, stands on the record; while that authority is open, the finding is decided
+  by its evidence and the authority rides as a condition action. An `adversarial` finding that
+  does not change the advice is marked `"write_up": "grouped"`.
 - **Common-law parity**: a common-law / marketplace finding rides the SAME rating machinery — the
   framework's band by the same method, the same meters, the same `legal_position`/`practical_position`
   split, `manageable` where it applies. The report keeps common-law in its own section (a different
@@ -253,7 +173,7 @@ rules govern it:
 **Crowding is per-market only.** Every crowd / dilution statement — narrative, per-finding reasoning,
 `legal_position`, coverage prose — names the jurisdiction × goods lane it was counted in ("the US
 class-32 register carries ~N live WAVO-formative marks"). That lane is the only one where the dilution
-is earned (see *Volume is not a risk multiplier* and the use-meets-use rule); a global crowd sentence
+is earned (see the crowd rules in `../clearance-decision/ruled-text.md`); a global crowd sentence
 ("the field is crowded", "diluted worldwide") is forbidden on every surface.
 
 ### The finding sentence — the shape of the typed `net`
@@ -338,13 +258,10 @@ reason. Group by the ground: the conflicts that drive the verdict, the ones argu
 coexistence covers, the ones in another field.
 
 **The four answers** (`four_answers`, top level): strength of third-party rights · likelihood of
-objection · registrability · the client's own enforceability — each `{read, token, basis, ordinals}`,
-tokens lawyer-authored with their basis, never a computed score. Emit what the run's material grounds;
-**omit what it cannot** (the narrative carries the honest prose instead — an omitted answer is honest,
-a faked token is a defect). The answers decompose the same judgment the verdict states — they must
-agree with the findings and bands they cite, and they never mint a second risk statement. When there are no rated
-findings, consider each of the four questions using the search coverage and the assessment of the mark. Give each
-answer the evidence supports and state its basis.
+objection · registrability · the client's own enforceability — each `{read, token, basis, ordinals}`, as the
+decisions give them: write each read and its basis, and keep its token as decided. The answers decompose the
+same judgment the verdict states — they must agree with the findings and bands they cite, and they never mint a
+second risk statement.
 
 ## Grounding — a register finding cites its record (#8)
 
@@ -372,89 +289,6 @@ you are the seat the validator refuses, and you do not open that file.
 Carrying `/mark/<cc>/<number>` into `resolved_link` is refused by `parseFindingsJson`
 (`finding_record_url_not_a_link`), and that refusal has been the only place this value was written down.
 A synthesis attempt that gets it wrong costs the run the whole attempt.
-
-## Cancelled / invalid marks — include if exact, no commentary
-
-Cancelled, expired, or otherwise invalid register hits are **included on the Findings sheet only when the mark text is an exact match to the proposed mark.** Treatment:
-
-- Put them on the Findings sheet with the status accurately reflected (Cancelled / Expired / Abandoned).
-- **Do not write them up in the narrative summary** unless the reviewing lawyer's upfront instructions say otherwise.
-- They serve as historical context — the reviewing lawyer wants to see them but they don't drive risk for this clearance.
-- Class / field is irrelevant for this rule — an exact-match cancelled mark in an unrelated class (e.g. adult products, Class 10) still goes on the sheet without narrative commentary; the PR / brand-safety angle is handled separately under `firm-wide-reasoning.md` (*PR / reputational risk*).
-
-Non-exact-match cancelled hits are excluded from the Findings sheet entirely.
-
-## Connotation / meaning-search — every recorded receipt is disposed of, and a clean claim also cites its source
-
-**Read it, don't just receipt it — the search running is not the work being done.** The receipt proves the meaning search *ran*; it does not mean anyone *read* it. Do not accept the common-law layer's bottom-line `clean` / `None identified` at face value — read the actual readings it surfaced for the mark **and each near-form** like a skeptical lawyer: **is the obvious meaning the whole story, or is there an odd, loaded, or unresolved secondary reading the tidy gloss skipped past?** (`mara` = "crowd" is the tidy gloss; `Mara` is the street gang the same word carries — the colloquial reading does not clear it.) This is a **general habit, not a meaning-only checklist**: wherever a result resolves to a tidy answer, the question is whether one cheap thread is worth pulling before you accept it — meaning is simply where it bites first.
-
-**Pull the thread in-run; don't defer what one search would settle.** When a secondary reading looks loaded or unresolved and a single check would settle it, run **one scoped `perplexity_research` query** now (the same tool you already use for the actual-use check). This is judgment-gated, **not** a new per-run requirement — pull only the one thread that is both *worth it* and *checkable*. If it resolves, say so; if it surfaces something real, carry it. This settle-don't-defer rule is **general**: a live question a single cheap search would close is closed in this run, not written down as homework. The honest *"a human should look"* outcome (a purple bullet for the reviewing lawyer / `coverage_judgment.sufficient:false`) is reserved for a question **genuinely unanswerable now** — never for one a single search would have closed.
-
-## The mark itself — standing assessment (every run)
-
-Every run carries a standing assessment of the APPLICANT'S OWN mark — whether or not the brief asks for it
-— emitted as the typed `mark_assessment` top-level field in findings.json (`{"distinctiveness","connotation"}`;
-the report renders it as "The mark itself" at the top of both report variants). It is **advisory** (for the
-reviewing lawyer to assess), frames the report, and **never moves any band**.
-
-- **Distinctiveness** — the spectrum read (coined / arbitrary / suggestive / descriptive) in the applicant's
-  field, the dominant element, any obvious registrability flag — and the per-market read you make here from the manifest's translated/transliterated forms and the held evidence
-  ("descriptive once translated in <market>" is exactly the kind of point this block exists to carry).
-- **Connotation & meaning** — what the mark reads as, **English AND non-English** (the meaning sweep incl.
-  the non-Latin/translated bucket): a loaded / subcultural / offensive secondary reading surfaced honestly —
-  or the clean result stated as a **data point** ("no adverse readings across <the languages/scripts
-  searched>"), never an unsearched assertion. **Lead with the flagged reading.** Where something surfaced, it
-  is the first thing the field says. Where the sweep genuinely came back clean, say so once and stop —
-  **never open with an inventory of what the mark is NOT** ("no offensive reading, no gang association, no
-  adverse political connotation…"). A list of absent problems is the most recognisable machine tell there is,
-  and it buries the one reading that matters on the runs that have one.
-- **Own-assessment voice, not a sweep dump** — **one or two sentences each**, plain client English ("coined
-  and strong"). This block ran 854 words on a delivered report; its job is two short reads. Per-class,
-  per-market and counter-registration detail goes into the **typed rows** of the structured form
-  (`per_class` / `per_market` / `counter_registrations`), which the report collapses behind toggles — never
-  into a longer paragraph. Real PR / reputational **hits** still live in the PR / reputational section (see
-  above); this block is the standing read, not the incident report.
-
-## Filed-vs-used check — mandatory for findings rated medium risk or higher
-
-For every register finding advisory-rated on a rung the framework rates medium risk or higher, synthesis runs an actual-use marketplace check via `perplexity_research` (see `phase2-execution.md` Step 3.5, which also asks for the owner's enforcement record), scoped to owner + mark + the goods/field, and **records the result inline**. Any finding whose mitigant turns on the *absence* of use (non-use revocation/cancellation, "not in actual use", "no marketplace use found") MUST record its source in the finding's `use_check.source`. The driver checks the structured finding record. A required use-check source belongs in that record. An unknown use status does not require an invented source. The reviewer checks whether the available evidence supports the claim. A use-negative is sayable **only** when a search produced it; an inference from the owner's profile ("a music act → probably no game use") is **not** a searched result and must be either run or labelled an inference, never dressed as a clean negative.
-
-## Own-rights evidence — mandatory when reasoning relies on the client's house mark
-
-The same enforced contract applies to the client's OWN rights: if a finding's clearance reasoning relies on the client's house mark or franchise root ("the prefix is the client's own registered mark"), synthesis runs ONE own-portfolio check over the run's FROZEN register material — `band_lookup` with `owner:<the applicant/house-mark owner>` (plus `band_record` for any registration cited) — and the finding MUST record its source in the finding's `own_rights.source`, which the driver checks in the structured finding record. **Know what the negative means:** the frozen material covers only this matter's dispatched slices (its classes, its mark texts), so an empty owner lookup is NEVER evidence the client's registrations do not exist — a house mark's registrations usually live in the client's home classes under mark text no slice covers. Never write "no registrations found" or any portfolio-wide register-negative: state the honest scoped negative, let the reasoning stand or fall without the crutch, and record the un-run owner query (owner + house root + its home classes/key jurisdictions) as an open Coverage/open-item row so the escalation lane can propose it through the supplemental mint — the same treatment as any instructed check the frozen material cannot answer. The affiliate-exclusion mandate governs *conflicts* (never flag the client against itself); it does **not** suppress this *supporting-evidence* check — those are different things.
-
-**The staff lawyer's rule:** Any use of a registered trademark that poses medium risk or higher (any band the framework rates medium risk or higher, whatever its position on the ladder) is relevant. The actual-use check applies **after** the preliminary legal read is made — not before. The correct sequence is:
-
-1. **Stage 1 — Legal claim strength, net of merits defences:** Make the legal read as the probability the claim prevails, stated in plain likelihood words — the whole-mark confusion read, **net of the credible merits defences** named in the per-finding structure (descriptiveness / weak senior mark, the opponent's own undermining conduct, the client's fair-use defence, priority). Whether **our actual use meets theirs in the market** (real commercial / manner-of-use / channel overlap) IS part of this Stage-1 read — it is the goods-half of likelihood-of-confusion and it sets the read: our use being a descriptive / in-product label vs their standalone source-brand, or the two sitting in a genuinely different commercial field, is a merits reason the claim may not prevail → the **client-favoured read**. **The basis for "theirs" splits by right type:** a **registered** senior meets us on the mark and G&S **as registered** (read the specification; quote it when it decides the point) — never on the owner's current presentation; a **common-law** senior meets us on its **actual trade**. OUR side of the meeting stays our own actual/intended manner of use (per the request form) — that lever is untouched. What stays in Stage 2 is the *senior's enforcement reality* — will the owner bother, how the owner currently dresses or positions it in the market — **NOT** whether the uses meet. (Merits defences are claim-strength, not practical mitigation; they belong in the legal read.)
-2. **Stage 2 — Practical risk mitigation:** For every hit whose legal read reaches "more likely than not they'd win" or worse, apply the practical mitigants — actual use, revocation-vulnerability, owner enforcement appetite, coexistence. These are the **business read**. **Response availability is Stage 2 at most:** that a route exists — coexistence, consent, rebrand, a cancellation lever — never enters the Stage-1 Legal position; mitigation-availability speaks only through the framework's own **Practical position** words for the band it belongs to.
-3. **Stage 3 — the band:** reason the two reads through the **framework in force's own method** — its per-band Legal position / Practical position / Potential outcomes definitions, or its Level × Dispute Type matrix where it states one, recording the framework's inputs on the finding — and state the band **word**, verbatim from that framework. The band is never chosen freely or hand-adjusted: the reads move the framework's *inputs*, its stated method yields the band, and any **ceilings it states are honoured as written** — a practical or optics factor never lifts the band past what the method produces. This is how "nothing from the business read may move the legal read" is enforced. What can shape the practical input is **enforcement appetite assessed from the owner's own track record** (known C&D practice, litigation history, public enforcement campaigns — NOT inferred from owner size, brand fame, or client-relationship / partnership context); those are optics (Reasoning posture 3) — they annotate the business read and **never move the band**.
-
-**Administrative liveness is not market use.** A renewal, re-registration, Madrid re-designation,
-assignment, or a status of "Registered" / "Renewed" shows the registration is *administratively alive*
-— it is **not** evidence the mark is *used in the market*, and it does not answer the Stage-2 "is it in
-use?" question. Non-use revocation vulnerability turns on actual use in the relevant goods/services, not
-on registry upkeep. Do **not** cite a renewal (or any administrative event) as defeating a non-use /
-revocation-vulnerability mitigant. (Schematic: a product cancelled before launch and never sold, whose
-mark is later renewed, remains fully non-use-vulnerable — the renewal is upkeep, not use.)
-
-**Actual-use assessment results:**
-- **Use confirmed in the searched field** — risk weight stands; cite the marketplace evidence in `legal_position` and `practical_position`.
-- **Use not found in the searched field** — **do NOT automatically downgrade.** Assess whether the registration is also vulnerable to non-use revocation (see the Revocability rule in `firm-wide-reasoning.md`). If vulnerable, note the combination as a mitigating factor in `legal_position` and `practical_position`. If not yet vulnerable (registration is within the non-use grace period), note the lack of use as context only — the registration is still legally enforceable. The staff lawyer's rule: "Lack of use does not always downgrade the risk, as the registration may not yet be vulnerable to revocation. Always assess the use for 3+ marks and comment on the use (or lack thereof), but do not automatically downgrade for lack of use."
-- **Use unclear / ambiguous** — note in `legal_position` and `practical_position` and flag for the reviewing lawyer with a purple bullet: "Staff lawyer — confirm whether [owner] actually uses [mark] for [field]."
-
-**Rule on downgrade quantum:** There is no automatic downgrade rule. Use is one factor among several. A registration with no identifiable marketplace use may still carry full legal risk if the registration is not yet vulnerable to revocation (e.g. within the 5-year non-use window in many jurisdictions). Document the use assessment and revocability status together in `legal_position` and `practical_position`; let the reviewing lawyer weigh the combination.
-
-## Prosecution history — mandatory for identical-mark hits in relevant classes
-
-For all identical-mark hits covering identical or similar goods/services, check prosecution history as a standard step — not only when a flag is raised. The staff lawyer's rule: "I would check prosecution history for all identical marks covering identical/similar goods and services, especially (but not exclusively) where there is a global portfolio of marks."
-
-**How to apply:**
-- If the owner has filed the mark in multiple jurisdictions, check whether any related filings (same mark, related owner entities) have been abandoned or lapsed.
-- If an abandonment/lapse pattern is found, treat it as an enforcement appetite signal — document in `legal_position` and `practical_position`.
-- This check does NOT require a separate tool call in most cases: it is visible in the register-layer findings (Corsearch/Clarivate record detail fields show prosecution status, related applications, abandonment dates). The discipline is in reading it, not in adding a new search step.
-- The check is NOT global-portfolio-triggered — it applies to every identical-mark hit in relevant classes.
-
-Document in `legal_position` and `practical_position`: "Prosecution history checked — [finding]." If abandonment/lapse found: "Prosecution signal: [owner] let the [jurisdiction] application lapse on [date] / cascaded IR cancellations in [countries] — enforcement appetite assessed as [low/moderate]." If no lapse found: "No abandonment pattern identified — prosecution history consistent with active enforcement."
 
 ## Verify-or-defer — procedure, deadlines, registry statistics
 
@@ -488,20 +322,6 @@ Only attach `deadline` to a date you VERIFIED (or expressly
 defer the instrument per the rule above) — never an asserted-from-recall window. A finding with a near-term
 `deadline` the deliverable does not surface as an action is flagged by the driver's grading tripwire.
 
-## Common-law scope — narrow
-
-The common-law layer searches narrowly: identical or near-identical mark in identical or adjacent fields (most often gaming, but field follows the clearance target). It does **not** sweep for conceptual similarity — that is the register layer's job.
-
-When judging which common-law hits to include in the Findings sheet:
-
-- Include: identical mark in the same field, near-identical mark (one-word swap, plural variation, phonetic equivalent) in the same field, identical mark in a directly-adjacent field with channel overlap.
-- Exclude: conceptually similar but lexically different marks (e.g. "Set My Pace" surfacing for a "Set Your Pace" clearance is borderline — include only with very-similar / same-field overlap).
-- Document the scope decision in `coverage.read` so the reviewing lawyer can see what was and wasn't searched.
-
-## Watchlist findings
-
-Watchlist matches (aggressive enforcers / major brand owners / competitors) are flagged in the variant manifest. When such an owner appears in any layer's findings, the flag is a hint to read that finding closely; the finding is carried or set aside like any other.
-
 ## Common-law source attribution — never confabulate the owner/seller
 
 This discipline is **vertical-agnostic**: it covers ANY common-law finding's source — a game title's developer/publisher, a retail/marketplace listing's seller or brand owner (Amazon, GNC, iHerb, Walmart), a social/web brand's operator. The attribution MUST come from the extracted record, never inferred from prior-frequent names in the field. Gaming is the worked example below because that is where the failure mode was first caught; apply the same rule to a beverage marketplace seller or any other source.
@@ -513,7 +333,7 @@ For every common-law game-title finding (Steam title, Microsoft Store title, App
 **When the attribution is missing:**
 - Narrative: write "(developer unverified)" or "(publisher unverified)" inline, rather than guessing
 - Where the attribution is missing, set `owner.name` to "Unverified" — never populate with an inferred name
-- `placement-inquiry` will have set a verify-publisher flag on any unverified-publisher game-title; synthesis carries that forward
+- An unverified-publisher game title is an open point: carry it in the actions as the paragraph below says
 
 The `narrative-refutation` gate (Phase 2 Step 4.7) blocks delivery if the narrative contains a named publisher / developer not traceable to `common-law-findings.md`'s extraction.
 

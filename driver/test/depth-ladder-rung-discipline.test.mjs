@@ -26,9 +26,8 @@ const RUNGS = Object.entries(stages)
 // the ordinals (`profile-selection.mjs`), and the arm at the end of this file asserts that selection is wired. The narrative's
 // per-finding prose rules left the synthesis dispatch with no replacement (design, 2026-11-06).
 
-/** The depth field each rung reads, derived from its own name: inquiryRungDirective → inquiryTrace. */
+/** The depth field each rung reads, derived from its own name: skepticRungDirective → skepticFlagging. */
 const FIELD_OF = {
-  inquiryRungDirective: "inquiryTrace",
   skepticRungDirective: "skepticFlagging",
   variantRungDirective: "variantManifest",
 };
@@ -56,9 +55,9 @@ test("every rung is CALLED by a stage — a defined-but-unwired rung grades noth
 });
 
 test("the rung family is DISCOVERABLE and non-empty — a zero here is a broken instrument", () => {
-  assert.ok(RUNGS.length >= 3,
-    `found ${RUNGS.length} rung directive(s) in stages.mjs. Three rungs ship today (the profile rung became driver selection, `
-    + "and the prose rung left the synthesis dispatch); a collapse below that means "
+  assert.ok(RUNGS.length >= 2,
+    `found ${RUNGS.length} rung directive(s) in stages.mjs. Two rungs ship today (the profile rung became driver selection, `
+    + "the prose rung left the synthesis dispatch, and the inquiry rung went with placement's stage); a collapse below that means "
     + "the naming convention moved and every rung below is now unguarded, not that the ladder got simpler.");
   for (const { name } of RUNGS) {
     assert.ok(FIELD_OF[name],
@@ -104,7 +103,7 @@ test("NO COUNT REACHES ANY GRADED INSTRUCTION — a number turns judgment back i
     }
   }
   // A no-count arm that examined zero instructions would pass while the ladder was entirely unwired.
-  assert.ok(graded >= 5, `only ${graded} graded instruction(s) were examined — the vocabularies moved`);
+  assert.ok(graded >= 4, `only ${graded} graded instruction(s) were examined — the vocabularies moved`);
 });
 
 test("every graded instruction promises what does NOT change, BEFORE it asks for less", () => {
@@ -145,7 +144,7 @@ test("no rung tells a seat to keep a STAND-IN entry — grading is by omission",
         + "clean. Grade by omission, and say so.");
     }
   }
-  assert.ok(checked >= 5, `only ${checked} graded instruction(s) examined — the vocabularies moved`);
+  assert.ok(checked >= 4, `only ${checked} graded instruction(s) examined — the vocabularies moved`);
 });
 
 test("the grounded-profile selection IS wired — the driver lists the ordinals the retired directive asked the seat for", () => {

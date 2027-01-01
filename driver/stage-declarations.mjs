@@ -36,16 +36,19 @@ export const STAGE_DECLARATIONS = Object.freeze({
   // stays separate from its record key: the coverage form is the run's obligation ledger, ruled row by row, and the
   // digest call is the findings document, so merging them would put a second writer into the ledger.
   "register-digest": { grant: ["band", "coverage", "recording-register-digest"], recording: "record_register_digest", validator: "registerFindings", labels: "prefix" },
-  "placement-inquiry": { grant: ["band"], recording: null, validator: "placement", labels: "prefix" },
   // `perplexity` because its doctrine orders one scoped probe before flagging: the review is the single place required to
   // introduce evidence the upstream units did not produce. Measured on a delivered production run (2026-08-18), the stage
   // held only `band`, ran nineteen minutes under an order it could not execute and made no such call.
-  "narrative-refutation": { grant: ["perplexity", "band", "recording-narrative-refutation"], recording: "record_narrative_refutation", validator: "seniorEyeReview", labels: "prefix" },
+  "narrative-refutation": { grant: ["perplexity", "band", "recording-narrative-refutation", "concern-review"], recording: "record_narrative_refutation", validator: "seniorEyeReview", labels: "prefix" },
   // synthesis drops the live register group on purpose: a live search from the judgment seat is the un-frozen, un-audited
   // query the plan freeze retired, and new register work enters only through the supplemental mint. `declination`
   // states, per record, why something that reached its findings surface was not delivered. A prefix, because synthesis
   // has per-pass variants (`synthesis(corrective)`), and each must reach its declines and its record tool.
-  "synthesis": { grant: ["perplexity", "band", "declination", "recording-synthesis"], recording: "record_synthesis", validator: "narrative", labels: "prefix" },
+  "synthesis": { grant: ["perplexity", "band", "declination", "recording-synthesis", "write-ups"], recording: "record_synthesis", validator: "narrative", labels: "prefix" },
+  // THE ONE JUDGEMENT PER CONCERN, before the writer, on a graded clearance across several countries or worldwide. `band`
+  // to open records and read their goods, `owner-check` for the owners it names, `perplexity` for its other questions,
+  // and its own record tool. A prefix, because the review can return concerns to it and each return is its own pass.
+  "concern-decision": { grant: ["band", "perplexity", "owner-check", "concern-decision"], recording: null, validator: "concernDecision", labels: "prefix" },
   "case-law": { grant: ["caselaw"], recording: null, validator: "caseLaw", labels: "prefix" },
   // ── the clearance's other stages ──
   "common-law-half": { grant: ["perplexity", "dispositions"], recording: null, validator: "commonLawHalf" },

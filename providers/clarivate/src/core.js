@@ -319,7 +319,7 @@ const PHRASE_OPERATOR = "ADJ";
 // the only exact term over eight. A separator is likewise carried by the three prose terms and nothing
 // else.
 const LIST_SEPARATOR_RE = /[,;/]|\betc\b/i;
-const MAX_PHRASE_TOKENS = 8;
+const MAX_PHRASE_TOKENS = CAPABILITIES.maxMarkWords;
 
 /**
  * Reject a term that is a LIST or a DESCRIPTION rather than one mark. Throws (→ a disclosed deferred

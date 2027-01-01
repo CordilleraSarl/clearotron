@@ -17,6 +17,7 @@
 //
 // A reader who knows only one of the two rulings will read this file as reversing the other. It does not.
 // The line is between an instruction that decides a band and a record of a decision already made.
+import { WEIGHING_SENTENCES } from "./ruled-sentences-weighing.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
@@ -27,13 +28,13 @@ import { ensureDriverDir } from "../../shared/driver-dir.mjs";
 import { KO_STAGES, koPaths } from "../stages-knockout.mjs";
 import { kebab } from "../search-policy.mjs";
 import { ASSESS_SENTENCES } from "./ruled-sentences-knockout-assess.mjs";
-import { INQUIRY_SENTENCES } from "./ruled-sentences-placement-inquiry.mjs";
+import { RECORD_RULES_SENTENCES } from "./ruled-sentences-record-rules.mjs";
 
 const DRIVER = join(dirname(fileURLToPath(import.meta.url)), "..");
 // Sentence 6 as the crowded-field method words it: its last sentence ("A record you do not carry is given a
 // ground; no record leaves without one") became the lawyer's own, because a listed owner's fate is now
 // written at the level she writes it, the group.
-const SENTENCE_6 = INQUIRY_SENTENCES.judgeOwnerRecordsSetWrite;
+const SENTENCE_6 = RECORD_RULES_SENTENCES.judgeOwnerRecordsSetWrite;
 const PAYLOAD = "## Findings\n- **Near** — https://apps.example.org/app/7 — a game.\n## Sources\n- https://dict.example/word/near\n";
 
 function runWithResearch() {
@@ -78,8 +79,17 @@ test("sentence 6 stays in the clearance's picking step; the knockout manual reco
   // accounting paragraph could be added beside the section and pass all of them.
   assert.doesNotMatch(md, /EACH MARK'S PAGES/, "the page list stays out of the manual too, not only out of the dispatch");
   assert.ok(md.includes(ASSESS_SENTENCES.omitTheseFieldsWhenTheir), "the filing lines say when to omit them");
-  const placement = readFileSync(join(DRIVER, "skills", "placement-inquiry", "SKILL.md"), "utf8");
-  assert.equal(placement.split(SENTENCE_6).length - 1, 1, "and it stays, once, in the clearance's picking step");
+  // The clearance's picking step is the one decision now, and sentence 6 is kept once, in its record rules.
+  const ruled = readFileSync(join(DRIVER, "skills", "clearance-decision", "record-rules.md"), "utf8").replace(/\s+/g, " ");
+  assert.equal(ruled.split(SENTENCE_6).length - 1, 1, "and it stays, once, in the clearance's record rules");
+  // AND NO FILE THE RATING STEP READS CARRIES IT (2026-09-25): the rater is handed its manuals whole.
+  for (const f of KO_STAGES["knockout-assess"].skillReads) {
+    const text = readFileSync(join(DRIVER, f), "utf8").replace(/\s+/g, " ");
+    assert.equal(text.includes(SENTENCE_6), false, `the knockout rating step reads sentence 6 in ${f}`);
+  }
+  // …and it does read the judging method, in place of the shared reasoning manual.
+  assert.ok(KO_STAGES["knockout-assess"].skillReads.some((f) => readFileSync(join(DRIVER, f), "utf8").replace(/\s+/g, " ").includes(WEIGHING_SENTENCES.startFromTheOrder)),
+    "the knockout rating step does not read the judging method");
 
   // AND THE SET-ASIDE THE LATER RULING ADDED, with the two sentences that keep it a record rather than a
   // rating rule. Asserted by their text, not by the field's name: a section that dropped either sentence

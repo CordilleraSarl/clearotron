@@ -702,9 +702,7 @@ export const DIGEST_DROP_REASON_TOKENS = Object.freeze(Object.keys(DIGEST_DROP_R
 const SURFACING_VERDICTS = Object.freeze(["surface:in-scope-live", "surface:all-class"]);
 
 export const VERIFY_VALUES = Object.freeze(["yes", "no"]);
-export const ADJUDICATION_DECISIONS = Object.freeze(["ADOPTED", "OVERRODE"]);
 const VERIFY_SET = new Set(VERIFY_VALUES);
-const ADJUDICATIONS = new Set(ADJUDICATION_DECISIONS);
 
 /**
  * Validate the typed values against the run's own band, then render.
@@ -815,16 +813,9 @@ export function acceptRegisterDigest(params, facts = emptyFacts()) {
     instructed_checks.push({ ask, answer, ...(records.length ? { records } : {}) });
   }
 
+  // A placement's ruling was answered here until no run dispatched placement. The call takes none now; the key stays,
+  // empty, so a stored model that carries one still renders it.
   const disagreement_resolutions = [];
-  for (const d of Array.isArray(params?.disagreement_resolutions) ? params.disagreement_resolutions : []) {
-    const decision = str(d?.decision).toUpperCase();
-    if (!ADJUDICATIONS.has(decision))
-      return { ok: false, reason: `registerdigest_adjudication_invalid:${str(d?.decision).slice(0, 30) || "(empty)"} — EXACTLY one bare token of: ${ADJUDICATION_DECISIONS.join(" / ")}` };
-    const subject = str(d?.subject), reason = str(d?.reason);
-    if (!subject || !reason)
-      return { ok: false, reason: `registerdigest_adjudication_incomplete:${(subject || reason).slice(0, 60) || "(empty)"} — an override quotes the reason it contradicts; a kept tier still says why` };
-    disagreement_resolutions.push({ subject, decision, reason });
-  }
 
   const model = {
     schema_version: SCHEMA_VERSION,

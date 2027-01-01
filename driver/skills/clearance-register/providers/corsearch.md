@@ -1,4 +1,4 @@
-# Provider adapter — Corsearch (ExaMatch / supremesearch)
+# Provider adapter — Corsearch (supremesearch API)
 
 This file is the Corsearch-specific translation of the universal logic in `../SKILL.md`. Operator vocabulary, filter field names, plugin tool references, and provider-specific behaviour.
 

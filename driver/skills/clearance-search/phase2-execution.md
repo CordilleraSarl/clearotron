@@ -8,9 +8,8 @@
 ## Contents
 
 - [Step 1 — Variants](#step-1--variants)
-- [Step 2 — Gather (register units + common-law) → placement → digest](#step-2--gather-register-units--common-law--placement--digest)
+- [Step 2 — Gather (register units + common-law) → digest](#step-2--gather-register-units--common-law--digest)
   - [Step 2A — The applicable register units](#step-2a--the-applicable-register-units)
-  - [Step 2C — Touchpoint 2: placement-inquiry](#step-2c--touchpoint-2-placement-inquiry)
   - [Variant execution strategy (register layer)](#variant-execution-strategy-register-layer)
 - [Step 2.6 — Skeptic review](#step-26--skeptic-review-a-fresh-eyes-self-audit-before-you-trust-the-findings)
 - [Step 3 — Cross-pollination (Option D — deterministic cross-checks, cap N=10)](#step-3--cross-pollination-option-d--deterministic-cross-checks-cap-n10)
@@ -27,10 +26,10 @@ classes, jurisdiction scope, product description, industry, and manner of use. T
 (Elements populated; Variants has rows; Watchlists present); if empty or malformed the run halts — there is no
 usable strategy. The manifest drives the gather stage.
 
-## Step 2 — Gather (register units + common-law) → placement → digest
+## Step 2 — Gather (register units + common-law) → digest
 
 The driver runs the register search-axis units and the common-law worker as a batched gather fan-out, then
-placement-inquiry, then the register digest — each reading the shared manifest + `matter-context.md` from the
+the register digest — each reading the shared manifest + `matter-context.md` from the
 run-dir at `studio/clearance-search/<slug>/<date>/`.
 
 ### Step 2A — The applicable register units
@@ -46,21 +45,6 @@ Each unit is given: the sub-skill + axis (`clearance-register` unit mode — see
 variant manifest path, the request context, the **active register provider**
 and its output path (`register-units/<axis>.md`). `clearance-common-law` runs
 alongside the units against the same manifest.
-
-### Step 2C — Touchpoint 2: placement-inquiry
-
-After the gather units complete, run `placement-inquiry` (read [skills/placement-inquiry/SKILL.md](../placement-inquiry/SKILL.md)).
-
-**Inputs**:
-- `studio/clearance-search/<slug>/<date>/matter-context.md` (the strategic anchor from Phase 0)
-- Each `studio/clearance-search/<slug>/<date>/register-units/<axis>.md` (raw candidate inventory per axis)
-- `studio/clearance-search/<slug>/<date>/common-law-findings.md` (common-law candidate inventory)
-
-**Output**: `studio/clearance-search/<slug>/<date>/placement-recommendations.md` with every surfaced candidate placed at `headline-candidate` / `sheet-2` / `watchlist-annex` / `out-of-scope-filtered`, each with the structured-inquiry trace and written reasoning. The "Disagreements / flags surfaced to downstream" section captures cases where the placement deviates from a strict reading of the candidate's class-match or differs from `matter-context`'s framing.
-
-`placement-recommendations.md` feeds the digest — the digest consumes the placements as informed reasoning, can override with its own counter-reasoning, and carries the per-candidate placements through to `register-findings.md`. Overrides MUST be recorded in the digest's audit trail with the counter-reasoning.
-
-*(Why this lives between gather and digest: the digest would otherwise tier candidates by class-match-as-proxy, surfacing class-overlapping but commercially-off-field candidates at the headline tier. The placement-inquiry inquiry — "what does the applicant actually do, who's their customer, do customer bases overlap" — is the commercial-relevance gate that prevents the class-match overreach. See [matter-frame/SKILL.md](../matter-frame/SKILL.md) for the matter-context's off-field framing.)*
 
 ### Variant execution strategy (register layer)
 
@@ -165,10 +149,9 @@ privately too.
 
 For **each finding** in the combined findings set (common-law + register, both layers' rows), provide an advisory risk assessment using [risk-framework.md](risk-framework.md) and [synthesis-rules.md](synthesis-rules.md).
 
-**Rank and select before you rate.** Apply the dominant-element spine first — [synthesis-rules.md](synthesis-rules.md) → "Conflict ranking & selection" — centred on the proposed mark's **dominant element** and gated by the consumer-confusion test ([risk-framework.md](risk-framework.md) → "The consumer confusion test — the governing gate"). The headline/overall risk is driven by the highest-ranked **on-point** conflicts (bare dominant element in the target field), not by a distinguished mark (e.g. a house-mark-prefixed filing) or by unrelated-field noise. Never let an on-point identical / near-identical-in-class hit drop out.
+**Rank and select before you rate.** Apply the dominant-element spine first — [weighing.md](../clearance-decision/weighing.md), narrowing by goods in her order — centred on the proposed mark's **dominant element** and gated by the consumer-confusion test ([risk-framework.md](risk-framework.md) → "The consumer confusion test — the governing gate"). The headline/overall risk is driven by the highest-ranked **on-point** conflicts (bare dominant element in the target field), not by a distinguished mark (e.g. a house-mark-prefixed filing) or by unrelated-field noise. Never let an on-point identical / near-identical-in-class hit drop out.
 
 **Source of truth (file-truth precondition).** Build every Findings row from `studio/clearance-search/<slug>/<date>/register-findings.md` and `studio/clearance-search/<slug>/<date>/common-law-findings.md`. Do **NOT** assemble the Findings sheet / Excel from inline digest output — if the register-findings file is not present the synthesis is not ready (the driver re-runs the digest). *(Prior-incident anchor: a run where the register layer found an identical-mark registration, but with no register-findings file written it never reached the deliverable — the deliverable is built from files, not inline payloads.)*
-
 
 The reviewing lawyer makes the final determination. The skill's role is to surface the facts, apply the framework systematically, and flag what matters — not to make conclusive legal judgments.
 

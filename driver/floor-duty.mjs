@@ -34,7 +34,7 @@
 // runs, not a broken check.
 import { existsSync, writeFileSync } from "node:fs";
 import { entryUris } from "./placement-carry.mjs";
-import { driverDir, ensureDriverDir, paths, readJson } from "./run-record.mjs";   // — one definition of where `_driver/` is
+import { driverDir, ensureDriverDir } from "./run-record.mjs";   // — one definition of where `_driver/` is
 
 export const FLOOR_DUTY_SCHEMA_VERSION = 1;
 
@@ -74,44 +74,6 @@ export function armFloorDuty(runDir, { now = () => new Date().toISOString() } = 
     }, null, 2) + "\n");
     return true;
   } catch { return false; }
-}
-
-/**
- * THE STAGE WHOSE DUTY THIS IS —. Named ONCE, here, beside the duty itself, so the
- * skip decision in the pipeline does not grow its own copy of the coupling.
- */
-export const FLOOR_DUTY_STAGE = "placement-inquiry";
-
-/**
- * MAY THIS STAGE'S OUTPUT BE SKIPPED AS "PRESENT AND VALID"? —.
- *
- * Two parts of the engine disagreed about "valid" for one placement pass, and a parked run fell into the
- * gap. On resume the stage skipped — output present, own validator satisfied — while the delivery floor
- * called that same pass's duty undischarged. Both read the same artifact and reached opposite answers,
- * and nothing reconciled them, so the seat was never dispatched again and the duty became permanently
- * undischargeable. One measured run spent 5.55 hours travelling toward a failure it was doomed to at the
- * moment it resumed.
- *
- * RECONCILED TOWARD THE STRICTER SIDE, which is the standing rule for two judgements that disagree: an
- * undischarged duty makes the output NOT valid for skip purposes. The stage runs again and the seat gets
- * the chance to place the floor or name it with a ground.
- *
- * SAFE TO RE-RUN, and that is measured rather than hoped: the placement form is UNIONED into an
- * accumulator before it is judged and `placements.json` is rendered from the accumulator (after an
- * incident where a killed attempt's finished tiers were thrown away). A second pass merges; it does not
- * start from nothing.
- *
- * FAIL-OPEN ON EVERY UNKNOWN. Unarmed, unreadable, absent, not-computable, or a duty already discharged
- * all return false — skip as before. This may only ever COST a re-run of one stage; it must never be the
- * reason a resume cannot proceed.
- */
-export function floorDutyBlocksSkip(runDir, stageName) {
-  if (stageName !== FLOOR_DUTY_STAGE) return false;
-  if (!floorDutyArmed(runDir)) return false;
-  let artifact;
-  try { artifact = readJson(paths(String(runDir ?? "")).floorDuty); }
-  catch { return false; }
-  return Boolean(floorDutyBlock(artifact, { armed: true }));
 }
 
 /** Is the delivery floor armed for this run? Absent ⇒ archived or knockout era ⇒ never block. */

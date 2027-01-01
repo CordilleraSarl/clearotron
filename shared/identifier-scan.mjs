@@ -602,7 +602,8 @@ export function scanCorpus(files, readFn, { retired, suffixable, vetted = () => 
 
 // driver/test/deployment-hostnames.test.mjs states the rule inline: "Comments are fine (they explain
 // the rule); only executable fallbacks are the bug." So this looks for the FALLBACK, not the path.
-const EXECUTABLE_FALLBACK = /(\|\||\?\?)\s*["'`]\/home\/(azureuser|devuser|testuser)/;
+// ANY account's home, not a named few: a fallback to one operator's home is wrong under every other account.
+const EXECUTABLE_FALLBACK = /(\|\||\?\?)\s*["'`]\/home\/[a-z]/i;
 const COMMENT_LINE = /^\s*(\/\/|#|\*|<!--)/;
 
 // The staff domain is retained deployment identity. What must not ship is a PERSON-shaped local part:

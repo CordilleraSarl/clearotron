@@ -21,9 +21,10 @@ import { bandRecords } from "./named-band.mjs";
 import { ownerScreenNegative } from "./owner-screen.mjs";
 import { entryUris } from "./placement-carry.mjs";
 import { placementRecallEndings } from "./placement-decisions.mjs";
+import { decisionRecallEndings } from "./concern-record-run.mjs";   // the one decision's endings
 import { parsePlacementsJson } from "./placement-model.mjs";
 import { recordTransition, writeRunStatus } from "./progress.mjs";
-import { carryRecallFollowup, parseCrowdRulings, parseFindingsEndings, readOkRecordUris, RECALL_RECONCILIATION_SCHEMA_VERSION, recallReconciliationEvent, reconcileRecall, unendedSignature } from "./recall-reconciliation.mjs";
+import { carryRecallFollowup, parseCrowdRulings, parseFindingsEndings, readOkRecordUris, RECALL_RECONCILIATION_SCHEMA_VERSION, recallReconciliationEvent, reconcileRecall } from "./recall-reconciliation.mjs";
 import { derivePlacementCarry, recordDigestSeam } from "./record-carry-trace.mjs";
 import { bandRecordUri } from "./record-carry.mjs";
 import { recordOriginsFor } from "./record-origins.mjs";
@@ -481,6 +482,8 @@ export const recallFollowupMaxFor = (ctx) => {   // @internal
   return Number.isInteger(n) && n > 0 ? n : RECALL_FOLLOWUP_MAX;
 };
 
+/** The recall join again after the one decision per concern answered, so its endings count before the verdict. IMPURE. */
+export const rederiveRecallAfterDecision = (ctx) => deriveRecallReconciliation(ctx, "concern-decision");
 function deriveRecallReconciliation(ctx, trigger) {
   const P = ctx.paths;
   const writeArtifact = (artifact) => {
@@ -543,7 +546,8 @@ function deriveRecallReconciliation(ctx, trigger) {
     }
     if (!positions) return notComputable("no exact-identity positions projection — the join's unit is the POSITION and record-unit would block a compliant one-URI position row");
     const placement = placementRecallEndings(P, candidates.map((c) => c.record_id));
-    const artifact = reconcileRecall({ candidates, endings, crowdRulings, positions, dominantElement, inScopeClasses, placement });
+    const decision = decisionRecallEndings(P);   // the one decision per concern ends positions
+    const artifact = reconcileRecall({ candidates, endings, crowdRulings, positions, dominantElement, inScopeClasses, placement, decision });
     writeArtifact(artifact);
     runLog(P.runDir, recallReconciliationEvent({ trigger, artifact }));
     if (artifact.totals.unended) note(`recall-reconciliation: ${artifact.totals.unended} screened-live dominant-element position(s) end NOWHERE (${artifact.totals.candidates} candidate record(s) in ${artifact.totals.positions} position(s); crowd declares ${artifact.crowd.declared} vs residual ${artifact.crowd.residual})`);
@@ -558,52 +562,12 @@ function deriveRecallReconciliation(ctx, trigger) {
 
 async function enforceRecallReconciliation(ctx, r, trigger) {
   const P = ctx.paths;
-  let artifact = deriveRecallReconciliation(ctx, trigger);
+  const artifact = deriveRecallReconciliation(ctx, trigger);
   if (!artifact?.computable || !artifact.totals.unended) return;
-  // one followup per unended-set signature, bounded across resumes (RECALL_FOLLOWUP_MAX):
-  // the receipt rides the artifact file itself, so a crash between followup and re-derive re-arms
-  // at most one extra attempt — bounded either way by the recovery ladder's identical-signature stop.
-  // The receipt now SURVIVES the re-derive (carryRecallFollowup inside writeArtifact) — before that
-  // fix this read always found null and the bound never engaged (review problem 5).
-  const sig = unendedSignature(artifact);
-  const prior = safeReadJson(P.recallReconciliation)?.followup ?? null;
-  const attempts = prior && prior.sig === sig ? (prior.attempts ?? 0) : 0;
-  const followupMax = recallFollowupMaxFor(ctx);
-  if (!r?.sessionKey || attempts >= followupMax) {
-    if (attempts >= followupMax) {
-      runLog(P.runDir, { event: "recall-reconciliation-followup-exhausted", trigger, attempts, max: followupMax, unended: artifact.totals.unended });
-      note(`recall-reconciliation: ${artifact.totals.unended} unended position(s) with the followup budget spent (${attempts}/${followupMax} on this signature) — the pre-verdict floor owns it from here`);
-    }
-    return;
-  }
-  note(`recall-reconciliation: ${artifact.totals.unended} unended position(s) — warm followup ${attempts + 1}/${followupMax} on the digest session`);
-  // The crowd row rides the record_coverage TOOL when this run has a form (typed transport) — the
-  // driver re-renders both the `## Coverage ledger` table and its JSON mirror from what the tool
-  // records, so a hand-written table row is overwritten before deriveRecallReconciliation re-reads the
-  // rulings. Same era stamp the dispatch brief keys on, so the followup can never disagree with it.
-  const rrStamp = coverageFormStamp(P.runDir);
-  const followup = repairFollowup("register-digest:recall-reconcile", {
-    artifact,
-    registerFindingsPath: P.registerFindings,
-    hasCoverageForm: rrStamp.required,
-  });
-  const rr = await stage("register-digest", ctx, { force: true, followup, sessionKey: r.sessionKey, trigger: `recall-reconcile-${trigger}` });
-  if (rr.ok) deriveCoverageLedgerJson(ctx, `recall-reconcile-${trigger}`);   // the followup rewrote the prose — keep the mirror honest
-  artifact = deriveRecallReconciliation(ctx, `recall-reconcile-${trigger}`) ?? artifact;
-  // stamp the followup receipt onto the artifact (attempt count keyed by the unended-set signature
-  // that was ATTEMPTED — carryRecallFollowup keeps it across later re-derives while the set holds,
-  // and drops it the moment the set changes, which is genuinely new work deserving a fresh budget).
-  const cur = safeReadJson(P.recallReconciliation);
-  if (cur) {
-    cur.followup = { sig, attempts: attempts + 1, ok: rr.ok === true };
-    try { atomicWrite(P.recallReconciliation, JSON.stringify(cur, null, 2) + "\n"); }
-    catch { /* receipt is best-effort; the ladder still bounds */ }
-  }
-  if (artifact?.computable && artifact.totals.unended) {
-    runLog(P.runDir, { event: "recall-reconciliation-unended", trigger, unended: artifact.totals.unended,
-      uris: artifact.unended.slice(0, 8).map((u) => u.record_id) });
-    note(`recall-reconciliation: ${artifact.totals.unended} position(s) STILL unended after the followup — the run delivers with them stated, clamped at the pre-verdict floor`);
-  }
+  // The digest is not asked to end positions itself: the decision answers every filing, the join is derived again after
+  // it (rederiveRecallAfterDecision), and the pre-verdict floor reads that artifact. A follow-up here would have the digest
+  // judge relevance the decision then judges again.
+  runLog(P.runDir, { event: "recall-reconciliation-deferred-to-decision", trigger, unended: artifact.totals.unended });
 }
 
 // EVERY register-digest pass (fresh, escalation, envelope, late-bind, stale-repair) flows through here so
@@ -837,38 +801,7 @@ export function digestDispatchExtra(ctx, { trigger = "fresh", willRun = true, ex
         batches: batchesOf(gap.owed).length, unaccounted: gap.unaccounted.length });
     }
   } catch (e) { note(`digest batch brief skipped (non-fatal — the tool judges every batch against the driver's own split regardless): ${String(e.message).slice(0, 80)}`); }
-  // AD-2 A9 (E2E-R2) + the P5 review (2026-07-31): a corrective/repair pass is told NOT to re-read the
-  // whole placement file — the per-candidate tiers are in placements.json — but the RULINGS TAIL (band
-  // reconciliation, disagreements, coverage rulings, open questions) lives ONLY in the md. Leaving it to
-  // model discretion is exactly the loss A9 names, and the named backstop does not cover it:
-  // findUnresolvedDisagreements only flags disagreement rows that EXIST, so a table that vanished
-  // entirely yields zero flags. So on a corrective dispatch the tail rides the message AS DATA
-  // (same shape as correctionsExtra's synthesis block). A fresh pass reads the md itself; a legacy run
-  // with no tail costs nothing.
-  //
-  // A-2 — the guard used to read `&& !opts.followup`, on the reasoning that "a warm followup carries its
-  // own message and is untouched". Both halves of that were wrong. A followup is not warm (A-1: it is
-  // attempt 1 of a fresh session), and its own message is now COMPOSED with `extra` rather than replacing
-  // it — so the tail reaches it. This is the dispatch that needed it most: the least able to reconstruct
-  // the rulings tail was the only one denied it, and the flush is the largest re-digest surface in a run.
-  //
-  // Rebase note (P5 onto A8): this block COMPOSES with the deferred-axis hint above rather than
-  // replacing it — it appends to the running `out`, not to the incoming `extra`. Restarting from `extra` here (the
-  // pre-rebase shape) would have silently dropped A8's hint on every corrective digest pass, which is
-  // the one dispatch where both blocks are wanted at once.
-  if (willRun && trigger !== "fresh") {
-    const tail = extractRulingsTail(existsSync(P.placement) ? readFileSync(P.placement, "utf8") : "");
-    if (tail) {
-      const block = lines(
-        `PLACEMENT RULINGS TAIL (verbatim from ${P.placement}, provided AS DATA — do NOT re-read the placement file; adjudicate against these rulings: adopt each one or counter-reason it by engaging its stated reason, never silently drop one):`,
-        "```markdown",
-        tail,
-        "```",
-      );
-      out = out ? `${out}\n\n${block}` : block;
-      runLog(P.runDir, { event: "digest-rulings-tail", trigger, chars: tail.length });
-    }
-  }
+  // (Placement's rulings tail rode every non-fresh pass here until placement was retired: no run writes a placement file now.)
   // Rebase note (P2-B onto P5/, 2026-07-31): this block is the THIRD writer of the composed extra on
   // this dispatch, after A8's deferred-axis hint and P5's placement rulings tail. It composes with both
   // for the same reason P5 composed with A8 — it appends to the running `out`, never to `extra`. A
@@ -936,18 +869,3 @@ export async function assertReceiptSettled(ctx, stageLabel) {
   return settled;
 }
 
-// AD-2 A9 (E2E-R2) — placement's RULINGS TAIL, extracted verbatim: everything from the
-// "### Coverage rulings & open questions" heading to the end of the file (per the placement-inquiry
-// SKILL contract, that section and "### Open questions for the client / reviewer" close the file).
-// Pure text→text so the extraction tests offline; "" when the heading is absent (a legacy or
-// register-less run costs the dispatch nothing). Capped so a crowded band's rulings cannot balloon
-// a followup dispatch — the cut lands on a line boundary and says so, never a silent mid-row chop.
-export function extractRulingsTail(placementMd, { cap = 8000 } = {}) {   // @internal
-  const text = String(placementMd ?? "");
-  const m = text.match(/^#{2,4}\s*Coverage rulings\b.*$/im);
-  if (!m) return "";
-  const tail = text.slice(m.index).trim();
-  if (tail.length <= cap) return tail;
-  const cut = tail.lastIndexOf("\n", cap);
-  return `${tail.slice(0, cut > 0 ? cut : cap).trimEnd()}\n\n[rulings tail truncated at ${cap} chars — the full text is in the placement file]`;
-}

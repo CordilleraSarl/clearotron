@@ -227,14 +227,13 @@ test("the synthesis dictation no longer invites rows[] and says who writes it", 
   const job = { marks: [{ name: "VENZY", classes: [5] }], markName: "VENZY", name: "PROJECT K", classes: [5], ref: "TMP447", customer: "ACME", goods: "supplements", forwarder: "jordan", msgId: "<m>" };
   const msg = STAGES.synthesis.message({ paths: P, job, axes: REGISTER_AXES, registerOnly: false, agent: "mailagent", run: { slug: "s", codename: "c" } });
 
-  const block = msg.match(/COVERAGE JUDGMENT \(MANDATORY[\s\S]*?Decide it on the RISK PICTURE/);
-  assert.ok(block, "the coverage-judgment dictation is still there");
+  // The coverage judgement is the one decision's now; the writer carries it, in two keys, and is told who writes the rows.
+  const block = msg.match(/COVERAGE JUDGMENT \(top-level field[^\n]*/);
+  assert.ok(block, "the writer is not told how to carry the coverage judgement");
   assert.ok(!/optionally "rows"/.test(block[0]),
     "the old invitation is DELETED — an offered key is a key a model fills in, and the driver would then be overwriting asked-for work");
-  assert.match(block[0], /Do NOT emit "rows": the driver writes that register itself/,
-    "and the dictation says who writes it and from what");
-  assert.match(block[0], /the machine writes the row, you rule on it/,
-    "stating the division this whole programme turns on");
+  assert.match(block[0], /Do NOT emit "rows": the driver writes them\./, "and the line says who writes them");
+  assert.match(block[0], /as the decisions block's coverage judgement gives them/, "the writer carries the decision's judgement");
 });
 
 // ── 6b. AND SO DOES THE REPAIR HINT THE SAME SEAT READS ────────────────────────────────────────────

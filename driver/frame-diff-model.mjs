@@ -14,6 +14,7 @@
 // parseEscalationRisk.
 
 import { termPredicateIssue, termShapeIssue } from "../providers/_shared/term-shape.mjs";
+import { formKey, isNonLatinTerm, romanizationRefusal } from "../providers/_shared/script-form.mjs";
 import { canonicalJurisdictionCode } from "./jurisdiction-codes.mjs";
 
 export const DIFF_LAYERS = ["variant", "field", "source"];
@@ -319,15 +320,40 @@ export function boundAddedClasses(remedy, addedClasses, addedClassQuestions) {
 }
 
 /**
- * The re-sweep's questions for one remedy, as proposals for the mint. A main-element directive asks each term exact and
- * contains, any other directive exact; a remedy bounded to an added class asks the plan's own question there. PURE.
+ * The Latin key the run's own variant manifest holds for each of its non-Latin forms, by `formKey`: the romanisation the
+ * variants stage wrote beside the form and the manifest validator accepted. A form whose romanisation the shared
+ * vocabulary refuses has none here, so it is never guessed. The first form listed wins where two share one key. PURE.
  */
-export function remedyProposals(remedy, directive, base = {}) {
+export function latinKeysOf(manifest) {
+  const keys = new Map();
+  for (const v of manifest?.variants ?? []) {
+    const value = String(v?.value ?? "");
+    if (!isNonLatinTerm(value) || romanizationRefusal(v?.romanization)) continue;
+    const k = formKey(value);
+    if (k && !keys.has(k)) keys.set(k, String(v.romanization).normalize("NFC").trim().replace(/\s+/g, " "));
+  }
+  return keys;
+}
+
+/**
+ * The re-sweep's questions for one remedy, as proposals for the mint. A main-element directive asks each term exact and
+ * contains, any other directive exact; a remedy bounded to an added class asks the plan's own question there.
+ *
+ * A NON-LATIN TERM CARRIES THE LATIN KEY THE RUN ALREADY HOLDS FOR IT (`latinKeys`, from latinKeysOf). On a register
+ * that indexes non-Latin filings by their transliteration, the mint's script screen refuses a bare non-Latin term, and
+ * rightly: the characters would answer 0. The reopen used to build each question from the term alone, so a local-script
+ * form the plan had set aside was refused at the reopen too, although the manifest held its romanisation. With the key,
+ * the question mints, the executor sends the romanisation, and the qid is the one the bare term would have had (the
+ * fingerprint excludes the romanisation). A term with no key in the manifest goes as before, and its refusal is still
+ * disclosed. PURE.
+ */
+export function remedyProposals(remedy, directive, base = {}, latinKeys = null) {
   if (!remedy) return [];
   if (remedy.identicalOnly) return (remedy.questions ?? []).map((q) => ({ ...base, ...q }));
+  const keyed = (t) => { const r = isNonLatinTerm(t) ? latinKeys?.get(formKey(t)) : null; return r ? { romanization: r } : {}; };
   return remedy.terms.flatMap((t) => directive?.severity === "dominant-element"
-    ? [{ ...base, predicate: "exact", term: t }, { ...base, predicate: "default", term: t }]
-    : [{ ...base, predicate: "exact", term: t }]);
+    ? [{ ...base, predicate: "exact", term: t, ...keyed(t) }, { ...base, predicate: "default", term: t, ...keyed(t) }]
+    : [{ ...base, predicate: "exact", term: t, ...keyed(t) }]);
 }
 
 function remedyAsDirected(directive, { dominantElement = "", inScope = [] } = {}) {

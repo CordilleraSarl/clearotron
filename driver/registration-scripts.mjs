@@ -98,6 +98,8 @@ export function marketsFilingScriptOf(value, markets) {
 /** Why a script form is not asked: no market on the list reads its script, or each that does has its question. */
 export const SCRIPT_NOT_READ_REASON = "no market the frame names reads this script";
 export const SCRIPT_ALREADY_ASKED_REASON = "this market already has its script question";
+/** A form no question carries because the register would refuse it: its row gives the words it has and the most a mark may have there. */
+export const SCRIPT_TOO_LONG_REASON = "its romanised spelling has more words than this register takes as one mark";
 /** An established local name whose evidence covers only part of the markets its script question serves. */
 export const ESTABLISHED_WOULD_ADD_REASON = "Local use is established in only part of the shared search area. Searching this form separately would add a question.";
 
@@ -183,4 +185,26 @@ export function scriptQuestionsByMarket(values, markets, { taken = [], establish
     else setAside.push({ value, reason: readOnList(i) ? SCRIPT_ALREADY_ASKED_REASON : SCRIPT_NOT_READ_REASON });
   });
   return { asked, setAside };
+}
+
+/**
+ * THE OTHER FORMS EACH SCRIPT QUESTION CAN CARRY, so that no form is left unasked only because of its place in the
+ * list. A market has one question per script, and `scriptQuestionsByMarket` gives it to one form; a register takes
+ * several spellings in one request, so the forms it set aside for that reason can go out with it and add no question.
+ *
+ * A form rides each question asked in a script it is written in, in that question's markets. One no market on the list
+ * reads rides nothing. A name evidenced as established in only part of a question's markets rides first: it could not
+ * take the question without splitting it, and beside the ordinary form it splits nothing. The rest keep the list's
+ * order, which matters only where a register's request cannot hold them all. PURE.
+ * @returns {Map<string, string[]>} the form asked → the forms that can ride its question
+ */
+export function formsBesideQuestions({ asked = [], setAside = [] } = {}) {
+  const others = setAside.filter((s) => s.reason === SCRIPT_ALREADY_ASKED_REASON || s.reason === ESTABLISHED_WOULD_ADD_REASON);
+  const first = others.filter((s) => s.reason === ESTABLISHED_WOULD_ADD_REASON);
+  const inOrder = [...first, ...others.filter((s) => !first.includes(s))].map((s) => s.value);
+  const taking = new Set(asked.map((q) => q.value));
+  return new Map(asked.map((q) => {
+    const scripts = new Set(q.keys.map((k) => k.split(":")[1]));
+    return [q.value, [...new Set(inOrder)].filter((v) => !taking.has(v) && nonLatinScriptsOf(v).some((s) => scripts.has(s)))];
+  }));
 }

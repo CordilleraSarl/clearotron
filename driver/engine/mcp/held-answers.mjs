@@ -26,7 +26,7 @@ import { awaitsReadingTurn } from "../../../providers/_shared/plan-guards.mjs";
 import { releasedFamilyQids } from "../../withheld-families.mjs";
 import { bandWithSlicesOut, slicesTakenOutByAxis } from "../../../shared/slices-taken-out.mjs";
 
-const QUESTION_FIELDS = ["predicate", "term", "terms", "romanizedTerms", "term_literal", "nice_classes", "regions", "goods_text", "owner", "expected_kind"];
+const QUESTION_FIELDS = ["predicate", "term", "terms", "romanizedTerms", "also", "term_literal", "nice_classes", "regions", "goods_text", "owner", "expected_kind"];
 const sorted = (v) => [...v].map((x) => String(x)).sort();
 
 /** The question an entry asks, as a key. `planRegions` fills an entry that names no markets. PURE. */
@@ -37,6 +37,7 @@ export function questionKey(e, planRegions = []) {
     if (k === "predicate") v = String(v ?? "default");
     if (k === "expected_kind") v = String(v ?? "enumerate");
     if (k === "regions" && !(Array.isArray(v) && v.length)) v = planRegions;
+    if (k === "also" && Array.isArray(v)) v = v.map((f) => [f?.term, ...(f?.romanizedTerms ?? [])].join("|"));   // the forms it carries
     if (v === undefined || v === null || v === false || (Array.isArray(v) && !v.length) || v === "") continue;
     o[k] = Array.isArray(v) ? (k === "terms" || k === "romanizedTerms" ? v.map(String) : sorted(v)) : v;
   }

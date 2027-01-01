@@ -94,14 +94,15 @@ test("a patch that re-sends a demoted stamp is still reported, and only that one
 
 test("a rebase the acceptance boundary refuses leaves the base byte-identical, and the settle records it", () => {
   const dir = saved(THREE);
-  // an intake ask the stored record never answered: the acceptance boundary refuses the base as it stands
-  writeFileSync(driverDir(dir, "intake-asks.json"), JSON.stringify(["An invented ask the record never answered"]));
+  // a position the stored record neither delivers nor declines: the acceptance boundary refuses the base as it stands
+  writeFileSync(driverDir(dir, "declination-spec.json"), JSON.stringify({ schema_version: 1,
+    rows: [{ uri: "/mark/us/94999999", mark: "ZELVORAN", owner: "Invented Holder Ltd", tier: "headline-candidate" }] }) + "\n");
   const before = read(acceptedAt(dir));
   const rec = settle(dir);
   assert.equal(rec?.demoted, 3, "premise: the demotions still reach findings.json");
   assert.equal(read(acceptedAt(dir)), before, "a refused rebase changed the base");
   assert.equal(rec.base, "refused", "the settle's record does not say the base could not take the demotions");
-  assert.match(String(rec.baseReason), /^synthesis_ask_unanswered:/);
+  assert.match(String(rec.baseReason), /^synthesis_unaccounted_records:/);
   const logged = read(driverDir(dir, "run.jsonl")).split("\n").filter(Boolean).map((l) => JSON.parse(l))
     .filter((e) => e.event === "basis-derivation");
   assert.equal(logged.at(-1)?.base, "refused", "the run log does not say the base could not take the demotions");

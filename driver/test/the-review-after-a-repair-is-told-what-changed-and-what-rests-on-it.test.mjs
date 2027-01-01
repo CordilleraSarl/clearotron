@@ -21,12 +21,12 @@ import { CORRECTION_ROWS, REPLACED_ROWS } from "../gateway.mjs";
 
 const composer = (key) => REPAIR_COMPOSERS.find((c) => c.key === key);
 const REVIEW_OPENING = [
-  "This is a review of a repair, not a full review. Earlier in this run the narrative was reviewed in full, and the corrections that review raised went to the writer. The delivery check then found a fault, and the writer repaired the record.",
+  "This is a review of a repair, not a full review. Earlier in this run the narrative was reviewed in full, and the corrections that review raised went to the writer. The writer has since changed the record again, as listed below.",
   "Review only what that repair changed, listed below under WHAT THE REPAIR CHANGED, and any statement elsewhere in the narrative or in the findings record, findings.json, that rests on a changed item. Such a statement no longer holds if the change leaves it untrue, without its support, or incomplete.",
   "Everything else stands as this run's earlier reviews left it. Do not flag a statement that rests on no changed item.",
   "From your own manual, skills/narrative-refutation/SKILL.md, use only the checks that bear on these items. Its whole-report checks, its length target for a review and its expectation that a clean review is rare belong to the full review, not to this one. A clean result is a normal outcome here.",
   "Check each changed item against the evidence named for it, and each statement that rests on a changed item against the new values.",
-  "Say what each flag is about. For a finding, put its number from the list below in `on`. For a writer's exclusion, put a record id from its entry in `positions`. For a coverage line, an action, a mark assessment read or a narrative section with a listed address, put that address in `lines`. For anything else, begin the flag's text with the item's name exactly as the list gives it.",
+  "Say what each flag is about. For a finding, put its number from the list below in `on`. For a coverage line, an action, a mark assessment read or a narrative section with a listed address, put that address in `lines`. For anything else, begin the flag's text with the item's name exactly as the list gives it.",
 ];
 const RENUMBERED = "Where a finding below shows two numbers, put the first in `on`. The second is its number in findings.json.";
 const VERDICT = "Your verdict is about the repair. CLEAR: what changed is sound, and every statement that rests on a changed item still holds. CONDITIONAL: a flag needs a correction. BLOCKING: the change makes the report unsafe to sign, under your manual's verdict logic.";
@@ -42,17 +42,20 @@ const OPEN_ITEMS = "Also verify against skeptic-flags.json and frame-reopen.json
 test("the review after a repair opens by saying what it is, what it covers and what its verdict means", () => {
   const c = composer("narrative-refutation:post-repair-review");
   assert.ok(c, "the composer is registered");
-  const [coverageOnly, renumbered, registerOnly] = c.samples.map((s) => c.compose(s.args).split("\n"));
+  const byName = (n) => c.compose(c.samples.find((s) => s.name === n).args).split("\n");
+  const [coverageOnly, renumbered, registerOnly] = ["a repair that changed coverage lines only", "a prose section and a finding the fold renumbered",
+    "a register-only run whose repair removed a finding"].map(byName);
   assert.deepEqual(coverageOnly.slice(0, 8), [...REVIEW_OPENING, VERDICT, NEXT]);
   assert.deepEqual(renumbered.slice(0, 9), [...REVIEW_OPENING, RENUMBERED, VERDICT, NEXT],
     "the two-numbers line only where the fold renumbered a listed finding");
   assert.ok(!coverageOnly.includes(RENUMBERED));
   // the standing tools and notes, and the recording lines, are the full review's own
   for (const out of [coverageOnly, renumbered]) {
-    for (const l of refutationStandingLines({ registerOnly: false, job: {} }).filter(Boolean)) assert.ok(out.includes(l), l.slice(0, 60));
+    for (const l of refutationStandingLines({ registerOnly: false, job: {}, narrowed: true }).filter(Boolean)) assert.ok(out.includes(l), l.slice(0, 60));
     for (const l of REFUTATION_RECORDING_LINES) assert.ok(out.includes(l), l.slice(0, 60));
   }
-  assert.ok(registerOnly.includes(refutationStandingLines({ registerOnly: true, job: {} })[3]), "the register-only note when it applies");
+  const [registerOnlyNote] = refutationStandingLines({ registerOnly: true, job: {}, narrowed: true }).filter((l) => l && !refutationStandingLines({ registerOnly: false, job: {}, narrowed: true }).includes(l));
+  assert.ok(registerOnlyNote && registerOnly.includes(registerOnlyNote), "the register-only note when it applies");
   assert.ok(coverageOnly.includes(OPEN_ITEMS), "the open-items check when a coverage line changed");
   assert.ok(!renumbered.includes(OPEN_ITEMS), "and not otherwise");
   for (const out of [coverageOnly, renumbered, registerOnly]) {
@@ -100,15 +103,16 @@ test("its closing line says which files the repair changed; every other dispatch
   const ctx = { profile: null, job: {} };
   const out = composeFollowup("narrative-refutation", ctx, { followup: "the review", inputs: ["narrative.md", "register-findings.md"], changedInputs: ["narrative.md", "findings.json"] }).split("\n");
   assert.equal(out.at(-1), "YOUR DECLARED INPUTS, on disk — this dispatch is a fresh session and does not carry them. Since this run's last review, the repair has changed narrative.md and findings.json where listed above; your other inputs have not changed. Open the ones the instruction above turns on (and only those): narrative.md, register-findings.md.");
-  assert.equal(out[0], "METHODOLOGY (reference — this is a correction to work that already exists, NOT an instruction to redo the stage): this stage is held to skills/narrative-refutation/SKILL.md, skills/clearance-search/risk-framework.md, skills/clearance-search/firm-wide-reasoning.md, skills/clearance-search/report-prose.md, skills/clearance-search/look-at-what-you-have.md. Re-read whatever the instruction below turns on.",
+  assert.equal(out[0], "METHODOLOGY (reference — this is a correction to work that already exists, NOT an instruction to redo the stage): this stage is held to skills/narrative-refutation/SKILL.md, skills/clearance-decision/SKILL.md, skills/clearance-decision/weighing.md, skills/clearance-decision/ruled-text.md, skills/clearance-decision/record-rules.md, skills/clearance-search/risk-framework.md, skills/clearance-search/report-prose.md, skills/clearance-search/look-at-what-you-have.md. Re-read whatever the instruction below turns on.",
     "it opens with the line every follow-up opens with, naming its manuals");
   const plain = composeFollowup("narrative-refutation", ctx, { followup: "the re-check", inputs: ["narrative.md"] }).split("\n");
   assert.equal(plain.at(-1), "YOUR DECLARED INPUTS, on disk — this dispatch is a fresh session and does not carry them, so open the ones the instruction above turns on (and only those): narrative.md.");
 });
 
-const CORRECTION_OPENING = "This is a fresh session: your earlier synthesis is not in your context, and you do NOT redo it from scratch. The driver holds the record it last accepted from you; your earlier work is in narrative.md and findings.json — open them for the parts each flag names — and your inputs are listed below. After the delivery check, that record was repaired, and an independent review then read only what the repair changed and what rests on it. It flagged the corrections below, and nothing reviews this pass again. Apply them (minimum-change per flag — correct the statement to what the evidence supports, demote the tier, or remove the sentence) to BOTH deliverables. A caveat, hedge, qualifier or disclaimer is NEVER a repair: an unsupported statement is corrected or it is removed, never softened.";
+const CORRECTION_OPENING = "This is a fresh session: your earlier synthesis is not in your context, and you do NOT redo it from scratch. The driver holds the record it last accepted from you; your earlier work is in narrative.md and findings.json — open them for the parts each flag names — and your inputs are listed below. Since then, that record was changed again, and an independent review then read only what the repair changed and what rests on it. It flagged the corrections below, and nothing reviews this pass again. Apply them (minimum-change per flag — correct the statement to what the evidence supports, or remove the sentence) to BOTH deliverables. A caveat, hedge, qualifier or disclaimer is NEVER a repair: an unsupported statement is corrected or it is removed, never softened.";
 const ITEMS = (items) => `THE FLAGS NAME THESE ITEMS: ${items}. Change only the items the flags are about and the narrative passages that discuss them. Everything else in the record stays as the driver last accepted it from you.`;
 const NARROWED = "For a coverage line the repair changed, a flag may ask for its state or its facts to change, not only its words. Make that change only where the line then claims less than it does now, as the narrowing rule below requires. This is the one exception to the rule below that the coverage account is not yours to reopen; every other coverage line keeps its area, its state and every fact it states.";
+const DECIDED = "Never change a finding's band in this pass. On this search a band is its concern's decision, and a flag about a band goes back to that decision.";
 const NO_ITEM = "A flag that names no item is applied to the item it is about; name that item in the \"corrections\" note. If you cannot tell what the flag is about, change nothing for it and say so in the note.";
 const ON_NUMBER = "Where a flag's own words give a finding a different number from its [on: …], use the [on: …] number. It is the number in your record.";
 const CLOSING = "REMOVING A FLAGGED FINDING DOES NOT ANSWER ITS FLAG. Correct the fact, or say why it cannot be corrected and leave it standing; the point is recorded for the reviewing lawyer. A finding you believe should not be there is WITHDRAWN with its reason recorded, never deleted — a flag that stops naming anything reads as resolved, and the driver reports the deletion by name either way.";
@@ -117,10 +121,11 @@ test("the one correction after that review opens on where its flags come from an
   const c = composer("synthesis:post-repair-corrective");
   assert.ok(c, "the composer is registered");
   const [plain, renumbered, whole] = c.samples.map((s) => c.compose(s.args).split("\n"));
-  assert.deepEqual(plain.slice(0, 4), [CORRECTION_OPENING, ITEMS("finding 2, the coverage line for \"register / EU\""), NARROWED, NO_ITEM]);
+  // Every band is its concern's decision, so the line that says so follows the opening (repair-composers.mjs DECIDED_BANDS).
+  assert.deepEqual(plain.slice(0, 5), [CORRECTION_OPENING, DECIDED, ITEMS("finding 2, the coverage line for \"register / EU\""), NARROWED, NO_ITEM]);
   // With no item named, the line reads as every correction's empty finding list does (design's wording, 2026-10-30),
   // and the rule for an unplaced flag follows it.
-  assert.deepEqual(renumbered.slice(0, 5), [CORRECTION_OPENING, ITEMS("(no existing finding is named)"), NARROWED, NO_ITEM, ON_NUMBER]);
+  assert.deepEqual(renumbered.slice(0, 6), [CORRECTION_OPENING, DECIDED, ITEMS("(no existing finding is named)"), NARROWED, NO_ITEM, ON_NUMBER]);
   // After a whole review the opening says so, and nothing else in the message changes (design's wording, 2026-10-18).
   assert.equal(whole[0], CORRECTION_OPENING.replace("and an independent review then read only what the repair changed and what rests on it.",
     "and the full independent review ran again."), "a whole review's correction is told the review read only the change");
@@ -153,7 +158,7 @@ test("the first full review's message still opens with its whole-review order: i
   // The run directory's paths are joined for the platform, so on Windows the narrative is `\r\narrative.md`.
   const P = paths("/r");
   const msg = STAGES["narrative-refutation"].message({ paths: P, intakeAsks: [], job: {}, registerOnly: false, profileSelection: null });
-  assert.match(msg, /^First, read and follow exactly: skills\/narrative-refutation\/SKILL\.md, skills\/clearance-search\/risk-framework\.md, skills\/clearance-search\/firm-wide-reasoning\.md, skills\/clearance-search\/report-prose\.md, skills\/clearance-search\/look-at-what-you-have\.md\.\n/);
+  assert.match(msg, /^First, read and follow exactly: skills\/narrative-refutation\/SKILL\.md, skills\/clearance-decision\/SKILL\.md, skills\/clearance-decision\/weighing\.md, skills\/clearance-decision\/ruled-text\.md, skills\/clearance-decision\/record-rules\.md, skills\/clearance-search\/risk-framework\.md, skills\/clearance-search\/report-prose\.md, skills\/clearance-search\/look-at-what-you-have\.md\.\n/);
   assert.match(msg, new RegExp(`\\nAdversarially refute the narrative ${P.narrative.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} against the source files:`));
   for (const l of REFUTATION_RECORDING_LINES) assert.ok(msg.includes(l));
 });

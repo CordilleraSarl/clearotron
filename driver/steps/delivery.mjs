@@ -14,7 +14,7 @@ import { coverageFormStamp, readCoverageForm } from "../coverage-form-io.mjs";
 import { coverageAbsenceGaps, formLedgerRows } from "../coverage-form.mjs";
 import { deriveCoverageStatus } from "../coverage-ledger.mjs";
 import { findEngagementReceipts } from "../engagement-receipt.mjs";
-import { bandBorderlineDeclarations, parseFindingsJson, parseFindingsJsonLenient } from "../findings-model.mjs";
+import { bandBorderlineDeclarations, parseFindingsJson, parseFindingsJsonLenient, topKeysForVersion } from "../findings-model.mjs";
 import { frameResidualGaps } from "../frame-diff-model.mjs";
 import { documentGrowth } from "../gate-metrics.mjs";
 import { toolWrittenArtifact } from "../gateway.mjs";
@@ -24,7 +24,7 @@ import { nextRefutationSeq, readAcceptedReviewSince } from "../narrative-refutat
 import { clearPartNotCompleted, readPartNotCompleted } from "../parts-not-completed.mjs";
 import { rankedRecords, rankingFromJson, rankingNow, recordsReRanked } from "../placement-decisions.mjs";
 import { parsePlacementsJson } from "../placement-model.mjs";
-import { FOUR_ANSWERS_CHECK, FOUR_ANSWERS_REPAIR_LINE, OVERVIEW_CITATION_ID, flagLines, goodsRepairLine, runLint } from "../predelivery-lint.mjs";
+import { FOUR_ANSWERS_CHECK, FOUR_ANSWERS_DECISION_CHECK, FOUR_ANSWERS_REPAIR_LINE, OVERVIEW_CITATION_ID, flagLines, goodsRepairLine, runLint } from "../predelivery-lint.mjs";
 import { signoffPatch, writeRunStatus } from "../progress.mjs";
 import { emailConditionsOfReport } from "../publish/email-conditions.mjs";
 import { findDeadlineUrgencyMiss, findOrphanVerificationFlags, findProbativeGradingViolations, findRecallFloorViolations, findReviewFreshnessViolation, findSeedNeutralityViolations, findStatusHonestyViolation, findUncrossCheckedDemotions, findUnresolvedDisagreements } from "../reasoning-tripwires.mjs";
@@ -32,12 +32,21 @@ import { findingUris } from "../record-carry.mjs";
 import { FOLD_FILE, citingModelOrdinal, keptModelOrdinal, modelRecordPath, readFold } from "../record-fold.mjs";
 import { applyRegistryCorrections, assembleRunRecords, normalizeRecordUri } from "../registry-fidelity.mjs";
 import { repairFollowup } from "../repair-composers.mjs";
+import { readConcernRecord, redecidedForWriter, redecidedRunForWriter, returnedConcernKeys, returnForNewGoods, runReturnedWith, withHeldChecks } from "../concern-record-run.mjs";   // on the one-judgement route a repair never re-rates
+import { afterWriter, redecideForNewEvidence, redecideReturned } from "./concern-decision.mjs";
+import { markOwedHanded, owedFindings, owedForTheWriter, readOwedLedger, recoverOwedFindings } from "./owed-findings.mjs";
+// What the writer's repair is told of the concerns the delivery check sent back to the decision (P): their new decision.
+const REDECIDED_FOR_THE_REPAIR = "THESE CONCERNS WERE DECIDED AGAIN on the complete goods statements now held. Each finding they cover carries its concern's decision as it stands now, its band included:";
+// The answers register the instruction check judges. A record of a version that carries the register is judged on the join
+// even where the writer sent none: the report's answers are built from the register alone, so its absence answers nothing,
+// and the fault then goes to the writer's repair, which can add it. An older record keeps the check on the report's text.
+const askAnswersToJudge = (doc) => doc?.askAnswers ?? (topKeysForVersion(doc?.schemaVersion ?? 1).includes("ask_answers") ? [] : null);
 import { abbrev } from "../repair-contract.mjs";
 import { snapshotRepairBase, writePostRepairRecord } from "../repair-scope.mjs";
 import { locateReportFaults, overviewCitationFault, reportPartsOf, writersCitationFaults } from "../repair-targets.mjs";
 import { findRuleShapeFlags } from "../rule-shape.mjs";
-import { projectStageInput, restamp, settleOneShotStamp, shaOf, staleOnPath } from "../stage-freshness.mjs";
-import { dependencyOrder, lines, stageInputs, stageOutputs } from "../stages.mjs";
+import { holdStampEntry, projectStageInput, restamp, settleOneShotStamp, shaOf, staleOnPath, stageStaleness, stampEntryFor } from "../stage-freshness.mjs";
+import { dependencyOrder, lines, stageInputs } from "../stages.mjs";
 import { clauseForDefect } from "../terminal-clamp.mjs";
 import { VERDICT_RANK, findReviewerCoherenceFlags, lateReviewAgainst, parseVerdict } from "../verify.mjs";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -46,8 +55,9 @@ import { followUpKindsOf } from "../follow-up-twins.mjs";   // the search each d
 import { stopsWithTheRun } from "../cancel.mjs";   // every paid call the code makes itself reads the stop first
 import { fullProseOrdinals } from "../coverage-rows-run.mjs";
 import { cardsNeverBuilt, owedCardOrdinals, ownerScreenForDelivery, readFindingsForReport, readGoodsHanded, REBUILDS_THE_DELIVERED_RECORD, recordGoodsHanded } from "../delivered-record-run.mjs";
+import { readStepNamesHanded, recordStepNamesHanded } from "../step-names-handed.mjs";   // a step naming a party no finding identifies
 import { caseLawJoin, settleDerivedBases } from "../dispatch-extras.mjs";
-import { computeOpenFloors, lateRecordIds, readFloorAxes } from "../floor-and-gap-checks.mjs";
+import { computeOpenFloors, readFloorAxes } from "../floor-and-gap-checks.mjs";
 import { defaultRecordFetcher } from "../provider-calls.mjs";
 import { keepRankingReadByWriter, rankingReadByWriterPath } from "../record-carry-trace.mjs";
 import { loadCoverageLedger, relabelCoverageRows } from "../register-digest-run.mjs";
@@ -56,8 +66,12 @@ import { assembleReportMd, CITED_URI_RE, reassembleFromTheRecord } from "../repo
 import { injectFrontMatter } from "../run-end-state.mjs";
 import { StageFailure } from "../run-outcome.mjs";
 import { inScopeClassList } from "../run-scope.mjs";
-import { safeReadJson, stage, stageCharter } from "../stage-dispatch.mjs";
-import { runPostRepairCorrection } from "./corrections.mjs";
+import { safeReadJson, stage } from "../stage-dispatch.mjs";
+import { RUN_REDECIDED_AFTER_RETURN, runPostRepairCorrection } from "./corrections.mjs";
+import { correctionCarriesItsDecisions, handedNotWritten, recordPostRepairHanded, reviewOfRepairOwed, terminalOutsideScope } from "./returned-decisions.mjs";
+import { flaggedItems, previousDecision } from "../returned-decisions.mjs";
+import { RUN_KEY } from "../concern-record.mjs";
+import { lastAcceptedCall } from "../synthesis-record.mjs";
 
 export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontMatter, applyScopeFrontMatter, applyVerdictFrontMatter, assembledOrdinals, byRight, cardOrdinals, checkLateBind, clampOnTheFloorDuty, clampOnTheWritersDuty, ctx, deliverAndClamp, findingsForCards, followTheRecordsActions, groupedMembers, job, opts, overviewOpen, publishAndDeliver, rebuildTheDeliveredRecord, restoreTheBrokenRecord, reviewOpen, rov, run, runState, saveTheLabel, saveTheOwedLabel, synthesisKey, synthesisModel, synthesisThinking, writeScopeFacts, writeUps, writeVerdictSidecar }) {
   // ── Spec A1 + A2: pre-delivery verification — pure code, before ANYTHING outward-facing. Per the
@@ -136,6 +150,8 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
 
     const searchedNames = [...new Set([job.markName, job.name,
       ...(Array.isArray(job.marks) ? job.marks.map((m) => m?.name) : [])].filter(Boolean))];
+    // The record's forms as the searches left them, read where a line about them is judged and where its fault is placed.
+    const formsNow = () => { try { return readConcernRecord(P)?.forms ?? null; } catch { return null; } };
     const lintNow = () => {
       const reportMd = existsSync(P.report) ? readFileSync(P.report, "utf8") : "";
       const narrativeMd = existsSync(P.narrative) ? readFileSync(P.narrative, "utf8") : ""; // R.1: narrative plumbing
@@ -161,7 +177,7 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
           const doc = parseFindingsJson(lintFindingsRaw);
           lintFindings = doc.findings; lintSv = doc.schemaVersion ?? 1; lintMarkAssessment = doc.markAssessment ?? null;
           lintActions = doc.actions ?? null;   // spec 64 — the typed register joins the coherence checks
-          lintAskAnswers = doc.askAnswers ?? null;   // PR-9 — the intake-ask lint judges the JOIN on v5 runs
+          lintAskAnswers = askAnswersToJudge(doc);   // PR-9 — the intake-ask lint judges the JOIN on v5 runs
           lintFourAnswers = doc.fourAnswers ?? null;   // P5 — the four answers join the content-model presence checks
           lintCoverage = doc.coverage ?? null;   // an open row citing a withdrawn finding goes to the writer's repair
         }
@@ -174,7 +190,7 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
         try { if (lintFindingsRaw) {
           const soft = parseFindingsJsonLenient(lintFindingsRaw);
           lintFindings = soft.findings; lintSv = soft.schemaVersion ?? 1; lintMarkAssessment = soft.markAssessment ?? null;
-          lintActions = soft.actions ?? null; lintAskAnswers = soft.askAnswers ?? null; lintFourAnswers = soft.fourAnswers ?? null;
+          lintActions = soft.actions ?? null; lintAskAnswers = askAnswersToJudge(soft); lintFourAnswers = soft.fourAnswers ?? null;
           lintCoverage = soft.coverage ?? null;
         } } catch { /* validators.findings owns the unparseable case */ }
       }
@@ -215,6 +231,11 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
         // evidence is the copy kept when the writer was dispatched cold, which no later band merge rewrites; a run that
         // kept none, written before the copy existed, is read on the evidence as it stands.
         goodsEvidence: readGoodsEvidenceAsWritten(run.runDir) ?? readGoodsEvidence(run.runDir), goodsHanded: readGoodsHanded(run.runDir),
+        // The parties the writer's repair was told no finding identifies: a repair that introduces one anywhere fails again.
+        stepNamesHanded: readStepNamesHanded(run.runDir),
+        // The forms, for a line that calls a searched one unsearched; and the writer's coverage judgement's reason, one of
+        // the texts that line can be in (the workbook prints it, the report's text does not).
+        forms: formsNow(), coverageJudgmentReason: (() => { try { return JSON.parse(lintFindingsRaw)?.coverage_judgment?.reason ?? null; } catch { return null; } })(),
         // The overview as its writer wrote it, read for a citation of a finding the report does not carry; and the
         // conditions the email carries, as the email composes them.
         overviewMd: (() => { try { return readFileSync(P.reportOverview, "utf8"); } catch { return null; } })(), emailConditions: emailConditionsOfReport(reportMd, lintVerdict?.verdict, { assessmentNotCompleted: readPartNotCompleted(run.runDir, "assessment") != null }),
@@ -225,6 +246,8 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
         // P5 — fresh v5 runs expect the content model (legal/practical split, manageable categories,
         // four answers). Structural banner flags when absent; the replay harness never passes this.
         fourAnswers: lintFourAnswers, contentModelExpected: lintSv >= 5,
+        // The run's own decided answers as they stand now, against which the written ones are read (the writer's repair).
+        decidedPosition: readConcernRecord(P)?.run?.overallPosition ?? null,
         // — the DECLARED version, so the lint can say when a fresh run is behind the dictated
         // contract and the v6 parser gates never engaged. Live runs only: the replay harness passes
         // nothing here, so archived runs never grow the check.
@@ -355,8 +378,10 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
     // the client gate. On the R2 evidence run this ladder was where the cost landed: three
     // byte-identical failures before it exhausted.
     // The writer's accepted record as it stood just before the delivery-check repair, kept only when that
-    // repair runs: the review after the repair is handed what changed between the two (repair-scope.mjs).
-    let repairBaseKept = false;
+    // repair runs: the review after the repair is handed what changed between the two (repair-scope.mjs). Or as it stood
+    // before the correction for the recheck's returns, where that correction sent what only a reader can judge to the
+    // review of a repair (steps/returned-decisions.mjs): a repair here then keeps that base, so the one review reads both.
+    let repairBaseKept = reviewOfRepairOwed(run.runDir);
     if (lint.failures.length) {
       runLog(run.runDir, { event: "predelivery-lint-failed", failures: lint.failures.map((f) => f.id) });
       const bySurface = (s) => lint.failures.filter((f) => f.surface === s || (s === "report" && f.surface === "all"));
@@ -366,6 +391,19 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
       // does not exist). TONICA/ashen-keystone burned ~14 min re-emitting 35KB of report.md for a GB record that
       // 404'd. modelFixable = the residue an LLM redo can actually fix; a structural-only surface skips the redo.
       const modelFixable = (failures) => failures.filter((f) => !f.structural);
+      // A REPAIR IS COUNTED WHEN ITS TURN WROTE. A turn is judged on its artifact as it stands on disk, so a repair whose
+      // only call was refused, or that made none, passes on the file the stage wrote before it: `ok`, with `wrote: false`
+      // (measureAttempt). Counted, it entered the receipt's `repaired` as a correction made, while the fault it was sent
+      // for still failed. Such a repair is not counted, and the run records it. The report is assembled and judged again
+      // only after a part moved, and with none moved the checks it delivers with are the ones that failed, as they stand.
+      // `wrote: null` is a turn whose writes were not observed, and it is counted as before.
+      const repairWrote = (r, label, failures) => {
+        if (!r?.ok) return false;
+        if (r.wrote !== false) return true;
+        runLog(run.runDir, { event: "lint-repair-wrote-nothing", stage: label, failures: failures.map((f) => f.id ?? f) });
+        note(`pre-delivery lint: the ${label} repair wrote nothing — not counted as repaired; its check(s) are delivered as they stand`);
+        return false;
+      };
       // CONVERSION 4 — THE LINT-REPAIR RUNG IS A REPAIR SURFACE, AND IT COMPOSES ITS OWN
       // FOLLOWUP. gateway.mjs's warm patch and cold corrective both consult TOOL_WRITTEN_ARTIFACTS and
       // turn a repair into a CALL; this ladder did not, so the first shell repair after the conversion
@@ -378,12 +416,24 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
         if (!failures.length || !key) return;
         note(`pre-delivery lint: ${failures.length} failed check(s) on ${label} — one named-correction redo, sent as a follow-up`);
         const toolWritten = file ? toolWrittenArtifact(file) : null;
+        // A DECISION THE WRITER OWES IS NOT SETTLED BY A REPAIR THAT WAS NOT HANDED IT. A writer whose stamp predates the
+        // decisions as they stand owes them; this repair carries its faults alone, so the stamp it leaves is put back for
+        // the decisions, and the writer still reads stale on them where the pass runs it on the decisions below.
+        // Owed is read as the delivery guard reads it: the writer stale on the decisions, under the same rule.
+        const owesDecisions = label === "synthesis" && !more.redecided
+          && stageStaleness(run.runDir, "synthesis", stageInputs("synthesis", P, { axes: ctx.axes, registerOnly: ctx.registerOnly }), { project: projectStageInput })
+            .changed.some((c) => basename(String(c?.name ?? "")) === basename(P.concernRecord));
+        const owedEntry = owesDecisions ? stampEntryFor(run.runDir, "synthesis", P.concernRecord) : null;
         const r = await stage(label, ctx, {
           force: true, sessionKey: key, model, thinking, trigger: "lint-repair",
           followup: repairFollowup("*:lint-repair", { label, file, toolWritten, failures, ...more })
-            + stageCharter(label, ctx.depth, ctx.framework),
+            + (more.redecided ? `\n${REDECIDED_FOR_THE_REPAIR}\n${more.redecided}\n` : ""),
+          // The decided findings the record has no finding for, which this repair may add (steps/owed-findings.mjs).
+          ...(more.positions?.length ? { correction: { positions: more.positions } } : {}),
         });
-        if (r.ok) repaired.push(label);
+        if (owedEntry && holdStampEntry(run.runDir, "synthesis", owedEntry))
+          runLog(run.runDir, { event: "writer-decisions-kept-owed", after: "lint-repair" });
+        if (repairWrote(r, label, failures)) repaired.push(label);
       };
       // A citation of a withdrawn or absent finding in the overview's own prose is the overview's to remove, in the
       // words its repair is given (repair-targets.mjs), so its check's failure is not placed a second time below.
@@ -403,7 +453,7 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
       // check gives on that card alone; the overview's to the overview; and a fault only the lines composed from the
       // record hold to the writer's repair below, since the record is the writer's, and so does one a register of the
       // record holds. One no single part holds keeps the overview's repair.
-      const targets = locateReportFaults(reportFixable, reportParts);
+      const targets = locateReportFaults(reportFixable, { ...reportParts, forms: formsNow() });
       const shellFixable = [...targets.overview, ...(overviewCites ? [overviewCites] : [])];
       if (reportFixable.length || overviewCites) runLog(run.runDir, { event: "report-repair-targets", cards: [...targets.cards.keys()],
         overview: shellFixable.map((f) => f.id), stamped: targets.stamped.map((f) => f.id), record: targets.record.map((f) => f.id),
@@ -430,7 +480,7 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
             `Fix ONLY what the checks name; change nothing else about the card.`,
           ) } : {}),
         });
-        if (rc.ok) { repaired.push(`report-card:${ord}`); reassembled = true; }
+        if (repairWrote(rc, `report-card:${ord}`, targets.cards.get(ord))) { repaired.push(`report-card:${ord}`); reassembled = true; }
       }
       if (shellFixable.length && rov) { await redo("report-overview", shellFixable, rov.sessionKey, rov.model, rov.thinking, P.reportOverview); if (repaired.includes("report-overview")) reassembled = true; }
       // — THE NARRATIVE REDO ROUTE. The same mechanism report-overview already has, re-aimed at
@@ -446,7 +496,22 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
       // withdrew) joins it, one line per withdrawn finding it cites, in that numbering.
       const fold = readFold(run.runDir);
       const sentenceFixable = targets.stamped.flatMap((f) => (f.parts ?? []).map((x) => ({ ...f, finding: keptModelOrdinal(fold, x.ordinal), detail: x.detail })));
-      const recordFixable = targets.record.flatMap((f) => writersCitationFaults(f, (o) => keptModelOrdinal(fold, o)));
+      const recordFixable = targets.record.flatMap((f) => writersCitationFaults(f, (o) => keptModelOrdinal(fold, o))).map((f) => answersAgainstDecision(f));
+      // AN ANSWER WRITTEN AGAINST THE RUN'S DECISION is handed with its own line, each answer as decided and as written. Where
+      // the run's decisions were sent again after the review returned them, the repair is also handed the existing words for
+      // that, with the tokens as they stand now; on any other route those words would be untrue, so they are not handed.
+      function answersAgainstDecision(f) {
+        if (f?.id !== FOUR_ANSWERS_DECISION_CHECK) return f;
+        const record = readConcernRecord(P);
+        return previousDecision(record, RUN_KEY) ? { ...f, detail: `${f.detail}\n${RUN_REDECIDED_AFTER_RETURN}\n${redecidedRunForWriter(record)}` } : f;
+      }
+      // A STEP NAMING A PARTY NO FINDING IDENTIFIES is the writer's (predelivery-lint.mjs referenceChecks). The names it is
+      // handed are kept before the repair runs, so the writer's save and the check after it both read them.
+      const namesToHand = [...new Set(recordFixable.filter((f) => f?.id === "reference-integrity").flatMap((f) => f.orphans ?? []))];
+      if (namesToHand.length && synthesisKey) {
+        try { recordStepNamesHanded(run.runDir, namesToHand); runLog(run.runDir, { event: "step-names-handed", names: namesToHand.length }); }
+        catch (e) { note(`pre-delivery lint: the step names handed to the writer were not kept: ${e?.message ?? e}`); }
+      }
       // A finding named for goods the register cut, whose whole text the run holds now, is named in the writer's
       // numbering, in the line's own words: it opens with the finding it names, so the list puts no "finding N:" before it.
       // Under a fold the report displays the text of the member the fold kept, and the citation of the record can come
@@ -482,12 +547,30 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
         runLog(run.runDir, { event: "four-answers-handed", otherFaults: narrativeFixable.length - 1 });
       }
       if (goodsUnhanded.length) runLog(run.runDir, { event: "goods-held-whole-not-handed", unhanded: goodsUnhanded });
-      if (narrativeFixable.length && synthesisKey) repairBaseKept = snapshotRepairBase(run.runDir);
+      if (narrativeFixable.length && synthesisKey && !repairBaseKept) repairBaseKept = snapshotRepairBase(run.runDir);
       // A writer fault with no writer session to repair it is not repaired, and the run says so.
       if (narrativeFixable.length && !synthesisKey)
         runLog(run.runDir, { event: "lint-redo-skipped", surface: "writer", why: "no-writer-session", failures: narrativeFixable.map((f) => f.id) });
-      if (narrativeFixable.length) await redo("synthesis", narrativeFixable, synthesisKey, synthesisModel, synthesisThinking, P.narrative,
-        { findings: modelRecordPath(run.runDir, P.findings), narrative: P.narrative });
+      // A finding decided on goods the run now holds whole goes back to the decision first: its concern is decided again on
+      // the complete text, and the writer's repair is handed the new decision with the text.
+      let redecided = "";
+      if (narrativeFixable.length && synthesisKey) {
+        const goodsFaults = narrativeFixable.filter((f) => String(f.id).startsWith("goods-held-whole:"));
+        const keys = goodsFaults.length ? returnForNewGoods(P, goodsFaults) : [];
+        if (keys.length) {
+          await redecideForNewEvidence(ctx, keys);
+          redecided = redecidedForWriter(withHeldChecks(P, readConcernRecord(P)), keys);
+          runLog(run.runDir, { event: "concerns-redecided-for-goods", concerns: keys.length });
+        }
+      }
+      // A DECIDED FINDING THE RECORD HAS NO FINDING FOR rides this repair, which the writer gets anyway, as one more fault:
+      // each concern's decision, and leave for the save to add its finding. Only one no pass was handed before.
+      const owedNow = narrativeFixable.length && synthesisKey ? owedForTheWriter(P) : { keys: [], text: "", positions: [] };
+      const owedFault = owedNow.keys.length ? [{ id: "decided-finding-undelivered", surface: "narrative", detail: owedNow.text.trim() }] : [];
+      if (narrativeFixable.length) await redo("synthesis", narrativeFixable.concat(owedFault), synthesisKey, synthesisModel, synthesisThinking, P.narrative,
+        { findings: modelRecordPath(run.runDir, P.findings), narrative: P.narrative, ...(redecided ? { redecided } : {}), ...(owedNow.keys.length ? { positions: owedNow.positions } : {}) });
+      if (owedNow.keys.length) markOwedHanded(P, owedNow.keys, "lint-repair", { ok: repaired.includes("synthesis") });
+      if (repaired.includes("synthesis")) afterWriter(ctx);   // the repaired findings against the decisions
       // The records whose whole goods text this repair was handed, kept so the check after it does not name them again.
       const goodsHandedNow = narrativeFixable.filter((f) => String(f.id).startsWith("goods-held-whole:")).map((f) => f.uri);
       if (goodsHandedNow.length && repaired.includes("synthesis")) {
@@ -535,8 +618,10 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
     // ALWAYS-WRITTEN (spec A2 auditor evidence) — blocking a run must not cost us the evidence of why.
     // The cards on the path are the ones the record owes as it stands, read again each time the path is judged: a
     // synthesis save after the cards can add a finding that is owed one, or withdraw one whose card is owed no longer.
+    // The decision is on the path too: a decision whose evidence moved is taken again for the concerns that moved, ahead of
+    // the writer it feeds (repair-review-run.mjs, steps/concern-decision.mjs redecideStale).
     const deliveryPathStages = () => [...new Set([
-      ...(ctx.skippedStages ?? []), "register-digest", "synthesis", "narrative-refutation",
+      ...(ctx.skippedStages ?? []), "register-digest", "concern-decision", "synthesis", "narrative-refutation",
       "report-overview", ...owedCardOrdinals(P, ctx.depth).map((o) => `report-card:${o}`),
     ])];
     const deliveryInputsFor = (label) => {
@@ -551,6 +636,14 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
     runState.staleOnTheDeliveryPath = () => [...staleOnPath(run.runDir, deliveryPathNow(), deliveryInputsFor, { project: projectStageInput }),
       ...cardsNeverBuilt(P, ctx.depth, cardOrdinals)];   // a finding a later save added is owed its one card call
     runState.staleStages = runState.staleOnTheDeliveryPath();
+    // A DECIDED FINDING THE RECORD HAS NO FINDING FOR, which no correction carried, gets the delivery check's one repair of
+    // its own (steps/owed-findings.mjs), as the change a review after a repair then reads: its base is kept first. Not where
+    // the writer is about to run again on changed decisions, which hands it every decision: that run is checked below.
+    if (synthesisKey && !runState.staleStages.some((s2) => s2.label === "synthesis") && owedForTheWriter(P).keys.length) {
+      if (!repairBaseKept) repairBaseKept = snapshotRepairBase(run.runDir);
+      const rec = await recoverOwedFindings(ctx, { key: synthesisKey, model: synthesisModel, thinking: synthesisThinking }, { at: "delivery-check" });
+      if (rec.ran) runState.staleStages = runState.staleOnTheDeliveryPath();
+    }
     // A DELIVERY-CHECK REPAIR THAT CHANGED ONLY THE FINDINGS RECORD leaves the narrative's bytes, and so the
     // reviewer, fresh — the reviewer does not declare findings.json. The change is still content no review has
     // read, so the reviewer is queued for the review after a repair, marked as the record's change.
@@ -669,7 +762,6 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
       };
       const processedLabels = new Set();   // the labels this loop has re-done, for the re-queue after a correction
       const requeuedLabels = new Set();
-      const repairFailed = new Map();   // label → why its re-run in this loop did not complete
       // A CHANGED DECISION IS READ AGAIN IN THIS PASS. A repeated placement pass whose decisions moved leaves the reading
       // step, the writer and the review stale, and each of them leaves what reads it stale in turn. They are queued here,
       // in dependency order after the stage that moved them, each re-done at most once more; one already queued runs where
@@ -695,7 +787,7 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
       // A STAGE STALE ON WHAT PLACEMENT WROTE IS THE CHAIN'S FROM THE START, whoever moved it: the decisions written
       // again when the shape is derived again, or a late pass whose readers had already run, as much as this check's
       // own repeat. Its re-run is followed, and a re-run that does not complete delivers.
-      const placementWrote = new Set([...stageOutputs("placement-inquiry", P, { axes: ctx.axes }).map((f) => basename(f)), basename(P.placementDecisions)]);
+      const placementWrote = new Set([basename(P.placementDecisions)]);
       for (const l of stagesStaleOnPlacement(runState.staleStages, placementWrote)) chain.add(l);
       for (const s2 of runState.staleStages) {
         processedLabels.add(s2.label);
@@ -704,8 +796,12 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
           if (r.ok) { staleRepaired.push(s2.label); reassemble = true; }
           else note(`stale-repair: report-overview re-emit failed (${r.fail}) — stays stale, the guard below decides`);
         } else if (s2.label === "narrative-refutation"
-            && (chain.has(s2.label) || postRepairScope(run.runDir, P, s2, { staleRepaired, baseKept: repairBaseKept }).mode !== "whole"
+            && (chain.has(s2.label) || repairBaseKept || postRepairScope(run.runDir, P, s2, { staleRepaired, baseKept: repairBaseKept }).mode !== "whole"
               || queuedForTheRecordOnly(s2) || unreadRecordReview(run.runDir))) {
+          // AN OWED REVIEW OF A REPAIR GETS A DECISION ON WHAT IT RETURNS, whatever its scope: a review that follows a repair
+          // whose base was kept (this check's own, or the one the correction for the recheck's returns kept) reads the
+          // whole record where its change cannot be narrowed, and still decides its returns and has its one correction.
+          // A review stale with no such base takes the arm below, as before.
           // A REVIEWER A CHANGED DECISION QUEUED is given the whole review and its one correction here, as the pass that
           // re-ran it on a resume gave it a review and a correction.
           // THE REVIEW AFTER A DELIVERY-CHECK REPAIR (see runPostRepairReview). Reached where the scope is certain, and
@@ -735,7 +831,8 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
             // A resume reviews the change its earlier record names, so that record says what the change was.
             ? await runWholeReviewForRecord(ctx, P, run, { ...scope, changed: scope.changed ?? NO_CHANGE,
               findingOnly: unreadRecordFindingOnly(run.runDir) ?? queuedForTheRecordOnly(s2) }, rerun)
-            : await runPostRepairReview(ctx, P, run, scope);
+            // The checks this pass's repair was handed, so a review of it knows what it was sent to correct.
+            : await runPostRepairReview(ctx, P, run, { ...scope, handed: initialFailures.map((f) => f.id) });
           // A narrowed review that could not be read falls back to the whole review, whose points go to the same one
           // correction below: neither the stamp of a findings-only change nor that of a stage that ends ok on the
           // earlier review's file can show the change unread. When the whole review cannot be read either, its
@@ -749,13 +846,51 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
           // back, and the narrowed one is kept under _driver/.
           const { hardened } = adoptLateReview(review.reviewText, s2.label);
           if (!hardened) review.putBack();
-          if (review.rec.flags.length) {
+          // What this review returned to the decision is decided again before its one correction, as the first review's
+          // returns are (steps/correction-cycle.mjs), and the correction is handed the new decisions. A return with no flag
+          // beside it still gets that correction: without it the writer's finding keeps the rating the review sent back.
+          let redecided = "", runRedecided = "", redecidedKeys = [];
+          {
+            const held = readConcernRecord(P);
+            const back = returnedConcernKeys(held), runBack = runReturnedWith(held);
+            redecidedKeys = back;
+            if (back.length || runBack) {
+              await redecideReturned(ctx, back, { runQuestion: runBack });
+              const now = readConcernRecord(P);
+              redecided = back.length ? redecidedForWriter(withHeldChecks(P, now), back) : "";
+              runRedecided = runBack ? redecidedRunForWriter(now) : "";
+              runLog(run.runDir, { event: "concerns-redecided-after-repair-review", concerns: back.length, run: Boolean(runBack) });
+            }
+          }
+          if (review.rec.flags.length || redecided || runRedecided) {
+            const acceptedBefore = lastAcceptedCall(run.runDir);
             const pass = await runPostRepairCorrection(ctx, P, run, { rec: review.rec, items: review.items, points: review.points,
-              grounds: Boolean(hardened), whole: review.base?.whole === true, synthesisRef: { key: synthesisKey, model: synthesisModel, thinking: synthesisThinking } });
+              grounds: Boolean(hardened), whole: review.base?.whole === true, synthesisRef: { key: synthesisKey, model: synthesisModel, thinking: synthesisThinking },
+              redecided, runRedecided, redecidedKeys });
             if (!pass.ok) runState.correctionRejectedAt = new Date().toISOString();   // a rejected correction gives no result back
             // NOTHING REVIEWS THE CORRECTION: the reviewer's stamp takes what it changed as accounted for, and so
-            // does the first cycle's receipt, so a resume re-fires neither.
-            settleOneShotStamp(run.runDir, "narrative-refutation", [P.narrative], "post-repair-fix");
+            // does the first cycle's receipt, so a resume re-fires neither. The decisions this review's returns were
+            // given are part of what the correction applied, so the stamp takes the record too. It is the terminal
+            // correction, settled whatever it did: what it was handed and did not carry, a decision that moved beyond its
+            // band whose finding came back unchanged, and a change outside its scope that its note does not name are read
+            // before the report is published, and end the assessment not completed (steps/returned-decisions.mjs).
+            const handedDecisions = Boolean(redecided || runRedecided);
+            // Its scope is the items its flags name, the concerns it was handed and the consequences its message allows,
+            // each named in its own note (returned-decisions.mjs changedOutsideScope).
+            const handedKeys = [...new Set([...redecidedKeys, ...(pass.owedKeys ?? [])])];
+            const judged = handedDecisions ? correctionCarriesItsDecisions(P, { pass, before: acceptedBefore, after: lastAcceptedCall(run.runDir),
+              keys: handedKeys, run: Boolean(runRedecided), flagged: flaggedItems(review.points) }) : null;
+            if (handedDecisions) {
+              recordPostRepairHanded(run.runDir, handedKeys, { run: Boolean(runRedecided), judged });
+              runLog(run.runDir, { event: "returned-decisions-correction", trigger: "post-repair-corrective", terminal: true, concerns: handedKeys, run: Boolean(runRedecided),
+                ok: Boolean(pass.ok), wrote: pass.wrote ?? null, carried: judged.carried, ...(judged.why ? { why: judged.why } : {}),
+                ...(judged.moved.length ? { moved: judged.moved } : {}),
+                ...(judged.notWritten.length ? { notWritten: judged.notWritten.map((c) => ({ concern: c.concernKey, kind: c.kind })) } : {}),
+                ...(judged.untouched.length ? { untouched: judged.untouched.map((c) => ({ concern: c.concernKey, kind: c.kind })) } : {}),
+                ...(judged.outside.length ? { outside: judged.outside } : {}), changed: judged.changed });
+              if (!judged.carried) note(`[post-repair] the terminal correction did not carry what it was handed (${judged.why}) — nothing reviews it; the read before publishing decides`);
+            }
+            settleOneShotStamp(run.runDir, "narrative-refutation", [P.narrative, ...(handedDecisions ? [P.concernRecord] : [])], "post-repair-fix");
             try {
               const at = paths(run.runDir).correctiveCycle;
               let receipt = null;
@@ -807,8 +942,8 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
           // it ahead of anything that reads what it writes, so the tail arms below rebuild from the
           // repaired artifact rather than from the one that moved.
           const reviewSeq0 = s2.label === "narrative-refutation" ? nextRefutationSeq(run.runDir) : null;
-          const staleBefore = s2.label === "placement-inquiry" || chain.has(s2.label) ? staleNow() : null;   // what was stale before this one
-          if (s2.label === "placement-inquiry" && !runState.rankingBeforeRepeat) runState.rankingBeforeRepeat = rankingNow(P);   // as the writer last read it
+          // The decision taken again leaves the writer and the review stale on what it changed: they are queued from here.
+          const staleBefore = s2.label === "concern-decision" || chain.has(s2.label) ? staleNow() : null;   // what was stale before this one
           const r = await UPSTREAM_STALE_REPAIR[s2.label](ctx, { displayVerdict: runState.displayVerdict });
           // NOT A PASS: a reviewer that ends with no accepted call reads ok whenever the earlier review's file
           // stands, and its stamp is refreshed over the change it never read. The record says so, the run delivers,
@@ -824,7 +959,8 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
             // the placement account before this repair; the repeated pass has recorded its own floor duty, and the
             // stages after it rebuild from it in this loop. The same rule is applied to that account, through the
             // same clamp, so the delivered verdict, its floor and its record describe one pass. It only tightens.
-            if (s2.label === "placement-inquiry") {
+            // On the one-judgement route the decision taken again records the floor duty in its place (steps/concern-decision.mjs).
+            if (s2.label === "concern-decision") {
               const was = runState.verdict, stood = JSON.stringify(runState.clampReasons);
               clampOnTheFloorDuty({ again: true });
               clampOnTheWritersDuty({ again: true });   // the recall gate leaves out the floor that now stands
@@ -868,6 +1004,23 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
             // writer before it; a gap this one opens is named through the same clamps, and one already named stays named.
             // The label is saved again as the floor's is above, through saveTheLabel.
             if (s2.label === "synthesis") keepRankingReadByWriter(P);   // where each record stood as this writer read it
+            // The writer run again, against the decisions, before any review of this repair reads it.
+            if (s2.label === "synthesis") afterWriter(ctx);
+            // A decided finding this run of the writer left out gets the delivery check's one repair, if it is unspent, before
+            // the review of this repair reads it.
+            if (s2.label === "synthesis" && synthesisKey) {
+              const rec = await recoverOwedFindings(ctx, { key: synthesisKey, model: synthesisModel, thinking: synthesisThinking }, { at: "stale-repair" });
+              if (rec.ran && rec.ok) {
+                readNow = readFindingsForReport(P);
+                findingsNow = readNow.findings;
+                ordinalsNow = fullProseOrdinals(findingsNow);
+              }
+            }
+            // WHAT THE WRITER'S RE-RUN LEAVES STALE JOINS THIS LOOP, after the stages already in it: the overview built
+            // from the findings it replaced, and a card a new finding is owed. Left out, the report was refused as built
+            // from changed material and the run parked once to rebuild it.
+            if (s2.label === "synthesis")
+              for (const s3 of runState.staleOnTheDeliveryPath()) if (!runState.staleStages.some((x) => x.label === s3.label)) runState.staleStages.push(s3);
             if (s2.label === "synthesis" && chain.has(s2.label)) {
               const was = runState.verdict, stood = JSON.stringify(runState.clampReasons);
               const judged = clampOnTheWritersDuty({ again: true });
@@ -881,7 +1034,6 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
             }
             if (staleBefore) queueWhatItLeftStale(s2, staleBefore);
           } else {
-            repairFailed.set(s2.label, String(r?.fail ?? "failed").slice(0, 200));
             note(`stale-repair: ${s2.label} re-run failed (${r?.fail}) — stays stale, the guard below decides`);
           }
         } else if (s2.label.startsWith("report-card:")) {
@@ -932,30 +1084,12 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
       // this pass did not complete, the run delivers what it has. The writer's duty and the recall gate are judged
       // again on the writer delivered, and name in their approved sentences what they find. Staleness for any other
       // reason still falls to the guard.
-      // LATE RECORDS NO PLACEMENT PASS COULD ASSESS ARE DELIVERED, NOT HELD (ruled 2026-10-19). The band gained records
-      // after placement's last pass, and neither the pass that would have assessed them nor the delivery check's repeat
-      // of placement completed. The report stands as the last accepted passes built it. An account from before the late
-      // records cannot show they were assessed, so the floor and the recall gate are judged again on the band as it
-      // stands, and the late records the report does not address are counted in the approved sentence for records
-      // neither addressed nor set aside. The attempts and the records are kept in the run record.
-      const unassessed = repairFailed.has("placement-inquiry") ? lateRecordIds(P) : [];
-      if (unassessed.length && runState.staleStages.some((x) => x.label === "placement-inquiry")
-        && runState.staleStages.every((x) => x.label === "placement-inquiry" || chain.has(x.label))) {
-        const was = runState.verdict, stood = JSON.stringify(runState.clampReasons);
-        clampOnTheFloorDuty({ again: true });
-        const judged = clampOnTheWritersDuty({ again: true });
-        if ((JSON.stringify(runState.clampReasons) !== stood || runState.verdict !== was) && saveTheLabel("after late records went unassessed")) applyVerdictFrontMatter();
-        runLog(run.runDir, { event: "late-evidence-unassessed-delivered", was, now: runState.verdict, records: unassessed.length, ids: unassessed.slice(0, 20),
-          stated: judged.recall, latePass: ctx.latePassFailed ?? null, repeat: repairFailed.get("placement-inquiry") });
-        note(`late evidence: ${unassessed.length} record(s) reached the band after placement's last pass, and neither its pass for them nor the delivery check's repeat completed — the run delivers what the last accepted passes built, and the approved clauses state what is open`);
-        runState.staleStages = runState.staleStages.filter((x) => x.label !== "placement-inquiry");
-      }
       if (runState.staleStages.length && runState.staleStages.every((x) => chain.has(x.label))) {
         const was = runState.verdict, named = runState.clampReasons.length, stood = JSON.stringify(runState.clampReasons);
         clampOnTheWritersDuty({ again: true });
         // THE RECORDS RE-RANKED SINCE THE WRITER LAST WROTE, in the owner's words of 2026-10-19. The report states the
         // ranking the writer last read; the audit trail, written again after the repeat, states the one that stands.
-        const readByWriter = rankingFromJson(safeReadJson(rankingReadByWriterPath(P))) ?? runState.rankingBeforeRepeat;
+        const readByWriter = rankingFromJson(safeReadJson(rankingReadByWriterPath(P)));
         if (readByWriter && runState.staleStages.some((x) => x.label === "synthesis")) {
           const now = rankingNow(P), n = recordsReRanked(readByWriter, now);
           const m = Math.max(rankedRecords(readByWriter), rankedRecords(now), n);
@@ -1255,6 +1389,53 @@ export async function runDelivery({ P, applyCoverageFloor, applyRatedUnderFrontM
     if (!coreInvalid.every((f) => f.startsWith("findings.json "))) throw failure;   // only the findings record is the assessment's
     if (!(await restoreTheBrokenRecord(coreInvalid, "delivery-gate"))) throw Object.assign(failure, { notCompletedPart: "assessment" });
     runState.staleStages = runState.staleOnTheDeliveryPath();
+  }
+
+  // A RETURN NO DECISION ANSWERED IS NEVER DELIVERED AS SETTLED. Each review's returns are decided again before the writer is
+  // handed them; one still open here was made where no pass was left to answer it. The finding stays as written, and the
+  // run delivers it with the assessment stated as not completed.
+  {
+    const held = readConcernRecord(P);
+    const open = returnedConcernKeys(held), runOpen = runReturnedWith(held);
+    if (open.length || runOpen) {
+      runLog(run.runDir, { event: "concern-return-unanswered", concerns: open, run: Boolean(runOpen) });
+      throw Object.assign(new StageFailure("concern-decision", `concern_return_unanswered:${open.length}${runOpen ? "+run" : ""}`, undefined,
+        { failClass: "deterministic", detail: open.join(", ") }), { notCompletedPart: "assessment" });
+    }
+  }
+
+  // A DECIDED FINDING THE REPORT HAS NO FINDING FOR IS NEVER DELIVERED AS IF THE REPORT WERE COMPLETE. Each was handed to the
+  // writer once, by the correction that came next or by the delivery check's one repair (steps/owed-findings.mjs); one still
+  // missing here is the assessment not completed, as an open return is, and the record the writer made is kept.
+  {
+    const { keys } = owedFindings(P);
+    if (keys.length) {
+      const handed = readOwedLedger(run.runDir).handed;
+      runLog(run.runDir, { event: "decided-finding-undelivered", concerns: keys, handedBy: keys.map((k) => handed.find((h) => h.key === k)?.trigger ?? null) });
+      throw Object.assign(new StageFailure("synthesis", `decided_finding_undelivered:${keys.length}`, undefined,
+        { failClass: "deterministic", detail: keys.join(", ") }), { notCompletedPart: "assessment" });
+    }
+  }
+
+  // A RETURN ANSWERED BY A DECISION THE REPORT DOES NOT CARRY IS NOT ANSWERED EITHER. Each decision a correction was handed
+  // for a review's return is read again on the findings this report publishes (steps/returned-decisions.mjs): a band other
+  // than the decided one, a decided finding no finding delivers, or a set-aside still published. One still there is the
+  // assessment not completed, and the writer's record is kept, as for a return no decision answered.
+  {
+    const notWritten = handedNotWritten(P);
+    if (notWritten.length) {
+      runLog(run.runDir, { event: "concern-return-not-written", concerns: notWritten.map((c) => ({ concern: c.concernKey, kind: c.kind })) });
+      throw Object.assign(new StageFailure("synthesis", `concern_return_not_written:${notWritten.length}`, undefined,
+        { failClass: "deterministic", detail: notWritten.map((c) => `${c.concernKey ?? "run"} ${c.kind}`).join(", ") }), { notCompletedPart: "assessment" });
+    }
+    // A TERMINAL CORRECTION'S UNRELATED CHANGE does not pass on the strength of the returns it answered: nothing reviews it,
+    // so the assessment is stated as not completed, and the run's record names the change.
+    const outside = terminalOutsideScope(P);
+    if (outside.length) {
+      runLog(run.runDir, { event: "terminal-correction-outside-scope", changed: outside });
+      throw Object.assign(new StageFailure("synthesis", `terminal_correction_outside_scope:${outside.length}`, undefined,
+        { failClass: "deterministic", detail: outside.join(", ") }), { notCompletedPart: "assessment" });
+    }
   }
 
   // P2 clause 3 — FRESHNESS PRECONDITION, immediately before the client gate. One run's gate

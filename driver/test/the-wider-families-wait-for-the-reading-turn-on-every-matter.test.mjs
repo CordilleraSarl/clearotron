@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { compileRegisterPlan, joinPlanToBands, deriveCoverageSkeleton, findUnexecutedCleanClaims,
   awaitsReadingTurn, guardParentQid } from "../register-plan.mjs";
 import { PROVIDER_CAPABILITIES } from "../register-capabilities.mjs";
-import { REGISTER_SENTENCES } from "./ruled-sentences-register.mjs";
+import { IDENTICAL_MARK_SENTENCES } from "./ruled-sentences-identical-mark.mjs";
 import { CROWD_DOC, resolveSkillReads } from "../stages.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -158,10 +158,11 @@ test("the shipped manual carries the words the model reads, not only the config 
   // THE INERT-FEATURE TRAP, and it has already cost this build once: the instruction went to the
   // config repo's skills and not to the manual the engine ships, so the model never saw it. These are
   // the owner's ruled sentences; they are asserted as SHIPPED, in the tree the product carries.
-  // The narrowing doctrine is written once, in the shared manual, and both register modes read it.
+  // The method is written once, in its own file, and both register modes read it beside the shared manual.
   for (const stage of ["register-unit", "register-digest"])
-    assert.ok(resolveSkillReads(stage, {}).includes("skills/clearance-register/SKILL.md"), `${stage} does not read the shared register manual`);
-  for (const f of ["SKILL.md"]) {
+    for (const m of ["skills/clearance-register/SKILL.md", "skills/clearance-register/read-the-identical-mark-first.md"])
+      assert.ok(resolveSkillReads(stage, {}).includes(m), `${stage} does not read ${m}`);
+  for (const f of ["read-the-identical-mark-first.md"]) {
     const src = readFileSync(join(HERE, "..", "skills", "clearance-register", f), "utf8");
     const crowd = readFileSync(join(HERE, "..", CROWD_DOC), "utf8");
     for (const stage of ["register-unit", "register-digest"])
@@ -174,7 +175,9 @@ test("the shipped manual carries the words the model reads, not only the config 
     // The decision after reading carries no crowd precondition: once the identical mark for the client's goods has been
     // read, the reading turn decides as a lawyer would whether it has enough. The owner's sentence (his 899),
     // character for character, and no fixed stop.
-    assert.ok(src.replace(/\s+/g, " ").includes(REGISTER_SENTENCES.onceTheIdenticalMarkFor), `${f} does not carry the owner's stopping judgment`);
-    assert.doesNotMatch(src, /stop widening|widen one step at a time/, `${f} still carries the fixed stop or the thin-list rule`);
+    assert.ok(src.replace(/\s+/g, " ").includes(IDENTICAL_MARK_SENTENCES.onceTheIdenticalMarkFor), `${f} does not carry the owner's stopping judgment`);
   }
+  for (const f of ["SKILL.md", "read-the-identical-mark-first.md"])
+    assert.doesNotMatch(readFileSync(join(HERE, "..", "skills", "clearance-register", f), "utf8"), /stop widening|widen one step at a time/,
+      `${f} still carries the fixed stop or the thin-list rule`);
 });

@@ -200,10 +200,10 @@ export const PRODUCT_POLICIES = {
     // WORLDWIDE — the higher bar everywhere it is graded.
     depth: {
       narrativeProse: "adversarial",       // per-finding prose in narrative.md: `adversarial` findings only
-      // — owner-ruled. A prose write-up is for a finding at band RANK 1-3 against this run's own
-      // manifest (rank 1 = the framework's first band), at most 270 words. Rank, not band names: the
-      // frameworks carry different vocabularies and different lengths.
-      narrativeKeptBandRank: 3,
+      // — owner-ruled. A prose write-up is at most 270 words. THE BAND-RANK CUT IS RETIRED on this product: the
+      // one decision per concern sets each finding's write-up, full or short, and no rank decides which findings
+      // are written (concern-record.mjs: no cap and no cut by rank). `null` is no rule, as on an ungraded product.
+      narrativeKeptBandRank: null,
       narrativeWriteUpWords: 270,
       profileKeptBandRank: 3,              // lever 3 — the driver lists these ordinals to profile
       // — PARKED, AND NOTHING READS IT. The inquiry directive and its check were deferred:
@@ -250,9 +250,9 @@ export const PRODUCT_POLICIES = {
     // MULTI-COUNTRY — the same instructions, a lower bar than worldwide.
     depth: {
       narrativeProse: "adversarial+floors",   // `adversarial` findings plus tier-`identical` floor marks
-      // — same rank cut as worldwide, a looser cap. The tier-`identical` floor half is DRIVER-SIDE:
-      // no floor field reaches the seat, so it cannot be named in the directive (measured, on).
-      narrativeKeptBandRank: 3,
+      // — a looser cap than worldwide, and the same retirement of the rank cut. The tier-`identical` floor half is
+      // DRIVER-SIDE: no floor field reaches the seat, so it cannot be named in the directive (measured, on).
+      narrativeKeptBandRank: null,
       narrativeWriteUpWords: 330,
       profileKeptBandRank: 3,              // lever 3 — same rank cut as worldwide
       // PARKED, as worldwide above, and insurance against densification rather than a saving — it must

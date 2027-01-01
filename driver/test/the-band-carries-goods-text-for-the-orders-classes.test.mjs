@@ -79,7 +79,7 @@ test("a band of the measured make-up passes dispatch, with the order's goods ide
   assert.ok(after < before);
   const base = (s) => STAGES[s]?.timeoutSec;
   assert.deepEqual(stagesRefusingBand(after, base), []);
-  assert.ok(derivedLimitSec(base("placement-inquiry"), { bytes: after }).sec < derivedLimitSec(base("placement-inquiry"), { bytes: before }).sec);
+  assert.ok(derivedLimitSec(base("concern-decision"), { bytes: after }).sec < derivedLimitSec(base("concern-decision"), { bytes: before }).sec);
   const orderStatements = (b) => JSON.stringify(b.enumerated.map((r) => r.raw.classifications.filter((c) => ORDER.includes(String(c.nice_class)))));
   assert.equal(orderStatements(ordered), orderStatements(rawOnly), "the order's class statements are byte-identical");
   assert.ok(ordered.enumerated.every((r) => r.goods_set_aside?.classes.join() === "35,43"), "each record records its set-aside");

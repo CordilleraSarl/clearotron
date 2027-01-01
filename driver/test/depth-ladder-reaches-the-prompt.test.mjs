@@ -19,7 +19,6 @@ import { depthFor } from "../search-policy.mjs";
 
 /** Which stage carries which rung. Every discovered rung must appear here — see the first arm. */
 const STAGE_OF = {
-  inquiryRungDirective: "placement-inquiry",
   skepticRungDirective: "skeptic",
   variantRungDirective: "clearance-variants",
 };
@@ -112,10 +111,10 @@ test("the DRIVER'S PROFILE LIST reaches the refutation prompt, and one-country's
 
 test("the synthesis prompt carries no depth-of-writing rules on any product — the retired rung reaches nothing", () => {
   // The synthesis call records sections only, and its own message says per-finding write-ups are not a field. Rules for those
-  // write-ups contradicted it in the same prompt, so they left it. CONTROL: the placement inquiry's rung still reaches its prompt.
+  // write-ups contradicted it in the same prompt, so they left it. CONTROL: the prompt is built whole.
   for (const product of [ONE_COUNTRY, ...GRADED]) {
     const synthesis = build("synthesis", product);
+    assert.match(synthesis, /^First, read and follow exactly: /, `the control: no synthesis prompt was built on ${product}`);
     assert.doesNotMatch(synthesis, /DEPTH OF WRITING|prose write-up/, `the synthesis prompt on ${product} still carries the retired rung`);
   }
-  assert.match(build("placement-inquiry", GRADED[0]), /DEPTH OF WRITING/, "the control: the placement inquiry's rung no longer reaches its prompt");
 });

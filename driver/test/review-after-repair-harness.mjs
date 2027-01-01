@@ -62,8 +62,8 @@ export const stageEvents = (events, stage, trigger) => events.filter((e) => e.ev
 export const dispatches = (runDir, stage) => readdirSync(driverDir(runDir)).filter((f) => f.startsWith(`${stage}.attempt`) && f.includes(".dispatch.txt"))
   .map((f) => readFileSync(driverDir(runDir, f), "utf8"));
 export const REVIEW_OPENS = "This is a review of a repair, not a full review.";
-export const CORRECTION_OPENS = "After the delivery check, that record was repaired, and an independent review then read only what the repair changed and what rests on it.";
+export const CORRECTION_OPENS = "Since then, that record was changed again, and an independent review then read only what the repair changed and what rests on it.";
 // The same correction, after a whole review (design's wording, 2026-10-18).
-export const WHOLE_CORRECTION_OPENS = "After the delivery check, that record was repaired, and the full independent review ran again.";
+export const WHOLE_CORRECTION_OPENS = "Since then, that record was changed again, and the full independent review ran again.";
 
 export const codenameOf = (runDir) => runDir.split(/[\\/]/).pop().split("-").slice(3).join("-");

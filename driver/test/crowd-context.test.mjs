@@ -303,32 +303,21 @@ test("composeCrowdContext: the md carries NO decision language — counts and re
 
 // ---- the stages seam: optional input + the additive fourth dictation path -------------------------
 
-test("stages seam: crowd-context is a declared OPTIONAL synthesis input and the message stays byte-identical without it", () => {
+test("stages seam: crowd-context is a declared OPTIONAL input of the decision, which owns the coverage judgement, and the message stays byte-identical without it", () => {
   const P = paths("/RUN");
-  const ins = stageInputs("synthesis", P, { axes: [] });
+  const ins = stageInputs("concern-decision", P, { axes: [] });
   assert.ok(ins.includes(P.crowdContext), "the json artifact joins the P2 staleness contract");
   assert.ok(ins.includes(P.crowdContextMd), "so does the readable mirror the dictation names");
-  const base = { paths: P, job: { markName: "GLIMMERVANE", classes: [9] }, profile: {}, intakeAsks: [], framework: null };
-  const off = STAGES.synthesis.message(base);
+  const base = { paths: P, job: { markName: "GLIMMERVANE", classes: [9] }, profile: {}, framework: null, concernView: { inline: false, concerns: 0, unverified: 0 } };
+  const off = STAGES["concern-decision"].message(base);
   assert.ok(!off.includes("CROWD CONTEXT (evidence"), "no artifact ⇒ no evidence directive (byte-identical message)");
-  const on = STAGES.synthesis.message({ ...base, crowdContext: { slices: 2 } });
+  const on = STAGES["concern-decision"].message({ ...base, crowdContext: { slices: 2 } });
   assert.ok(on.includes("CROWD CONTEXT (evidence"));
   assert.ok(on.includes(P.crowdContext));
   assert.match(on, /never a threshold/);
-});
-
-test("dictation: the fourth (ubiquity) path is ADDITIVE — the material⇒sufficient:false path survives verbatim", () => {
-  const P = paths("/RUN");
-  const msg = STAGES.synthesis.message({ paths: P, job: { markName: "GLIMMERVANE", classes: [9] }, profile: {}, intakeAsks: [], framework: null });
-  // the pre-existing material path is untouched
-  assert.match(msg, /IS material .* → sufficient:false/s);
-  // the new path licenses explicit crowded-field reasoning that NAMES the counts + the clean sample…
-  assert.match(msg, /crowded-field\/ubiquity path is OPEN/);
-  assert.match(msg, /NAMES those counts and the clean enumerated sample/);
-  // …states verbatim that counts are evidence, never a threshold…
-  assert.ok(msg.includes("The counts are evidence for the reasoning, never a threshold"));
-  // …keeps sufficient:false when the sample is absent or uncleared…
-  assert.match(msg, /stays sufficient:false when the enumerated exact\/near-identical sample is ABSENT/);
-  // …and leaves the no-artifact world unchanged.
-  assert.match(msg, /With NO crowd-context artifact on disk, the previous path stands unchanged/);
+  assert.match(on, /before deciding coverageJudgement;/, "the block names the decision's own field");
+  // The writer carries the coverage judgement as decided, so it is handed no crowd evidence to judge it from.
+  const synthesis = { paths: P, job: { markName: "GLIMMERVANE", classes: [9] }, profile: {}, intakeAsks: [], framework: null };
+  assert.ok(!STAGES.synthesis.message({ ...synthesis, crowdContext: { slices: 2 } }).includes("CROWD CONTEXT (evidence"), "the writer is still handed the crowd evidence");
+  assert.ok(!stageInputs("synthesis", P, { axes: [] }).includes(P.crowdContext), "the writer still declares the crowd evidence");
 });

@@ -36,7 +36,7 @@ const PROSE_STAGES = ["synthesis", "report-overview", "report-card"];
 // Stages that write machine artifacts. `notify` is deliberately absent from both lists: it sends the
 // email body VERBATIM from a file `composeEmailHtml` builds in code (pipeline.mjs), so no model authors
 // cover-note prose and there is nothing there to hold to a prose standard.
-const MACHINE_STAGES = ["matter-frame", "clearance-variants", "register-digest", "placement-inquiry", "frame-diff"];
+const MACHINE_STAGES = ["matter-frame", "clearance-variants", "register-digest", "frame-diff"];
 
 const P = new Proxy({}, { get: (_t, k) => (k === "reportCard" ? (a) => `/r/card-${String(a)}.md` : `/r/${String(k)}`) });
 const CUSTOM = {

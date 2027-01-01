@@ -114,6 +114,12 @@ export const PUBLISH_INPUTS = {
   // every run whose assessment completed has neither, and its report reads exactly as before.
   "_driver/not-completed/assessment.json": "optional",
   "_driver/not-completed/assessment-coverage.json": "optional",
+  // Where the band shape carries the rule of one entry per later group (group-entries.mjs): the shape, the lines its records
+  // sit on, the register's groups and the decision step's answers. Absent on every run without the rule, which prints nothing of it.
+  "_driver/band-shape.json": "optional",
+  "_driver/register-positions.json": "optional",
+  "_driver/register-groups.json": "optional",
+  "concern-record.json": "optional",
 };
 
 // The other half of the partition, and the half without which this check could only run one way. These

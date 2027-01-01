@@ -33,6 +33,8 @@
 // REPORTS, NEVER THROWS. The caller decides what a violation costs — the lesson is that a guard
 // which can kill a run is a guard that eventually kills a run over its own false positive.
 
+import { normalizeRecordUri } from "../providers/_shared/record-uri.mjs";   // one record key for every reader of the record log
+
 /** The run's own certainty ordering for a meter's basis. Higher is more certain. */
 export const BASIS_RANK = Object.freeze({
   "verified-from-record": 3,
@@ -93,30 +95,60 @@ export function evidenceFellClaimHeld(before, after) {
 }
 
 /**
- * ARM B — a meter the driver demoted as unprovable is stamped `verified-from-record` again.
+ * ARM B — a meter the driver demoted as unprovable is stamped `verified-from-record` again, and the run
+ * still holds no read of its record.
  *
  * `demotions` is `basis-derivation.json`'s `rows` — the driver's own record of every stamp it could not
- * back, each with its mark, meter and reason. A meter appearing there and reading `verified-from-record`
- * in the final findings has had a machine-checked verdict overruled. That is a stronger statement than
- * "the basis rose": the driver did not merely disagree, it recorded WHY it could not back the claim.
+ * back, each with its record's uri, its meter and its reason. A meter appearing there and reading
+ * `verified-from-record` in the final findings has had a machine-checked verdict overruled. That is a
+ * stronger statement than "the basis rose": the driver did not merely disagree, it recorded WHY it could
+ * not back the claim.
+ *
+ * A ROW IS THE STAMP IT DEMOTED: the same meter, citing the same record, or the same meter of the finding
+ * that held it in `before`, whatever record that finding now cites. Matched by the mark's text, one
+ * demotion named every finding of that word, and on a crowded register many owners file the same word, so
+ * findings whose records the run had read were reported as unbacked. A stamp of another finding citing
+ * another record, or rating another meter, is not the one the driver ruled on. A row that names no record
+ * (the derivation writes none) is matched by the mark's text, as before.
+ *
+ * `wasRead(uri)` answers from the run's reading log as it stands, every step's reads — the rule the
+ * derivation itself applies (`settleDerivedBases`). A read logged since the demotion backs the stamp, so it
+ * is not reported. Not given, nothing counts as read. A re-sent stamp that cites no register record has no
+ * read to back it, so it is reported.
  *
  * PURE, and it needs no fetch ledger — the demotion list IS the before-state, already on disk.
  */
-export function demotedStampReasserted(after, demotions) {
-  const demoted = new Map();
+export function demotedStampReasserted(after, demotions, { wasRead, before } = {}) {
+  const read = typeof wasRead === "function" ? wasRead : () => false;
+  const byRecord = new Map();
+  const byMark = new Map();
   for (const d of rows(demotions)) {
-    const k = `${txt(d?.mark).toUpperCase()}|${txt(d?.meter)}`;
-    if (k !== "|") demoted.set(k, d);
+    const meter = txt(d?.meter);
+    if (!meter) continue;
+    const uri = normalizeRecordUri(d?.uri);
+    if (uri) byRecord.set(`${uri}|${meter}`, d);
+    else if (txt(d?.mark)) byMark.set(`${txt(d.mark).toUpperCase()}|${meter}`, d);
+  }
+  // The finding each demoted stamp sat on, where the record the correction started from shows it.
+  const byFinding = new Map();
+  for (const f of rows(before)) {
+    for (const [meter, m] of Object.entries(f?.meters ?? {})) {
+      const d = byRecord.get(`${normalizeRecordUri(m?.source)}|${meter}`);
+      if (d) byFinding.set(`${findingKey(f)}|${meter}`, d);
+    }
   }
   const out = [];
   for (const f of rows(after)) {
     for (const [meter, m] of Object.entries(f?.meters ?? {})) {
       if (txt(m?.basis) !== "verified-from-record") continue;
-      const d = demoted.get(`${txt(f?.mark).toUpperCase()}|${meter}`);
-      if (!d) continue;
+      const uri = normalizeRecordUri(m?.source);
+      const d = (uri ? byRecord.get(`${uri}|${meter}`) : null) ?? byFinding.get(`${findingKey(f)}|${meter}`)
+        ?? byMark.get(`${txt(f?.mark).toUpperCase()}|${meter}`);
+      if (!d || (uri && read(uri))) continue;
       out.push({
         arm: "demoted-stamp-reasserted",
         finding: findingKey(f), meter,
+        ...(uri ? { uri } : {}),
         demotedWhy: txt(d.why) || null,
         why: `the driver demoted this stamp (${txt(d.why) || "unprovable"}) and it reads `
           + `verified-from-record again — a verification the reading log cannot back`,
@@ -133,9 +165,9 @@ export function demotedStampReasserted(after, demotions) {
  * PURE; never throws. An absent input yields `[]` — and a caller must not read that as "clean", because
  * it is also what a missing snapshot looks like. `snapshots` says which inputs were actually present.
  */
-export function evidenceClaimViolations({ before, after, demotions } = {}) {
+export function evidenceClaimViolations({ before, after, demotions, wasRead } = {}) {
   const violations = [
-    ...demotedStampReasserted(after, demotions),
+    ...demotedStampReasserted(after, demotions, { wasRead, before }),
     ...evidenceFellClaimHeld(before, after),
   ];
   return {
@@ -181,6 +213,6 @@ export function evidenceClaimTable(violations) {
     "",
     `Say for each whether the claim is still supported. A claim whose support was removed must be removed, `
     + `weakened or explicitly caveated; a stamp the driver could not back must not read verified-from-record `
-    + `unless the record was actually read this pass.`,
+    + `while no step of the run has logged a read of its record.`,
   ].join("\n");
 }

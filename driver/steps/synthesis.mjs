@@ -7,7 +7,7 @@
 // that module lives in the modules beside it, which it imports.
 import { caseLawSourceRows } from "../case-law-sources.mjs";
 import { caseLawInventory } from "../config-inventory.mjs";
-import { composeDispatchExtra, decideCaseLaw, prepareDeclinationSpec, readCoverageJudgment, refute, settleDerivedBases } from "../dispatch-extras.mjs";
+import { composeDispatchExtra, decideCaseLaw, readCoverageJudgment, refute, settleDerivedBases } from "../dispatch-extras.mjs";
 import { parseFindingsJsonLenient, FINDINGS_SCHEMA_VERSION } from "../findings-model.mjs";
 import { note, runLog } from "../log.mjs";
 import { readPartNotCompleted } from "../parts-not-completed.mjs";
@@ -15,9 +15,9 @@ import { recordSynthesisSeam } from "../record-carry-trace.mjs";
 import { readJson } from "../run-record.mjs";
 import { assembleRunRecords, extractEnforcerSignals } from "../registry-fidelity.mjs";
 import { repairFollowup } from "../repair-composers.mjs";
-import { asPartNotCompleted, goodsEvidenceForTheWriter, keepGoodsEvidenceAsWritten, quarantineSynth, stage, stageCharter } from "../stage-dispatch.mjs";
+import { asPartNotCompleted, goodsEvidenceForTheWriter, keepGoodsEvidenceAsWritten, quarantineSynth, stage } from "../stage-dispatch.mjs";
 import { deriveWordCrowding } from "../word-crowding-block.mjs";
-import { askNamedOwners } from "../clearance-owner-checks.mjs";
+import { afterWriter } from "./concern-decision.mjs";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
 /**
@@ -86,10 +86,11 @@ export async function runSynthesis({ P, checkLateBind, ctx, job, opts, run }) {
   // the blocks by passing `extra`, and if a corrective pass is ever found rewriting a coverage claim
   // it cannot support, that is the lever. The stale-repair entry in UPSTREAM_STALE_REPAIR is a COLD
   // dispatch and now composes them, for the reason recorded there.
-  // THE OWNERS PLACEMENT NAMED ARE ASKED HERE, after the last step that can place a row and before the writer, whose
-  // owner block reads the answers (clearance-owner-checks.mjs). A resumed run asks only what it holds no answer to.
-  await askNamedOwners(run.runDir);
-  prepareDeclinationSpec(ctx, P);   // — the findings-surface list, printed forward and written for the tool
+  // THE OWNERS ARE ASKED BY THE DECISION, before this step (decision-owner-checks.mjs); the writer's owner block reads
+  // every answer the run holds (owner-use-block.mjs).
+  // Nothing reaches the writer to decline: every record, group and page is inside a decided concern, and a set-aside is a
+  // decision with its reason. The list is empty, and the declination duty with it.
+  ctx.findingsSurface = [];
   deriveWordCrowding(ctx);   // every count the run holds is in by now; the writer's and the reviewer's blocks read the file
   const { text: synthExtra } = composeDispatchExtra("synthesis", ctx);
   // THE OVERALL ASSESSMENT'S OWN FAILURE IS NAMED WHERE IT IS THROWN. Only this call: the corrective and post-repair
@@ -104,6 +105,7 @@ export async function runSynthesis({ P, checkLateBind, ctx, job, opts, run }) {
     quarantineSynth(await stage("synthesis", ctx, synthExtra ? { extra: synthExtra } : {}), ctx, "synthesis"));   // A3: last-resort quarantine instead of must(); A4: one targeted re-emit inside
   keepGoodsEvidenceAsWritten(ctx, synth, writersEvidence);
   recordSynthesisSeam(ctx, synth);   // half one — which surfaced records this pass delivered, and which it did not
+  afterWriter(ctx);   // the findings against the decisions, for the review (steps/concern-decision.mjs); a no-op off the route
   // The corrective re-synthesis is dispatched on the WINNING attempt's key AND model/thinking. A followup's first
   // attempt starts fresh, and it never resumes the synthesis session (no engine resumes by key); but if synthesis
   // fell over to a cross-provider model, a dispatch on the base model would correct a record another model wrote.
@@ -141,7 +143,7 @@ export async function runSynthesis({ P, checkLateBind, ctx, job, opts, run }) {
         findings: P.findings, declaredSv,
         frameworkKey: ctx.framework?.framework_key ?? "house-default",
         bandLabels: (ctx.framework?.bands ?? []).map((b) => b.label),
-      }) + stageCharter("synthesis", ctx.depth, ctx.framework),
+      }),
     });
     const afterSv = readSchemaVersion();
     const short = versionStillShort(afterSv);
@@ -171,7 +173,7 @@ export async function runSynthesis({ P, checkLateBind, ctx, job, opts, run }) {
     await stage("synthesis", ctx, {
       force: true, sessionKey: synthesisKey, model: synthesisModel, thinking: synthesisThinking,
       trigger: "actions-missing",
-      followup: repairFollowup("synthesis:actions-missing", { findings: P.findings, narrative: P.narrative }) + stageCharter("synthesis", ctx.depth, ctx.framework),
+      followup: repairFollowup("synthesis:actions-missing", { findings: P.findings, narrative: P.narrative }),
     });
     const after = readActionsPresence();
     if (after && !after.hasActions) runLog(run.runDir, { event: "findings-actions-absent" });

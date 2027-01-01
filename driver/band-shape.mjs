@@ -339,10 +339,10 @@ export function dominantElementComposites(band, { dominantElement, inScopeClasse
 // Two rights merged into one position is a MISSED CONFLICT — the worst outcome this projection can
 // produce, and strictly worse than two positions a lawyer folds by hand. The first cut ran all three
 // edge kinds through ONE transitive union-find, so a single owner-divergent number bridge merged two
-// whole registration families: on the evidence run `uk009-clone :: EM CTMSI0639…[The FROZO Company] ↔
-// GB GBRII4F1E…[Fairmile Snack Foods Corporation]` (UK00917092446 = EM 17092446) pulled FROZO's separate
-// NZ 139544 / CO 731889 / GB 3249489 registrations into Fairmile's 27, a single 31-record "position"
-// across 18 territories — and the digest is told to write ONE Sheet-1 row for it. Two rules now:
+// whole registration families: one office's record of a number under one owner, matched to another
+// office's record of the same number under a different owner, pulled the first owner's registrations
+// in other territories into the second owner's family, one "position" across many territories, and
+// the digest is told to write ONE Sheet-1 row for it. Two rules now:
 //   (1) a NUMBER bridge unions only when the merged position would carry ONE owner identity (below).
 //       A divergent bridge is still real arithmetic and still worth a reader's eye, so it is recorded
 //       as a `cross_references` entry on BOTH positions — surfaced, never merged. Assignment recorded
@@ -716,6 +716,8 @@ const goodsReadText = (g) => (Array.isArray(g) ? g.map((x) => (typeof x === "str
 // Goods read off a search answer the merge trimmed carry an entry for each class whose description it set aside
 // (record-goods.mjs `rowGoods`); a held record's goods carry none.
 const descriptionsOmitted = (g) => Array.isArray(g) && g.some((x) => x?.setAside === true);
+/** The goods text the shape reads off a record's goods, and whether a class's descriptions were left out of it. */
+export { goodsReadText, descriptionsOmitted, classesOf as recordClassKeys };
 export const FLOOR_GOODS_SHOWN = 140;
 function cutGoods(text) {
   const t = String(text ?? "");

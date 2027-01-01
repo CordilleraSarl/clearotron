@@ -66,6 +66,18 @@
     {
       "tool": "record_knockout_correction",
       "why": "a partial is its whole design: a field or a finding it omits keeps the chunk's own, pinned in a-knockout-defect-reaches-the-step-that-can-repair-it.test.mjs; a run with no correction under way refuses it, so the census's bare fixture cannot reach it"
+    },
+    {
+      "tool": "record_concern_decisions",
+      "why": "no fixture yet; each batch merges onto the concern record, and the stage's validator refuses a record a concern or the run's decisions are missing from"
+    },
+    {
+      "tool": "record_write_ups",
+      "why": "no fixture yet; its one declared field, `contests`, is required, and each contest requires its concern and its reason"
+    },
+    {
+      "tool": "record_concern_review",
+      "why": "no fixture yet; its one declared field, `verdicts`, is required, and each verdict requires its concern and its verdict"
     }
   ],
   "known_open": [
@@ -75,7 +87,7 @@
         "actions",
         "handling_note"
       ],
-      "why": "a caption-only call renders 149B, clears the 120-char floor, and ships a SECTION OF THE CLIENT'S ONE REPORT without the 'Checks we ran' bullets or the handling note. Traced: report-overview.md is the head of report.md (assembleReportMd() in report-assembly.mjs) which renders to the HTML (publish/index.mjs:1424 publishReport). The 'Only you can close these' register is NOT lost — it is code-built from findings.json under spec 64's 'code wins' ruling."
+      "why": "a caption-only call renders 149B, clears the 120-char floor, and ships a SECTION OF THE CLIENT'S ONE REPORT without the 'Checks we ran' bullets or the handling note. Traced: report-overview.md is the head of report.md (assembleReportMd() in report-assembly.mjs) which renders to the HTML (publish/index.mjs:1454 publishReport). The 'Only you can close these' register is NOT lost — it is code-built from findings.json under spec 64's 'code wins' ruling."
     },
     {
       "tool": "record_clearance_variants",

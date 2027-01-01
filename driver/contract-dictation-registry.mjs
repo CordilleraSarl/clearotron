@@ -129,6 +129,11 @@ export const TOOL_ORDER_BACKLOG = [
   { stage: "clearance-variants", tool: "perplexity_research", site: "driver/skills/clearance-variants/SKILL.md",
     closes: "#865 — clearance-variants is TOOL-FREE by design ('pure reasoning over material already on "
       + "disk') and its own doctrine names a research call." },
+  // The one decision reads its whole manual, whose writer's and review's sections order those steps' own record tools.
+  { stage: "concern-decision", tool: "record_write_ups", site: "driver/skills/clearance-decision/SKILL.md",
+    closes: "resolves on the decision step no longer being handed the manual's section for the writer, which holds this tool" },
+  { stage: "concern-decision", tool: "record_concern_review", site: "driver/skills/clearance-decision/SKILL.md",
+    closes: "resolves on the decision step no longer being handed the manual's section for the review, which holds this tool" },
 ];
 
 // ── the contracts ────────────────────────────────────────────────────────────────────────────────────

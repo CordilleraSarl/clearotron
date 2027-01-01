@@ -136,7 +136,7 @@ async function runPipeline(env, engine = "claude", { codename = null } = {}) {
 const STEP = "Obtain consent from Mystery Owner LLC before filing in the US";
 const WITHDRAW_THE_STEP = { MOCK_VERDICT: "CLEAR", MOCK_NARRATIVE_OVER_CAP: "1", MOCK_ACTIONS: "condition", MOCK_LINT_REPAIR_ACTIONS: "drop" };
 const OPEN_ITEMS = "the open items set out in the report, before relying on a clean result";
-const CORRECTION_OPENS = "After the delivery check, that record was repaired, and an independent review then read only what the repair changed and what rests on it.";
+const CORRECTION_OPENS = "Since then, that record was changed again, and an independent review then read only what the repair changed and what rests on it.";
 const stageEvents = (events, stage, trigger) => events.filter((e) => e.event === "stage" && e.stage === stage && e.trigger === trigger);
 const recomputed = (events) => events.filter((e) => e.event === "verdict-recomputed-steps-withdrawn").map((e) => [e.from, e.to]);
 

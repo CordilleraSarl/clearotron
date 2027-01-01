@@ -97,15 +97,15 @@ test("a band of the measured make-up is refused at dispatch whole, and passes on
   const handed = mergeNamedBands([{ enumerated: rows, crowds: [] }]);
   const before = bytesOf(whole), after = bytesOf(handed);
   assert.ok(before >= 41_089_294, `the invented band is the measured size or more: ${before}`);
-  const placementBefore = derivedLimitSec(baseOf("placement-inquiry"), { bytes: before });
-  assert.equal(limitExceedsCeiling(placementBefore.sec), true, `whole, placement derives ${placementBefore.sec}s, past ${LIMIT_CEILING_SEC}s`);
-  assert.ok(stagesRefusingBand(before, baseOf).includes("placement-inquiry"));
-  const placementAfter = derivedLimitSec(baseOf("placement-inquiry"), { bytes: after });
-  assert.equal(limitExceedsCeiling(placementAfter.sec), false, `kept to what is read, placement derives ${placementAfter.sec}s`);
+  const decisionBefore = derivedLimitSec(baseOf("concern-decision"), { bytes: before });
+  assert.equal(limitExceedsCeiling(decisionBefore.sec), true, `whole, the decision derives ${decisionBefore.sec}s, past ${LIMIT_CEILING_SEC}s`);
+  assert.ok(stagesRefusingBand(before, baseOf).includes("concern-decision"));
+  const decisionAfter = derivedLimitSec(baseOf("concern-decision"), { bytes: after });
+  assert.equal(limitExceedsCeiling(decisionAfter.sec), false, `kept to what is read, the decision derives ${decisionAfter.sec}s`);
   assert.deepEqual(stagesRefusingBand(after, baseOf), [], "no band-reading stage refuses it");
   assert.equal(handed.enumerated[0].raw.classifications[0].goods_services_text, goods, "the class statements are whole");
   // The measured band itself, by its two sizes: refused whole, passing kept.
-  assert.equal(limitExceedsCeiling(derivedLimitSec(baseOf("placement-inquiry"), { bytes: 41_089_294 }).sec), true);
+  assert.equal(limitExceedsCeiling(derivedLimitSec(baseOf("concern-decision"), { bytes: 41_089_294 }).sec), true);
   assert.deepEqual(stagesRefusingBand(25_677_439, baseOf), []);
 });
 

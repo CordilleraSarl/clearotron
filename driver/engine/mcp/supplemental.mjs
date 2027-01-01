@@ -32,7 +32,7 @@
 import { writeFileSync, renameSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { paths, readJson } from "../../run-record.mjs";   //
-import { PLAN_PREDICATES, PLAN_MAX_OR_WIDTH, PLAN_MAX_NAME_LENGTH, planExactOrWidth, planPhoneticOrWidth, fingerprint, exactOperatorEntries, ownerIntersectionGap, goodsTextGap, resolveRegions, houseElementOf, withoutHouseElementTerms, containsFormSubstitution } from "../../register-plan.mjs";
+import { PLAN_PREDICATES, PLAN_MAX_OR_WIDTH, PLAN_MAX_NAME_LENGTH, planExactOrWidth, planPhoneticOrWidth, fingerprint, exactOperatorEntries, ownerIntersectionGap, goodsTextGap, resolveRegions, scriptFormsOnTheWire, houseElementOf, withoutHouseElementTerms, containsFormSubstitution } from "../../register-plan.mjs";
 import { entryTermIssues } from "../../../providers/_shared/term-shape.mjs";
 import { OUTSTANDING_REASON, runDriverDirOf } from "../../../providers/_shared/follow-up-searches.mjs";
 import { pathInRun } from "../../../shared/inside-run.mjs";   // the band path is served only inside this run
@@ -40,7 +40,7 @@ import { heldAnswers, questionKey } from "./held-answers.mjs";
 import { bandWithSlicesOut, slicesTakenOutByAxis } from "../../../shared/slices-taken-out.mjs";
 import { readWithheldFamilies } from "../../withheld-families.mjs";
 import { addedClassBound, boundAddedClasses } from "../../frame-diff-model.mjs";   // an added class takes one question, the identical mark
-import { scriptQuestionsByMarket } from "../../registration-scripts.mjs";   // one script question per market on the plan's list
+import { nonLatinScriptsOf, scriptQuestionsByMarket } from "../../registration-scripts.mjs";   // one script question per market on the plan's list
 import { isNonLatinTerm, romanizationRefusal, romanizationSpellings, nativeScriptIndexGap } from "../../../providers/_shared/script-form.mjs";
 
 // THE ONE SENTENCE THE MODEL READS WHEN THE RUN'S SAFETY NET HOLDS A FOLLOW-UP BACK (follow-up-searches.mjs). It names
@@ -475,34 +475,67 @@ export async function proposeSupplemental(params, tctx, deps) {
   // client's own element is. A script form an earlier call on this axis asked holds its markets' places, and proposing
   // it again asks the same question, in the same offices. A plan compiled with no market list records none, and the
   // proposal goes as written.
+  //
+  // THE ORDER OF A CALL'S PROPOSALS DECIDES NOTHING EITHER, as on the plan (formsBesideQuestions). A form that comes
+  // after another of its script in the same call goes out in that one's request, where the two ask the same thing
+  // otherwise and the request holds both; and a form the mint refuses takes no market's place from one it accepts.
   const excludedScript = [];
   const scripted = [];
   const askedKeys = [...scriptQuestionsAsked];
-  const marketsOfForm = new Map();
+  const marketsOfForm = new Map(), scriptsAskedIn = new Map();
   const askIn = (term) => {
     if (marketsOfForm.has(term)) return marketsOfForm.get(term);
     const [a] = scriptQuestionsByMarket([term], scriptMarkets, { taken: askedKeys }).asked;
     if (!a) return null;
     askedKeys.push(...a.keys);
+    scriptsAskedIn.set(term, a.keys.map((k) => k.split(":")[1]));
     marketsOfForm.set(term, a.markets);
     return a.markets;
   };
-  if (scriptMarkets) for (const e of supp.entries) { const t = String(e?.term ?? ""); if (t && isNonLatinTerm(t)) askIn(t); }
+  // Every form is keyed as the mint writes it, trimmed: a form proposed with spaces around it is the same form.
+  if (scriptMarkets) for (const e of supp.entries) { const t = String(e?.term ?? "").trim(); if (t && isNonLatinTerm(t)) askIn(t); }
+  const hasPlace = (term) => marketsOfForm.has(term) || scriptQuestionsByMarket([term], scriptMarkets, { taken: askedKeys }).asked.length > 0;
+  // What a proposal asks besides its form and its markets, which the market rule sets. One proposal can mint several
+  // questions, one per goods word, so it is read off all of them.
+  const askOf = (e) => JSON.stringify([e.predicate, e.nice_classes, e.goods_text ?? null, e.owner ?? null]);
+  const askedHere = [];   // this call's script questions, each with the later forms of its script
   for (const p of bounded) {
-    const term = String(p?.term ?? "");
+    const term = String(p?.term ?? "").trim();
     if (!scriptMarkets || !term || !isNonLatinTerm(term)) { scripted.push(p); continue; }
+    const sound = mintSupplementalEntries(axis, [{ ...p, regions: [] }], { capabilities: deps.capabilities ?? null }).minted;
+    if (!sound.length && hasPlace(term)) { scripted.push(p); continue; }   // the mint below refuses it, with its reason
     const markets = askIn(term);
-    if (!markets) { excludedScript.push(term); continue; }
+    if (!markets) {
+      const scripts = nonLatinScriptsOf(term), asks = sound.map(askOf).join();
+      const q = sound.length ? askedHere.find((x) => x.asks.join() === asks && scriptsAskedIn.get(x.lead.term).some((s) => scripts.includes(s))) : null;
+      if (q) q.forms.push(sound[0]); else excludedScript.push(term);
+      continue;
+    }
+    if (sound.length) askedHere.push({ lead: sound[0], asks: sound.map(askOf), forms: [] });
     const offices = deps.capabilities ? resolveRegions(markets, deps.capabilities).regions : markets;
     scripted.push(offices.length ? { ...p, regions: offices } : p);
   }
+  const existingQids = new Set(supp.entries.map((e) => e.qid));
+  let { minted, reused, rejected, enriched, narrowed } = scripted.length ? mintSupplementalEntries(axis, scripted,
+    { existingQids, capabilities: deps.capabilities ?? null, priorityClasses: planClasses }) : { minted: [], reused: [], rejected: [], enriched: [], narrowed: [] };
+  // The later forms join the question this call minted, as many as one request holds. A form left over is left out, as it
+  // was before; so is every one behind a question that was already on file, whose answer stands.
+  const askedBeside = {};
+  for (const { lead, asks, forms } of askedHere) {
+    if (!forms.length) continue;
+    const questions = new Set(minted.filter((e) => e.term === lead.term && asks.includes(askOf(e))).map((e) => e.qid));
+    const romanOf = new Map([lead, ...forms].map((f) => [f.term, f.romanizedTerms]));
+    const fits = !questions.size ? [] : scriptFormsOnTheWire(deps.capabilities ?? null, ({ term }) => ({ romanizedTerms: romanOf.get(term) })).beside(lead.term, forms.map((f) => f.term));
+    excludedScript.push(...forms.map((f) => f.term).filter((t) => !fits.includes(t)));
+    if (!fits.length) continue;
+    const also = fits.map((term) => ({ term, ...(romanOf.get(term) ? { romanizedTerms: romanOf.get(term) } : {}) }));
+    minted = minted.map((e) => (questions.has(e.qid) ? { ...e, also } : e));
+    for (const qid of questions) askedBeside[qid] = fits;
+  }
   const leftOut = { ...(excludedHouse.length ? { excluded_house_element: excludedHouse } : {}), ...(excludedAddedClass.length ? { excluded_added_class: excludedAddedClass } : {}),
-    ...(excludedScript.length ? { excluded_script: excludedScript } : {}) };
+    ...(excludedScript.length ? { excluded_script: excludedScript } : {}), ...(Object.keys(askedBeside).length ? { asked_beside: askedBeside } : {}) };
   if (!scripted.length)
     return { type: "text", text: JSON.stringify({ minted: [], reused: [], rejected: [], excluded_house_element: excludedHouse, ...leftOut, executed: false }, null, 2) };
-  const existingQids = new Set(supp.entries.map((e) => e.qid));
-  let { minted, reused, rejected, enriched, narrowed } = mintSupplementalEntries(axis, scripted,
-    { existingQids, capabilities: deps.capabilities ?? null, priorityClasses: planClasses });
 
   // ── ONE ANSWER PER QUESTION PER RUN (held-answers.mjs) ───────────────────────────────────────────
   // A question another worker or pass has already answered gets that answer, and one the run has decided not to ask

@@ -118,7 +118,7 @@ test("every stage either holds tool groups or is DECLARED tool-free — nothing 
 // DROPS the live register group (new register work enters only through the supplemental mint in a
 // register-unit lane — a live search from the judgment seat is the un-frozen query the plan freeze
 // retired). This also ends the register-digest "register tools you hold" prompt/grant mismatch.
-test("PR-8 grants: digest/placement/refutation → band; synthesis → perplexity+band, NO live register", () => {
+test("PR-8 grants: digest/refutation → band; synthesis → perplexity+band, NO live register", () => {
   // Typed transport: the digest additionally holds its OWN record tool on its OWN key — coverage
   // rulings ride record_coverage; the key is deliberately not on the shared `band` group (a record
   // tool riding a shared key would be enumerated into every holder's grant — the second-writer
@@ -131,7 +131,7 @@ test("PR-8 grants: digest/placement/refutation → band; synthesis → perplexit
   // new key: the obligation ledger and the findings document are different artifacts with different
   // writers, and merging them would put a second writer into the ledger took one out of.
   assert.deepEqual(toolGroupsForStage("register-digest"), ["band", "coverage", "recording-register-digest"]);
-  assert.deepEqual(toolGroupsForStage("placement-inquiry"), ["band"]);
+  assert.deepEqual(toolGroupsForStage("placement-inquiry"), [], "placement's stage is gone, and nothing grants it a tool");
   // — narrative-refutation GAINED perplexity. PR-8's contract is about the LIVE REGISTER group, and
   // that is untouched: a reading-layer stage holding perplexity was already the design (synthesis, one
   // line down). Its own served doctrine ordered one scoped `perplexity_research` probe while the grant
@@ -142,7 +142,7 @@ test("PR-8 grants: digest/placement/refutation → band; synthesis → perplexit
   // claims this test exists to make survive it — the retrieval half is unchanged and there is still no
   // live register group. This stage is also the first to hold retrieval AND recording at once; that is
   // declared on its row as `keepsRetrieval: true` and checked by O4, not left to this pin.
-  assert.deepEqual(toolGroupsForStage("narrative-refutation"), ["perplexity", "band", "recording-narrative-refutation"]);
+  assert.deepEqual(toolGroupsForStage("narrative-refutation"), ["perplexity", "band", "recording-narrative-refutation", "concern-review"]);
   // — synthesis gained `declination` (record_declination: it states, per record, why something on
   // its findings surface was not delivered). then added its RECORDING key: the writer
   // hands its narrative and findings record through `record_synthesis` and the driver renders both. The
@@ -151,7 +151,7 @@ test("PR-8 grants: digest/placement/refutation → band; synthesis → perplexit
   // and it still holds no live register group. It is also the second stage to carry retrieval AND
   // recording keys at once, so the recording key is listed here rather than resolved by the derived
   // branch — see toolGroupsForStage's early return.
-  assert.deepEqual(toolGroupsForStage("synthesis"), ["perplexity", "band", "declination", "recording-synthesis"]);
+  assert.deepEqual(toolGroupsForStage("synthesis"), ["perplexity", "band", "declination", "recording-synthesis", "write-ups"]);
   assert.ok(!toolGroupsForStage("synthesis").includes("register"), "synthesis must not hold the live register group");
   // — …AND THE GROUP LIST IS NOT WHERE THIS ONE IS VISIBLE, which is why the assertion is on the
   // resolved allowlist instead. Both rows above are UNCHANGED by the disposition split: neither stage

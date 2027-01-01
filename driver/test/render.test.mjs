@@ -508,18 +508,18 @@ test("depth clause F: a record with no goods and no dates grows no empty block",
 // ── WP-receipts W2: the provable "verified" label + provider record links ─────────────────────────────
 test("W2: a record artifact carrying _receipt renders the verified-fetched line; absent receipt renders none (byte-stable)", () => {
   const rec = {
-    _uri: "/mark/tr/2009-53984", applicationNumber: "2009-53984", registrationNumber: "2011-99",
-    applicationDate: "2009-10-14", registrationDate: "2011-11-30", statusText: "Valid", jurisdiction: "TR", classList: ["5"],
+    _uri: "/mark/no/2011-04417", applicationNumber: "2011-04417", registrationNumber: "2012-31",
+    applicationDate: "2011-03-14", registrationDate: "2012-01-09", statusText: "Valid", jurisdiction: "NO", classList: ["9"],
   };
-  const f = [{ ...FINDINGS[0], owner: { name: "Doruk", country: "TR", registrations: [
-    { uri: "/mark/tr/2009-53984", classes: ["5"], jurisdiction: "TR" } ] } }];
+  const f = [{ ...FINDINGS[0], owner: { name: "Corrowick Systems AS", country: "NO", registrations: [
+    { uri: "/mark/no/2011-04417", classes: ["9"], jurisdiction: "NO" } ] } }];
   // WITH receipt + provider config: the line names the provider + fetch date, the uri links via recordOrigin
-  const withReceipt = new Map([["/mark/tr/2009-53984", { ...rec, _receipt: { fetched_at: "2026-07-05T12:00:00Z", context: "clearotron-x-register-digest" } }]]);
+  const withReceipt = new Map([["/mark/no/2011-04417", { ...rec, _receipt: { fetched_at: "2026-03-02T12:00:00Z", context: "clearotron-x-register-digest" } }]]);
   const html = renderHtml(parsedOf(REPORT), f, COVERAGE, { recordsByUri: withReceipt, recordOrigin: "https://tm.corsearch.com", providerLabel: "Corsearch" });
-  assert.match(html, /verified — Corsearch record fetched 2026-07-05/);
-  assert.match(html, /href="https:\/\/tm\.corsearch\.com\/mark\/tr\/2009-53984"/, "path uri links via the provider record origin");
+  assert.match(html, /verified — Corsearch record fetched 2026-03-02/);
+  assert.match(html, /href="https:\/\/tm\.corsearch\.com\/mark\/no\/2011-04417"/, "path uri links via the provider record origin");
   // WITHOUT receipt (archived run): no verified-fetched line, no invented provider label
-  const without = renderHtml(parsedOf(REPORT), f, COVERAGE, { recordsByUri: new Map([["/mark/tr/2009-53984", rec]]) });
+  const without = renderHtml(parsedOf(REPORT), f, COVERAGE, { recordsByUri: new Map([["/mark/no/2011-04417", rec]]) });
   assert.doesNotMatch(without, /record fetched/);
   assert.doesNotMatch(without, /Corsearch record/);
 });
@@ -1509,24 +1509,24 @@ test("scope_basis: a worldwide sweep never chips its office list", () => {
 // ── wp50/wi6: honest scope header — worldwide reads as worldwide; risk-bearing regions never drop ───────
 test("wp50: script rows are skipped, worldwide leads the scope, and every leg of a composite≥3 finding joins the chips", () => {
   const coverage = [
-    { area: "register / worldwide Class-5 near-VENZY", state: "confirmed-clean", note: "exact + near-form enumerated" },
+    { area: "register / worldwide Class-9 near-TOLVENQ", state: "confirmed-clean", note: "exact + near-form enumerated" },
     { area: "register / citation-core exact (US/EU/UK/CH/JP)", state: "confirmed-clean", note: "" },
     { area: "register / transliteration axis (JP/ZH/KR/AR/CY/Devanagari)", state: "confirmed-clean", note: "" },
     { area: "register / material jurisdictions US·EU·UK·CH·JP", state: "confirmed-clean", note: "" },
   ];
   const findings = [
-    { ordinal: 1, mark: "VENZY", composite: 5, level: "E", dispute_type: "head-on", meters: {}, owner: { name: "Doruk", registrations: [
-      { uri: "https://tm.corsearch.com/mark/tr/2009-53984" }, { uri: "https://tm.corsearch.com/mark/ae/229552" },
-      { uri: "https://tm.corsearch.com/mark/sa/1435019984" } ] }, source: { source_type: "register-vendor" } },
-    { ordinal: 2, mark: "VENZ", composite: 2, level: "B", dispute_type: "head-on", meters: {}, owner: { name: "SAMI", registrations: [
-      { uri: "https://tm.corsearch.com/mark/pk/444492" } ] }, source: { source_type: "register-vendor" } },
+    { ordinal: 1, mark: "TOLVENQ", composite: 5, level: "E", dispute_type: "head-on", meters: {}, owner: { name: "Corrowick Systems AS", registrations: [
+      { uri: "https://tm.corsearch.com/mark/no/2011-04417" }, { uri: "https://tm.corsearch.com/mark/se/2016-0388" },
+      { uri: "https://tm.corsearch.com/mark/cl/1187342" } ] }, source: { source_type: "register-vendor" } },
+    { ordinal: 2, mark: "TOLVEN", composite: 2, level: "B", dispute_type: "head-on", meters: {}, owner: { name: "Ombray Controls SA", registrations: [
+      { uri: "https://tm.corsearch.com/mark/uy/2019-22" } ] }, source: { source_type: "register-vendor" } },
   ];
   const html = renderHtml(parsedOf(FM), findings, coverage, { runId: "scope-demo" });
   assert.match(html, /Where searched<\/span><span class="v">Worldwide/, "the About panel states the true scope");
   assert.match(html, /Where searched<\/span><span class="v">Worldwide/, "worldwide leads the searched row");
-  for (const name of ["Turkey", "United Arab Emirates", "Saudi Arabia"]) assert.match(html, new RegExp(`Where searched</span><span class="v">[^<]*${name}`), `${name} (risk-bearing leg) is in the searched set`);
+  for (const name of ["Norway", "Sweden", "Chile"]) assert.match(html, new RegExp(`Where searched</span><span class="v">[^<]*${name}`), `${name} (risk-bearing leg) is in the searched set`);
   for (const bad of ["ZH", "AR", "CY", "KR"]) assert.ok(!new RegExp(`<span class="jchip"[^>]*>${bad}<`).test(html), `script token ${bad} never chips`);
-  assert.ok(!/jchip"[^>]*>PK</.test(html), "a composite-2 finding's leg does not join the union");
+  assert.ok(!/jchip"[^>]*>UY</.test(html), "a composite-2 finding's leg does not join the union");
   // no worldwide row, no ≥3 finding → legacy shape untouched
   const legacy = renderHtml(parsedOf(FM), [findings[1]], [coverage[1]], { runId: "scope-demo" });
   assert.ok(!/worldwide register sweep/.test(legacy), "no worldwide claim without ledger evidence");
@@ -1537,13 +1537,13 @@ test("wp50: script rows are skipped, worldwide leads the scope, and every leg of
 // the fetched leg carries record facts, the unfetched legs render as bare index entries with no field
 // shown as confirmed — and the ONE Scope statement explains what those states mean.
 test("B3: provenance once in Scope — no per-card coherence line, index entries stay honest, one Record-provenance statement", () => {
-  const recs = new Map([["https://tm.example/mark/ae/229552", { jurisdiction: "AE", status: "Registered" }]]);
-  const f = [{ ...FINDINGS[0], owner: { name: "Doruk", country: "TR", registrations: [
-    { uri: "https://tm.example/mark/ae/229552", jurisdiction: "AE" },
-    { uri: "https://tm.example/mark/tr/2009-53984" },
-    { uri: "https://tm.example/mark/sa/1435019984" } ] } }];
+  const recs = new Map([["https://tm.example/mark/se/2016-0388", { jurisdiction: "SE", status: "Registered" }]]);
+  const f = [{ ...FINDINGS[0], owner: { name: "Corrowick Systems AS", country: "NO", registrations: [
+    { uri: "https://tm.example/mark/se/2016-0388", jurisdiction: "SE" },
+    { uri: "https://tm.example/mark/no/2011-04417" },
+    { uri: "https://tm.example/mark/cl/1187342" } ] } }];
   const html = renderHtml(parsedOf(REPORT), f, COVERAGE, { recordsByUri: recs });
-  assert.doesNotMatch(html, /Verified from the fetched AE record/, "the per-card coherence stamp is gone");
+  assert.doesNotMatch(html, /Verified from the fetched SE record/, "the per-card coherence stamp is gone");
   assert.match(html, /\(register-index entry\)/, "unfetched legs still marked — never shown as confirmed");
   assert.equal((html.match(/Record provenance/g) || []).length, 1, "the provenance statement renders exactly once, in Scope");
   assert.match(html, /register-index entry was seen in the register index; its full record was not pulled/);

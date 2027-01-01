@@ -32,9 +32,12 @@ import { composerFor } from "../repair-composers.mjs";
 const CORRECTIVE = composerFor("synthesis:corrective");
 const shapes = () => CORRECTIVE.samples.map((s) => ({ name: s.name, text: CORRECTIVE.compose(s.args) }));
 
-test("the five declared shapes really are different dispatches — the control for every arm below", () => {
-  const [a, b, c, w, d] = shapes();
-  assert.equal(shapes().length, 5, "the composer declares five shapes; an arm that walks one walks a fifth");
+test("the six declared shapes really are different dispatches — the control for every arm below", () => {
+  const [a, b, c, w, d, decided] = shapes();
+  assert.equal(shapes().length, 6, "the composer declares six shapes; an arm that walks one walks a sixth");
+  // The sixth is a correction on a search whose bands one decision set: no tier is demoted there.
+  assert.doesNotMatch(decided.text, /demote the tier/);
+  assert.match(decided.text, /a band is its concern's decision/);
   assert.notEqual(a.text, b.text,
     "if both samples composed the same text, every 'in both shapes' assertion below would be one "
     + "assertion wearing two hats. The declared scope block is what makes them differ.");

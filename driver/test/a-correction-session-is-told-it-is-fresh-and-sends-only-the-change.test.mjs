@@ -57,9 +57,9 @@ const ANSWERS_STEP = "When you add, change, or withdraw a finding, check the ans
 const V8 = "Send the correction with `record_synthesis`, sending only the change: a PATCH call carrying `findings_patch` — the complete finding objects you changed or added: keep each existing finding's `ordinal`; for a new finding answering a flag about an excluded position named in this correction, use the next unused ordinal after the highest in the current record and cite a record from that position — and `findings` carrying the \"corrections\" marker and, when affected, the complete `four_answers` object. The driver merges this patch into the last accepted record, keeps the values the patch does not replace, and renders both files. There is no file for you to write or edit and nothing you write by hand is read.";
 const V8_REPLACING = "Send the correction with `record_synthesis`, sending only the change: a PATCH call carrying `findings_patch` — the complete corrected finding object(s), each with the `ordinal` it replaces — and `findings` carrying the \"corrections\" marker and, when affected, the complete `four_answers` object. The driver merges this patch into the last accepted record, keeps the values the patch does not replace, and renders both files. There is no file for you to write or edit and nothing you write by hand is read.";
 // The save tool's patch, its row and the row's ordinal, as ruled 2026-11-02.
-const V9 = "A TARGETED CORRECTION. Send complete finding objects in `findings_patch`. To change an existing finding, use its current `ordinal`. To add a finding for an excluded position named in this correction's review flags, use a new `ordinal` after the highest in the current record and cite a record from that position. Include `narrative` only for sections you changed, and a `findings` object only for changed registers or the corrections marker. Do not send a `findings[]` list. The driver keeps everything the patch does not change. A patch does not delete findings; withdraw a finding using its existing disposition fields.";
-const V9_ROW = "One complete finding object. `ordinal` identifies the finding being changed or the new finding being added for a flagged excluded position.";
-const V9_ORDINAL = "For an existing finding, use its current ordinal. For a new finding answering a review flag about an excluded position in this correction, use an unused positive whole number after the highest ordinal in the current record.";
+const V9 = "A TARGETED CORRECTION. Send complete finding objects in `findings_patch`. To change an existing finding, use its current `ordinal`. To add a finding for an excluded position named in this correction's review flags, use a new `ordinal` after the highest in the current record and cite a record from that position. To add the finding for a decided concern the message names as owed, use a new `ordinal` after the highest in the current record and carry its `concern_key`, citing its records, or its pages where it holds no record. Include `narrative` only for sections you changed, and a `findings` object only for changed registers or the corrections marker. Do not send a `findings[]` list. The driver keeps everything the patch does not change. A patch does not delete findings; withdraw a finding using its existing disposition fields.";
+const V9_ROW = "One complete finding object. `ordinal` identifies the finding being changed or the new finding being added for a flagged excluded position or an owed decided concern.";
+const V9_ORDINAL = "For an existing finding, use its current ordinal. For a new finding answering a review flag about an excluded position in this correction, or for a decided concern the message names as owed, use an unused positive whole number after the highest ordinal in the current record.";
 const V12 = "The findings document — schema_version, rated_under_framework, findings[], coverage[], ask_answers[] and the other top-level registers. On a first call, send it whole. To correct part of the record, send no `findings[]` list (a finding is corrected through `findings_patch`) and only the registers you changed, each complete, with the \"corrections\" marker when the repair asks for it: every register you do not send is held. A `findings` object that carries a `findings[]` list replaces the whole record; so does one that changes `schema_version` or `rated_under_framework`, which must then carry its list. Already typed values; it arrives here instead of being written as a file so the joins below can run, and it is validated through the shipped parser, which names its own defect tokens.";
 const V12_SECOND_TEXT_OPENS = " TWO OF ITS FIELDS ALSO RENDER INTO THE NARRATIVE, which is why they are here and not on `narrative`:";
 const V18 = "This is a fresh session: your earlier refutation is not in your context, and you do NOT redo it from scratch. Your prior verdict and its flags are in senior-eye-review.md — open it first — and the source files you refuted against are listed below.";
@@ -77,14 +77,21 @@ const V22 = "This is a fresh session: your earlier synthesis is not in your cont
 const V23 = (paths) => `YOUR DECLARED INPUTS, on disk — this dispatch is a fresh session and does not carry them, so open the ones the instruction above turns on (and only those): ${paths.join(", ")}.`;
 const TODAYS_INPUTS_LINE = (paths) => `YOUR DECLARED INPUTS, unchanged and on disk — this dispatch is a fresh session and does not carry them, so open the ones the instruction above turns on (and only those): ${paths.join(", ")}.`;
 
+// EVERY BAND IS ITS CONCERN'S DECISION (repair-composers.mjs DECIDED_BANDS): a correction offers no tier to demote, no
+// rating to withdraw, and keeps each answer's token as the decision set it. The other lines are the approved wording.
+const RATING_WITHDRAWN = ` If the right stands and only its rating is withdrawn, because its goods wording cannot be used, also set "rating_withdrawn_ground": "goods-wording-unavailable".`;
+const DECIDED_ANSWERS_STEP = ANSWERS_STEP.replace("change its `token` and any registrability `obstacles` only if the corrected judgment requires it.",
+  "keep its `token` as the decision set it, and change any registrability `obstacles` only if the corrected judgment requires it.");
+
 test("the writer's correction opens fresh, names its earlier work, and saves only the change in the tool's shape", () => {
   const c = composer("synthesis:corrective");
   for (const s of c.samples) {
     const out = linesOf(c.compose(s.args));
-    assert.equal(out[0], V1, `${s.name}: the opening line`);
-    assert.ok(out.includes(V3), `${s.name}: step 2 puts the corrections marker inside the call's findings object`);
+    assert.equal(out[0], V1.replace("demote the tier, ", ""), `${s.name}: the opening line`);
+    assert.ok(out.includes(V3.replace(RATING_WITHDRAWN, "")), `${s.name}: step 2 puts the corrections marker inside the call's findings object`);
     assert.ok(out.includes(V4), `${s.name}: step 3 puts the corrected lines inside the call's findings object`);
     assert.ok(out.includes(V5), `${s.name}: the save line`);
+    assert.ok(!out.some((l) => /PLACEMENT RULINGS TAIL/.test(l)), `${s.name}: a placement ruling rode the correction`);
   }
 });
 
@@ -92,7 +99,9 @@ test("the follow-up when a correction missed the findings is fresh, points at th
   const c = composer("synthesis:corrective-findings");
   for (const s of c.samples) {
     const out = linesOf(c.compose(s.args));
-    assert.deepEqual(out.slice(0, 4), [V6, V7, ANSWERS_STEP, s.args.adds ? V8 : V8_REPLACING], s.name);
+    assert.equal(out[0], V6, s.name);
+    assert.match(out[1], /a band is its concern's decision/, s.name);
+    assert.deepEqual(out.slice(2, 5), [V7.replace(RATING_WITHDRAWN, ""), DECIDED_ANSWERS_STEP, s.args.adds ? V8 : V8_REPLACING], s.name);
   }
   assert.deepEqual(c.samples.map((s) => Boolean(s.args.adds)).sort(), [false, true], "a branch of the follow-up has no sample");
 });

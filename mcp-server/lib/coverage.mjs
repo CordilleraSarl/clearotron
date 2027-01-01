@@ -28,7 +28,6 @@ export const REPORTED_ARTIFACTS = {
   matterContext: "required",
   variantManifest: "required",
   commonLaw: "required",
-  placement: "required",
   registerFindings: "required",
   skepticFlags: "required",
   narrative: "required",
@@ -53,6 +52,7 @@ export const NOT_REPORTED = {
   commonLawHalf: "a per-half intermediate the driver merges into commonLaw in code; downstream never sees a half",
   reportCard: "one file per finding ordinal — a single row cannot say which card is missing; the cards ride list_findings",
   blindFrame: "validates blind-frame-model.json, which has no paths() entry on this surface (an engine-internal frame check, never a client coverage question)",
+  concernDecision: "validates concern-record.json, which paths() names concernRecord, not this key",
 };
 
 // Load-time gate (the KNOWN_PROFILE_KEYS discipline): every validator must be consciously placed on one
@@ -99,6 +99,7 @@ export function coverage(P) {
   // "complete" counts the artifacts declared `required` above; the `optional` ones degrade, not block.
   // (This was a hardcoded two-name exclusion; the gating now rides the same declaration the key set does,
   // so adding an artifact cannot accidentally make every past run incomplete — or silently non-gating.)
+  // No run has a placement pass: the concern record holds every decision, and placement's file is reported by no one.
   const required = artifacts.filter((a) => REPORTED_ARTIFACTS[a.name] === "required");
   return {
     coverageLedgerPresent: hasCoverageLedgerRow(regFindings),

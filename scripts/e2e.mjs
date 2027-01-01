@@ -112,6 +112,9 @@ import { firstTimeRows, firstTimeLines, readRunRecord } from "./e2e-first-time.m
 import { isEntrypoint } from "../shared/is-entrypoint.mjs";   // — one entry-point test, all spellings
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+// The first stage to read what the register sweep returned: the reading step, or on a run saved before the placement step
+// was removed, that step. The settled-before-placement assert orders the envelope decision before it.
+const FIRST_READERS_OF_THE_SWEEP = ["placement-inquiry", "register-digest"];
 const REPO = join(HERE, "..");
 
 // ── where the scenarios come from ────────────────────────────────────────────────────────────────────
@@ -1543,13 +1546,16 @@ function evalAssertion(a, runDir, { names = REPORT_NAMES } = {}) {
     const rows = readFileSync(full, "utf8").trim().split("\n").map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
     if (!rows.length) return { ok: false, saw: `${file} has no readable rows — the ordering cannot be established, and an unreadable log is a finding, never a reason to skip a check` };
     const decided = rows.findIndex((r) => r.event === "envelope-decision-early");
-    const placed = rows.findIndex((r) => r.event === "stage" && r.stage === "placement-inquiry");
+    // The first stage to read the register work: the reading step now, the placement step on a run saved before it was
+    // removed. The assert keeps its name, which the scenarios carry.
+    const placed = rows.findIndex((r) => r.event === "stage" && FIRST_READERS_OF_THE_SWEEP.includes(r.stage));
     if (placed < 0) return { ok: true, notProbed: true,
-      saw: `NOT PROBED (not a pass — nothing was examined): the run recorded ${rows.length} row(s) and none is the placement-inquiry stage, so it never reached the stage this assert orders. This assert belongs on a scenario that reaches it.` };
+      saw: `NOT PROBED (not a pass — nothing was examined): the run recorded ${rows.length} row(s) and none is ${FIRST_READERS_OF_THE_SWEEP.join(" or ")}, so it never reached the stage this assert orders. This assert belongs on a scenario that reaches it.` };
     if (decided < 0) return { ok: false, saw: "no envelope-decision-early — the receipt's refusals were never decided" };
+    const reader = rows[placed].stage;
     return { ok: decided < placed, saw: decided < placed
-      ? `decided at row ${decided}, placement at ${placed}`
-      : `placement ran at row ${placed}, BEFORE the decision at ${decided}` };
+      ? `decided at row ${decided}, ${reader} at ${placed}`
+      : `${reader} ran at row ${placed}, BEFORE the decision at ${decided}` };
   }
   // No attempt of a stage failed on a named validator token. `path` is `_driver/<stage>.jsonl:<token>`.
   // Absence of the log is a FAIL, not a pass: a stage that never wrote its telemetry is exactly the

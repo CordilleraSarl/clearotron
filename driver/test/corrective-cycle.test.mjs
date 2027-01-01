@@ -23,8 +23,6 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { driverDir } from "../../shared/driver-dir.mjs";   //
 import { fileURLToPath } from "node:url";
-import { DIGEST_SENTENCES } from "./ruled-sentences-digest.mjs";
-import { INQUIRY_SENTENCES } from "./ruled-sentences-placement-inquiry.mjs";
 
 
 // EVERY temp directory this file makes is removed — including ones created inside helpers, and ones
@@ -69,76 +67,6 @@ async function runPipeline(env, jobPatch = {}, opts = {}) {
 const readEvents = (runDir) => readFileSync(driverDir(runDir, "run.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
 
 // ── the pure helpers ────────────────────────────────────────────────────────────────────────────────
-
-// The section shapes come from the placement-inquiry SKILL contract: `### Coverage rulings & open
-// questions` and `### Open questions for the client / reviewer` CLOSE the file — the "rulings tail".
-const PLACEMENT_MD = [
-  "# Placement recommendations",
-  "",
-  "## Band reconciliation",
-  "Expectation vs band checked — one mismatch noted below.",
-  "",
-  "## Headline candidates",
-  "- LUMENGARDE — Acme (DK, cl. 9)",
-  "",
-  INQUIRY_SENTENCES.disagreementsFlagsSurfacedDownstream,
-  "- none",
-  "",
-  DIGEST_SENTENCES.coverageRulingsOpenQuestions,
-  "- cleared: saturation-probe crowd descriptor — immaterial noise off the dangerous band (confirmed-clean)",
-  "- material-gap: named band for transliteration-numeric absent — search output did not cross; cannot judge this axis",
-  "",
-  DIGEST_SENTENCES.openQuestionsForTheClient,
-  "- whether the DK incumbent's use genuinely meets the applicant's channel",
-  "",
-].join("\n");
-
-test("AD-2 A9: extractRulingsTail — heading→EOF verbatim; absent-safe; the cap cuts on a line boundary and says so", async () => {
-  const { extractRulingsTail } = await import(`../pipeline.mjs?bust=${Math.random()}`);
-  const tail = extractRulingsTail(PLACEMENT_MD);
-  assert.ok(tail.startsWith(DIGEST_SENTENCES.coverageRulingsOpenQuestions), "the tail starts at the rulings heading");
-  assert.match(tail, /material-gap: named band for transliteration-numeric absent/, "rulings travel verbatim");
-  assert.match(tail, /### Open questions for the client \/ reviewer/, "the whole TAIL travels — open questions included");
-  assert.ok(!tail.includes("Headline candidates"), "nothing above the heading rides along");
-  // absent-safe: no heading / empty / null ⇒ "" (a legacy or register-less run costs the dispatch nothing)
-  assert.equal(extractRulingsTail("# Placement\n\n## Headline candidates\n- X\n"), "");
-  assert.equal(extractRulingsTail(""), "");
-  assert.equal(extractRulingsTail(null), "");
-  // the cap: line-boundary cut + an explicit truncation note, never a silent mid-row chop
-  const long = "### Coverage rulings & open questions\n" + Array.from({ length: 400 }, (_, i) => `- cleared: crowd descriptor ${i} — immaterial noise`).join("\n");
-  const capped = extractRulingsTail(long, { cap: 500 });
-  assert.ok(capped.includes("[rulings tail truncated at 500 chars"), "the cut is disclosed");
-  const body = capped.slice(0, capped.indexOf("\n\n[rulings tail truncated"));
-  const rows = body.split("\n").slice(1);   // [0] is the heading; every kept RULING row must be whole
-  assert.ok(rows.length >= 1 && rows.every((l) => /immaterial noise$/.test(l)),
-    `every kept line is whole, never mid-chopped: ${JSON.stringify(rows.slice(-1))}`);
-});
-
-test("AD-2 A9: the corrective dispatch carries the rulings tail AS DATA and forbids a placement re-read", async () => {
-  const { correctionsExtra } = await import(`../pipeline.mjs?bust=${Math.random()}`);
-  const dir = tempDir("adc-a9-");
-  writeFileSync(join(dir, "placement-recommendations.md"), PLACEMENT_MD);
-  writeFileSync(join(dir, "senior-eye-review.md"), "CONDITIONAL\n\n- FLAGGED CORRECTION: coverage row for transliteration-numeric reads clean [kind: coverage-disposition]\n");
-  const P = { placement: join(dir, "placement-recommendations.md"), seniorEyeReview: join(dir, "senior-eye-review.md"),
-    narrative: join(dir, "narrative.md"), findings: join(dir, "findings.json") };
-  const msg = correctionsExtra(P);
-  assert.match(msg, /PLACEMENT RULINGS TAIL/, "the dispatch carries the tail explicitly");
-  assert.match(msg, /do NOT re-read the placement file/, "the repair pass is never asked to re-read placement");
-  assert.match(msg, /material-gap: named band for transliteration-numeric absent/, "the rulings arrive verbatim, as data");
-  assert.ok(msg.indexOf("PLACEMENT RULINGS TAIL") < msg.indexOf("The reviewer's flags, verbatim:"), "the tail is in hand BEFORE the flags it adjudicates");
-  assert.match(msg, /FLAGGED CORRECTION: coverage row/, "the review still rides the dispatch unchanged");
-  // — and the flags now arrive TYPED first, as a worklist, with the raw review still below it. The
-  // ordering is the claim: an index is only useful in front of the thing it indexes.
-  assert.match(msg, /THE FLAGS, TYPED \(1/, "the typed worklist rides the corrective dispatch");
-  assert.match(msg, /coverage-disposition \(1\):/, "grouped by the reviewer's own declared kind");
-  assert.ok(msg.indexOf("THE FLAGS, TYPED") < msg.indexOf("The reviewer's flags, verbatim:"),
-    "the worklist precedes the prose it indexes");
-  // no placement file ⇒ no block, and the dispatch is otherwise unchanged (legacy / register-less runs)
-  const P2 = { ...P, placement: join(dir, "no-such-file.md") };
-  const msg2 = correctionsExtra(P2);
-  assert.ok(!msg2.includes("PLACEMENT RULINGS TAIL"), "an absent placement costs the dispatch nothing");
-  assert.match(msg2, /The reviewer's flags, verbatim:/);
-});
 
 test("AD-2 A1: partitionDeliveryStale — tail vs upstream, exactly the stages the delivery pass generates", async () => {
   const { partitionDeliveryStale, DELIVERY_TAIL_LABEL_RE } = await import(`../pipeline.mjs?bust=${Math.random()}`);

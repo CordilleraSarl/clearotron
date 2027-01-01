@@ -151,14 +151,20 @@ test("the save tool's server adds the finding when its dispatch handed it the po
 
 // ── THE PIPELINE HANDS THEM ON AT THE CORRECTION'S OWN DISPATCHES, AND AT NO OTHER ───────────────────────────────
 
+// A decided finding the record has no finding for is a position of its own, by its concern's key (steps/owed-findings.mjs):
+// the writer dispatch handed that concern, and only it, hands its position on, whichever repair it rides. The excluded
+// positions a review's flags name still reach only the first correction and its follow-up.
 test("the first correction and its follow-up hand on the positions; the correction after a repair's review and every other writer dispatch do not", () => {
   const src = driverSource("pipeline.mjs");
   // Every writer dispatch the pipeline makes, by its trigger.
   const dispatches = [...src.matchAll(/stage\("synthesis", ctx, \{([\s\S]*?)\}\);/g)].map((m) => m[1]);
   const trigger = (d) => /trigger: "([^"]+)"/.exec(d)?.[1] ?? null;
   const carrying = dispatches.filter((d) => /\bcorrection\b/.test(d)).map(trigger).sort();
-  assert.deepEqual(carrying, ["corrective", "corrective-findings"], "a writer dispatch other than the correction's hands on positions, or the correction's does not");
-  assert.ok(dispatches.some((d) => trigger(d) === "post-repair-corrective" && !/\bcorrection\b/.test(d)), "premise: the correction after a repair's review was not found");
+  assert.deepEqual(carrying, ["corrective", "corrective-findings", "lint-repair", "post-repair-corrective", "recheck-returns"], "a writer dispatch other than the correction's hands on positions, or the correction's does not");
+  // Beyond the first correction and its follow-up, a dispatch hands on the owed concerns' positions alone.
+  for (const d of dispatches.filter((x) => /\bcorrection\b/.test(x) && !["corrective", "corrective-findings"].includes(trigger(x))))
+    assert.match(d, /correction: \{ positions: owed\.positions \}/, `the ${trigger(d)} dispatch hands on positions other than the owed concerns'`);
+  assert.ok(dispatches.some((d) => trigger(d) === "post-repair-corrective"), "premise: the correction after a repair's review was not found");
   // The follow-up hands them on only where its caller gave them: the first correction does, the one after a repair's review does not.
   const callers = [...src.matchAll(/await enforceCorrectionsReachFindings\(([^;]*)\);/g)].map((m) => m[1]);
   assert.equal(callers.length, 2, "the follow-up's callers moved");
@@ -167,6 +173,6 @@ test("the first correction and its follow-up hand on the positions; the correcti
   const postRepairCall = /await enforceCorrectionsReachFindings\(([^;]*)\);/.exec(src.slice(postRepairAt, src.indexOf("\n}\n", postRepairAt)))?.[1];
   assert.ok(postRepairCall != null && !/\bcorrection\b/.test(postRepairCall), "the correction after a repair's review hands positions to the follow-up");
   assert.equal(callers.filter((c) => /\bcorrection\b/.test(c)).length, 1, "the first correction does not hand positions to the follow-up");
-  assert.match(src, /const reading = correctionReading\(P\);\s*const correction = \{ positions: reading\.positions \};/,
+  assert.match(src, /const reading = correctionReading\(P\);(?:\s*\/\/[^\n]*|\s*const (?:decidedNow|redecided|runRedecided|owed|handed) = [^\n]*)*\s*const correction = \{ positions: \[\.\.\.reading\.positions, \.\.\.owed\.positions\] \};/,
     "the positions the correction is handed are not the ones its message names");
 });

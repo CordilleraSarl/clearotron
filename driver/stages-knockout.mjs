@@ -291,7 +291,7 @@ export function calibrationExcerptOf(text, ref) {
 }
 
 /** The base reasoning manual every rating step reads, where the dispute type and what connects a trader to the owner are kept once. */
-export const BASE_REASONING_MANUAL = "skills/clearance-search/firm-wide-reasoning.md";
+export const BASE_REASONING_MANUAL = "skills/clearance-decision/ruled-text.md";
 export const DISPUTE_TYPE_HEADING = "### The dispute type, where the framework rates one";
 
 /**
@@ -537,13 +537,13 @@ export const KO_STAGES = {
     // the judgment tier.
     model: "sonnet", thinking: "medium", timeoutSec: 900, stallSec: 600,
     // DECLARATIVE ONLY on this lane, as the assess stage records; the effective read is in the message.
-    skillReads: ["skills/knockout-register-read/SKILL.md", CROWD_DOC],
+    skillReads: ["skills/knockout-register-read/SKILL.md", "skills/clearance-register/read-the-identical-mark-first.md", CROWD_DOC],
     // A reader bound to a family writes its own record; one with no family bound (chunkNo null) writes the order's.
     out: (K, chunkNo) => (chunkNo == null ? K.registerReading : knockoutRegisterChunkFile(K.runDir, chunkNo)),
     validate: declaredValidator("knockout-register-read", KO_VALIDATORS),
     reads: (K) => ({ files: [K.instructedScope, K.inboundRequest, K.plan, paths(K.runDir).profile], message: true }),
     message: ({ K, job = {}, profile = null, readingLines = [], providerDoc = null, inScope = null, planFile = null, scopeFile = null, familySize = 1 }) => lines(
-      reads(["skills/knockout-register-read/SKILL.md", CROWD_DOC, providerDoc].filter(Boolean)),
+      reads(["skills/knockout-register-read/SKILL.md", "skills/clearance-register/read-the-identical-mark-first.md", CROWD_DOC, providerDoc].filter(Boolean)),
       // The same assignment whether the name is ordered alone or in a shortlist.
       familySize > 1 ? FAMILY_READER_OPENER(familySize) : `You are reading the register for one name of a KNOCKOUT screen. You rate nothing; the step after you rates what you carry forward, with your reasons.`,
       existsSync(K.inboundRequest) ? `The client's request, as it arrived: ${K.inboundRequest}` : "",
@@ -584,7 +584,7 @@ export const KO_STAGES = {
     // the guards that read `STAGES.skillReads` walk the clearance lane's table, not this one — so the
     // effective read is the `reads([...])` call in the message and nothing checks that the two agree.
     // They are edited together and the asymmetry is written down rather than left to be discovered.
-    skillReads: ["skills/knockout-assess/SKILL.md", "skills/clearance-search/firm-wide-reasoning.md"],
+    skillReads: ["skills/knockout-assess/SKILL.md", "skills/clearance-decision/weighing.md", "skills/clearance-decision/ruled-text.md"],
     // out/validate are per-CHUNK; the merged knockout-findings.json is validated separately in code.
     out: (K, chunkNo) => K.assessChunk(chunkNo),
     validate: declaredValidator("knockout-assess", KO_VALIDATORS),
@@ -593,7 +593,7 @@ export const KO_STAGES = {
     message: ({ K, job, chunkNo, chunkMarks, chunkTotal, framework, frameworkPath, probeNote, frameworkMethod, registerRecordsFile = null, registerRecordsForm = null, earlierRightsLines = [], earlierRightsFile = null, planFile = null, calibrationExcerpt = null, wordCrowdingBlock = "" }) => lines(
       // The deck path comes from ctx (attachKnockoutFramework resolves it once, on the fresh and the
       // resume path both) — never recomputed here, because "which deck" is one decision.
-      reads(["skills/knockout-assess/SKILL.md", frameworkPath, "skills/clearance-search/firm-wide-reasoning.md"].filter(Boolean)),
+      reads(["skills/knockout-assess/SKILL.md", frameworkPath, "skills/clearance-decision/weighing.md", "skills/clearance-decision/ruled-text.md"].filter(Boolean)),
       // The calibration of the framework's worked examples (calibrationExcerptOf), read once per run by the pipeline.
       ...(calibrationExcerpt ? [calibrationExcerpt] : []),
       APPLY_THE_SUPPLIED_RULES,
@@ -771,7 +771,7 @@ export const KO_STAGES = {
     // DECLARATIVE ONLY on this lane, exactly as the assess stage records: nothing in koStage reads
     // `skillReads`, and the effective read is the `reads([...])` call in the message below. The two are
     // edited together and the asymmetry is written down rather than left to be discovered.
-    skillReads: ["skills/knockout-assess/SKILL.md", "skills/clearance-search/firm-wide-reasoning.md"],
+    skillReads: ["skills/knockout-assess/SKILL.md", "skills/clearance-decision/weighing.md", "skills/clearance-decision/ruled-text.md"],
     // ONE REVIEW, and no second look at the corrected record: a correction is not read again.
     out: (K) => K.review,
     validate: declaredValidator("knockout-review", KO_VALIDATORS),
@@ -784,10 +784,10 @@ export const KO_STAGES = {
     message: ({ K, frameworkPath = null, digestLines = [], searchedRows = [], setAsideRows = [], sourceLines = [], ownerCheckRows = [], sourceAnswers = [], earlierRightsReview = [], registerTableFile = null, wordCrowdingBlock = "" }) => lines(
       // THE CLIENT'S QUESTION LEADS, in the owner's words (ruling 2026-09-24).
       `Does the report answer the client's question: who could object, how strong they are, what the client should do? Are the marks a lawyer would list present, and is each position written from the record that matters?`,
-      reads(["skills/knockout-assess/SKILL.md", "skills/clearance-search/firm-wide-reasoning.md", frameworkPath].filter(Boolean)),
+      reads(["skills/knockout-assess/SKILL.md", "skills/clearance-decision/weighing.md", "skills/clearance-decision/ruled-text.md", frameworkPath].filter(Boolean)),
       REVIEW_APPLIES_THE_SUPPLIED_FRAMEWORK,
       `You are the INDEPENDENT CHECK on a knockout screen: another step rated this order. Check what the client is told against the request, the framework and the evidence. You change no band and no finding yourself.`,
-      `Apply the frozen framework, the knockout assessment manual and shared firm-wide reasoning. An unidentified owner is an explicit evidence gap, not by itself grounds to remove or lower a finding's band. Never invent attribution or a right; explain what the held evidence supports and what remains uncertain.`,
+      `Apply the frozen framework, the knockout assessment manual and the judging manual's weighing and ruled text. An unidentified owner is an explicit evidence gap, not by itself grounds to remove or lower a finding's band. Never invent attribution or a right; explain what the held evidence supports and what remains uncertain.`,
       requestLine(K, (at) => `The client's request, as it arrived: ${at}`, (at) => `The available brief: ${at}. The original request is not held here.`),
       // THE REVIEW CHECKS THE OPINIONS AGAINST THEIR CITED EVIDENCE, handed to it in this message, and does not chase a thin web lead.
       // It does not reword: a supported line stands. A clean read is an answer, and the recorder refuses a call that sends neither.
@@ -825,7 +825,7 @@ export const KO_STAGES = {
     // so it is handed the base manual's section on the dispute type, where what connects a trader to the owner is kept once
     // (disputeTypeExcerptOf; design, 2026-12-16): the whole manual only where that section's heading is missing, and the
     // Knockout rating manual never. Declared because the message carries that manual's words and names it, either way.
-    skillReads: ["skills/clearance-search/firm-wide-reasoning.md"],
+    skillReads: ["skills/clearance-decision/ruled-text.md"],
     out: (K, chunkNo) => knockoutCorrectionFile(K.runDir, chunkNo),
     validate: declaredValidator("knockout-correct", KO_VALIDATORS),
     reads: (K) => ({ files: [paths(K.runDir).knockoutCorrectionWork, knockoutReviewFile(K.runDir, 0), K.plan, K.instructedScope,
