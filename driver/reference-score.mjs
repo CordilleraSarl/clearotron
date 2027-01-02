@@ -177,20 +177,20 @@ const MIN_SKELETON = 4;
  * as one mark. A match nobody can audit is worse than a miss.
  *
  *  1. SCRIPT. normalizeElement keeps only [a-z0-9], so a CJK mark folds to the empty string and every
- *     Latin rule below would match it against everything. R1's reference contains a Chinese registration
- *     and the jx lane exists to generate it, so getting this wrong would score the one thing that
- *     scenario is for as a find it never made. Raw comparison after NFKC — which folds full-width and
+ *     Latin rule below would match it against everything. A reference can contain a registration in
+ *     another script and the jx lane exists to generate it, so getting this wrong would score the one thing
+ *     that lane is for as a find it never made. Raw comparison after NFKC — which folds full-width and
  *     compatibility renderings of the same characters — and nothing else.
  *
  *     WHOLE MARK, NOT CONTAINMENT. This rule was containment in both directions and unowned,
  *     which is rule 4's test WITHOUT rule 4's guard — on the one path where the guard matters most,
- *     because a Han mark carries no aliases and no skeleton to catch the error further down. Measured
- *     live: gold 澜珀 (class 9) scored as RETRIEVED because the run held a longer mark containing it (class 41, a different
- *     proprietor). Every CJK found/withheld verdict in every R1/R6 score was decided that way, in both
- *     directions, so the recall numbers were unquotable rather than merely wrong.
+ *     because a Han mark carries no aliases and no skeleton to catch the error further down: a gold
+ *     Han mark would score as RETRIEVED because a run held a longer mark containing it, in another
+ *     class and under a different proprietor. Every CJK found/withheld verdict could be decided that
+ *     way, in both directions, so the recall numbers would be unquotable rather than merely wrong.
  *
  *     The engine's own classifier had already ruled this and said why: band-shape.mjs takes equality
- *     only for a Han mark and states that "澜珀計 contains 澜珀 and is a different mark", and whether
+ *     only for a Han mark and states that a longer mark containing it "is a different mark", and whether
  *     that matters is judgment's call. The scorer was the looser of the two. It is now the same rule,
  *     with the same containment escape the Latin path has and on the same condition — an owner the
  *     CALLER established, never one this function guessed — reported as `script-contained` so a report
@@ -470,9 +470,9 @@ export function inScope(entry, scopeClasses = [], scopeTerritories = []) {
   if (scopeCls.length && cls.length && !cls.some((c) => scopeCls.includes(c))) return false;
 
   // TERRITORY, on the same rule as class. A reference covers what the lawyer searched, and a scenario
-  // runs a subset — R1's gold set names filings in FR, IN, DE and TW while the run is instructed to seven
-  // other territories. Scoring those as `lost` would report a scope decision as a recall defect, and on
-  // that scenario it is five of fifteen entries, which is the difference between a bad round and a fine
+  // runs a subset — a gold set can name filings in territories the run was never instructed to search.
+  // Scoring those as `lost` would report a scope decision as a recall defect, and it can be the
+  // difference between a bad round and a fine
   // one. Same shape as the class rule: an entry naming no territory is in scope, and a run that recorded
   // no scope cannot exclude anything.
   // A WORLDWIDE SCOPE EXCLUDES NOTHING ON TERRITORY, for the reason a missing scope excludes nothing: it
@@ -505,9 +505,9 @@ export function canonTerritory(label) {
 
 // ── — WHICH SUBJECT MARKS DOES THIS REFERENCE ANSWER ────────────────────────────────────────────
 //
-// A batch run searches SUBJECT MARKS. R3 searches two. Its gold set answers one, and the scorer used to
-// flatten both marks' findings into one list and measure all of them against that one-mark reference —
-// so the second mark's legitimate hits printed as `noise`, the bucket a reader scans to ask "did the
+// A batch run searches SUBJECT MARKS. A gold set may answer only one of them, and the scorer used to
+// flatten every mark's findings into one list and measure all of them against that one-mark reference —
+// so another mark's legitimate hits printed as `noise`, the bucket a reader scans to ask "did the
 // engine surface junk?". They are not junk. They are the correct output of a mark nobody wrote a
 // reference for. The inflation was silent, permanent and grew with every round.
 //
@@ -696,8 +696,8 @@ export function scoreRecall({ reference, findings = [], retrieved = [], scopeCla
     // engine exists to surface. Gating that would trade measured recall for speculative precision.
     //
     // MEMBERSHIP IS UNCHANGED, and that is what keeps the baseline honest: the entry is withheld if ANY
-    // record matched, exactly as before. Only the CITED record moves. R2's buckets stay found 0 /
-    // withheld 8 / lost 1.
+    // record matched, exactly as before. Only the CITED record moves, so a scenario's buckets stay as they
+    // were.
     // Membership asks the found loop's question: a retrieved record of the same name filed by another
     // company elsewhere is not the lawyer's record, so it does not make the entry withheld.
     const heldAll = registerOnly ? [] : retrieved.filter((r) => { const rule = heldRule(r);
@@ -706,7 +706,7 @@ export function scoreRecall({ reference, findings = [], retrieved = [], scopeCla
     // ✕ ONLY WHEN THE ENTRY NAMES AN OWNER. `ownersMatch` is fail-closed, so an entry the gold records no
     // owner for would match nothing and disclose on every row — turning a scorer that cited a correct
     // record into one that cites none, for entries where there is nothing to disambiguate WITH and no
-    // ambiguity to disclose. 3 of R2's 41 register entries carry no owner; this file already refuses to
+    // ambiguity to disclose. Some gold register entries carry no owner; this file already refuses to
     // penalise them elsewhere for the same reason. Without an owner the old first-match stands.
     const entryNamesOwner = Boolean(ownerKey(e?.owner));
     if (heldAll.length) {
@@ -802,10 +802,10 @@ export function scoreRecall({ reference, findings = [], retrieved = [], scopeCla
   // proprietor with more than one mark. A large filer can perfectly well have one mark the run withheld
   // and a DIFFERENT mark, not in the reference, that it surfaced. Both rows are true.
   //
-  // It fired on a delivered R2 run: `<large filer>: reference "KORFITY" is withheld, surfaced "KORPHINA"
-  // is noise`. Different marks, different records, one proprietor that files a great many. And because
+  // It fires where a reference mark is withheld and a different surfaced mark of the same proprietor is
+  // noise. Different marks, different records, one proprietor that files a great many. And because
   // score.mjs prints a collision as "do not read the recall numbers above", ONE such proprietor
-  // suppressed the whole run's recall measurement — a real 88% → 63% movement went unquoted on the
+  // suppressed the whole run's recall measurement — a real movement went unquoted on the
   // regression issue because of a warning that was spurious.
   //
   // WHY NOT A RECORD JOIN, WHICH IS WHAT THE ISSUE ASKED FOR. Measured on the delivered artifact: a
@@ -1100,9 +1100,9 @@ export function bucketDelta(now, before) {
 
 // ── — AXIS E · PER-TERRITORY DEPTH ──────────────────────────────────────────────────────────────
 //
-// Depth 5 is "preliminary clearance with jurisdiction deep-dive", singular, and R1 spreads it across
-// seven territories. Scored in aggregate, a lane that deep-dives one territory and sweeps the other six
-// worldwide reports the same recall as one that deep-dived all seven. This axis is the fold that tells
+// Depth 5 is "preliminary clearance with jurisdiction deep-dive", singular, and a scenario can spread it across
+// several territories. Scored in aggregate, a lane that deep-dives one territory and sweeps the others
+// worldwide reports the same recall as one that deep-dived all of them. This axis is the fold that tells
 // them apart, over buckets scoreRecall has already built.
 //
 // WHAT MAKES AN ENTRY A PER-JURISDICTION SUB-QUERY, and why the definition is the whole measurement.
@@ -1115,7 +1115,7 @@ export function bucketDelta(now, before) {
 //     instructed jurisdiction the active provider does not cover — so on a seven-territory matter where
 //     the provider covers six, the single worldwide sweep is not set-equal to the scope and would score
 //     as a deep-dive for all six.
-//   PROPER SUBSET fails on one worldwide sweep sent in region chunks — regions ['CN','RU','NZ','PH'] and
+//   STRICT SUBSET fails on one worldwide sweep sent in region chunks — regions ['CN','RU','NZ','PH'] and
 //     ['EM','GB','US'] are each a proper subset, and all seven territories would be credited with a
 //     deep-dive apiece. Seven territories reporting the depth of one, which is the exact reading this
 //     axis exists to prevent.
@@ -1243,8 +1243,8 @@ export function planSubQueries({ plan = null, execution = null, scopeTerritories
   // per-major queries are taken from it machine-side; a narrow there is redundant, not missing.
   //
   // So `none` alone reported both "correctly not narrowed" and "owed and nobody went", and the depth
-  // conclusion named the territory as lacking depth either way. On both preserved R2 runs Step 2 read
-  // `records == total_hits == 14`, so every `none` was the redundant kind — and the axis reported a
+  // conclusion named the territory as lacking depth either way. Where the run's own step reads
+  // `records == total_hits == 14`, every `none` is the redundant kind — and the axis reported a
   // shortfall that was not one.
   //
   // STEP 2 IS THE `default` PREDICATE, NOT ANY BROAD QUERY. `PLAN_PREDICATES` distinguishes
@@ -1427,10 +1427,10 @@ function bucketOfEntry(buckets, label) {
  *                          DIR — go and look for `_driver/`. Distinct from `none`, which is a real
  *                          answer meaning the engine issued no narrowed query for this territory.
  *
- * PORTFOLIO-WIDE ENTRIES ARE THEIR OWN ROW. R1's reference says `intl` entries "stay in scope — they
- * are reachable from any of the seven". Reachable from any is not attributable to one: counting them
- * under all seven would inflate every territory's denominator by the same three entries and make a
- * territory carrying nothing look like a territory carrying three.
+ * PORTFOLIO-WIDE ENTRIES ARE THEIR OWN ROW. An `intl` entry stays in scope because it is reachable from any
+ * instructed territory. Reachable from any is not attributable to one: counting them under every
+ * territory would inflate each denominator by the same entries and make a territory carrying nothing
+ * look like a territory carrying them.
  */
 export function scoreTerritories({ buckets = {}, scopeTerritories = [], retrieved = [], plan = null, execution = null } = {}) {
   const instructed = (scopeTerritories ?? []).map(String).filter(Boolean);
@@ -1564,8 +1564,8 @@ export function concludeDepth({ instructed = [], rows = [], resolved = true, why
   // Step 2 came back `incomplete` and a major may sit in the un-paged remainder.
   //
   // Until now this function could not tell those apart: both printed as "got none" and both drove
-  // DOES NOT HOLD. On both preserved R2 runs Step 2 read `records == total_hits == 14`, so every "got
-  // none" was the redundant kind and the axis reported a shortfall that did not exist — which is what
+  // DOES NOT HOLD. Where the run's own step reads `records == total_hits == 14`, every "got
+  // none" is the redundant kind, and the axis reported a shortfall that did not exist — which is what
   // made a gold assertion read as unmet against an engine doing exactly what the doctrine says.
   //
   // THREE-VALUED, LIKE EVERY OTHER ANSWER IN THIS FILE. An unknown sweep state is `null` — could not be
@@ -1612,7 +1612,7 @@ export function concludeDepth({ instructed = [], rows = [], resolved = true, why
 
 // ── — THE SCRIPT-LANE TARGET ────────────────────────────────────────────────────────────────────
 //
-// R1 is named for one finding: a Chinese registration that shares no Latin substring with the mark, so
+// A reference entry registered only in another script shares no Latin substring with the mark, so
 // no Latin-variant sweep reaches it and the jx lane has to generate it. That line gets reported on its
 // own because it is the single entry proving the lane worked.
 //
@@ -1624,10 +1624,10 @@ export function concludeDepth({ instructed = [], rows = [], resolved = true, why
 //
 // THE SELECTOR IS A SCRIPT SEGMENT, NOT AN EMPTY ALIAS LIST. The first cut selected entries whose
 // `labelAliases` came back empty, which is the same property one step too coarse: the gold set is
-// lawyer-maintained prose, and `澜珀 / LANPO`, `澜珀 (LANPO)` and `澜珀 LANPO` all fold to the single alias
-// `lanpo`. The target would drop out of the selection and the line would then print a CONFIDENT FALSE
-// claim — "the reference names no register entry outside the Latin script". was itself an edit to
-// that mark string, so an annotation arriving there is not hypothetical. `scriptSegments` reads the
+// lawyer-maintained prose, and `甲乙 / JIAYI`, `甲乙 (JIAYI)` and `甲乙 JIAYI` all fold to the single alias
+// `jiayi`. The target would drop out of the selection and the line would then print a CONFIDENT FALSE
+// claim — "the reference names no register entry outside the Latin script". A gold label can be edited
+// to carry such an annotation at any time, so the case is not hypothetical. `scriptSegments` reads the
 // property directly: a run of letters outside the Latin script, which no Latin-variant sweep can reach
 // whatever else the lawyer wrote beside it.
 
@@ -1637,7 +1637,7 @@ export function concludeDepth({ instructed = [], rows = [], resolved = true, why
  * Common and Inherited are excluded from the run and every run must contain a real LETTER, so an
  * accented Latin mark in NFD (`CAFE` + U+0301, whose combining mark is Inherited) is not a script
  * segment, and neither is punctuation, a device note or a digit. `LUMIVANE / & Device` yields nothing;
- * `澜珀 / LANPO` yields the segment the jx lane has to generate. PURE.
+ * `甲乙 / JIAYI` yields the segment the jx lane has to generate. PURE.
  */
 export function scriptSegments(label) {
   const runs = String(label ?? "").match(/(?:(?![\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}])[\p{L}\p{M}])+/gu) ?? [];
@@ -1662,8 +1662,8 @@ export function scriptSegments(label) {
  *
  * DECLARED, NOT DERIVED, AND THE DISTINCTION IS THE POINT. The register corpus can say which forms OCCUR
  * — that is what the coverage arm measures — but it cannot say which trailing tokens ARE forms. Ranked by
- * recurrence across distinct names, the R2 band puts `b v` (15 names) next to `philadelphia` (5) and
- * `mind` (5): one is a legal form, the others are words companies are named after. Stripping those would
+ * recurrence across distinct names, a legal form such as `b v` sits next to place names and ordinary
+ * words: one is a legal form, the others are words companies are named after. Stripping those would
  * make genuinely different companies match, which is the failure the strict comparison exists to prevent.
  * So the category is a judgement, made once, here — and measured against the corpus rather than by it.
  *
@@ -1729,11 +1729,11 @@ export function ownerKey(owner) {
   const n = ownerName(owner);
   if (!n) return null;
   // — DROP A TRAILING PARENTHETICAL ANNOTATION. A gold set is lawyer-typed, and the convention in
-  // it is a jurisdiction hint after the name: `Korphi Genetics S.A. (BX)`, `Korphi Diagnostics, Inc.
-  // (US)` — three of R2's nine entries carry one and six do not, which is what makes it an annotation
+  // it is a jurisdiction hint after the name, such as `Example Holdings Ltd (UK)` — some entries carry
+  // one and others do not, which is what makes it an annotation
   // rather than part of any name. A run finding carries the typed owner object and never one of these,
-  // so the strict token-set equality below could not match the two sides of the SAME proprietor, and
-  // `Korphi Genetics S.A.` scored against `Korphi Genetics S.A. (BX)` as a different company.
+  // so the strict equality below could not match the two sides of the SAME proprietor, and the
+  // annotated name scored against the plain one as a different company.
   //
   // ONE trailing group, and only at the end. This is not a general parenthesis fold: a parenthetical
   // inside a name is part of the name, and `Shanghai <A> Network Technology` vs `Shanghai <B> Network
@@ -1983,7 +1983,7 @@ export function scoreScriptTargets({ reference = [], buckets = {}, findings = []
 
     // What came back. THE BUCKETS' RULE FIRST, so the two can never disagree about what IS the mark —
     // then a disclosed widening. stopped the buckets scoring a longer Han mark that merely
-    // CONTAINS the target (gold 澜珀 was being scored off a different proprietor's longer mark), and that is
+    // CONTAINS the target (a gold mark scored off a different proprietor's longer mark), and that is
     // right for a recall verdict and wrong for this list: a script-lane target's reader needs to see
     // that the lane came back with a neighbour rather than with nothing, which is the difference
     // between a lane that did not fire and one that fired and missed.
@@ -2034,13 +2034,11 @@ export function scoreScriptTargets({ reference = [], buckets = {}, findings = []
 
 // ── — A KNOCKOUT IS GRADED ON WHAT A KNOCKOUT PROMISES ─────────────────────────────────────────
 //
-// R3 and R4 are knockout scenarios and their gold sets are clearance-grade lawyer reviews listing
-// SIMILAR marks — WAVO PUNCH, WAVO TROPICS — which a count of the exact string and its close variations
-// can never retrieve. The 2026-08-12 round scored them 0/8 and 0/9 on BOTH free-tier and clarivate, same
-// day, same engine. That zero is baked in by the product definition, and it costs twice: the two
+// A knockout scenario's gold set can be a full lawyer review listing family marks, which a count of the
+// exact string and its close variations can never retrieve, so the knockout scores zero on every provider
+// and engine. That zero is baked in by the product definition, and it costs twice: the
 // cheapest scenarios cannot detect a recall regression because they are already at the floor, and every
-// scoreboard reader sees "0/8 found · band Medium" and reads a broken product. It has already triggered
-// one owner alarm.
+// scoreboard reader sees a zero and reads a broken product.
 //
 // So a knockout scenario gets a knockout-shaped reference: how many filings the register should hold for
 // the exact mark in the named classes, and WHICH close variations the run was supposed to count. Both
@@ -2217,10 +2215,9 @@ export function referenceLaneMismatch({ lane, ref }) {
 // about something else — so it is reported as EVIDENCE beside the statement rather than as a pass/fail
 // on the prose. The reader supplies the judgement; the harness supplies what it knows.
 //
-// A CONJUNCTIVE CONTROL IS SPLIT, and this is the half that matters most. One R2 control reads
-// "<A> missed AND dead <B> delivered". Across eight runs A was missed in seven while B reached findings
-// in one, so the control as a conjunction fired ONCE while the condition it exists to catch was live
-// SEVEN times. Each named mark becomes its own half with its own outcome, so a half that stops firing
+// A CONJUNCTIVE CONTROL IS SPLIT, and this is the half that matters most. A control that joins two marks fires
+// only when both are missed, so it can stay silent across many runs while the condition it exists to
+// catch is live in most of them. Each named mark becomes its own half with its own outcome, so a half that stops firing
 // is visible instead of absorbed by the other.
 
 const MARK_TOKEN_RE = /\b[A-Z][A-Z0-9]{2,}(?:[ ·-][A-Z][A-Z0-9]{1,})*\b/g;

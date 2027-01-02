@@ -157,9 +157,9 @@ export function buildDecisionDoc({ planVersion, deferredTotal, accepted, closed,
 //
 // The live `accepted[]` is rebuilt from the current receipt on every settle, and a settle happens again
 // whenever the plan version moves — every supplemental fold bumps it. So an acceptance lasted exactly as
-// long as the version it was made under. On a production run on 2026-09-22 one slice the provider refused
-// was accepted ("never retried"), re-opened, re-proposed, re-executed and accepted again, several times
-// in one run, each pass paying the provider for an answer that could not change.
+// long as the version it was made under. So one slice the provider refused could be accepted ("never retried"),
+// re-opened, re-proposed, re-executed and accepted again, several times in one run, each pass paying
+// the provider for an answer that could not change.
 //
 // `sticky_gaps` is the run's memory of them: every qid accepted with a reason that states a capability gap
 // (isCapabilityGapReason), with the reason and the plan version it was first accepted under. It is carried

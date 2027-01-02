@@ -384,11 +384,10 @@ export function findUnreadRatedSources({ findings = [], hasRecord = () => false,
 //      and left the deliverable AFTER the only check that polices them. A derivation runs at every
 //      write, so there is no "after".
 //   2. `off_disk` WAS NEVER A VIOLATION. The join only fired on onDisk && !read, so a stamp citing a
-//      record the run never fetched at all fell through untouched. the 2026-08-10 R6
-//      delivered with its own artifact reading {"stamped":19,"read":0,"off_disk":19,"violations":0}:
-//      nineteen meters claiming the disposition rests on the official record, zero of those records on
-//      disk, and the gate reported no violation. Under "the run can prove it" there is nothing to
-//      argue about — nineteen unprovable claims are nineteen demotions.
+//      record the run never fetched at all fell through untouched. A run could deliver with many
+//      meters claiming the disposition rests on the official record, none of those records on disk,
+//      and the gate reporting no violation. Under "the run can prove it" there is nothing to argue about — an
+//      unprovable claim is a demotion.
 //
 // A demotion is not a flag and not a caveat: the meter becomes `inferred-from-signal`, which is what the
 // evidence supports, and every downstream surface already knows how to present an inference AS one

@@ -2,9 +2,9 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // tool-calls.mjs — did the tool call the model was told to make actually RETURN?
 //
-//. The R5 round of 2026-08-12 failed `named_band_missing` four times and the round's handover
+// A test round failed `named_band_missing` repeatedly and the round's handover
 // read it as the model omitting required structure. The preserved run dir says otherwise: the model
-// called `register_execute_plan` ONCE exactly as dictated, the call was killed at codex's 300s default
+// called `register_execute_plan` ONCE exactly as dictated, the call was killed at codex's own default timeout
 // before it could write the band, and the model then wrote an honest audit note recording the timeout
 // and flagging CROSS-CHECK REQUIRED. Hand-authoring the band is the forbidden act, so that note is the
 // doctrine-compliant response to what happened.

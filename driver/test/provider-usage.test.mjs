@@ -132,9 +132,9 @@ test("attributes gateway-namespaced sessionKeys: agent:<id>:clearotron-… (the 
   assert.equal(t.record_fetch, 1);
 });
 
-// ── AD-4 (2026-07-30 addendum): the search:0-vs-total:286 class ─────────────────────────────────────
-// The R2 evidence run's calls all rode `execute_plan` — a kind the KINDS list had fallen behind on — so
-// the tally printed search:0 against total:286 and "not classified" was indistinguishable from "no
+// ── AD-4 (2026-07-30 addendum): the search:0-vs-total:N class ─────────────────────────────────────
+// An evidence run's calls all rode `execute_plan` — a kind the KINDS list had fallen behind on — so
+// the tally printed search:0 against a total in the hundreds and "not classified" was indistinguishable from "no
 // searches happened". The current kinds are first-class now, and ANY tool name lands in by_tool
 // unconditionally, with names outside KINDS counted in `unclassified` instead of vanishing into total.
 

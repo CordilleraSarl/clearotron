@@ -257,7 +257,7 @@ test("PR-8 e2e: band tools wired per stage, register dropped from synthesis, sha
   // it is asserted for every one of the four rather than folded into the "band only" phrasing.
   //
   // — narrative-refutation moved out of the band-only set. Its served doctrine orders one scoped
-  // `perplexity_research` probe, and on a delivered production run it ran nineteen minutes unable to make
+  // `perplexity_research` probe, and without the grant it ran unable to make
   // the call, with nothing recording a denial. Third place this grant was pinned; the other two are
   // engine.gather.test.mjs and contract-dictation.test.mjs. All three read the same grant table.
   const BAND_ONLY = new Set(["register-digest"]);

@@ -21,7 +21,7 @@ import { join, dirname } from "node:path";
 import { paths, readJson } from "../../run-record.mjs";   //
 import { serve } from "./stdio-server.mjs";
 import { answerBudget, quotedBytes } from "../../../shared/answer-parts.mjs";
-import { classifyRecord, prepareTargets, SHAPE_TIERS, isLiveRecord, niceClassKey, withoutPlacementOrders } from "../../band-shape.mjs";
+import { classifyRecord, prepareExactTargets, prepareTargets, SHAPE_TIERS, isLiveRecord, niceClassKey, withoutPlacementOrders } from "../../band-shape.mjs";
 import { recordQids } from "../../named-band.mjs";
 import { normalizeRecordUri } from "../../registry-fidelity.mjs";
 import { recordBodyFromLog } from "../../../providers/_shared/ledger.mjs";   // the run record log's own index, which the fetches write through
@@ -321,9 +321,9 @@ function bandLookup(params = {}) {
   if (tier && !SHAPE_TIERS.includes(tier)) return { isError: true, text: `ERROR: tier must be one of ${SHAPE_TIERS.join(" | ")}.` };
 
   // tier filtering classifies against the SHAPE's own frozen targets — same classifier, same result.
-  let prepared = null;
+  let prepared = null, exact = [];
   if (tier) {
-    try { prepared = prepareTargets(loadJson(shapeJsonPath()).targets ?? []); }
+    try { const s = loadJson(shapeJsonPath()); prepared = prepareTargets(s.targets ?? []); exact = prepareExactTargets(s.exact_targets ?? [], prepared); }
     catch { return { isError: true, text: "ERROR: tier filter needs _driver/band-shape.json (not derived yet)." }; }
   }
 
@@ -347,7 +347,7 @@ function bandLookup(params = {}) {
     if (qid && !recordQids(r).some((q) => norm(q) === norm(qid))) continue;
     if (query && ![...(Array.isArray(r?._queries) ? r._queries : []), r?._query].some((q) => norm(q).includes(norm(query)))) continue;
     if (text && !norm(r?.mark_text).includes(norm(text))) continue;
-    if (prepared && classifyRecord(r?.mark_text, prepared).tier !== tier) continue;
+    if (prepared && classifyRecord(r?.mark_text, prepared, exact).tier !== tier) continue;
     if (goodsCount && goodsCount(goodsOfRow(r)) === 0) continue;
     matched++;
     if (matched > offset && hits.length < limit) hits.push(withGoods(r));

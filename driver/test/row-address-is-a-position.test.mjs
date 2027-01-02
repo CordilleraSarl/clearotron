@@ -16,7 +16,7 @@
 //
 // So the seat was ordered to copy an identifier out of a document containing none, by a page that twice
 // told it to copy no identifier at all. It sent the one per-row label it had been shown — the query —
-// and 28 calls on one production run were refused `unknown_row` for it, 10% of every refusal on the run.
+// and was refused `unknown_row` for it, call after call, more than for any other reason.
 // Then the tool's ANSWER named what was still outstanding as bare `Q-…` tokens, which appear nowhere the
 // seat has read, so it could not map a single one back to a query it held.
 //

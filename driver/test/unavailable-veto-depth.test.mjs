@@ -2,8 +2,8 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // — the unavailability veto runs LAST, and complete machine receipts out-rank prose.
 //
-// THE RUN THIS IS BUILT FROM. R5 (MERIDIAN THISTLE, worldwide Global preliminary — the
-// product's first run ever, 2026-08-09) died terminal at `common-law-half:a` after 45 minutes with
+// THE RUN THIS IS BUILT FROM. An early worldwide Global preliminary run
+// died terminal at `common-law-half:a` well into the run, with
 // `declared_unavailable` / `terminalKind: repeat-signature`. Its findings file carried a COMPLETE grid:
 // spec dictated, ledger written by the plugin, every cell joined. What killed it was one sentence of
 // coverage-boundary prose:

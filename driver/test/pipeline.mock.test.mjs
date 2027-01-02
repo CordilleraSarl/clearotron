@@ -16,8 +16,8 @@ import { acceptRegisterDigest, emptyFacts } from "../register-digest-record.mjs"
 // The gate no longer hard-halts. An in-scope-live goods drop that was never record_fetched triggers a
 // DRIVER code-fetch of THAT URI (deterministic, no model-compliance dependency); the digest re-decides on
 // the now-fetched goods; whatever STILL can't be retrieved is DISCLOSED + clamps the verdict + DELIVERS.
-// (live, 2026-06-17: 3 in-scope marks were genuinely never fetched, the generic re-digest
-// re-ran byte-identical, and the old gate hard-halted a production run twice. A report must always ship.)
+// (Marks that genuinely cannot be fetched are disclosed: a generic re-digest re-runs byte-identical, and a
+// gate that held the run for them would stop the report. A report must always ship.)
 
 test("screen-gate REPAIRS: an in-scope-live goods drop without a record_fetch → DRIVER targeted code-fetch + re-decide on real goods → run PROCEEDS clean", async () => {
   // The first register-digest drops a live, in-scope (Class 42) mark off-field on a name-inferred goods guess

@@ -135,8 +135,8 @@ test("PR-8 grants: digest/refutation → band; synthesis → perplexity+band, NO
   // — narrative-refutation GAINED perplexity. PR-8's contract is about the LIVE REGISTER group, and
   // that is untouched: a reading-layer stage holding perplexity was already the design (synthesis, one
   // line down). Its own served doctrine ordered one scoped `perplexity_research` probe while the grant
-  // denied it, and on a delivered production run the stage ran nineteen minutes under an instruction it
-  // could not execute, making zero such calls with no denial recorded anywhere.
+  // denied it, so the stage ran under an instruction it could not execute, making no such call and
+  // recording no denial anywhere.
   // — …and it has now GAINED its recording key, the same shape synthesis's `declination` row takes
   // one line down: the enumeration moves by exactly one token and the assertion stays an EXACT set. Both
   // claims this test exists to make survive it — the retrieval half is unchanged and there is still no

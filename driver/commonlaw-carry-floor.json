@@ -32,7 +32,7 @@
     "date": "2026-08-14",
     "round": "R1",
     "engine": "anthropic-agent",
-    "note": "First delivered R1 since 2026-08-09. Measured by a cell join — 292 candidate-bearing cells, 39 carrying a negative row; 2116 retrieved candidates, 1609 with reason_source absent. by_joined_on {url 235, cell 272, none 1609} sums to 2116, so the accounting is complete over the full retrieved set."
+    "note": "Seeded from a measured test round; the floors below are the rates that round achieved, and the ratchet only ever raises them."
   },
   "candidates": {
     "min_rate": 0.239603,

@@ -2,9 +2,9 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // ── ONE REFUSAL BOUND FOR EVERY TRANSPORT THAT LOOPS PER-ITEM OBLIGATIONS ─────────────────────────────
 //
-// That Part 2. is the incident: one row of a meaning sweep was refused 217 times across three
-// attempts, exhausted the stage's recoveries, and killed a production run that had already ruled 72 of
-// its 73 obligations. Nothing delivered. The cure at that stage was a per-row bound and a park; this
+// The incident class: one row of a meaning sweep refused again and again across its attempts
+// exhausts the stage's recoveries and kills a run that has ruled nearly all of its obligations, and
+// nothing is delivered. The cure at that stage was a per-row bound and a park; this
 // module is that cure written once, so the other members of the class do not each grow their own.
 //
 // WHAT IS SHARED AND WHAT IS DELIBERATELY NOT. The counting is identical everywhere and lives here. The

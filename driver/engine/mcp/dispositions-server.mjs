@@ -145,8 +145,8 @@ serve({
           // — THE ADDRESS IS THE NUMBER ON THE PAGE. This advertised `row_id`, "exactly as the
           // obligations block lists it", and the block has never listed one: it printed each obligation
           // as "- <query>", and the sidecar it also named carries query strings. A seat reading this
-          // schema had to invent something id-shaped or send the label it could actually see, and 28
-          // calls on one production run sent the query and were refused `unknown_row` for it.
+          // schema had to invent something id-shaped or send the label it could actually see, and it sent the
+          // query and was refused `unknown_row` for it, call after call.
           row_index: { type: "integer", description: "The NUMBER of the obligation you are ruling on, as printed beside it in the obligations block (1, 2, …). Never a row id, never the query text — the number is the address." },
           ruling: { type: "string", description: "One of the accepted rulings." },
           note: { type: "string", description: "One line: what this receipt says, and why it reads that way." },
@@ -160,9 +160,9 @@ serve({
           // the same thing in the same words.
           segment_index: { type: "integer", description: "The NUMBER of the numbered passage you relied on, in the snippet of the receipt you ruled on (1, 2, …). Required for rows the answer marks as owing proof of reading." },
           fragment: { type: "string", description: "OPTIONAL, and never refused. The driver extracts the quote it stores from `segment_index` ALONE, so pointing at the passage is the whole obligation. If a few characters of that passage come easily, send them and they are recorded as a transcription check; if the script is one you cannot reproduce, omit it and nothing is lost. Do not translate: a translation is not a copy, and an empty field is better than a wrong one." },
-          // — THE HONEST EXIT. Declared here because a seat can only take an exit it can see: the
-          // one row that killed a production run was refused 217 times by a seat that had no way to say
-          // it could not rule, and the schema is the half its tool-calling binds to.
+          // — THE HONEST EXIT. Declared here because a seat can only take an exit it can see: a row can
+          // be refused again and again by a seat that has no way to say it could not rule, and the schema
+          // is the half its tool-calling binds to.
           obstacle: { type: "string", description: "ONLY when this receipt is genuinely impossible to evidence — every passage an elision marker, nothing quotable in any of them: one line saying what stops you. Send this ALONGSIDE your `ruling` and `note`, never instead of them. The row is then recorded as undecided, with your sentence shown to the reviewing lawyer in place of proof, and the stage completes rather than stalling on it. This is not a way past a hard row: `obstacle` is for the receipt that offers nothing, not the awkward one." },
         } },
       },

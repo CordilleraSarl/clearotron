@@ -284,8 +284,8 @@ export function makeEnumerate(deps) {
   // IT READS NONE OF THEM (ruled 2026-09-26: the reading step sees each spelling's count and decides what
   // to narrow or read, with no budget). It used to enumerate every tractable term itself, cheapest first,
   // under a merged-records budget of one ceiling, so the ceiling decided which spellings were read: on a
-  // test run of 2026-09-25, 78 spellings holding 17,498 records were left unread on that budget, none of
-  // them over 569 alone, and the reading step then set them aside on counts it had never seen. A crowded
+  // test run, dozens of spellings holding thousands of records were left unread on that budget, none of
+  // them large alone, and the reading step then set them aside on counts it had never seen. A crowded
   // stack now comes back with each spelling counted and nothing read, and the reading step reads, narrows
   // or leaves each one; what it leaves stays on the stack's coverage row with its count. Dispositions:
   //   verified-zero — the probe returned 0 (deterministic true-0, tool-derived)

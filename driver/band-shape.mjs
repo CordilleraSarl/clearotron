@@ -122,47 +122,64 @@ export function prepareTargets(targets) {
 const isPrepared = (t) => t && typeof t === "object" && t.edit1 instanceof Set;
 
 /**
+ * THE SEARCHED FORMS PAST THE CUT, FOR EQUALITY ONLY. The targets the approximate tests read are bounded (the band run
+ * keeps the first 64, because each carries an edit-1 neighbourhood), and the variant list can run longer, with its forms
+ * in other scripts often at the end. A filing equal to one of those forms is identical to a searched form all the same, as
+ * it is to one inside the cut: a mark equals itself whatever its place in a list. So every searched form past the cut is
+ * kept here for the two equality tests and nothing else, never for an edit, skeleton, token or family test, and after the
+ * bounded targets, which keep their order and priority. Those already among `prepared` are left out. PURE.
+ */
+export function prepareExactTargets(texts, prepared = []) {
+  const keyOf = (text, norm) => norm || `raw:${String(text).normalize("NFKC")}`;
+  const seen = new Set((prepared ?? []).map((t) => keyOf(t.text, t.norm)));
+  const out = [];
+  for (const raw of texts ?? []) {
+    const text = String(raw ?? "").trim();
+    if (!text) continue;
+    const norm = normalizeElement(text);
+    const key = keyOf(text, norm);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ text, norm });
+  }
+  return out;
+}
+
+/**
  * Deterministically classify ONE record mark against the run's targets (the mark + its manifest
  * variants). Returns { tier, target, basis } — target = the matched target's original text (null on
  * other/unclassifiable), basis = which mechanical test matched. Precedence is fixed: identical >
  * near-identical > same-family; within a tier the first target in the given order wins (stable).
  */
-export function classifyRecord(markText, targets) {
+export function classifyRecord(markText, targets, exact = []) {
   const prepared = Array.isArray(targets) && targets.every(isPrepared) ? targets : prepareTargets(targets);
+  const exactOnly = Array.isArray(exact) ? exact : [];
   const text = String(markText ?? "");
   const norm = normalizeElement(text);
   if (!norm) {
-    // ── — A MARK WITH NO LATIN SKELETON CAN STILL BE IDENTICAL, AND IT WAS (2026-08-14) ──────────
+    // ── A MARK WITH NO LATIN SKELETON CAN STILL BE IDENTICAL ──────────────────────────────────────
     //
-    // R1 retrieved TEN exact-match 澜珀 registrations — four REGISTERED, three in class 9, all in the
-    // matter's own classes — and the delivered report did not mention the token once. This line is
-    // where they went. `normalizeElement` keeps only Latin characters, so a Han mark normalises to the
-    // empty string, fell straight to `unclassifiable`, and `unclassifiable` is not one of the two tiers
-    // the floors accept (see THE FLOORS below). The records were recorded as a script BLIND SPOT —
-    // context for judgment — instead of as floor rows, which are the list where every entry must be
-    // weighed. Retrieved, banded, positioned, and never an obligation.
+    // `normalizeElement` keeps only Latin characters, so a mark written wholly in another script, Han for
+    // instance, normalises to the empty string. Without this branch it falls straight to
+    // `unclassifiable`, which is not one of the two tiers the floors accept (see THE FLOORS below): an
+    // exact-match registration in the matter's own classes would be kept as a script BLIND SPOT, context
+    // for judgment, instead of as a floor row, the list where every entry must be weighed.
     //
-    // The classifier could not COMPARE them; that is true, and it is not the same as could not MATCH
-    // them. 澜珀 equals 澜珀 by inspection. The precedent is in this repo already: reference-score's
-    // matchesReference makes RAW comparison its rule 1 for exactly this case, because normalizeElement
-    // keeps only [a-z0-9] and a CJK mark folds to the empty string that every Latin rule would match
-    // against everything. The scorer has had that rule since R1's Chinese registration was specced. The
-    // engine's own classifier never got it.
+    // The classifier cannot COMPARE such a mark, which is not the same as cannot MATCH it: a mark equals
+    // itself by inspection. reference-score's matchesReference makes RAW comparison its rule 1 for the
+    // same reason, because normalizeElement keeps only [a-z0-9] and a CJK mark folds to the empty string
+    // that every Latin rule would match against everything.
     //
     // EQUALITY ONLY, DELIBERATELY. The floors are mechanical obligations a lawyer must answer row by
     // row, so every member has to be defensible without judgment: raw-equal after NFKC (which folds
-    // full-width and compatibility forms of the same characters) is that. Containment is not — 澜珀計
-    // contains 澜珀 and is a different mark — and whether it matters is judgment's call, reached
-    // through the same-family tiers and the crowd descriptors, not by widening a floor.
-    //
-    // THIS PARAGRAPH USED TO SAY "narrower than the scorer's rule", and it was right when it was
-    // written: matchesReference's script rule was unowned containment in both directions until,
-    // which scored gold 澜珀 as retrieved off a different proprietor's longer mark that contains it. The scorer now takes
-    // equality too, with one owner-gated containment escape the floors deliberately do not have. The
-    // two agree; neither is the looser one any more.
+    // full-width and compatibility forms of the same characters) is that. Containment is not — a longer
+    // mark that contains the target is a different mark — and whether it matters is judgment's call,
+    // reached through the same-family tiers and the crowd descriptors, not by widening a floor. The
+    // scorer takes equality too, with one owner-gated containment escape the floors deliberately do not
+    // have; the two agree.
     const raw = text.normalize("NFKC").trim();
     if (raw) {
-      for (const t of prepared) {
+      for (const t of [...prepared, ...exactOnly]) {
         if (raw === String(t.text ?? "").normalize("NFKC").trim())
           return { tier: "identical", target: t.text, basis: "script-exact" };
       }
@@ -176,6 +193,7 @@ export function classifyRecord(markText, targets) {
   const toks = tokensOf(text);
 
   for (const t of prepared) if (norm === t.norm) return { tier: "identical", target: t.text, basis: "normalized-equal" };
+  for (const t of exactOnly) if (t.norm && norm === t.norm) return { tier: "identical", target: t.text, basis: "normalized-equal" };
 
   // ── member 2 — A RELABELLED RECORD IS THE SAME MARK, AND IT WAS TIERING BELOW THE FLOOR ────────
   //
@@ -848,6 +866,7 @@ export function bandGroups(records, { classify, inScope, goods = null, dominantT
  * @param band  { enumerated:[records], crowds:[descriptors] } — the MERGED named band (mergeNamedBands
  *              output / register-named-band.json), read complete. Never a sample.
  * @param opts.targets         the mark + its manifest variants (strings, or prepareTargets output)
+ * @param opts.exactTargets    searched forms past the bounded targets, compared for equality only (prepareExactTargets)
  * @param opts.inScopeClasses  the instructed Nice classes (strings/numbers); [] ⇒ every class is in scope
  *                             for the floors (fail-safe: no class filter ⇒ nothing filtered out)
  * @param opts.crowdContext    the crowd-context.json object (composed with, never changed) or null
@@ -857,8 +876,9 @@ export function bandGroups(records, { classify, inScope, goods = null, dominantT
  *                             (charter P2d); the band itself stays per-registration
  * @returns { shape, md }      deterministic — same band + inputs ⇒ same bytes (no timestamps)
  */
-export function buildBandShape(band, { crowdNarrowing = [], targets = [], inScopeClasses = [], crowdContext = null, caps = {}, positions = null, goods = null, goodsTest = null, goodsWordCount = 0, dominantTerm = "", manifestDominant = "", keysOf = null, markets = [], territories = [], evidenceOf = null } = {}) {
+export function buildBandShape(band, { crowdNarrowing = [], targets = [], exactTargets = [], inScopeClasses = [], crowdContext = null, caps = {}, positions = null, goods = null, goodsTest = null, goodsWordCount = 0, dominantTerm = "", manifestDominant = "", keysOf = null, markets = [], territories = [], evidenceOf = null } = {}) {
   const prepared = prepareTargets(Array.isArray(targets) && targets.every(isPrepared) ? targets.map((t) => t.text) : targets);
+  const exactPrepared = prepareExactTargets(exactTargets, prepared);
   const records = Array.isArray(band?.enumerated) ? band.enumerated : [];
   const crowds = Array.isArray(band?.crowds) ? band.crowds : [];
   const scope = new Set((inScopeClasses ?? []).map(niceClassKey).filter(Boolean));
@@ -878,7 +898,7 @@ export function buildBandShape(band, { crowdNarrowing = [], targets = [], inScop
 
   const classified = new Map();
   for (const r of records) {
-    const cls = classifyRecord(r?.mark_text, prepared);
+    const cls = classifyRecord(r?.mark_text, prepared, exactPrepared);
     classified.set(r, cls);
     byTier[cls.tier]++;
     for (const c of classesOf(r)) inc(byClass, c);
@@ -1033,6 +1053,7 @@ export function buildBandShape(band, { crowdNarrowing = [], targets = [], inScop
     schema_version: BAND_SHAPE_SCHEMA_VERSION,
     role: "deterministic shape of the merged register band — judgment reads each group by the size sentence at its head and looks up records through the band tools (every lookup is logged); machine checks keep reading the complete band; tiers are mechanical string classes, never a relevance or materiality judgment",
     targets: prepared.map((t) => t.text),
+    ...(exactPrepared.length ? { exact_targets: exactPrepared.map((t) => t.text) } : {}),
     in_scope_classes: [...scope].sort(),
     totals: { records: records.length, crowds: crowds.length, by_tier: byTier },
     floors: { in_class_identical_or_near: floorsOrdered },
@@ -1313,6 +1334,7 @@ export function bandShapeMdLines(shape, { positions = null } = {}) {
   md.push("slice named here (band_lookup / band_record); every lookup is logged to the run's reading audit.");
   md.push("");
   md.push(`Targets classified against: ${shape.targets.map((t) => `**${t}**`).join(", ") || "(none)"}.`);
+  if (shape.exact_targets?.length) md.push(`Searched forms also compared for equality only: ${shape.exact_targets.map((t) => `**${t}**`).join(", ")}.`);
   md.push(`In-scope classes: ${shape.in_scope_classes.length ? shape.in_scope_classes.join(", ") : "(no class filter)"}.`);
   md.push("");
   md.push(`**${fmtN(shape.totals.records)} enumerated record(s)**, **${fmtN(shape.totals.crowds)} crowd descriptor(s)**.`);

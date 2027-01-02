@@ -83,9 +83,9 @@ test("renderCodexConfigToml: no WebFetch → no fetch server injected", () => {
 
 // ── — the turn's budget reaches codex's PER-CALL tool cap ───────────────────────────────────────
 // Without this codex applies its own default (measured at 300s on codex-cli 0.147.0) while the stage
-// that awaits the call may hold far more. R5 2026-08-12 recorded `"timeoutSec": 1500` on
-// `register-unit:incumbent-class` and its tool call dying at 300s with no band written — a 25-minute
-// budget that never reached the tool layer. The value is the CALLER'S budget, never a constant here.
+// that awaits the call may hold far more. A test run recorded a `register-unit:incumbent-class` tool
+// call dying at that default with no band written, under a stage budget many times longer that never
+// reached the tool layer. The value is the CALLER'S budget, never a constant here.
 
 test("renderCodexConfigToml: toolTimeoutSec → per-server tool_timeout_sec, on EVERY server", () => {
   const toml = renderCodexConfigToml({ mcpConfig: CLAUDE_JSON, allowedTools: ALLOWED, toolTimeoutSec: 1500 });

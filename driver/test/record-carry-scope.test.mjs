@@ -4,9 +4,8 @@
 //
 // `TRACE_SCOPE` carries the instruction "Update this table when a path is instrumented, never silently
 // widen the claim." That instruction was not followed. `commonlaw-carry.mjs` shipped and was wired, and
-// on the delivered 2026-08-06 R2 run it produced a complete trace of the common-law path —
-//
-//     978 candidates traced · 58 reached findings · 920 dropped with a recorded ground · 2 unreasoned
+// on a delivered scenario run it produced a complete trace of the common-law path, every candidate
+// counted as reaching findings, dropped with a recorded ground, or unreasoned
 //
 // — while `record-carry.json` on that same run went on declaring:
 //

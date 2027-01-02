@@ -902,12 +902,11 @@ export async function verifyHouseElementOwnership({
 /**
  * The manifest with the client's own house element taken out of the conflict analysis. PURE.
  *
- * THE DEFECT (production run, 2026-09-16). The mark was the client's own famous house mark followed by
- * a tagline. `dominant_element` was the house element, so the machine-built one-letter mutation forms
- * were built from it — and because those mutations are ordinary short words they pull every mark
- * containing them across four registers. Two such queries put 1,154 records into a 2,146-record band,
- * 54% of it, reachable from nothing else. The reviewing lawyer's method for the same matter was three
- * searches: the whole phrase, the shorter phrase, the last word alone.
+ * THE DEFECT. Where the mark is the client's own house mark followed by further words and
+ * `dominant_element` is the house element, the one-letter mutation forms are built from it — and
+ * because those mutations are ordinary short words they pull every mark containing them across every
+ * register searched, filling the band with records reachable from nothing else. A lawyer searches the
+ * whole phrase, the shorter phrase and the remainder alone.
  *
  * WHAT IS NOT DONE HERE, AND IT IS THE POINT. This does not decide that the client owns the element —
  * it is called only where the driver has already verified ownership on the register by owner and written
@@ -1919,9 +1918,8 @@ function awaitReadingTurnForWidenings(manifest, entries) {
   // THE WAIT IS NOT ON A RESULT, AND THAT IS THE WHOLE OF THE AMENDMENT. These families used to wait
   // on the identical question ENUMERATING — so a matter whose identical question came back as a
   // comfortable list released every one of them in the same breath, before a single record had been
-  // read. Measured on the production run of 21 September: the identical question answered with a list
-  // of 100, every wider family then ran, 1,921 records were read, and the reading stages took the
-  // hours. A design that is careful only when the mark is crowded and opens everything otherwise is
+  // read. On a matter whose mark was not crowded, that read far more records than the answer needed and
+  // the reading stages took hours. A design that is careful only when the mark is crowded and opens everything otherwise is
   // backwards, which is the owner's ruling in his own words.
   //
   // So the release is an ASK, not a state. These entries run when the reading turn releases them — having

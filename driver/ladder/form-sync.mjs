@@ -364,7 +364,7 @@ export function syncCoverageForm(files) {
 // ── — THE PLACEMENT FORM IS UNIONED BEFORE IT IS JUDGED, AND placements.json IS RENDERED ────────
 //
 // The third of its kind, and the one that matters most for wall-clock: `placement-inquiry` was the
-// largest stage on all four of the 2026-08-09 round's clearances, and on R1 half of its 62 minutes was
+// largest stage in a test round's clearances, and on one of them half of its time was
 // thrown away when a killed attempt's finished tiers were re-derived from nothing.
 //
 // TWO ACTS, IN ORDER, ON EVERY JUDGEMENT. Union the seat's answers into the accumulator, then RENDER
@@ -581,10 +581,10 @@ export const MAX_FORM_REPAIRS = 2;
 //
 // The cost used to be that it DISPLACED that cold attempt: a warm turn that no-ops ("I already wrote
 // those rows") reproduces the failure string byte-for-byte, the identical-signature break (A4,)
-// fired, and the ladder ended at 2 — where in the observed R1 case cold attempt 3 was what finally
-// cleared. That risk was accepted here rather than overlooked, and the 2026-08-07 round then measured
-// what it costs: R6 broke at 2 of 3 with attempt 3 unspent, parked ~90s, spent a defect
-// lane, and the recovery lane's fresh dispatch ruled 69 of 72 — the attempt the ladder still had.
+// fired, and the ladder ended early — where a later cold attempt is what would have finally
+// cleared. That risk was accepted here rather than overlooked, and a test round then measured
+// what it costs: a run broke with an attempt unspent, parked, spent a defect lane, and the
+// recovery lane's fresh dispatch ruled almost every row — the attempt the ladder still had.
 //
 // It is no longer displaced. A4 now escalates instead of breaking when the repeat came from a warm patch
 // (see the block in runStage): a resumed session cannot disagree with itself, so the SESSION is discarded

@@ -3,8 +3,8 @@
 // THE TOTALS BLOCK COUNTS THE RECORDS A STEP PASSED OVER, BESIDE THE ONES NOTHING SPOKE ABOUT.
 //
 // `record-carry.mjs`'s own header states the requirement: a reader who opens the file and sees
-// `unreasoned: 0` must be able to tell that from "nothing was dropped anywhere in this run". On R18 of
-// 2026-09-27 the totals block read `unreasoned: 0` beside 5,760 records the picking step had passed over.
+// `unreasoned: 0` must be able to tell that from "nothing was dropped anywhere in this run". A totals block could read
+// `unreasoned: 0` beside thousands of records the picking step had passed over.
 // The count existed — in `by_reason_source` — one level below the block a reader opens first, so the
 // loudest fact about that run was not in the answer.
 //

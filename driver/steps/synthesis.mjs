@@ -194,11 +194,11 @@ export async function runSynthesis({ P, checkLateBind, ctx, job, opts, run }) {
   // mechanism paying for a whole extra synthesis to re-assert what the log already knew.
   //
   // It also could not see two things a derivation sees for free:
-  //   · it ran ONCE, before refutation. Re-derived on the four delivered findings.json files it
-  //     measured, its own counts do not hold: 35→37, 28→31, 37→38, 41→40. Stamps entered the
+  //   · it ran ONCE, before refutation. Re-derived on delivered findings.json files, its own counts
+  //     do not hold. Stamps entered the
   //     deliverable after the only pass that policed them.
   //   · `off_disk` was never a violation, so a stamp citing a record the run never fetched AT ALL was
-  //     waved through. the 2026-08-10 R6 shipped on {"stamped":19,"read":0,"off_disk":19,"violations":0}.
+  //     waved through.
   //
   // The rating stays the lawyer's — nothing here re-rates, re-bands or withholds. Only the evidence
   // LABEL moves, and only downward, to what the machine can show. Never-kill: a settle that cannot

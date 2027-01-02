@@ -2,16 +2,13 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // placement-form.mjs — the driver-written placement form, the third of its kind.
 //
-// THE DEFECT. `placement-inquiry` was the largest stage on all four of the 2026-08-09 round's delivered
-// clearances, and on R1 half of its 62 minutes was thrown away:
+// THE DEFECT. `placement-inquiry` can be the largest stage of a clearance, and half of its time can be
+// thrown away: an attempt that times out at its hard wall having written a complete, valid
+// `placement-recommendations.md` and lain quiet well past the bar is re-derived from nothing.
 //
-//     att1  wall 1860.664  budget 1800  timeout  hardWall  wrote:true  quiescentMs 371177  rescued:null
-//     att2  wall 1844.05   budget 2700  ok
-//
-// Attempt 1 had written a complete, valid `placement-recommendations.md` and lain quiescent for 371
-// seconds against a 60-second bar. The wall rescue looked and REFUSED, because `validators.placement`
+// The wall rescue looked and REFUSED, because `validators.placement`
 // fails `placementmodel_missing` while the structured sibling `placements.json` is absent — and the seat
-// wrote the prose first (on disk that run: md at 09:08:58, json at 09:15:50, by attempt 2). The kill
+// wrote the prose first. The kill
 // landed in the gap between the two files, so 31 minutes of finished work were discarded and re-derived
 // from scratch. Raising the wall (`638f885`) made that less likely; it did not make finished work
 // survivable, and this does.

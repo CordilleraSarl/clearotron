@@ -2,7 +2,7 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // a-recall-probe-does-not-close-on-having-run.test.mjs — loop 3, ruling 2026-08-19: "no".
 //
-// THE TRAIL THIS REPRODUCES. In the R2 scenario, KORPHI GENETICS — a HIGH-graded LIVE US registration —
+// THE TRAIL THIS REPRODUCES. In a scenario run, a live US registration on the lawyer's list
 // produced no doubt of any kind. Both of its recall asks ended `kind:executed` / `handoff:null` via the
 // plan-execution join: satisfied by the query having RUN, not by the result reaching findings. The ask
 // closed before a doubt would be minted, so the provenance rule never saw it. Nothing on any

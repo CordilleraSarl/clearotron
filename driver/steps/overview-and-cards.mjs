@@ -82,8 +82,8 @@ export async function runOverviewAndCards({ P, applyCoverageFloor, clampOnTheWri
   // slices (grid at ~:5857, nativeread at ~:8503) and a writer inside it could only ever say
   // "candidates". This is the first point after slice 3 that every resume reaches. Never-kill.
   // GUARDED on the SAME condition as every other jx site (:5833, :5870, :8515). Without it this ran on
-  // every clearance, including the ones that never had a jx lane — and both R2 runs of the 2026-08-09
-  // round carry no _driver/jx-lanes.json at all. On those the writer would reach its absent arm and
+  // every clearance, including the ones that never had a jx lane — and a run without one carries no
+  // _driver/jx-lanes.json at all. On those the writer would reach its absent arm and
   // print "NOT writing one", which reads as a withheld action on a run where absence is simply normal.
   // That is the absent-vs-failed conflation this tranche exists to remove; a lazy import also keeps a
   // plain clearotron byte-identical, which is why the sibling sites are shaped this way.

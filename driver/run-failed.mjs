@@ -152,8 +152,8 @@ export async function endTheFailedRun({ P, agent, ctx, e, job, run, product = CL
   // relabelling rather than by understanding anything.
   //
   // CHANGES NO BUDGET, structurally rather than by care: `decideRecovery` takes no `classSource`
-  // argument at all, so there is no branch for this to reach. The 2026-08-13 correction on the issue
-  // withdrew the trend rule — R6's flat 74 → 74 was a stage about to succeed — and B stays unruled.
+  // argument at all, so there is no branch for this to reach. A later correction on the issue
+  // withdrew the trend rule — a flat count in testing was a stage about to succeed — and B stays unruled.
   let classSource = classificationSource({
     stamped: Boolean(e instanceof StageFailure && e.failClass), quantityToken: failSig.quantityToken });
   // ── A5 invalid-artifact strikes (2026-07-28 postmortem backstop) ────────────────────────────────────────────

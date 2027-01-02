@@ -128,7 +128,7 @@ test("the coverage floor names itself, and names which of its inputs fired", asy
 
 // ── THE THREE CLAMP SITES ARE TELLABLE APART BY `cause` ALONE ───────────────────────────────────
 //
-// Two of them fired three milliseconds apart on a production run and read as one decision logged
+// Two of them could fire milliseconds apart in one run and read as one decision logged
 // twice. They were two decisions wearing one name, and the test lane reasonably discounted one.
 // Asserted over the SOURCE because the property is about all three sites while a mock run trips one
 // floor at a time: an arm driving a single run cannot see two causes collide, which is the defect.

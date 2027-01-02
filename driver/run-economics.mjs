@@ -134,8 +134,7 @@ const emptyCensus = () => ({ total: 0, measured: 0, streamed: 0, unmeasured: 0, 
 // A code-side dispatch: the driver executed the stage itself (the saturation probe's direct plan
 // executor, pipeline.mjs) and no model ran. It journals `model: "code"` / `modelUsed: "code:execute-plan"`
 // and no usage — an absence that is a MEASUREMENT, not a gap, and must not be counted with the killed
-// turns. Verified on both a production run and the 08-02 R1 run: one such row each, and without this
-// branch both runs read as "token total incomplete" when nothing was actually missed.
+// turns. Without this branch, a run holding such a row reads as "token total incomplete" when nothing was actually missed.
 // EXPORTED so `tokens.mjs` shares this one definition rather than keeping a second copy. Two
 // copies of the same predicate is how `byBilling` and `byEngine` came to disagree about the same dispatch
 // in the first place: the branch landed here and never reached the sibling module. A duplicate would go

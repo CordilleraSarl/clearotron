@@ -209,7 +209,7 @@ Ask one script question per market the frame names. Where the register files for
 
 1b. WRITE depends on WHICH root it is:
      • the DISTINCTIVE dominant category (the highest-relevance slice) → write ONE `incomplete` block (a
-       material could-not-finish for judgment — the COLORA→色彩 case);
+       material could-not-finish for judgment — the LADRIVO→梯子 example);
      • a stripped COMMON component (NOT the distinctive anchor — GREAT/OUTDOORS) → write NO block; the
        `saturation-probe` count is the sole, immaterial signal (a duplicate primary-sweep crowd risks
        mis-reading as a material in-class gap).
@@ -254,7 +254,7 @@ Ask one script question per market the frame names. Where the register files for
 
 **Why this order:** crowd descriptor first (one count — tells the lawyer how crowded the band is); then enumerate the substring band class+region-scoped via `register_enumerate` (the tool owns the page loop — the funnel cannot stop early); then the majors, taken from a complete worldwide answer; a crowd is narrowed by the steps in `SKILL.md`, whose market step uses the one list your opening message names; then the exact name-list, narrowed by the steps in `SKILL.md` when it crowds; then the phonetic fringe. **The funnel emits no `confirmed-clean` verdict** — each block's `enumerated`/`incomplete` state is the receipt. You decide on each `incomplete` by the narrowing steps; placement reads the band and decides relevance. A sampled dangerous category is impossible here: the tool either enumerates or returns `incomplete`.
 
-**Meaning-axis extension — a saturated everyday-word meaning token (COLORA→色彩) runs the same enumeration.** When
+**Meaning-axis extension — a saturated everyday-word meaning token (LADRIVO→梯子) runs the same enumeration.** When
 the saturation probe flags a `translit-*-meaning` variant and the frame says that market matters, add **one `register_enumerate` step on the
 field-scoped meaning token**: scope the everyday-word token to the **filed in-scope Nice classes (and region)**
 — the `nice_classes` × `regions` filter on the `register_enumerate` call, **exactly as step 2 / 2b do for the
@@ -263,8 +263,8 @@ to `has_more:false` and returns `enumerated` or `incomplete`; write the block ve
 goods-vocabulary terms into the search text (that drops in-class-live records on a goods guess — banned;
 goods-relevance is judged by the lawyer at SELECTION, after reading the in-class band), and do **NOT** switch to
 exact-standalone mode as the enumeration instrument (exact-standalone is *narrower* than the class-scoped
-substring query and drops composite / word+device marks — e.g. a live CN Cl.9 "computer game programs" 澜珀 mark
-that default mode surfaces but `match_mode:exact` 澜珀 misses; a narrower query's result can never override the
+substring query and drops composite / word+device marks — e.g. a live composite mark carrying the name, which the
+default mode surfaces and `match_mode:exact` misses; a narrower query's result can never override the
 broader query's band). "Field-intersected" here means scoped to the goods/services **classes**, not text-filtered
 by goods **words**. The everyday-word saturation is the trigger to **scope the named enumeration to the field (by
 class)** — never to drop the token, re-narrow it to a more specific concept, or swap it for the phonetic form. The

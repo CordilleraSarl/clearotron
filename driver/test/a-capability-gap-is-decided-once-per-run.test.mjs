@@ -3,8 +3,8 @@
 //
 // A CAPABILITY GAP IS DECIDED ONCE PER RUN, NOT ONCE PER PLAN VERSION.
 //
-// A production run on 2026-09-22 accepted one refused register slice as a capability gap ("never
-// retried"), then re-opened it, re-proposed it and paid the provider for it again, several times. The
+// A run could accept one refused register slice as a capability gap ("never retried"), then re-open it,
+// re-propose it and pay the provider for it again, several times. The
 // acceptance was rebuilt from the current receipt at every settle, and a supplemental fold bumps the plan
 // version, so it lasted exactly one version. The envelope's re-open read only the reason the model wrote
 // on the ledger row, so a gap described in the model's own words read as work a re-run could close.

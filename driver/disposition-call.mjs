@@ -647,9 +647,9 @@ export function validateDispositionCall(rows, recorded, { told = null } = {}) {
 
     // ── — THE OBSTACLE EXCUSES THE PROOF, NEVER THE JUDGMENT ─────────────────────────────────
     //
-    // SCOPED OFF THE FORENSICS, NOT OFF THE BRIEF. The row that killed a production run was refused 217
-    // times and every single refusal was an EVIDENCE-duty one — fragment_unbound 106, fragment_absent 84,
-    // fragment_too_short 18, segment_* 4. Zero `ruling_invalid`, zero `note_absent`. The seat HAD its
+    // SCOPED OFF THE FORENSICS, NOT OFF THE BRIEF. A row that kills a run this way is refused again and again,
+    // and every refusal is an EVIDENCE-duty one — fragment_unbound, fragment_absent, fragment_too_short,
+    // segment_*. None is `ruling_invalid` or `note_absent`. The seat HAD its
     // ruling the whole time; what it could not do was copy a fragment that binds. So the missing exit was
     // never from the judgment.
     //

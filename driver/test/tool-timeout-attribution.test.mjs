@@ -2,9 +2,9 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // half 2 — A TOOL CALL THAT NEVER RETURNED IS NOT A MISSING-STRUCTURE DEFECT.
 //
-// The R5 round of 2026-08-12 failed `named_band_missing` four times and the handover read it as the
+// A test round failed `named_band_missing` repeatedly and the handover read it as the
 // model omitting required structure. It had not: it called `register_execute_plan` ONCE exactly as
-// dictated, codex killed the call at its 300s default, the band was never written, and the model wrote
+// dictated, codex killed the call at its own default timeout, the band was never written, and the model wrote
 // an honest audit note recording the timeout and flagging CROSS-CHECK REQUIRED — the doctrine-compliant
 // act, since hand-authoring the band is the forbidden one. All four attempts repeated the same
 // deterministic timeout (walls 447/424/436/414s ≈ the 300s cap plus session overhead).

@@ -250,6 +250,10 @@ export const NOT_COUNTED_EVENTS = {
     // A section of a rating manual the overview's message lacks, because the manual it resolves has no such heading, with
     // what it was handed instead: a RECORD of the message as composed, written before any answer. Nothing is asked again.
     "overview-section-missing",
+    // The writer's decisions block shortened to fit its message, by the token budget or the length its engine takes, and the
+    // message fitted to that length: RECORDS of the message as composed, written before any answer. A message that still
+    // does not fit is refused by the engine, and that stage's failure is what counts.
+    "writer-decisions-shortened", "writer-message-fitted",
     // A frame whose body says a fact the order states was not given, accepted as written: a RECORD of the field and
     // where the order states it (matter-frame-record.mjs). Nothing is asked again.
     "matter-frame-contradicts-stated-fact", "meaning-languages",

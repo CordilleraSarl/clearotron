@@ -2,9 +2,9 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // — A PASSAGE NOTHING CAN BE QUOTED FROM IS A DEAD END, AND SAYING SO IS THE FIX.
 //
-// `snippetSegments` splits on newlines, so a snippet's elision markers become pointable passages. On the
-// receipt that killed a production run, passages 2, 4, 6, 8 and 10 were the literal string "..." — five
-// of twelve. No fragment copied out of one can ever clear `FRAGMENT_MIN`, so pointing at one was an
+// `snippetSegments` splits on newlines, so a snippet's elision markers become pointable passages. A
+// receipt can hold several passages that are nothing but the elision marker ("..."). No fragment
+// copied out of one can ever clear `FRAGMENT_MIN`, so pointing at one was an
 // automatic dead end, and the refusal said `fragment_too_short`: "copy a few more characters out of it",
 // an act that passage cannot support. Measured across two independent runs, this is the ~4-7% tail, not
 // the mass — the blocking defect is and this does not pretend otherwise.

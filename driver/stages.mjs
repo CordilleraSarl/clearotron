@@ -1878,8 +1878,8 @@ export const STAGES = {
         // joins these rows against THIS half's own recorded receipts (validators.commonLawHalf).
         // — THE SEAT DOES NOT AUTHOR THIS FILE, SO NO SHAPE IS DICTATED HERE. replaced the
         // retyped title with an id and left the seat authoring the JSON — which still meant typing the
-        // query verbatim, and one unrecognised row still discarded the whole artifact (19 of 20 receipts
-        // correctly ruled, thrown away, on the terminal production run of 2026-08-06). The driver writes
+        // query verbatim, and one unrecognised row still discarded the whole artifact (every correctly
+        // ruled receipt thrown away with it). The driver writes
         // the form now. The JSON schema that used to sit here was one of THREE copies of one shape bound
         // by nothing — the other two were in the tool result and the rendered skill — and all three are
         // gone with it.

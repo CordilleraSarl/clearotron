@@ -1035,6 +1035,11 @@ function errResult(t0, e, resumeRef) {
   };
 }
 
+// THE LONGEST OPENING MESSAGE CODEX TAKES, in characters. The program refuses a longer input before any model call,
+// whatever the model's own window, so a message over it fails every attempt the same way. The gateway fits the writer's
+// message to it where that message is composed (stage-dispatch.mjs); an engine that declares no limit is never fitted.
+export const CODEX_INPUT_CHAR_LIMIT = 1_048_576;
+
 export const openaiAgentEngine = {
   name: "openai-agent",
   // A home that lasts for one stage, so its repair turns can resume the session. An engine with no such need omits both.
@@ -1050,6 +1055,7 @@ export const openaiAgentEngine = {
   // Capability flags the gateway reads (W2) instead of hardcoding `engine.name === "anthropic-agent"`:
   usesGatherMcp: true,    // codex loads [mcp_servers] under `exec` → the gather stages get their tools
   usesSkillsDir: true,    // needs skillsDir absolutization + a runDir writable root, like the anthropic engine
+  inputCharLimit: CODEX_INPUT_CHAR_LIMIT,   // the opening message's length the program accepts (above)
   // `multiProvider: false` sat here. Nothing read it: the cross-provider tail it was declared for was
   // gated on driver.config's own engine set, and both are deleted with the failover chain.
   // Honest provenance for the telemetry stamp: on an openai run, `modelUsed` must be the GPT id, NOT the
@@ -1097,8 +1103,8 @@ export const openaiAgentEngine = {
       // here, before the child is spawned, so the turn's remaining budget is still its whole budget;
       // there is nothing yet to subtract. Without it codex applies its own ~300s default and a long
       // dictated plan dies with no artifact while the stage still had most of its time — the exact
-      // shape of R5's `register-unit:incumbent-class` failure on 2026-08-12 (stage timeoutSec 1500,
-      // tool dead at 300). The same `timeoutSec` also arms the child's hard wall below, which stays the
+      // shape of a `register-unit:incumbent-class` failure seen in testing, where the tool died long before
+      // the stage's own timeout. The same `timeoutSec` also arms the child's hard wall below, which stays the
       // backstop if a tool consumes the lot.
       //
       // — the fence: with the sandbox on, the stage's commands read only the instruction trees, the run

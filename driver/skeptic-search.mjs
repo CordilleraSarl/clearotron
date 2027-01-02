@@ -68,6 +68,10 @@ export const SEARCH_LIMITS = Object.freeze({
 // back whole, as many as one reply holds. The reply stops between lines, never inside one, and says it left lines out.
 // A later review is handed the research obtained after the full review the same way, in its own file.
 const WHOLE_LINES = new Set([RESEARCH_ANSWERS_MD, RESEARCH_AFTER_REVIEW_MD]);
+// THE WRITER'S WHOLE DECISIONS come back whole too: one concern per line, found by its key (concern-record-run.mjs
+// `searchableDecisions`), the file beside the run's artifacts when the writer was sent a shortened block, and its splits.
+const WHOLE_LINE_FILE = /^concern-decisions(-\d+)?\.md$/;
+const handsBackWholeLines = (rel) => WHOLE_LINES.has(rel) || WHOLE_LINE_FILE.test(rel);
 const wholeLinesCap = (limits) => {
   const budget = answerBudget();
   return Math.min(limits.wholeLinesChars ?? SEARCH_LIMITS.wholeLinesChars, budget ? Math.floor(budget * 0.75) : Infinity);
@@ -182,7 +186,7 @@ export function searchRunArtifacts(runDir, params, { limits = SEARCH_LIMITS } = 
   const lines = readFileSync(real, "utf8").split("\n");
   const matches = [];
   let total = 0;
-  const whole = WHOLE_LINES.has(realRel) ? wholeLinesCap(limits) : 0;
+  const whole = handsBackWholeLines(realRel) ? wholeLinesCap(limits) : 0;
   let replyChars = 0, replyFull = false;
   for (let i = 0; i < lines.length; i++) {
     const hay = caseSensitive ? lines[i] : lines[i].toLowerCase();

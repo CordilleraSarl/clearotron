@@ -3074,9 +3074,9 @@ test("the row carries the refusal's own reason, not a generic one", async () => 
 
 // ── — THE RECORD EXISTS. IT WAS THE SIGNPOST THAT DID NOT. ───────────────────────────────────
 //
-// The owner clicked Retire on a failed production run, got "That change could not be saved.", and the
-// box's journal held 17 lines of startup banner. closed once on the same symptom, and its triage
-// recorded the empty journal as its central lead — "that absence is the first thing to explain".
+// Retiring a failed run answered "That change could not be saved.", and the service's journal held nothing but startup banner.
+// An earlier fix closed once on the same symptom, and its triage recorded the empty journal as its
+// central lead.
 //
 // There was nothing to explain. Every mutating admin request IS recorded: the route files its own row
 // on success, routeAudited files one for any 4xx, and the door files one for a refusal it decides

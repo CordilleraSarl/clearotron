@@ -2,10 +2,9 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // every-surface-that-takes-the-manifest-asks-for-the-goods-words.test.mjs
 //
-// MEASURED ON A PRODUCTION RUN. The matter's goods wording was in the instructed scope, 25 words. The
-// dispatch pointed the model at the manual that carries the instruction. The model read the goods and
-// reasoned about them — "goods" eighteen times in its output, "products" four, "services" twice — and
-// handed back no goods words at all.
+// THE FAILURE. The matter's goods wording was in the instructed scope, and the dispatch pointed the
+// model at the manual that carries the instruction. The model read the goods and reasoned about them
+// in its output, and handed back no goods words at all.
 //
 // It was not disobedience and it was not delivery. The manual ASKED for the key in prose, and every
 // surface that tells the model HOW to hand the manifest back omitted it: the recording tool's schema

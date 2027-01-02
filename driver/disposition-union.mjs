@@ -2,9 +2,8 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // disposition-union.mjs — the meaning-sweep form's accumulator.
 //
-// THE DEFECT THIS CLOSES. The gate's outstanding count did not shrink across attempts; it CHURNED. On the
-// terminal production run of 2026-08-06 the residual went 73 → 7 → 7 → 6 → 5 → 4 → 3 → 2 → 1 and the run
-// died owing one row, because six of its ten dispatches started COLD and threw the previous draft away —
+// THE DEFECT THIS CLOSES. The gate's outstanding count did not shrink across attempts; it CHURNED. A run
+// could die owing one row, because most of its dispatches started COLD and threw the previous draft away —
 // a receipt cleared on one attempt reappeared on a later one. Every attempt re-earned work that had
 // already been done correctly, and the ladder ran out before the last row.
 //

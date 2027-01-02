@@ -206,10 +206,29 @@ const stemMatch = (a, b) => {
   const n = Math.min(a.length, b.length);
   return n >= 4 && Math.abs(a.length - b.length) <= 3 && a.slice(0, n) === b.slice(0, n);
 };
+// ONE WORD IN TWO SPELLINGS. `licence` and `license` name one relationship, and a source and a report may
+// each use either, in the singular or the plural. Every corpus comparison folds the spelling first, so a report
+// that agrees with its source in the other spelling is sourced, in both directions. Only the spelling is folded:
+// a different word is still a different kind, and a relationship the source does not hold is still flagged.
+const SPELLINGS = [[/^licenc/, "licens"]];
+const sameSpelling = (w) => SPELLINGS.reduce((s, [from, to]) => s.replace(from, to), String(w));
 const corpusHas = (set, term) => {
   if (set.has(term)) return true;
-  for (const w of set) if (stemMatch(w, term)) return true;
+  const t = sameSpelling(term);
+  for (const w of set) {
+    const v = sameSpelling(w);
+    if (v === t || stemMatch(v, t)) return true;
+  }
   return false;
+};
+/** One entry per relationship among `kinds`, in the spelling `set` holds where it holds one. PURE. */
+const oneSpellingEach = (kinds, set) => {
+  const byWord = new Map();
+  for (const k of kinds) {
+    const key = words(k).map(sameSpelling).join(" ");
+    if (!byWord.has(key) || words(k).every((part) => set.has(part))) byWord.set(key, k);
+  }
+  return [...byWord.values()];
 };
 
 const corpusHasKind = (set, kind) => {
@@ -310,13 +329,13 @@ export function partyFactViolations({ paragraphs = [], partyNames = [], sources 
       const aboutParty = (Array.isArray(sources.descriptiveEntries) ? sources.descriptiveEntries : [])
         .filter((t) => mentions(t, partyForm));
       const partyCorpus = new Set(words(aboutParty.join(" \n ")));
-      const asserted = RELATIONSHIP_KINDS.filter((k) => mentions(text, k) && !corpusHasKind(partyCorpus, k));
-      const sourced = RELATIONSHIP_KINDS.filter((k) => corpusHasKind(partyCorpus, k));
+      const asserted = oneSpellingEach(RELATIONSHIP_KINDS.filter((k) => mentions(text, k) && !corpusHasKind(partyCorpus, k)), new Set(words(text)));
+      const sourced = oneSpellingEach(RELATIONSHIP_KINDS.filter((k) => corpusHasKind(partyCorpus, k)), partyCorpus);
       if (asserted.length && sourced.length) {
         // It outranks an "invented" row naming the same word: the run DID hold material on this
         // relationship and the narrative departed from it, which is a different repair.
         const inv = bucket.get("invented");
-        for (const k of asserted) if (inv) for (const t of [...inv.terms]) if (k.startsWith(t)) inv.terms.delete(t);
+        for (const k of asserted) if (inv) for (const t of [...inv.terms]) if (sameSpelling(k).startsWith(sameSpelling(t))) inv.terms.delete(t);
         if (inv && !inv.terms.size) bucket.delete("invented");
         bucket.set("contradicted", { terms: new Set(asserted), frame: `source says ${sourced.join("/")}` });
       }

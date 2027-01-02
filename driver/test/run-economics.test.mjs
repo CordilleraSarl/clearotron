@@ -2,13 +2,12 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // run-economics.test.mjs — the three instruments. Fully offline, $0.
 //
-// The fixtures are shaped from REAL journal rows, not invented ones (invented fixtures certify the bug):
-//   · the killed-turn shape is a 2026-07-29 production clearance's register-digest stage — attempt 2,
-//     code 143, wall 484.913, `usage: null`, `signals: {}` (a record predating the reads and output
-//     gauges), which tokens.mjs rolls up as zero tokens for 8 minutes of opus;
-//   · the landed shape is the 2026-08-02 R1 E2E run's register-unit:incumbent-class row — usage.output
-//     15,223 against output {present:true, size:3846};
-//   · the emitted-vs-landed arithmetic is the one repair-contract.mjs:15-18 records for the 07-30
+// The fixtures follow the journal's real row layouts (a fixture in a layout nobody writes certifies the bug):
+//   · the code-side shape is a register-digest row from a record that predates the reads and output
+//     gauges, which tokens.mjs rolls up as zero tokens however long the stage ran;
+//   · the landed shape is a register-unit:incumbent-class row whose usage.output is large against a
+//     small landed output;
+//   · the emitted-vs-landed arithmetic is the one repair-contract.mjs records for the
 //     settlement flush, and this file pins that it reproduces.
 
 import { test } from "node:test";
@@ -32,7 +31,7 @@ function mkRun(stages = {}, { runEvents = [], status = null } = {}) {
 }
 
 const agentRow = (o) => ({
-  ts: "2026-08-02T17:16:58.595Z", attempt: 1, key: "k", agent: "test",
+  ts: "2026-05-04T09:00:00.000Z", attempt: 1, key: "k", agent: "test",
   model: "sonnet", modelUsed: "anthropic/claude-sonnet-5",
   engine: "anthropic-agent", authMode: "subscription",
   code: 0, wall: 312.9, status: "ok", fail: null, ...o,
@@ -45,28 +44,29 @@ const agentRow = (o) => ({
 // `register-unit%3Aincumbent-class` there. That is run-economics.mjs's to fix.
 test("runEconomics: token counts split by billing class, per dispatch and per stage, tagged with the billing path that would price them", {
 }, () => {
+  // Invented values, in the layouts the journal writes.
   const dir = mkRun({
     "register-digest": [
-      agentRow({ model: "opus", modelUsed: "anthropic/claude-opus-5", usage: { input: 53, output: 50200, cacheRead: 2473810, cacheWrite: 137024, total: 2661087 } }),
+      agentRow({ model: "opus", modelUsed: "anthropic/claude-opus-5", usage: { input: 40, output: 21000, cacheRead: 3200000, cacheWrite: 410000, total: 3631040 } }),
     ],
     "register-unit:incumbent-class": [
-      agentRow({ usage: { input: 46, output: 15223, cacheRead: 2131130, cacheWrite: 110109 } }),
+      agentRow({ usage: { input: 15, output: 18000, cacheRead: 2500000, cacheWrite: 290000 } }),
     ],
   });
   try {
     const e = runEconomics(dir);
     assert.deepEqual(BILLING_CLASSES, ["input", "output", "cacheWrite", "cacheRead"]);
     // matter roll-up
-    assert.equal(e.tokens.output, 50200 + 15223);
-    assert.equal(e.tokens.cacheRead, 2473810 + 2131130);
-    assert.equal(e.tokens.cacheWrite, 137024 + 110109);
-    assert.equal(e.tokens.input, 99);
+    assert.equal(e.tokens.output, 21000 + 18000);
+    assert.equal(e.tokens.cacheRead, 3200000 + 2500000);
+    assert.equal(e.tokens.cacheWrite, 410000 + 290000);
+    assert.equal(e.tokens.input, 40 + 15);
     assert.equal(e.tokensComplete, true);
     // the cube: stage × billing identity × class — NOT four independent flat projections
     const d = e.byStage["register-digest"].byBilling["anthropic-agent|subscription|anthropic/claude-opus-5"];
-    assert.equal(d.tokens.output, 50200, "opus output is attributable to the opus stage, not just to opus");
+    assert.equal(d.tokens.output, 21000, "opus output is attributable to the opus stage, not just to opus");
     assert.equal(d.dispatches, 1);
-    assert.equal(e.byStage["register-unit:incumbent-class"].byBilling["anthropic-agent|subscription|anthropic/claude-sonnet-5"].tokens.cacheRead, 2131130);
+    assert.equal(e.byStage["register-unit:incumbent-class"].byBilling["anthropic-agent|subscription|anthropic/claude-sonnet-5"].tokens.cacheRead, 2500000);
     // per dispatch
     assert.equal(e.dispatches.length, 2);
     assert.equal(e.dispatches[0].usageBasis, "provider-result");
@@ -84,16 +84,15 @@ test("runEconomics: token counts split by billing class, per dispatch and per st
 // ── 2. ZERO SEMANTICS — the bug this module exists to stop ────────────────────────────────────────
 
 test("runEconomics: a dispatch with no usage is counted as UNMEASURED, never as zero — and the matter total refuses to read as complete", () => {
-  // that production register-digest stage, verbatim shape: one measured attempt, two killed turns
-  // that moved real tokens for 485s and 15s of opus and journalled `usage: null`.
+  // One measured attempt and two killed turns that journalled `usage: null`: an invented stage, in the journal's layout.
   const dir = mkRun({
     "register-digest": [
-      agentRow({ attempt: 1, model: "opus", modelUsed: "anthropic/claude-opus-5", wall: 669.015, code: 0, signals: {},
-        usage: { input: 53, output: 50200, cacheRead: 2473810, cacheWrite: 137024 } }),
-      agentRow({ attempt: 2, model: "opus", modelUsed: "anthropic/claude-opus-5", wall: 484.913, code: 143,
-        status: "error", fail: "nonzero_exit_143", signals: {}, usage: null }),
-      agentRow({ attempt: 1, model: "opus", modelUsed: "anthropic/claude-opus-5", wall: 15.281, code: 143,
-        status: "error", fail: "nonzero_exit_143", signals: {}, usage: null }),
+      agentRow({ attempt: 1, model: "opus", modelUsed: "anthropic/claude-opus-5", wall: 612.5, code: 0, signals: {},
+        usage: { input: 30, output: 14000, cacheRead: 2100000, cacheWrite: 180000 } }),
+      agentRow({ attempt: 2, model: "opus", modelUsed: "anthropic/claude-opus-5", wall: 388.25, code: 137,
+        status: "error", fail: "nonzero_exit_137", signals: {}, usage: null }),
+      agentRow({ attempt: 3, model: "opus", modelUsed: "anthropic/claude-opus-5", wall: 57.75, code: 137,
+        status: "error", fail: "nonzero_exit_137", signals: {}, usage: null }),
     ],
   });
   try {
@@ -103,20 +102,20 @@ test("runEconomics: a dispatch with no usage is counted as UNMEASURED, never as 
     assert.equal(e.dispatchCensus.unmeasured, 2, "two killed turns recorded nothing");
     assert.equal(e.tokensComplete, false, "a total with unmeasured dispatches is not a total");
     assert.equal(e.byStage["register-digest"].tokensComplete, false, "…and the stage says so too");
-    // WHAT is missing, not merely how much: the reader can see 485 seconds of opus went unrecorded
+    // WHAT is missing, not merely how much: the reader can see how many seconds of opus went unrecorded
     assert.equal(e.unmeasuredDispatches.length, 2);
-    assert.equal(e.unmeasuredDispatches[0].wall, 484.913);
+    assert.equal(e.unmeasuredDispatches[0].wall, 388.25);
     assert.equal(e.unmeasuredDispatches[0].model, "anthropic/claude-opus-5");
-    assert.equal(e.unmeasuredDispatches[0].fail, "nonzero_exit_143");
+    assert.equal(e.unmeasuredDispatches[0].fail, "nonzero_exit_137");
     // the measured dispatch still counts in full — an absence must not suppress a measurement
-    assert.equal(e.tokens.output, 50200);
+    assert.equal(e.tokens.output, 14000);
     // and the per-dispatch row for a killed turn carries null, not four zeros
     assert.equal(e.dispatches[1].tokens, null);
     assert.equal(e.dispatches[1].usageBasis, null);
     // the killed turns are still attributed to a billing bucket (dispatch counted, tokens not invented)
     const b = e.byBilling["anthropic-agent|subscription|anthropic/claude-opus-5"];
     assert.equal(b.dispatches, 3);
-    assert.equal(b.tokens.output, 50200);
+    assert.equal(b.tokens.output, 14000);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -148,31 +147,31 @@ test("runEconomics: no telemetry dir → nothing is claimed complete (an absent 
 
 // ── 3. emitted-vs-landed ──────────────────────────────────────────────────────────────────────────
 
-test("emitted-vs-landed reproduces the recorded 07-30 measurement (~13-14% landed) from the journal alone", () => {
-  // repair-contract.mjs:15-18 — the register-digest settlement flush: three attempts emitting
-  // 105,747 + 137,519 + 36,362 output tokens, final register-findings.md 160,913 B.
+test("emitted-vs-landed: a stage's landed share is computed from its journal alone", () => {
+  // An invented settlement flush: three attempts emitting 250,000 + 240,000 + 60,000 output tokens, and a final
+  // register-findings.md of 900,000 B.
   const dir = mkRun({
     "register-digest": [
-      agentRow({ attempt: 1, model: "opus", modelUsed: "anthropic/claude-opus-5", wall: 1402, code: 1, fail: "invalid_file:register-findings.md:x",
-        usage: { output: 105747 }, output: { name: "register-findings.md", sha: "a", size: 103639, present: true }, wrote: true }),
-      agentRow({ attempt: 2, model: "opus", modelUsed: "anthropic/claude-opus-5", wall: 1506, code: 1, fail: "invalid_file:register-findings.md:x",
-        usage: { output: 137519 }, output: { name: "register-findings.md", sha: "b", size: 154940, present: true }, wrote: true }),
-      agentRow({ attempt: 3, model: "opus", modelUsed: "anthropic/claude-opus-5", wall: 578, code: 0, fail: null,
-        usage: { output: 36362 }, output: { name: "register-findings.md", sha: "c", size: 160913, present: true }, wrote: true }),
+      agentRow({ attempt: 1, model: "opus", modelUsed: "anthropic/claude-opus-5", wall: 2400, code: 1, fail: "invalid_file:register-findings.md:x",
+        usage: { output: 250000 }, output: { name: "register-findings.md", sha: "7b1d4e20c9a3", size: 610000, present: true }, wrote: true }),
+      agentRow({ attempt: 2, model: "opus", modelUsed: "anthropic/claude-opus-5", wall: 2300, code: 1, fail: "invalid_file:register-findings.md:x",
+        usage: { output: 240000 }, output: { name: "register-findings.md", sha: "0c5a9f13e7b2", size: 780000, present: true }, wrote: true }),
+      agentRow({ attempt: 3, model: "opus", modelUsed: "anthropic/claude-opus-5", wall: 600, code: 0, fail: null,
+        usage: { output: 60000 }, output: { name: "register-findings.md", sha: "e24b8a6d1f05", size: 900000, present: true }, wrote: true }),
     ],
   });
   try {
     const e = runEconomics(dir);
     const s = e.byStage["register-digest"];
-    assert.equal(s.emittedOutputTokens, 279628);
-    assert.equal(s.landedBytes, 160913, "the LAST present size — the durable bytes a reader gets");
-    assert.equal(Math.round(s.landedShare * 1000) / 1000, 0.144);
+    assert.equal(s.emittedOutputTokens, 250000 + 240000 + 60000);
+    assert.equal(s.landedBytes, 900000, "the LAST present size — the durable bytes a reader gets");
+    assert.equal(Math.round(s.landedShare * 1000) / 1000, Math.round((900000 / ((250000 + 240000 + 60000) * 4)) * 1000) / 1000);
     assert.equal(e.emittedVsLanded.landedShareBasis, "landedBytes / (emittedOutputTokens * bytesPerOutputTokenAssumed)");
     assert.equal(e.emittedVsLanded.bytesPerOutputTokenAssumed, 4);
     assert.equal(e.emittedVsLanded.landedShareIsFloor, false, "every stage reported its landed bytes");
     // the divisor is an assumption, so the raw pair must always be there to recompute from
-    assert.equal(e.emittedVsLanded.emittedOutputTokens, 279628);
-    assert.equal(e.emittedVsLanded.landedBytes, 160913);
+    assert.equal(e.emittedVsLanded.emittedOutputTokens, 250000 + 240000 + 60000);
+    assert.equal(e.emittedVsLanded.landedBytes, 900000);
     // the half that cannot be known is named rather than implied
     assert.match(e.emittedVsLanded.thinkingNotSeparable, /billed inside output_tokens/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -213,18 +212,17 @@ test("emitted-vs-landed: the three ways a stage can have no landed bytes are thr
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-// Both rows below are verbatim shapes off real runs (the 2026-08-02 R1 E2E run and a 2026-07-29
-// production clearance).
-// Without these two branches the instrument reported, on real data, "the token total is incomplete" for
-// a run where nothing was missed, and "no stage ever landed anything" for a run holding 124 KB of
-// artifacts — the absence-reads-as-a-finding failure in both directions at once.
+// Both rows below follow real journal layouts, with invented values: an agent row and a code-side row.
+// Without these two branches the instrument would report "the token total is incomplete" for a run where
+// nothing was missed, and "no stage ever landed anything" for a run that wrote its artifacts — the
+// absence-reads-as-a-finding failure in both directions at once.
 test("runEconomics: a code-side dispatch spends no model tokens — a measurement, not a gap in one", () => {
   const dir = mkRun({
     "register-unit:saturation-probe": [{
-      ts: "2026-08-02T17:11:47.007Z", attempt: 1, key: "k", agent: "test",
-      model: "code", modelUsed: "code:execute-plan", code: 0, wall: 1.383, status: "ok", fail: null,
+      ts: "2026-05-04T09:30:00.000Z", attempt: 1, key: "k", agent: "test",
+      model: "code", modelUsed: "code:execute-plan", code: 0, wall: 0.812, status: "ok", fail: null,
       laneWaitMs: 0, summary: "direct-executed 3/3 dictated entries",
-      output: { name: "saturation-probe.md", sha: "e5c926aab273", size: 1016 },
+      output: { name: "saturation-probe.md", sha: "5f1e0c3a9b27", size: 2048 },
     }],
     "synthesis": [agentRow({ usage: { output: 100 }, output: { name: "n.md", sha: "a", size: 50, present: true }, wrote: true })],
   });
@@ -240,12 +238,12 @@ test("runEconomics: a code-side dispatch spends no model tokens — a measuremen
 
 test("runEconomics: a pre-AD-4 fileMeta output record still yields landed bytes — historical runs stay reconstructible", () => {
   const dir = mkRun({
-    "blind-frame": [agentRow({ usage: { output: 4000 }, output: { name: "blind-frame.md", sha: "1a1666a67417", size: 11566 } })],
-    "gone": [agentRow({ usage: { output: 1000 }, output: { name: "x.md", sha: null, size: 0 } })],   // fileMeta's missing-file shape
+    "blind-frame": [agentRow({ usage: { output: 3100 }, output: { name: "blind-frame.md", sha: "3c9d1e7a2b40", size: 24576 } })],
+    "gone": [agentRow({ usage: { output: 900 }, output: { name: "x.md", sha: null, size: 0 } })],   // fileMeta's missing-file shape
   });
   try {
     const e = runEconomics(dir);
-    assert.equal(e.byStage["blind-frame"].landedBytes, 11566, "a non-null sha means those bytes were read off disk");
+    assert.equal(e.byStage["blind-frame"].landedBytes, 24576, "a non-null sha means those bytes were read off disk");
     assert.equal(e.byStage["gone"].landedBytes, null, "…and sha:null means they were not");
     assert.match(e.byStage["gone"].landedBytesReason, /expected and never landed/);
   } finally { rmSync(dir, { recursive: true, force: true }); }

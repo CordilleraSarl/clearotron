@@ -18,10 +18,9 @@
 // happens to them.
 //
 // `.postponed` is the one that was missing from the test deploy guard, and a park is the very moment a
-// deploy looks safe: the count drops to zero ten seconds after the park and the run resumes 110 seconds
-// later, into restarted services and a different commit. R1 PROJECT SABLE on 2026-08-04 executed
-// matter-frame through its first delivery attempt on 820ca600 and everything after the resume on
-// 7f010768, and nothing in the run record says so.
+// deploy looks safe: the count drops to zero moments after the park and the run resumes minutes
+// later, into restarted services and a different commit. A run can execute its first stages on one
+// commit and everything after the resume on another, and nothing in the run record says so.
 //
 // PURE — no node imports, so a shell guard can ask for this through one tiny script rather than
 // restating the pattern and drifting again.

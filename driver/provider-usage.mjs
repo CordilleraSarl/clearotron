@@ -30,7 +30,7 @@ import { ledgerPath as resolveLedgerPath } from "../providers/_shared/ledger-pat
 export const DEFAULT_LEDGER_PATH = resolveLedgerPath("call");
 
 // AD-4 (2026-07-30 addendum, instrumentation house rule): this list is a CONVENIENCE projection, not the
-// truth. The R2 evidence run tallied search:0 against total:286 because its calls all rode tool names this
+// truth. An evidence run once tallied almost no searches against hundreds of calls because its calls all rode tool names this
 // list had fallen behind on (`execute_plan` — the plan executor logs its internal searches under its own
 // kind) — a "0" that meant "not classified", indistinguishable from "no searches happened". Two rules now
 // hold: (1) the list carries every kind the MCP servers currently stamp (see driver/engine/mcp/*-server.mjs

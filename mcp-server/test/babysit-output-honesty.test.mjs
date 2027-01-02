@@ -6,14 +6,12 @@
 // mid-write artifact used to be invisible. But `get_run` projects `output` and did NOT project the
 // `outputWritten` companion that rides the same row — so on the one surface the E2E babysit protocol
 // polls, a stage that failed and emitted nothing read as having produced its artifact. Two shapes make
-// that concrete, both taken from the 2026-07-29 delivered production run:
+// that concrete:
 //
-//   · INHERITED — `register-digest` succeeded at run.jsonl idx 51 emitting register-findings.md @
-//     sha 1ba8feb88bef, then failed status_overloaded three times (idx 84/131/159) with that earlier
-//     file still on disk. Its rows now carry the real sha/size, correctly — and outputWritten:false.
-//   · ABSENT — `placement-inquiry` failed status_overloaded at idx 80 having emitted nothing on that
-//     dispatch. Under fileMeta that journalled {sha:null,size:0}: a record where there is no file.
-//     driver/log.mjs outputMeta writes {present:false} instead.
+//   · INHERITED — a stage succeeded and emitted its file, then failed on later attempts with that
+//     earlier file still on disk. Its rows carry the real sha/size, correctly — and outputWritten:false.
+//   · ABSENT — a stage failed having emitted nothing on that dispatch. Under fileMeta that journalled a
+//     null sha: a record where there is no file. driver/log.mjs outputMeta writes {present:false} instead.
 //
 // Lib/server imported DYNAMICALLY in before(), after _fixture sets CLEAROTRON_WORK_DIR (ESM hoisting).
 
@@ -32,7 +30,7 @@ const DELIVERED_RUN_ROWS = [
   // idx 51 — the successful pass that put register-findings.md on disk
   { ts: "2026-07-29T19:13:07.133Z", event: "stage", stage: "register-digest", trigger: "fresh", ok: true, attempts: 2,
     fail: null, model: "anthropic/claude-opus-5", inputs: [],
-    output: { name: "register-findings.md", sha: "1ba8feb88bef", size: 112422, present: true },
+    output: { name: "register-findings.md", sha: "0a1b2c3d4e5f", size: 112422, present: true },
     outputWritten: true, summary: "success" },
   // idx 80 — placement-inquiry failed on the frame-reopen having written NOTHING this dispatch
   { ts: "2026-07-29T20:02:12.472Z", event: "stage", stage: "placement-inquiry", trigger: "frame-reopen", ok: false,
@@ -42,7 +40,7 @@ const DELIVERED_RUN_ROWS = [
   // idx 84 — register-digest failed with idx 51's artifact still sitting there (LANDED, not EMITTED)
   { ts: "2026-07-29T20:05:20.483Z", event: "stage", stage: "register-digest", trigger: "settlement-flush", ok: false,
     attempts: 1, fail: "status_overloaded", model: "anthropic/claude-opus-5", inputs: [],
-    output: { name: "register-findings.md", sha: "1ba8feb88bef", size: 112422, present: true },
+    output: { name: "register-findings.md", sha: "0a1b2c3d4e5f", size: 112422, present: true },
     outputWritten: false },
 ];
 
@@ -100,7 +98,7 @@ test("AUDIT #172/1 — get_run projects outputWritten, so a failed stage's INHER
   const digest = stages.find((s) => s.stage === "register-digest");
   assert.equal(digest.ok, false, "the last register-digest dispatch failed");
   assert.equal(digest.output.name, "register-findings.md");
-  assert.equal(digest.output.sha, "1ba8feb88bef", "the file IS there — recording it is the point of the unconditional field");
+  assert.equal(digest.output.sha, "0a1b2c3d4e5f", "the file IS there — recording it is the point of the unconditional field");
   assert.equal(digest.outputWritten, false,
     "…and the surface now says THIS dispatch did not emit it — without this the babysit read is 'produced its artifact'");
 });

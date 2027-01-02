@@ -37,8 +37,8 @@ export const STAGE_DECLARATIONS = Object.freeze({
   // digest call is the findings document, so merging them would put a second writer into the ledger.
   "register-digest": { grant: ["band", "coverage", "recording-register-digest"], recording: "record_register_digest", validator: "registerFindings", labels: "prefix" },
   // `perplexity` because its doctrine orders one scoped probe before flagging: the review is the single place required to
-  // introduce evidence the upstream units did not produce. Measured on a delivered production run (2026-08-18), the stage
-  // held only `band`, ran nineteen minutes under an order it could not execute and made no such call.
+  // introduce evidence the upstream units did not produce. Without it the stage held only `band`, ran under an
+  // order it could not execute and made no such call.
   "narrative-refutation": { grant: ["perplexity", "band", "recording-narrative-refutation", "concern-review"], recording: "record_narrative_refutation", validator: "seniorEyeReview", labels: "prefix" },
   // synthesis drops the live register group on purpose: a live search from the judgment seat is the un-frozen, un-audited
   // query the plan freeze retired, and new register work enters only through the supplemental mint. `declination`

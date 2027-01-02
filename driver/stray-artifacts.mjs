@@ -2,13 +2,12 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // stray-artifacts.mjs —: a document nobody dictated is a document nobody validated.
 //
-// R2 @d90d9bd, 2026-08-06, `common-law-half:a`. The run dir came out carrying TWO half-a findings files:
+// In `common-law-half:a`, a run dir once came out carrying TWO half-a findings files: the dictated
+// `common-law-findings.half-a.md`, and a second one under a name nobody asked for.
 //
-//   COMMON-LAW-FINDINGS.half-a.md   18 KB, 08:57   ← nobody asked for this
-//   common-law-findings.half-a.md   36 KB, 09:21   ← the dictated output
-//
-// Different documents, not a copy. `grep -c COMMON-LAW-FINDINGS _driver/run.jsonl` → 0: the driver never
-// dictated that path, never validated it, never read it. The model invented a filename and wrote 18 KB
+// Different documents, not a copy: the driver never
+// dictated that path, never validated it, never read it. The model invented a filename and wrote a
+// whole document
 // to it, and the run dir is PUBLISHED AND ARCHIVED. A reader cannot tell the two apart by name, and the
 // stray one is the stale one.
 //
@@ -27,6 +26,7 @@
 import { GRID_SEATS } from "./common-law-receipts.mjs";
 import { gridProvenancePath } from "./engine/mcp/grid-provenance.mjs";   // — the sidecar's name comes from its writer, never a second spelling
 import { lastSegment, hasSep } from "../shared/path-seps.mjs";   // a Windows path is built with "\"
+import { writerDecisionsFiles } from "./concern-record-run.mjs";   // the writer's whole record, as the pass that wrote it logged it
 
 /**
  * Every artifact path the driver dictates, from the paths() factory itself — which IS the dictated
@@ -89,6 +89,9 @@ export function dictatedPaths(P, { halves = GRID_SEATS, axes = [], platform = pr
         if (typeof ledger === "string") out.add(gridProvenancePath(ledger));
       }
     } catch { /* no grid ledgers on this run shape */ }
+    // — the writer's whole decisions, beside the run when its block was shortened, NAMED by the run-log line the pass that
+    // wrote them left (concern-record-run.mjs writerDecisions), never by a pattern over what is on disk.
+    for (const f of writerDecisionsFiles(P.runDir)) out.add(`${P.runDir}/${f}`);
   }
   return out;
 }

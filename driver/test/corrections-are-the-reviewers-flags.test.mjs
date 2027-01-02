@@ -5,8 +5,8 @@
 // `parseCorrections` selected on `^(?:[-*•]|\d+[.)])\s+\S`. The reviewer writes its flags bold-numbered,
 // `**1. [kind: coverage-disposition] [on: 4] …`, and against that line `^[-*•]` matches the first
 // asterisk and then `\s+` meets the second: EVERY typed correction was skipped. On the preserved review
-// this was found against — an R2 comparison round, 2026-08-22 — the parser returned 10 lines with 0
-// carrying a `[kind:]` token, over a document holding 14 bold-numbered corrections of which 14 were typed.
+// this was found against, the parser returned lines almost none of which carried a `[kind:]` token, over a
+// document whose bold-numbered corrections were typed.
 //
 // Three consumers, and only one is telemetry: the corrective pass's typed worklist, the scope
 // narrowing (which never obtained, because the matched lines carry no `[on:]` either), and the BLOCKING

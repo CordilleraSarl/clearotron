@@ -348,7 +348,7 @@ export const CAPABILITIES = Object.freeze({
   // so the intersection is the vendor's rather than something reassembled here from two sweeps.
   //
   // EVIDENCED ON THE DETERMINISTIC SHAPE, AND ONLY THERE, on purpose. Under `match: contains`, adding
-  // `filters.owner_name` to a term returns a PROPER SUBSET of that term alone — which is what an
+  // `filters.owner_name` to a term returns a STRICT SUBSET of that term alone — which is what an
   // intersection has to be. The ranked shape does NOT show that: under `strategies` the same pair
   // answers MORE with the extra clause than without it. Recall under `similar` is not fixed, so ranked
   // totals are not comparable across two requests and cannot evidence a set relation in either

@@ -144,10 +144,10 @@ function nonEmpty(content, min = MIN) {
  * — THE TOKEN NAMES THE MEMBER THAT FAILED, NOT ONLY THE GROUP.
  *
  * The label belongs to the whole group, so a multi-marker check reported both parts whichever one was
- * missing. On R5 that pointed 30 of 30 report-card seats at the half they had got right: the token said
- * `missing:card+detail` while all 30 carried `### Full detail` and 0 carried the H2 the prompt forbade
+ * missing. In testing that pointed most report-card seats at the half they had got right: the token
+ * said `missing:card+detail` while they carried `### Full detail` and the heading level the prompt forbade
  * them to write. The seat inspects its file, finds the named section present, rewrites, gets the identical
- * token, and the ladder exhausts. 12.5 minutes of dispatch per run, every run, since 2026-08-16.
+ * token, and the ladder exhausts, costing minutes of dispatch on every run.
  *
  * ── WHY THE LABEL STAYS AND THE MEMBER IS APPENDED ──────────────────────────────────────────────────
  *
@@ -553,8 +553,8 @@ function commonLawEvidence(p, c) {
       // and still reported clean past a recorded cultural-criticism receipt — a list is not a disposition.
       // (owner's ruling 2026-08-04): armed is now the whole condition. The gate used to additionally
       // require that some section matched a stock clean-claim phrase, which made a validation gate depend
-      // on wording surviving the model's own redrafting — the 2026-08-04 R2 run was DELIVERED with 52
-      // recorded receipts and zero checked. connotation_search_missing below rides the same structural
+      // on wording surviving the model's own redrafting — a test run was DELIVERED with every recorded
+      // receipt unchecked. connotation_search_missing below rides the same structural
       // arm, so deleting the PR section no longer silences it either.
       const dispositionArmed = spec?.connotation?.disposition_required === true;
       // — the MERGED form the driver assembled from the halves at the merge. Without it the canonical
@@ -905,8 +905,8 @@ export function parseLines(line) {
 // The old selector was `^(?:[-*•]|\d+[.)])\s+\S`, and it skipped EVERY typed correction the reviewer
 // wrote. The reviewer writes them bold-numbered — `**1. [kind: coverage-disposition] [on: 4] …` — and
 // against that line `^[-*•]` matches the first asterisk, then `\s+` meets the second and the match
-// fails. Measured on a preserved review (an R2 comparison round, 2026-08-22): 10 lines selected, 0
-// carrying a `[kind:]` token, over a document holding 14 bold-numbered corrections, all 14 typed.
+// fails. Measured on a preserved review: the lines it selected carried almost none of the `[kind:]` tokens,
+// over a document whose bold-numbered corrections were all typed.
 //
 // What it selected instead was noise of two shapes, and the second is why fixing the numerator alone
 // would not have been enough: five self-check answers from the reviewer's own sanity section
@@ -2246,9 +2246,8 @@ export const validators = {
             // six axes and hid that every one was the same axis. Count the axes, not the rows.
             const axes = [...new Set(v2.map((v) => v.axis))];
             // ── 2026-08-05: THE TOKEN NAMED THE AXIS AND NOTHING ELSE, AND THE AXIS IS NOT THE DEFECT ──
-            // R2 @7ce4f27 died here on `repeat-signature` after four identical attempts. The gate had
-            // found ONE unaccounted class — class 5, `unenumerated`, in block
-            // supp:incumbent-class:owner:abbvie-inc:f5137d37 (703 hits) — among 91 blocks on that axis. The
+            // A test run died here on `repeat-signature` after four identical attempts. The gate had
+            // found ONE unaccounted class, `unenumerated`, in one owner block among many on that axis. The
             // token said only `:incumbent-class`, so correctionHint could only speak in generalities, and its
             // generality was drawn from the TERM shape: it told the model to find "a multi-term OR-stack whose
             // per-term accounting is incomplete" and to name "which terms are unaccounted". Every block on

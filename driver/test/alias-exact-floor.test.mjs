@@ -57,10 +57,10 @@ test("the separator class is reference-score's, character for character", () => 
 });
 
 test("member 1 and the existing tiers are untouched", () => {
-  assert.equal(classifyRecord("澜珀", ["PROJECT SABLE", "澜珀"]).basis, "script-exact");
-  assert.equal(classifyRecord("PROJECT SABLE", ["PROJECT SABLE"]).basis, "normalized-equal");
-  assert.equal(classifyRecord("PROJECT SABLES", ["PROJECT SABLE"]).tier, "near-identical");
-  assert.equal(classifyRecord("ZEBRA WIDGET", ["PROJECT SABLE"]).tier, "other");
+  assert.equal(classifyRecord("甲乙", ["EXAMPLE MARK", "甲乙"]).basis, "script-exact");
+  assert.equal(classifyRecord("EXAMPLE MARK", ["EXAMPLE MARK"]).basis, "normalized-equal");
+  assert.equal(classifyRecord("EXAMPLE MARKS", ["EXAMPLE MARK"]).tier, "near-identical");
+  assert.equal(classifyRecord("ZEBRA WIDGET", ["EXAMPLE MARK"]).tier, "other");
 });
 
 test("a single-token label never takes the alias path — no list, no promotion", () => {

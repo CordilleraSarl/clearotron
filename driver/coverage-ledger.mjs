@@ -501,9 +501,9 @@ export function parseCoverageLedger(md) {
 // TWO MORE OPTIONAL COLUMNS, AND THEY CLOSE A DRIFT THE RENDERER'S OWN DOCTRINE FORBIDS. The form is the
 // source and the prose table and this JSON are both renders of it, "so they agree by construction and
 // neither can be the thing that drifts" — and they did not agree: a form row carries `total_hits` and the
-// table prints it as "N hits", while this JSON dropped it. Measured on R18 of 2026-09-27: 50 rows of four
-// fields, and not one of the 49 coverage-limited rows carried a count, so a reader could not tell a slice
-// holding 200 records from one holding 300,000. Ruling 551 puts the count on the row in as many words.
+// table prints it as "N hits", while this JSON dropped it. So no coverage-limited row carried a count, and a
+// reader could not tell a slice holding a few hundred records from one holding many thousands. The
+// ruling puts the count on the row in as many words.
 //
 // `qid` rides for the same reason the form keeps it in its own column: it is what joins a coverage row to
 // the plan's question, and without it the count can only be re-attached by matching prose. A seat-added

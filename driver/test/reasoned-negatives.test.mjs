@@ -318,9 +318,9 @@ test("report-data carries the declared ground beside the per-member positions", 
 
 // ── · report.md renders the reasoned negatives report.html already renders ───────────────────────
 //
-// R2, 2026-08-04: 14 findings — 6 adversarial, 4 distinguished, 4 off-field. findings.json,
-// report-data.json and report.html all carried 14; report.md had ten `## ` sections and no negatives
-// block, so four reasoned negatives about NAMED proprietors were silent on one delivered surface. The
+// In a scenario run, findings.json, report-data.json and report.html all carried every finding,
+// reasoned negatives included; report.md had only its `## ` sections and no negatives
+// block, so the reasoned negatives about NAMED proprietors were silent on one delivered surface. The
 // standing criterion is that every retrieved close match ends as a finding or a reasoned negative,
 // never as silence — and a reader of the Markdown could not know these were considered, let alone why.
 //

@@ -2,10 +2,10 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // — A DOCUMENT NOBODY DICTATED IS A DOCUMENT NOBODY VALIDATED.
 //
-// The observed defect, R2 @d90d9bd 2026-08-06: the run dir was published carrying TWO half-a findings
-// files. `COMMON-LAW-FINDINGS.half-a.md` (18 KB, 08:57) was never dictated, never validated and never
-// read — `grep -c COMMON-LAW-FINDINGS _driver/run.jsonl` returns 0 — while `common-law-findings.half-a.md`
-// (36 KB, 09:21) was the real one. Different documents, not a copy, and the stray is the stale one.
+// The observed defect: a run dir was published carrying TWO half-a findings
+// files. One, under a name nobody asked for, was never dictated, never validated and never
+// read, while `common-law-findings.half-a.md`
+// was the real one. Different documents, not a copy, and the stray is the stale one.
 //
 // The entry list below is the REAL root listing of that delivered run directory. It is what makes this
 // test worth anything: a hand-written list would prove only that the code agrees with my idea of a run

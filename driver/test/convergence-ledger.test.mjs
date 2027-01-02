@@ -4,9 +4,9 @@
 //
 //   1. the PROGRESS COUNT ("9 meaning receipts undisposed") as a NUMBER, un-truncated, on the attempt
 //      row and in the break/park comparison. The signature cannot carry it: normalizeReason collapses
-//      every digit run to "N" so the same defect signs identically across attempts. Measured on the R1
-//      shape (VIBRANTE FROSTPLUM CN, 2026-08-02): 6, 9 and 11 undisposed all sign the SAME hash, so a
-//      session that had converged 25 → 9 → 6 was indistinguishable from one repeating itself.
+//      every digit run to "N" so the same defect signs identically across attempts. On the shape that
+//      ended a test run, three different undisposed counts all sign the SAME hash, so a session that
+//      had converged close to done was indistinguishable from one repeating itself.
 //   2. an attempt whose failure is BYTE-IDENTICAL to its predecessor, recorded as `noChange`.
 //
 // RECORDING ONLY. Every assertion here that touches a decision asserts it is UNCHANGED — the sigs are

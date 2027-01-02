@@ -1399,9 +1399,9 @@ export function parseFindingsJsonLenient(raw, opts = {}) {
 // `[^a-z0-9]` folds a CJK, Cyrillic or Arabic value to the EMPTY STRING, and this key is built from two
 // of them. Measured on origin/main before the fix:
 //
-//   Shanghai Jiongwei + 澜珀   →  "shanghai jiongwei|"     ┐ same key: two DIFFERENT marks, one owner,
-//   Shanghai Jiongwei + 色彩   →  "shanghai jiongwei|"     ┘ consolidated, and the loser's prose dropped
-//   上海炯薇          + 澜珀   →  "|"                       ← BOTH halves empty
+//   Sample Trading + 甲乙     →  "sample trading|"        ┐ same key: two DIFFERENT marks, one owner,
+//   Sample Trading + 丙丁     →  "sample trading|"        ┘ consolidated, and the loser's prose dropped
+//   戊己公司       + 甲乙     →  "|"                       ← BOTH halves empty
 //
 // The second line is the severe one and it is not what I expected to find. A Chinese owner with a
 // Chinese mark keys to the empty string, so EVERY such finding in a run — across unrelated owners —
@@ -2157,9 +2157,8 @@ function recordUrlOrigin(value) {
  *
  *. `checkRecordUrlHost` asks whether a link points at the wrong register, and `recordUrlOrigin`
  * returns null for anything with no host — so the host gate returns CLEAN for `#`. That is right for its
- * own purpose and it means nothing in the findings path was asking whether the link is a link. A value of
- * `#` then composes `- Source: [EUIPO · 099999992](#)` — the delivered R5 shape is about, byte for
- * byte, reached through a path nothing rejected.
+ * own purpose and it means nothing in the findings path was asking whether the link is a link. A source
+ * line whose link target is only `#` could reach a report through a path nothing rejected.
  *
  * ABSENT IS NOT DEAD, and the distinction is the whole predicate. `null` and `""` are the sanctioned way
  * to say "this provider publishes no per-record page" — validateSource documents `""` in its own message
@@ -2233,9 +2232,9 @@ function validateMeters(meters) {
     if (entry == null) throw new Error(`finding_meter_missing:${m} (all four meters must be present; ${m} is one of: ${METER_TOKENS[m].join(", ")}${METER_TOKENS[m].includes("unknown") ? "" : ` — it has NO indeterminate value, so pick the closest band and state the uncertainty in the finding's own prose`})`);
     if (!isPlainObject(entry)) throw new Error(`finding_meter_token_invalid:${m}:${short(entry)} (each meter is { token, basis })`);
     onlyKeys(entry, METER_ENTRY_KEYS, (k) => `finding_meter_unknown:${m}.${short(k)}`);
-    // — the closed set stated POSITIVELY is what produced the failure it is reporting. R2 lost 654
-    // seconds of opus on the serial critical path to `goods_proximity:"unknown"`, and the retry that
-    // fixed it was a 50-second warm patch: the analysis was never in question, one word was. A meter with
+    // — the closed set stated POSITIVELY is what produced the failure it is reporting: a run lost time on
+    // the serial critical path to one out-of-set word, and the retry that
+    // fixed it was a warm patch: the analysis was never in question, one word was. A meter with
     // no indeterminate value says so, and says what to do instead — this is the message the retry reads.
     if (!METER_TOKENS[m].includes(entry.token))
       throw new Error(`finding_meter_token_invalid:${m}:${short(entry.token)} (must be one of: ${METER_TOKENS[m].join(", ")}${METER_TOKENS[m].includes("unknown") ? "" : `. ${m} has NO indeterminate value: never write "unknown", "n/a", "unclear", "tbd" or "none" here. Where it is genuinely indeterminate, pick the closest band — "medium" is the honest middle — and say in that finding's own reason/prose why the record leaves it open`})`);
@@ -2365,10 +2364,8 @@ export function projectMarkAssessment(ma) {
 /**
  * — THE CAP, AND IT IS DERIVED FROM THE DELIVERED CORPUS RATHER THAN PICKED.
  *
- * Row counts across the 17 delivered runs in the pool: 3 5 6 6 6 7 7 8 9 9 10 11 13 13 14 18 — and one
- * run at **1,278**. Swept: a cap of 12 clips five runs; anything at or above 18 clips exactly one, the
- * pathological tail. 24 sits clear of the observed maximum with headroom for a denser matter, and still
- * clips only that one.
+ * Swept over the row counts of the delivered runs: a lower cap clips several ordinary runs, while the cap
+ * chosen clips only one pathological run and sits clear of every other with headroom for a denser matter.
  *
  * WHY A CAP AND NOT A REMOVAL: the rows are on the page deliberately ( — the reader's own name for
  * the axis leads, so the paragraph reads as coverage rather than as identifiers), and the staff reader
