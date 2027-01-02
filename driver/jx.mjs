@@ -54,7 +54,7 @@ export const jxFoldLaneRecord = ({ cause = null, ...rest } = {}) => ({
 // frozen before any slice runs cannot state what ran, and always reading "candidates" made the source
 // assert that slices 2–3 below do not exist. So a delivered Full country run
 // could not say from its own record whether "deep China" ran or degraded to slice-1 behaviour. On the
-// 2026-08-09 R6 the SERP grid was 49/49 cells gapped on an exhausted quota — loud in the units record,
+// run where the SERP grid had cells gapped on an exhausted quota, it was loud in the units record,
 // silent in the fold. One record spoke and the other could not.
 //
 // TWO FIELDS, BECAUSE ONE CANNOT CARRY BOTH JOBS.

@@ -19,11 +19,11 @@ const c = (key, uri, decision, builtHash) => ({ concernKey: key, builtHash, owne
 test("the concern a failed re-decision left undecided is handed back on the next rebuild", () => {
   // As the failed re-decision leaves it: the moved concern rebuilt, with its new evidence and no decision.
   const leftByTheFailure = { run: { decided: true }, concerns: [
-    c("owner:arden quay", "/mark/eu/910001", fin("High"), "h-a"),
+    c("owner:vorlane quay", "/mark/eu/910001", fin("High"), "h-a"),
     c("owner:belcourt mill", "/mark/eu/920001", null, "h-b-moved"),
   ] };
   // The next pass: nothing has moved since.
-  const rebuilt = { concerns: [c("owner:arden quay", "/mark/eu/910001", null, "h-a"), c("owner:belcourt mill", "/mark/eu/920001", null, "h-b-moved")] };
+  const rebuilt = { concerns: [c("owner:vorlane quay", "/mark/eu/910001", null, "h-a"), c("owner:belcourt mill", "/mark/eu/920001", null, "h-b-moved")] };
   const { record, keys } = carryDecisions(leftByTheFailure, rebuilt);
   assert.deepEqual(keys, ["owner:belcourt mill"]);
   assert.equal(record.concerns[0].decision.band, "High", "a concern whose evidence stands keeps its decision");

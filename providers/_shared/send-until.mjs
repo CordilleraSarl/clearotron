@@ -4,8 +4,8 @@
 // send-until.mjs — the time after which a plan call sends no further question to the register.
 //
 // A plan call runs inside a model's turn, and the turn has a deadline. When the call outlasted it, the call and the
-// turn ended together, so the unit could not write what the call had answered: on a production run on 2026-10-21 a
-// unit's plan search ran into the register's gateway timeouts on every attempt and never wrote its result. The
+// turn ended together, so the unit could not write what the call had answered: a unit whose plan search
+// met gateway timeouts on every attempt never wrote its result. The
 // driver now hands each turn's tool servers a time to stop sending (CLEAROTRON_GATHER_SEND_UNTIL_MS, set per turn by
 // the gateway, ahead of the turn's own deadline by a reserve). Past it, the executor sends no new question and a
 // timed-out question is not split again; the call returns what it holds and the turn has the time to write it.

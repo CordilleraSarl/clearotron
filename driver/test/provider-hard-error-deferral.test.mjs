@@ -186,8 +186,8 @@ test("ladderExhaustedQids carries a prior deferral forward — the conversion ca
 // ────────────────────────────────────────────────────────────────────────────────────────────────────
 // ROUND 2 — the regression E2E found on 2026-08-12, and why condition 2 needed an exception.
 //
-// R1 PROJECT SABLE died at fan-in on BOTH engines over one slice, 26 and ~46 minutes in:
-//   incumbent-class:owner:sky-limited+watch ← HTTP 400: APPLICANT_NAME - The system did not recognize…
+// A scenario run died at fan-in on BOTH engines over one slice, well into the run:
+//   incumbent-class:owner:<owner>+watch ← HTTP 400: APPLICANT_NAME - The system did not recognize…
 // A 400 is not transient ⇒ the fan-in stamps `deterministic` ⇒ deterministic does not ride the ladder ⇒
 // there is never a second fan-in ⇒ "already recorded as missing" is never true ⇒ the round-1 conversion
 // could not fire, and the run died over the error class that most deserved the exit.

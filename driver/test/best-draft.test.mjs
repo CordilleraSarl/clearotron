@@ -2,8 +2,8 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // — the best-draft carry: a recovery park must CONTINUE the work, not restart it.
 //
-// The measured defect: both common-law halves of the 2026-08-05 R2 run converged 27→4→1 and 21→3→2 inside
-// one dispatch, the park re-commissioned the stage cold, and the next cycle restarted at 21 and 13. Three
+// The measured defect: on a scenario run both common-law halves converged close to done inside
+// one dispatch, the park re-commissioned the stage cold, and the next cycle restarted from the top. Three
 // cycles of converge-then-reset is exactly what the defect budget allows before terminal.
 //
 // The unit half is pure and offline. The integration half drives runStage through a fake engine, the same

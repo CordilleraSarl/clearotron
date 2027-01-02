@@ -177,9 +177,9 @@ export const unescapeBoundaries = (line) => {
  * Does this entry fire on this line?
  *
  * The trailing guard is dropped for a name distinctive enough that a longer token containing it is the
- * same name wearing a suffix ( — `Arden` must also catch `ARDENT`). The LEADING guard always stays,
- * which keeps this a word-boundary family rather than bare containment: `Arden` still cannot fire
- * inside `warden`.
+ * same name wearing a suffix, so such a name also fires where letters follow it. The LEADING guard always
+ * stays, which keeps this a word-boundary family rather than bare containment: the name still cannot fire
+ * inside a longer word that only ends with it.
  *
  * @param {string} name       the entry, spelled as the table spells it
  * @param {string} line       a line of source, already through unescapeBoundaries

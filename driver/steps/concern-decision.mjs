@@ -17,7 +17,7 @@ import { rederiveRecallAfterDecision } from "../register-digest-run.mjs";
 import { deriveFloorDuty } from "../placement-pass-record.mjs";
 import { armFloorDuty } from "../floor-duty.mjs";
 import {
-  buildAndKeepConcernRecord, checkWriterAgainstDecisions, concernRecordForDecision, concernRecordPath, decisionsForWriter, withHeldChecks,
+  buildAndKeepConcernRecord, checkWriterAgainstDecisions, concernRecordForDecision, concernRecordPath, withHeldChecks, writerDecisions,
   readConcernRecord, rebuildKeepingDecisions, reviewBlock, syncWriterFromFindings,
 } from "../concern-record-run.mjs";
 import { settleOneShotStamp } from "../stage-freshness.mjs";
@@ -155,7 +155,7 @@ async function decide(ctx, { only = null, why = "returned", runQuestion = null }
   rederiveRecallAfterDecision(ctx);
   armFloorDuty(ctx.paths.runDir);
   deriveFloorDuty(ctx, { ok: true }, again ? "concern-redecided" : "concern-decision");
-  ctx.concernDecisions = decisionsForWriter(withHeldChecks(ctx.paths, record));
+  ctx.concernDecisions = writerDecisions(ctx.paths, withHeldChecks(ctx.paths, record));
   recordDecisionSeam(ctx, record, again);
   runLog(ctx.paths.runDir, {
     event: again ? "concerns-redecided" : "concerns-decided", concerns: record.concerns.length, returned: only?.length ?? 0, runReturned: Boolean(runQuestion),
@@ -234,7 +234,7 @@ export async function redecideStale(ctx) {
     // NOTHING A DECISION RESTS ON MOVED: an input was written again, and every concern built from it is as it was decided.
     // The decision's stamp takes the files as they now stand, so the delivery check does not hold the run on them.
     settleOneShotStamp(ctx.paths.runDir, "concern-decision", stageInputs("concern-decision", ctx.paths, { axes: ctx.axes ?? [] }), "no-concern-moved");
-    ctx.concernDecisions = decisionsForWriter(withHeldChecks(ctx.paths, record));
+    ctx.concernDecisions = writerDecisions(ctx.paths, withHeldChecks(ctx.paths, record));
     return [];
   }
   prepareInstallationCopies(ctx);

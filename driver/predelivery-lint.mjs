@@ -2384,8 +2384,8 @@ export function recordCarryChecks({ recordCarry }) {
 // exactly the shape `record-carry.mjs` uses: not one retrieved candidate reached a finding, while the
 // findings themselves name URLs. Those are statements about the same candidates, so the trace is
 // wrong. The pipeline noted it and nothing else read it — `recordCarryChecks` above reads
-// `record-carry` alone, and no arm anywhere read the common-law or jx carries. On R6 (2026-08-23) the
-// `jx-zh-grid` slice recorded `degenerate: true` — 567 retrieved, 0 findings, 65 findings_urls —
+// `record-carry` alone, and no arm anywhere read the common-law or jx carries. So a carry slice could
+// record hundreds retrieved, no findings and dozens of findings_urls —
 // while `record-carry.degenerate` was `false`, so the one arm that existed never fired and no surface
 // a person reads carried it.
 //

@@ -306,7 +306,7 @@ reasoning.
 
 You send no rolled-up line. Your row statuses are what synthesis reads when it writes `coverage_judgment`. A `sufficient:false` does not re-search; a `deferred` row may be re-run by the driver.
 
-**Saturated dominant/meaning-token (the COLORA→色彩 case).** The funnel enumerates the class-scoped contains band
+**Saturated dominant/meaning-token (the LADRIVO→梯子 example).** The funnel enumerates the class-scoped contains band
 for a saturated dominant element or `translit-*-meaning` token (the token kept as the search predicate;
 goods-vocabulary words are **never** ANDed into the search text — goods-relevance is judged at SELECTION). If that
 named slice came back `enumerated`, read it and clear or surface its hits. If it came back `incomplete` AND it is

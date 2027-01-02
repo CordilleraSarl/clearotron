@@ -269,8 +269,8 @@ test("with NO kill in the ladder a LATER attempt still rescues its own fresh, va
 
 // ── — THE WALL RESCUE ────────────────────────────────────────────────────────────────────────
 // A stage SIGKILLed at its hard wall AFTER writing a complete, valid artifact is a stage that SUCCEEDED.
-// On the R1 run of 2026-08-04 the run instead walled twice, parked, and the resume two minutes later
-// SKIPPED the stage because the artifact was there and passed its validator — 77 minutes of dispatch and
+// In testing a run instead walled twice, parked, and the resume
+// SKIPPED the stage because the artifact was there and passed its validator — the dispatch and
 // one park out of three spent after the deliverable was finished.
 //
 // The discriminator against the audit-2 torn draft below is QUIESCENCE, and only quiescence: the artifact
@@ -333,13 +333,13 @@ test("a hard-wall kill whose artifact was still being written is REFUSED — and
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-// — THE R1 SHAPE, AND THE ONE THE RECORD COULD NOT NAME.
+// — THE WALL-KILL SHAPE, AND THE ONE THE RECORD COULD NOT NAME.
 //
-// 2026-08-09 R1: placement-inquiry was killed at its hard wall having written a complete, valid
-// placement-recommendations.md and lain quiescent for 371 s against a 60 s bar. The rescue still refused
+// In testing, placement-inquiry was killed at its hard wall having written a complete, valid
+// placement-recommendations.md and lain quiet well past the bar. The rescue still refused
 // — validators.placement fails `placementmodel_missing` while the structured sibling placements.json is
-// absent, and the seat writes the prose first. 31 minutes of finished work were discarded and re-run
-// cold, and `grep -c rescue run.jsonl` on that delivered run returns 0: the reason lived in a note() and
+// absent, and the seat writes the prose first. The finished work was discarded and re-run
+// cold, and `grep -c rescue run.jsonl` on that delivered run found nothing: the reason lived in a note() and
 // never reached the journal. Reconstructing it took an mtime comparison against a preserved run dir.
 //
 // On the row, this case and the one above were both `rescued: null`. They are now distinguishable.

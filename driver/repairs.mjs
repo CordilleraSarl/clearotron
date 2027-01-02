@@ -205,8 +205,8 @@ export function classifyFailureReason(reason) {
 // Nothing recorded that this had happened, so the gap could only be found by reading a log by hand.
 //
 // THIS CHANGES NO BUDGET, AND THAT IS THE DESIGN, not a limitation of it. The issue's own correction
-// (2026-08-13) withdrew the trend rule it proposed: R6 showed a FLAT count (74 → 74) on a stage that was
-// about to succeed, and a ceiling read off that trend would have killed the run at 2/9. Both runs
+// withdrew the trend rule it proposed: a test run showed a FLAT count on a stage that was
+// about to succeed, and a ceiling read off that trend would have killed it. Both runs
 // recovered on exactly the park the current default grants. So the class stays "unknown" and keeps its
 // one park; what is new is only that the failure gets NAMED. Minting a new class value would be that
 // refuted rule arriving by the back door — decideRecovery's parkBudget sends any class outside
@@ -289,9 +289,9 @@ export function bareStage(stage) {
 // the only evidence a repeating failure has of CONVERGING: 25 → 9 → 6 is a session closing on the fix,
 // 12 → 11 → 11 is one that has stopped moving. The signature above cannot carry it BY CONSTRUCTION:
 // normalizeReason collapses every digit run to "N" so the same defect signs identically across
-// attempts, and past the cap the tail is hashed AFTER that collapse. Measured on the shape that killed
-// the R1 scenario (2026-08-02): 6, 9 and 11 undisposed all sign common-law-half:b|55a5bb01bd0c, and all
-// three sign 64335a6ff668 on the long-list shape that runs past the cap — identical either way, so the
+// attempts, and past the cap the tail is hashed AFTER that collapse. On the shape that ended a test
+// run, three different undisposed counts all sign the same reason, and all three sign the same hash
+// on the long-list shape that runs past the cap — identical either way, so the
 // terminal read "repeating itself" over a session that was converging. The count travels as its OWN
 // typed field NEXT TO the signature, never inside it — the signature keeps signing what it signs today.
 //

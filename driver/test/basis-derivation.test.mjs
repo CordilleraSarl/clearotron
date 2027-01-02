@@ -12,11 +12,11 @@
 // THE TWO HOLES A DERIVATION CLOSES, both measured on the archived runs the pass itself scored:
 //
 //   1. IT RAN ONCE, BEFORE REFUTATION. Re-derived on the delivered findings.json, its own counts do not
-//      hold — 35→37, 28→31, 37→38, 41→40. Stamps entered and left the deliverable after the only pass
+//      hold. Stamps entered and left the deliverable after the only pass
 //      that policed them.
-//   2. `off_disk` WAS NEVER A VIOLATION. the 2026-08-10 R6 delivered on its own artifact
-//      reading {"stamped":19,"read":0,"off_disk":19,"violations":0} — nineteen meters resting on the
-//      official record, zero of those records ever fetched, and no violation reported.
+//   2. `off_disk` WAS NEVER A VIOLATION. A run could deliver with
+//      many meters resting on the official record, none of those records ever
+//      fetched, and no violation reported.
 //
 // Run:  node --test driver/test/basis-derivation.test.mjs
 
@@ -115,7 +115,7 @@ test("differential: the three all-read runs re-derive to zero demotions, and R6'
     assert.deepEqual(rows, [], `${stamped}/${stamped} → nothing demoted: the derivation agrees with the pass where the pass was right`);
   }
 
-  // The 2026-08-10 R6: 19 stamped, 0 on disk. The pass called this violations:0 and the run delivered.
+  // Many stamped, none on disk: the pass reported no violation and the run delivered.
   const r6 = nRun(19, false);
   const old = findUnreadRatedSources({ findings: r6.findings, hasRecord: () => false, wasRead: () => false });
   assert.equal(old.rows.length, 19);

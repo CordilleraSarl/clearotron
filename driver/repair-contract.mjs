@@ -6,16 +6,11 @@
 // one of these tails, so the write-mode decision lives here instead of being re-typed (and re-decided)
 // at ~21 call sites.
 //
-// WHY THIS EXISTS (E2E R2, 2026-07-30 + 2026-07-31). Every corrective prompt in the driver ended with
-// "re-emit the COMPLETE updated <file> (full file, not a diff)". The cost of that sentence, measured:
-//
-//   register-digest settlement flush   att1  1,402s  105,747 out  FAIL   (register-findings.md 103,639 B)
-//                                      att2  1,506s  137,519 out  FAIL   (…grew to 154,940 B)
-//                                      att3    578s   36,362 out  PASS   (…160,913 B — read offset+limit,
-//                                                                          then Write + 7 targeted Edits)
-//
-// The attempt that PASSED is the one that patched. Across that run ~87% of all emitted output tokens never
-// landed in any artifact, and the document-growth tripwire fired four times on corrective re-emissions —
+// WHY THIS EXISTS. Every corrective prompt in the driver ended with
+// "re-emit the COMPLETE updated <file> (full file, not a diff)". Measured in testing, the cost of that sentence: attempts that retyped the whole
+// document failed and grew it, and the attempt that read an offset and patched with targeted edits
+// passed. Most of the emitted output tokens on such a run never landed in any artifact, and the
+// document-growth tripwire fired repeatedly on corrective re-emissions —
 // a file growing while failing is a model retyping, not reasoning. Wall tracks emission at ~62-83 tok/s on
 // the opus stages, so retyping a 160 KB document IS the latency.
 //

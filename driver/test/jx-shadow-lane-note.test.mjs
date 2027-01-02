@@ -2,9 +2,9 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // The one sentence a human reads about a degraded shadow lane must carry the loss and its cause.
 //
-// An R1 scenario run on 2026-08-13 delivered this to an operator watching it live:
+// A scenario run delivered this to an operator watching it live:
 //
-//   jx serp grid degraded (42/42 cells gapped) — attempt 1/3; shadow-only, the run is unaffected
+//   jx serp grid degraded (N/M cells gapped) — attempt 1/3; shadow-only, the run is unaffected
 //
 // while `_driver/jx/units.json` beside it held:
 //

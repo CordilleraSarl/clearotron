@@ -737,7 +737,7 @@ export function deriveBandShape(ctx, band) {
       try { return crowdNarrowing(ctx.registerPlan, blocksByQidOf(readRegisterBands(P, ctx.axes ?? [])), { mainMarkets: mainMarketsOf(ctx) }).rows; } catch { return []; }
     })();
     const territories = orderTerritories(instructedOrder(P, ctx.job), ctx.profile);
-    const { shape, md } = buildBandShape(band, { crowdNarrowing: endings, targets: targets.slice(0, 64), inScopeClasses, crowdContext, positions, ...shapeGoods, markets: clientMarkets(instructedOrder(P, ctx.job), ctx.profile), territories, keysOf: setAsideKeysOf(positions?.positions ?? null), evidenceOf });
+    const { shape, md } = buildBandShape(band, { crowdNarrowing: endings, targets: targets.slice(0, 64), exactTargets: targets.slice(64), inScopeClasses, crowdContext, positions, ...shapeGoods, markets: clientMarkets(instructedOrder(P, ctx.job), ctx.profile), territories, keysOf: setAsideKeysOf(positions?.positions ?? null), evidenceOf });
     // ONE ENTRY PER LATER GROUP: a Global preliminary or Multi-country focus search, by the product the run froze, carries the rule in its shape.
     const keyOfLine = setAsideKeysOf(positions?.positions ?? null);
     const stateOf = (r) => evidenceOf?.(r)?.state ?? null, lineOfRecord = (r) => keyOfLine(r)?.line ?? null;
@@ -926,8 +926,8 @@ export function noteChannelCoverageAtStageExit(P, mergedGrid) {
 
 // ── A REGISTER UNIT THAT COULD NOT FINISH IS DELIVERED AS ITS BAND STANDS ─────────────────────────────
 //
-// A unit that wrote no result once its attempts were spent ended the run, though the run held every other unit: on a
-// production run on 2026-10-21 one unit's plan search timed out at the register on every attempt, and the client got
+// A unit that wrote no result once its attempts were spent ended the run, though the run held every other unit: a
+// unit whose plan search timed out at the register on every attempt left the client with
 // nothing. Such a unit now fails as the searches not completed (the gather barrier below), naming itself and the planned
 // slices its band never reached. Once its recovery is spent, the run-level catch records both, and the resumed pass
 // takes the unit as it stands rather than sending it again: its band is what the kept answers left, or empty, and its

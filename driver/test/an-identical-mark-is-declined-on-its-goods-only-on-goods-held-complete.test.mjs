@@ -4,7 +4,7 @@
 // AN IDENTICAL MARK IN A FILED CLASS IS DECLINED ON ITS GOODS ONLY ON GOODS THE RUN HOLDS COMPLETE (ruled 2026-10-27).
 //
 // The declination tool refused every discretionary reason on a record whose mark is identical to the applied-for
-// mark, live, in one of the matter's filed classes. On a test run of a crowded field 29 goods decisions were refused
+// mark, live, in one of the matter's filed classes. On a test run of a crowded field dozens of goods decisions were refused
 // that way and every one came back as a finding. Identical spelling and a shared class no longer bar a supported
 // judgment that the registered goods are unrelated: `unrelated-goods` stands where the spec says the run holds the
 // record's goods complete, and is refused, naming the state, where the goods are cut, unknown or missing. The

@@ -760,9 +760,9 @@ export function segmentBinding({ segment_index, fragment } = {}, candidate) {
   const seg = segments[n - 1];
   // ── — THE PASSAGE IS THE DEAD END, AND THAT IS NOT THE SEAT'S FRAGMENT BEING TOO SHORT ────────
   //
-  // `snippetSegments` splits on newlines, so a snippet's elision markers become passages. On the receipt
-  // that killed a production run, passages 2, 4, 6, 8 and 10 were the literal string "..." — five of
-  // twelve, and no fragment can ever be copied out of one that clears the bar. Pointing at one was an
+  // `snippetSegments` splits on newlines, so a snippet's elision markers become passages. A receipt can
+  // hold several passages that are nothing but the elision marker ("..."), and no fragment can ever be
+  // copied out of one that clears the bar. Pointing at one was an
   // automatic dead end and the refusal said `fragment_too_short`, which blames the seat's fragment and
   // invites it to copy MORE characters out of a passage that has none to give.
   //
@@ -1187,8 +1187,8 @@ export function connotationObligations(recorded) {
 // ── — THE ARTIFACT IS A FORM THE DRIVER WROTE, NOT A DOCUMENT THE SEAT AUTHORS ─────────────────
 // gave every receipt an id so the seat could cite one instead of retyping a URL. It did not stop the
 // seat AUTHORING the file: it still typed the query verbatim (a percent-encoded Korean Wikipedia path, a
-// CJK query string), and one unrecognised row discarded the whole artifact — 19 of 20 receipts correctly
-// ruled, thrown away, on the terminal production run of 2026-08-06.
+// CJK query string), and one unrecognised row discarded the whole artifact — every correctly ruled
+// receipt thrown away with it.
 //
 // So the driver writes the file and the seat fills its own slots in it. `rows`, `row_id`, `kind`, `query`,
 // `candidates`, `quote_required`, `receipt_id` and `quote` are the DRIVER'S; `receipt_index`, `ruling`,
@@ -1483,7 +1483,7 @@ export function meaningSweepReceiptsInstruction({
     "and why it reads that way.",
     ...POINT_DIRECTIVE,
     // — THE EXIT FROM THE PROOF, ORDERED HERE BECAUSE A SEAT CAN ONLY TAKE AN EXIT IT IS TOLD ABOUT.
-    // One production run died on a single row refused 217 times, every refusal an evidence-duty one: the
+    // A run could die on a single row refused again and again, every refusal an evidence-duty one: the
     // seat had its ruling and could not copy a fragment that binds. It kept trying because trying again
     // was the only move the instruction gave it. This is scoped hard to the PROOF — a row that cannot be
     // judged is ruled `loaded` per the skill, and saying so twice would make `obstacle` the easier road.

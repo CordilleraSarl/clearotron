@@ -218,11 +218,11 @@ its own result**. If it returns `enumerated` (tractable — a real named band: e
 slice is **itself a crowd over the ceiling** (a hyper-common word — GREAT ≈ 28k, OUTDOORS ≈ 2.7k),
 the ceiling is a call limit, never a decision point: decide on that crowd with [the same steps](SKILL.md#read-the-identical-mark-first-look-at-the-count-before-you-read-anything),
 only as far as reading it would change what you tell the client; record what stays a crowd with its count. Gate on the *result*, never the label: a token the manifest calls
-"dominant" is enumerated only if class-scoping makes it tractable (the colour-word mark COLORA→色彩), and a hyper-common word is
+"dominant" is enumerated only if class-scoping makes it tractable (the everyday-word mark LADRIVO→梯子), and a hyper-common word is
 counted whether or not it is the dominant unit. **On a crowd slice, what you WRITE depends on which slice it is:**
 - **the DISTINCTIVE anchor / the exact-or-near-identical named category** (the highest-relevance slice) → write
   the `incomplete` block verbatim; it crosses as a *material* could-not-finish for judgment to weigh (the
-  COLORA→色彩 case — `digest.md`).
+  LADRIVO→梯子 example — `digest.md`).
 - **a COMMON component** the manifest strips as common/descriptive (GREAT / OUTDOORS — *not* the distinctive
   anchor) → do **not** write a second crowd block: `saturation-probe` already counted it and that count
   (immaterial off-field dilution) is the sole signal — a duplicate *primary-sweep* crowd risks mis-reading as a

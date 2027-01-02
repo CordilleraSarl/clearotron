@@ -2409,7 +2409,7 @@ async function cmdRun(id) {
 
   // ── — THE PREVIOUS ROUND, SAID OUT LOUD, BEFORE ANYTHING QUEUES ────────────────────────────────
   //
-  // The 2026-08-07 closing round: R2a delivered at 22:18Z, R2b was launched at 22:20Z, and the launch
+  // In one closing round, the first half delivered and the second was launched straight after, and the launch
   // said nothing. The receipt now keeps both rounds, so `report R2 --round <A>` still works — but the
   // ordering that avoids the whole problem (report and score the first half BEFORE launching the second)
   // was written down nowhere, and a fix that only makes recovery possible leaves the operator to

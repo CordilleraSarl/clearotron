@@ -4,8 +4,8 @@
 // A PLAN CALL PAST ITS TIME TO STOP SENDING RETURNS WHAT IT HOLDS.
 //
 // A plan call runs inside a model's turn. When the call outlasted the turn, the two ended together and the unit could
-// not write what the call had answered: on a production run on 2026-10-21 a unit's plan search ran into the register's
-// gateway timeouts on every attempt and never wrote its result. The driver now hands each turn's tool servers a time
+// not write what the call had answered: a unit whose plan search met gateway timeouts on every attempt
+// never wrote its result. The driver now hands each turn's tool servers a time
 // to stop sending. Past it, the executor sends no new question, and a question the gateway timed out is not split
 // into region halves again: the call returns what it holds, names the questions it did not reach, and leaves their
 // blocks in the band as they were. A call with no such time runs as it always did.

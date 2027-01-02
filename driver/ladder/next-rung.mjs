@@ -57,7 +57,7 @@ export function nextRung({ fail, warm, attempt, maxRetries, attemptFails, usage,
   // A4 (addendum 2026-07-30): a byte-identical CONTENT failure signature on consecutive attempts is a
   // proven-deterministic defect — the previous attempt already carried this exact validator string and
   // the corrective/warm re-dispatch reproduced it byte-for-byte, so another paid turn cannot converge
-  // (VENZY/E2E-R2: 63% of the run was correction, much of it re-buying identical failures). Stop NOW
+  // (in one test run most of the time went on correction, much of it re-buying identical failures). Stop NOW
   // and park honestly: the run-level recovery ladder (classifyFailureReason → one "unknown" park →
   // repeat-signature terminal) owns what happens next, with proper accounting — that lane's single
   // fresh sample replaces the blind third attempt this used to buy. Scoped to the content classes

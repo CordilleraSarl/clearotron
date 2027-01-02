@@ -83,7 +83,7 @@ function bandUriRows(P) {
 /**
  * PLACEMENT. Everything in the band was in front of this pass; what it placed is in placements.json.
  * Recorded whether the pass completed or not — an incomplete pass discards nothing, and its rows say so
- * with `placement:stage-incomplete`, which is the ruling on the 澜珀 run made structural.
+ * with `placement:stage-incomplete`, so an unfinished pass never reads as a judgment.
  */
 function recordPlacementSeam(ctx, r, trigger = null) {
   const P = ctx.paths;

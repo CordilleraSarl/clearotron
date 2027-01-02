@@ -152,7 +152,7 @@ test("every place the writer reads a decision hands it the record with its check
   const calls = [];
   for (const f of files) {
     const src = readFileSync(f, "utf8");
-    for (const m of src.matchAll(/\b(decisionsForWriter|redecidedForWriter)\(([^)]*\)?)/g)) {
+    for (const m of src.matchAll(/\b(decisionsForWriter|redecidedForWriter|writerDecisions)\(([^)]*\)?)/g)) {
       if (/export (const|function)/.test(src.slice(Math.max(0, m.index - 40), m.index))) continue;   // the definitions
       calls.push({ file: f.slice(DRIVER.length), fn: m[1], arg: m[2] });
     }

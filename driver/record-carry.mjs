@@ -4,26 +4,23 @@
 // retrieved either becomes a finding, or carries a recorded reason it did not, PER RECORD, joinable
 // back to the retrieval by canonical `/mark` uri.
 //
-// THE DEFECT. R1 PROJECT SABLE (2026-08-04, codename stripped) retrieved the jx lane's own target — the
-// Chinese token 澜珀 — ten times: ten exact-match CN registrations, four REGISTERED, three in the
-// matter's own class 9. All ten sit in `_driver/register-positions.json` and in
-// `register-named-band.json`, all ten screened `surface:in-scope-live`, and not one of them appears in
-// `placements.json` or in `findings.json`. The delivered report never names the token. The record was
-// retrieved, screened and banded, and then it was gone, and NOTHING anywhere recorded why. The same
-// shape had already been paid for four times (WAVO TWIST / WAVO TROPICS on R3, KORPHIC / HALVER KORPHI
-// on R2). A capability that retrieves and cannot deliver is indistinguishable, in the report, from one
-// that was never built — and the two have completely different fixes.
+// THE DEFECT. A register record can sit in `_driver/register-positions.json` and in
+// `register-named-band.json`, screened `surface:in-scope-live`, and then appear in neither
+// `placements.json` nor `findings.json`, with NOTHING anywhere recording why. The case that matters most
+// is an exact-match registration of the jx lane's own target in the matter's own classes. A capability
+// that retrieves and cannot deliver is indistinguishable, in the report, from one that was never built
+// — and the two have completely different fixes.
 //
 // WHY THE EXISTING JOINS CANNOT CATCH IT. placement-carry.mjs joins placements.json →
-// register-findings.md, so it starts one seam too late: it can only speak about the 106 candidates
-// placement ALREADY selected. The seam 澜珀 died at is the one before — 5,410 banded records to 106
+// register-findings.md, so it starts one seam too late: it can only speak about the candidates
+// placement ALREADY selected. The seam such a record is lost at is the one before — banded records to
 // placements — and no artifact in the driver joins those two. recall-reconciliation and
 // presence-reconciliation both key off findings-side endings, so a record that never reached a
 // placement is invisible to them too. This module is the missing left half, and it CONSUMES
 // placement-carry's classes for the right half rather than re-deciding them: one carry vocabulary.
 //
 // WHY THE JOIN IS URI-ONLY. The house text matcher is structurally blind to Han script —
-// `normalizeJoinText("澜珀")` is the EMPTY STRING (it folds every non-[A-Za-z0-9] run to a space), so
+// `normalizeJoinText` of a Han-script mark is the EMPTY STRING (it folds every non-[A-Za-z0-9] run to a space), so
 // `hasToken` cannot match it and `distinct` puts it below the floor. A mark-token join would therefore
 // have reported the one record class this issue exists for as unjoinable. Every join here is on the
 // canonical `/mark` uri, which is script-neutral by construction, and every artifact on the register
@@ -284,11 +281,11 @@ export function placementIndex(placements, registerFindingsText) {
  * FIXED PRECEDENCE, and the order is the correctness condition of the whole module. Reach is decided
  * first (furthest wins), then the reason for the seam it did not cross — and within that,
  * `stage-incomplete` ALWAYS outranks `not-selected`. If "the judging step ran and did not pick it"
- * could swallow "the judging step never finished", then on that run all ten 澜珀 records would
- * read as a judgment call, which is precisely the wrong answer: placement-inquiry never completed.
+ * could swallow "the judging step never finished", then every record of a run whose placement pass
+ * never completed would read as a judgment call, which is precisely the wrong answer.
  *
- * The wording of `stage-incomplete` is deliberate. placements.json on that run holds 106 VALID
- * entries, written by a killed attempt — so the honest claim is not "never considered" but that a
+ * The wording of `stage-incomplete` is deliberate. A killed attempt can leave placements.json holding
+ * valid entries — so the honest claim is not "never considered" but that a
  * record the partial output does not name cannot be distinguished between considered-and-not-selected
  * and never-reached-at-all. PURE.
  */
@@ -461,9 +458,9 @@ const SLICE_REASON = {
  * Slices for which NO per-record trace is possible, stated rather than left silent.
  *
  * A crowd descriptor is a hit COUNT the run never fetched records for, so those hits are not records
- * and can never appear in `rows` — and a trace that only reported the fetched ten 澜珀 records would
- * imply the run retrieved ten, when the plan also carries `exact 澜珀 [cl 9,28,41,42]` at 1,066 hits
- * with 215 fetched. An uninstrumented region that reads as "no drops" is the failure this whole issue
+ * and can never appear in `rows` — and a trace that only reported the records it fetched would imply
+ * the run retrieved only those, when the plan can also carry a counted question whose hits were mostly
+ * never fetched. An uninstrumented region that reads as "no drops" is the failure this whole issue
  * is about, so it gets a row saying so. Not made per-record on purpose: fetching them is a RECALL
  * change and out of scope. PURE.
  */
@@ -487,7 +484,7 @@ export function untraceableSlices({ crowds = [], planExecution = null } = {}) {
       plan_state: state.get(qid) ?? null,
       traceable: false,
       // — WHY THIS SLICE HAS NO RECORDS, not merely THAT it has none. This was one constant on
-      // every row: on a real run, 23 rows, 1 distinct string. It named the count-only crowd — the
+      // every row: on a real run, every row carried the same string. It named the count-only crowd — the
       // shape the plan asks for on purpose — and applied it unchanged to slices the provider REFUSED,
       // where its central clause ("the run has a hit COUNT for this slice") is simply false. A reader
       // counting untraceable slices got one population where there are three, and the refusals were
@@ -575,8 +572,8 @@ export function traceRecordCarry({ bandRecords = [], placements = [], registerFi
   //
   // WHY IT HAS TO BE IN `totals` AND NOT ONLY IN `by_reason_source`. This module's own header says a
   // reader who opens the file and sees `unreasoned: 0` must be able to tell that from "nothing was
-  // dropped anywhere in this run". On R18 of 2026-09-27 the totals block read `unreasoned: 0` beside
-  // 5,760 records the step passed over — the count was in `by_reason_source` and not in the block a
+  // dropped anywhere in this run". A totals block could read as if nothing was dropped beside the
+  // records the step passed over — the count was in `by_reason_source` and not in the block a
   // reader opens first, so the loudest fact about that run was one level down from the answer.
   //
   // `unreasoned` IS NOT REDEFINED, deliberately. A shipped Machine QC check passes only on
@@ -761,8 +758,8 @@ export function recordCarryDoubtsAgain(doubts, trace, { stitch = (ds) => ds, max
 
 /**
  * The one-line reader answer to "where did this record stop, and why". Takes the artifact and a mark
- * text or uri; returns the matching rows. The acceptance question for — "does it say why 澜珀 did
- * not become a finding?" — is this function with `"澜珀"`. Substring, not the house token matcher, for
+ * text or uri; returns the matching rows. The acceptance question — "does it say why this record did
+ * not become a finding?" — is this function with the record's mark text. Substring, not the house token matcher, for
  * the Han-script reason in the header. PURE.
  */
 export function explainRecords(artifact, needle) {
@@ -906,24 +903,23 @@ export function silentlyLostFindings({ reconciliation = null, carryRows = null, 
  *
  * `silentlyLostFindings` above is correct and must not be widened to cover this. Its population is
  * `step-silent` — a finding-ending followed by silence — and its own header records why that boundary
- * exists: silent drops are the norm (690 of 741 records on the evidence run), so a rule flagging them
+ * exists: silent drops are the norm on an evidence run, so a rule flagging them
  * broadly would flag almost everything, and the defect it targets is the CONJUNCTION of silence after a
  * finding-ending.
  *
  * It also anticipated this gap in writing: "nine divergences from a digest finding-ending, every one of
  * them `step-stated`". Nine of the shape nothing checked.
  *
- * MEASURED ON A DELIVERED R2 RUN, 2026-09-06. The sibling ran and reported
- * `{checked:5, matched:5, lost:0}` — correctly. On that same delivery two marks from the lawyer's final
- * list, `HALVER KORPHI` and `KORFITY`, one rated HIGH, are absent from `findings.json`. They were dropped
- * WITH a reason, so they sat outside the sibling's population by design:
+ * THE CASE IT MISSES. The sibling can report a clean result — correctly — while marks from the lawyer's
+ * final list, one of them rated HIGH, are absent from `findings.json`: they were dropped WITH a reason,
+ * so they sit outside the sibling's population by design. The reason reads like:
  *
- *   IMMATERIAL ask:recall:recall-halver-korphi: … — HALVER KORPHI / Halver Diagnostics Limited is
- *   already reasoned on the incumbent sheet in register-findings.md.
+ *   IMMATERIAL ask:recall:<mark>: … — <mark> / <owner> is already reasoned on the incumbent sheet in
+ *   register-findings.md.
  *
  * WHY THE STATED CASE IS THE MORE DANGEROUS ONE. A silent drop leaves a hole. A stated drop leaves a
- * SENTENCE, and the sentence reads as diligence. On that one delivery `doubt-closure.md` carries 92
- * recall asks and 66 rulings of IMMATERIAL. A drop with a reason nobody verifies is not accounted for;
+ * SENTENCE, and the sentence reads as diligence, however many recall asks end in a ruling of
+ * IMMATERIAL. A drop with a reason nobody verifies is not accounted for;
  * it is unexamined with a paper trail.
  *
  * `step-structural` is deliberately NOT in this population: it is a mechanical screen verdict
@@ -953,17 +949,14 @@ export function statedDivergenceFindings({ reconciliation = null, carryRows = nu
   //
   // The first cut of this function gated on the reconciliation's finding-ended positions, mirroring the
   // sibling. That inherited the sibling's BLIND SPOT along with its shape, and the check was inert on
-  // the very delivery it was written for. Replayed against that delivery:
+  // the very delivery it was written for: replayed against it, both checks reported nothing, where the
+  // stated check should have named two marks.
   //
-  //   silentlyLostFindings       checked=5 matched=5 lost=0
-  //   statedDivergenceFindings   checked=5 matched=5 diverged=0   ← should have named two marks
+  // The reconciliation names its own positions, and they were OTHER marks. The two that were lost sit in
+  // the CARRY rows, which the reconciliation never mentions:
   //
-  // The reconciliation names five finding-ended positions and they are five OTHER marks — VELTRIN
-  // bioenergetische Kosmetik, KORPHIC HSE, KORPHI, KORPHIN & ACME, KORPHI DIAGNOSTICS. The two that
-  // were lost sit in the CARRY rows and the reconciliation never mentions them:
-  //
-  //   HALVER KORPHI  reach=placed stopped_at=digest reason_source=step-stated reason=digest:reasoned-negative
-  //   KORFITY       reach=placed stopped_at=digest reason_source=step-stated reason=digest:reasoned-negative
+  //   <mark A>  reach=placed stopped_at=digest reason_source=step-stated reason=digest:reasoned-negative
+  //   <mark B>  reach=placed stopped_at=digest reason_source=step-stated reason=digest:reasoned-negative
   //
   // The unit arms all passed because their fixtures put the mark in BOTH populations, which the real run
   // does not. That is the lesson worth keeping: a fixture that satisfies two joins at once cannot tell

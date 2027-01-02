@@ -10,10 +10,10 @@
 //   "Fix exactly this: ensure your PR / reputational section claims a clean meaning … but the grid
 //    ledger's extras.pr_risk recorded ZERO connotation searches …"
 //
-// The first is verbatim from a delivered R2 clearance, 2026-08-06 @d90d9bd — the corrective dispatch the
-// stage was handed after it failed with cite_absent=34. The remedy that FOLLOWS each opening was correct
-// and detailed, and the seat evidently followed the remedy: the residual set moved on every attempt
-// (34 → 5 → 26 → 6 → 6 → 2 → 1 → 0). So this has never been shown to kill a run, and the fix is not
+// The first is verbatim from a delivered scenario clearance — the corrective dispatch the
+// stage was handed after it failed `cite_absent`. The remedy after each opening was correct
+// and detailed, and the seat evidently followed the remedy: the residual set moved on every attempt.
+// So this has never been shown to kill a run, and the fix is not
 // claimed to make one converge.
 //
 // It is worth pinning anyway, because a corrective dispatch whose opening contradicts its own remedy

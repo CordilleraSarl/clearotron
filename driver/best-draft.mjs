@@ -8,9 +8,9 @@
 // scores it: `quantity` is how many of the thing are still wrong. What was missing is anything that keeps
 // the score.
 //
-// Measured on the 2026-08-05 R2 run, both common-law halves independently: the halves converged 27→4→1
-// and 21→3→2 INSIDE one dispatch, the recovery park re-commissioned the stage from `def.message(ctx)`,
-// and the next cycle restarted at 21 and 13. Three cycles of converge-then-reset is exactly what the
+// Measured on a scenario run, both common-law halves independently: each converged close to done
+// INSIDE one dispatch, the recovery park re-commissioned the stage from `def.message(ctx)`,
+// and the next cycle restarted from the top. Three cycles of converge-then-reset is exactly what the
 // defect budget allows before terminal. The run did not fail because the work was impossible. It failed
 // because the work was discarded.
 //

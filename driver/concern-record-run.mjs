@@ -12,8 +12,9 @@
 // a single-country search and a run with no frozen product never reach this module.
 
 import { registerCapabilities } from "./register-unreachable.mjs";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { runLog } from "./log.mjs";
+import { dirname, join } from "node:path";
 import { driverDir, paths } from "./run-record.mjs";
 import {
   applyContests, applyDecisions, applyReview, applyWriterEntries, buildConcernRecord, positionContradictions, readerPages,
@@ -675,12 +676,60 @@ export function writerFormsBlock(record) {
   return [header, FORMS_READING, ...rows].join("\n");
 }
 
-/** The decisions as the writer reads them: every decided concern, findings first, and the run's own decisions. PURE. */
-export function decisionsForWriter(record) {
-  if (!record) return "";
+// ── THE WRITER'S DECISIONS, BOUNDED ─────────────────────────────────────────────────────────────────────────────────
+//
+// The writer is handed every decided concern, findings first. On a product that takes no groups, each owner is its own
+// concern, so a crowded register can give the record more than a thousand concerns, nearly all set aside, and their blocks
+// together outgrow what one session can hold. So the block the writer is sent is bounded by `WRITER_DECISIONS_BUDGET_TOKENS`,
+// counted by `estimateTokens`: whole while it fits, byte for byte as before, and past it shortened in a fixed order until it
+// does. A set-aside the review checks, one that changes the advice, one that carries a monitor and one that leaves a point
+// open stay whole; the others are listed one line each with their records and their answer on the advice. Findings stay
+// whole unless the findings alone exceed the budget. The whole record is written beside the run's artifacts
+// (`WRITER_DECISIONS_FILE`), one concern per line led by its key in brackets, with an index of every finding's key, and the
+// run-artifact search hands each line back whole. What was shortened is logged, never silent.
+/** The decisions block the writer is sent, in estimated tokens: whole up to it, and shortened to fit past it. A quarter of
+ *  a million leaves the smaller engine's window room for the rest of the message and the session's later turns. */
+export const WRITER_DECISIONS_BUDGET_TOKENS = 250_000;
+/** The whole decisions, beside the run's artifacts, whenever the writer is sent a shortened block. */
+export const WRITER_DECISIONS_FILE = "concern-decisions.md";
+// A file the run-artifact search reads whole (skeptic-search.mjs `maxFileBytes`, 5 MiB), with room to spare; and a line it
+// hands back whole in one answer on either engine: the search cuts a line at three quarters of the engine's answer size
+// (27,000 characters at Codex's 36,000 bytes), so a line is held to 20,000 bytes, whatever its script.
+const SEARCHABLE_FILE_BYTES = 4 * 1024 * 1024;
+const SEARCHABLE_LINE_BYTES = 20_000;
+const INDEX_KEYS_PER_LINE = 40;
+
+// A run of one kind of character, as the o200k tokenizer splits text: a word mixing letters and digits, a lower-case or
+// capitalised word, a run of capitals, a run of digits, whitespace, one ASCII punctuation mark, or one character outside ASCII.
+const TOKEN_RUN = /(?=[A-Za-z0-9]*[0-9])(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]+|[a-z]+|[A-Z][a-z]+|[A-Z]+(?![a-z])|[0-9]+|\s+|[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]|[^\x00-\x7f]/gu;
+/**
+ * An upper estimate of the tokens a text costs an engine, counted run by run, because one rate per character cannot be both
+ * safe and useful: on the o200k tokenizer plain prose runs at about five characters a token, a word in capitals at about
+ * 2.3, record ids and addresses at about two, and a word mixing letters and digits at about 1.6. So a word of up to three
+ * letters counts one token and a longer one a token per 2.5 letters after its first; a run of capitals a token per two; a
+ * run of digits a token per 2.6; a word mixing the two a token per 1.5; a punctuation mark one; a line break one, and other
+ * whitespace none; a character outside ASCII what its script measured, rounded up (1 for two-byte characters, 2.5 for
+ * three-byte ones such as Han and Hangul, 4 for four-byte ones). Measured in testing, 2027-01-02, on invented prose, marks,
+ * keys, record addresses, hexadecimal ids, addresses of pages, record lines in Latin and in Han, and the product's manuals:
+ * never below the count, at most 1.8 times it. PURE.
+ */
+export function estimateTokens(text) {
+  let n = 0;
+  for (const [s] of String(text ?? "").matchAll(TOKEN_RUN)) {
+    const c = s.codePointAt(0);
+    if (s.length > 1 && /[0-9]/.test(s) && /[A-Za-z]/.test(s)) n += Math.ceil(s.length / 1.5);
+    else if (/^\s/.test(s)) n += (s.match(/\n/g) ?? []).length;
+    else if (/^[a-z]/.test(s) || /^[A-Z][a-z]/.test(s)) n += s.length <= 3 ? 1 : Math.ceil((s.length - 1) / 2.5);
+    else if (/^[A-Z]/.test(s)) n += Math.ceil(s.length / 2);
+    else if (/^[0-9]/.test(s)) n += Math.ceil(s.length / 2.6);
+    else if (c < 0x80) n += 1;
+    else n += c < 0x800 ? 1 : c < 0x10000 ? 2.5 : 4;
+  }
+  return Math.ceil(n);
+}
+
+function writerHead(record) {
   const forms = writerFormsBlock(record);
-  const findings = record.concerns.filter((c) => c.decision?.outcome === "finding");
-  const setAside = record.concerns.filter((c) => c.decision?.outcome === "set-aside");
   const run = record.run ?? {};
   const pos = Object.entries(run.overallPosition ?? {}).map(([k, a]) => `  ${k}: ${a?.token ?? "—"} — ${String(a?.read ?? "").trim()}`);
   return [
@@ -691,6 +740,19 @@ export function decisionsForWriter(record) {
     // The forms that judgement was decided on, as the decision read them: what was searched, by which route, and what not.
     ...(forms ? [forms] : []),
     `Overall position, as decided:`, ...pos,
+  ];
+}
+
+/** The decisions as the writer reads them, whole: every decided concern, findings first, and the run's own decisions. PURE. */
+export function decisionsForWriter(record) {
+  return wholeBlock(record);
+}
+function wholeBlock(record) {
+  if (!record) return "";
+  const findings = record.concerns.filter((c) => c.decision?.outcome === "finding");
+  const setAside = record.concerns.filter((c) => c.decision?.outcome === "set-aside");
+  return [
+    ...writerHead(record),
     "",
     `FINDINGS (${findings.length}), each with its decision:`,
     ...findings.map(renderConcern),
@@ -698,6 +760,203 @@ export function decisionsForWriter(record) {
     `SET ASIDE (${setAside.length}), each with its reason:`,
     ...setAside.map(renderConcern),
   ].join("\n");
+}
+
+const flatLine = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+const idsOf = (c) => [...(c.evidence?.records ?? []).map((r) => `${r.id} ${r.uri}`), ...(c.evidence?.pages ?? []).map((p) => `${p.id} ${p.url}`),
+  ...(c.evidence?.groups ?? []).map((g) => `${g.id} ${g.groupId}`)].join(", ");
+const ownerOf = (c) => flatLine(c.owner?.name) || "(no name)";
+const openOf = (c) => [].concat(c.decision?.open ?? []).filter(Boolean);
+/** A set-aside on one line: its key, owner and records, its answer on the advice, and what it asks to watch or leaves open. PURE. */
+function setAsideLine(c, detail, ref) {
+  const d = c.decision ?? {};
+  const ids = idsOf(c);
+  if (!detail) return `[${c.concernKey}] ${ownerOf(c)}${ids ? ` — ${ids}` : ""} — ${ref}`;
+  const L = [`[${c.concernKey}] ${ownerOf(c)}${ids ? ` — ${ids}` : ""} — set aside; changes the advice: ${d.changesAdvice?.value ? "yes" : "no"} — ${flatLine(d.changesAdvice?.why)} — ${ref}`];
+  if (flatLine(d.monitor)) L.push(`    monitor: ${flatLine(d.monitor)}`);
+  for (const o of openOf(c)) L.push(`    open: ${flatLine(typeof o === "string" ? o : JSON.stringify(o))}`);
+  return L.join("\n");
+}
+/** A finding on one line, when even the findings exceed the budget: its key, owner, records, band and answer on the advice. PURE. */
+const findingLine = (c, ref) => `[${c.concernKey}] ${ownerOf(c)}${idsOf(c) ? ` — ${idsOf(c)}` : ""} — finding${c.decision?.band ? `, ${c.decision.band}` : ""}; changes the advice: ${c.decision?.changesAdvice?.value ? "yes" : "no"} — ${ref}`;
+
+// What a shortened block tells the writer: it is this message that is short, not the work or the evidence, and the report
+// does not say so. It speaks of the concerns listed, which are the decided ones; a concern with no decision is in no tier.
+const SHORTENED_LEAD = "Each decision listed below is recorded whole in the file, as it was made; this list is shortened only to fit this message. A short line points to that decision and is not a lesser one; where a decision left something open, its record says so. The report says nothing about this list, its shortening or the file.";
+const WHOLE_IN = (files) => `Every decision is in ${files.join(", ")} whole, with its reasons, grounds and coverage, on a line that begins with the reference shown with it here, such as [d12]. A long one says "part 1 of n" on that line and continues on lines that begin [d12 part 2 of n], [d12 part 3 of n] and so on: search for each of those too, exactly as written. Before you rely on or contest a decision shown here in short, search for its reference exactly as written, brackets included, with \`search_run_artifacts\`.`;
+/** Each decided concern's reference in the whole record: its place in the record's list of concerns, which a later pass does
+ *  not reorder, so a reference an earlier message printed names the same concern on every pass. PURE. */
+const referencesOf = (record) => new Map((record?.concerns ?? []).map((c, i) => [c, i]).filter(([c]) => c.decision?.outcome === "finding" || c.decision?.outcome === "set-aside").map(([c, i]) => [c.concernKey, `[d${i + 1}]`]));
+const indexLineCount = (n) => Math.ceil(n / INDEX_KEYS_PER_LINE);
+/** Where the run keeps each decided concern's reference, once a pass was shortened: beside the run's own bookkeeping. */
+export const WRITER_REFERENCES_FILE = "writer-decision-references.json";
+/**
+ * EACH KEY KEEPS ITS REFERENCE FOR THE RUN. A reference an earlier message printed must name the same decision on every
+ * later pass, and a rebuild sorts the record again, moves a split-out concern beside its parent and adds or drops concerns.
+ * So `held` (key → number, as the run kept it) is authoritative: a key it holds keeps its number; a decided key it lacks
+ * takes the next number never given, in the record's order; a number is never given to another key, so a reference names
+ * the same decision or, once that concern is gone, none. With nothing held, the numbers are the places in the record's
+ * list, as the first shortened pass prints them. PURE.
+ */
+export function assignReferences(record, held = null) {
+  const table = held && typeof held === "object" && Object.keys(held).length
+    ? Object.fromEntries(Object.entries(held).filter(([, n]) => Number.isInteger(n) && n > 0))
+    : Object.fromEntries([...referencesOf(record)].map(([k, ref]) => [k, Number(ref.slice(2, -1))]));
+  let next = Math.max(0, ...Object.values(table)) + 1;
+  for (const c of record?.concerns ?? []) {
+    if (c.decision?.outcome !== "finding" && c.decision?.outcome !== "set-aside") continue;
+    if (!Number.isInteger(table[c.concernKey])) table[c.concernKey] = next++;
+  }
+  return { table, refs: new Map(Object.entries(table).map(([k, n]) => [k, `[d${n}]`])) };
+}
+
+/** The largest k in [0, n] for which fitsAt(k) holds, where fitsAt holds for every k below one that holds; 0 when none. PURE. */
+const mostThatFit = (n, fitsAt) => { let lo = 0, hi = n; while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (fitsAt(mid)) lo = mid; else hi = mid - 1; } return lo; };
+
+/**
+ * THE BLOCK THE WRITER IS SENT, within `budget` estimated tokens, and the whole record it stands for. Tier 0 is the whole
+ * block; tier 1 lists the plainly set-aside concerns one line each; tier 2 lists every set-aside by key, owner and records;
+ * tier 3 keeps as many findings whole as fit, those that change the advice and the highest bands first, and lists the rest
+ * one line each; tier 4, the floor, lists keys only, findings first, and points to the index of every finding's key. Each
+ * tier is taken only when the one before it does not fit. `maxChars`, where given, is a second bound beside the budget: the
+ * characters the block may take in a message the engine caps by length. Not given, the block is what the budget alone makes.
+ * PURE.
+ */
+export function writerDecisionsPlan(record, { budget = WRITER_DECISIONS_BUDGET_TOKENS, files = [WRITER_DECISIONS_FILE], refs = null, maxChars = null } = {}) {
+  if (!record) return { text: "", whole: "", tier: 0, counts: null };
+  const whole = wholeBlock(record);
+  const fits = (t) => estimateTokens(t) <= budget && (maxChars == null || t.length <= maxChars);
+  const findings = record.concerns.filter((c) => c.decision?.outcome === "finding");
+  const setAside = record.concerns.filter((c) => c.decision?.outcome === "set-aside");
+  const counts = { findings: findings.length, setAside: setAside.length, findingsListed: 0, setAsideWhole: setAside.length, setAsideListed: 0, leftOut: 0 };
+  if (fits(whole)) return { text: whole, whole, tier: 0, counts };
+  const reviewed = new Set(reviewQueue(record).map((x) => x.concernKey));
+  const keep = (c) => reviewed.has(c.concernKey) || c.decision?.changesAdvice?.value === true || Boolean(flatLine(c.decision?.monitor)) || openOf(c).length > 0;
+  const kept = setAside.filter(keep), listed = setAside.filter((c) => !keep(c));
+  const refMap = refs ?? referencesOf(record), ref = (c) => refMap.get(c.concernKey);
+  const head = writerHead(record);
+  const findingsWhole = [`FINDINGS (${findings.length}), each with its decision:`, ...findings.map(renderConcern)];
+  const t1 = [...head, "", ...findingsWhole, "", SHORTENED_LEAD,
+    `SET ASIDE (${setAside.length}). ${kept.length} are shown whole with their reasons: each one the review checks, that changes the advice, that carries a monitor or that leaves a point open. The other ${listed.length} are listed one line each, with their records and whether each changes the advice. ${WHOLE_IN(files)}`,
+    ...kept.map(renderConcern), ...listed.map((c) => setAsideLine(c, true, ref(c)))].join("\n");
+  if (fits(t1)) return { text: t1, whole, tier: 1, counts: { ...counts, setAsideWhole: kept.length, setAsideListed: listed.length } };
+  const t2 = [...head, "", ...findingsWhole, "", SHORTENED_LEAD,
+    `SET ASIDE (${setAside.length}), each listed by key, owner and records. The first ${kept.length} are those the review checks, that change the advice, carry a monitor or leave a point open; each of those also gives its answer on the advice, its monitor and its open points. ${WHOLE_IN(files)}`,
+    ...kept.map((c) => setAsideLine(c, true, ref(c))), ...listed.map((c) => setAsideLine(c, false, ref(c)))].join("\n");
+  if (fits(t2)) return { text: t2, whole, tier: 2, counts: { ...counts, setAsideWhole: 0, setAsideListed: setAside.length } };
+  // TIER 3: the findings alone do not fit. Those that change the advice, then the highest bands, stay whole first.
+  const rank = (c) => { const i = (record.scale ?? []).indexOf(c.decision?.band); return i < 0 ? -1 : i; };
+  const ordered = findings.map((c, i) => ({ c, i })).sort((x, y) => (Number(y.c.decision?.changesAdvice?.value === true) - Number(x.c.decision?.changesAdvice?.value === true))
+    || (rank(y.c) - rank(x.c)) || (x.i - y.i)).map((x) => x.c);
+  const setAsideKeys = [`SET ASIDE (${setAside.length}), listed by key only. ${WHOLE_IN(files)}`, setAside.map((c) => `[${c.concernKey}] ${ref(c)}`).join(", ")];
+  const compose3 = (k) => [...head, "", SHORTENED_LEAD,
+    `FINDINGS (${findings.length}). ${k} are shown whole with their decision; the other ${findings.length - k} are listed one line each, with their band and whether each changes the advice. Write every finding, listed or not, and read each listed one whole before you write it. ${WHOLE_IN(files)}`,
+    ...ordered.slice(0, k).map(renderConcern), ...ordered.slice(k).map((c) => findingLine(c, ref(c))), "", ...setAsideKeys].join("\n");
+  const n = mostThatFit(ordered.length, (k) => fits(compose3(k)));
+  const t3 = compose3(n);
+  if (fits(t3)) return { text: t3, whole, tier: 3, counts: { ...counts, findingsListed: findings.length - n, setAsideWhole: 0, setAsideListed: setAside.length } };
+  // TIER 4, THE FLOOR: keys only, findings first, and where every finding's key is. Should even the run's own decisions
+  // exceed the budget, the block is those decisions and the pointers, and the log says it is over.
+  const keys = [...ordered, ...setAside].map((c) => `[${c.concernKey}] ${ref(c)}`);
+  const idx = indexLineCount(findings.length);
+  const compose4 = (k) => [...head, "", SHORTENED_LEAD,
+    `DECISIONS (${findings.length} findings, ${setAside.length} set aside). The keys of the first ${k} are listed below, findings first; the other ${keys.length - k} are left out of this message only. Write every finding, listed or not. The keys of all findings are on the file's index lines ${idx ? `[findings 1] to [findings ${idx}]` : "(none)"}: search for each index line exactly as written here, then for each finding by its reference. ${WHOLE_IN(files)}`,
+    keys.slice(0, k).join(", ")].join("\n");
+  const k = mostThatFit(keys.length, (x) => fits(compose4(x)));
+  const t4 = compose4(k);
+  return { text: t4, whole, tier: 4, counts: { ...counts, findingsListed: findings.length, setAsideWhole: 0, setAsideListed: setAside.length, leftOut: keys.length - k, overBudget: !fits(t4) } };
+}
+
+/** A decided concern's whole entry as the file holds it: its first line, then its decision, then what it was decided on. PURE. */
+export function decisionFirst(c) {
+  const L = renderConcern(c).split("\n");
+  const at = L.findIndex((l) => l.startsWith("  decision: "));
+  return (at > 0 ? [L[0], ...L.slice(at), ...L.slice(1, at)] : L).join(" || ");
+}
+/** Text cut into pieces of at most `bytes` UTF-8 bytes, never inside a character. PURE. */
+function byBytes(text, bytes) {
+  const out = [];
+  let cur = "", n = 0;
+  for (const ch of text) {
+    const b = Buffer.byteLength(ch);
+    if (n + b > bytes && cur) { out.push(cur); cur = ""; n = 0; }
+    cur += ch; n += b;
+  }
+  if (cur || !out.length) out.push(cur);
+  return out;
+}
+
+/**
+ * THE WHOLE RECORD AS THE WRITER SEARCHES IT: the run's own decisions on the line led by `[run]`, then each decided concern
+ * on a line led by its reference (`[d12]`) and its key in brackets, its decision before the evidence it was decided on, then
+ * the reference and key of every finding on the index lines `[findings 1]`, `[findings 2]` …. An entry longer than a line
+ * holds continues on lines led by `[d12 part 2 of n]` and so on. A reference is short, and no reference is the start of
+ * another, so a search for one exactly as written returns its line alone, whatever its key. The run-artifact search hands
+ * each line back whole (skeptic-search.mjs). Split across files of at most `partBytes`. PURE.
+ */
+export function searchableDecisions(record, { partBytes = SEARCHABLE_FILE_BYTES, lineBytes = SEARCHABLE_LINE_BYTES, atLeast = 1, refs: held = null } = {}) {
+  const lines = [`[run] || ${writerHead(record).join(" || ")}`];
+  const refs = held ?? referencesOf(record);
+  const decided = (record?.concerns ?? []).filter((c) => (c.decision?.outcome === "finding" || c.decision?.outcome === "set-aside") && refs.has(c.concernKey));
+  for (const c of decided) {
+    const ref = refs.get(c.concernKey), text = decisionFirst(c);
+    if (Buffer.byteLength(text) + ref.length + 4 <= lineBytes) { lines.push(`${ref} ${text}`); continue; }
+    const pieces = byBytes(text, lineBytes - 40), n = pieces.length, num = ref.slice(1, -1);
+    pieces.forEach((p, k) => lines.push(k === 0 ? `${ref} part 1 of ${n} || ${p}` : `[${num} part ${k + 1} of ${n}] || ${p}`));
+  }
+  const findingRefs = decided.filter((c) => c.decision.outcome === "finding").map((c) => `${refs.get(c.concernKey)} [${c.concernKey}]`);
+  for (let i = 0; i < indexLineCount(findingRefs.length); i++) lines.push(`[findings ${i + 1}] ${findingRefs.slice(i * INDEX_KEYS_PER_LINE, (i + 1) * INDEX_KEYS_PER_LINE).join(", ")}`);
+  // As many files as the size needs, and never fewer than an earlier pass named, so no file a session was told of is gone
+  // and a repeated pass names the same files: each line goes to the file its place in the whole falls in.
+  const total = lines.reduce((n, l) => n + Buffer.byteLength(l) + 1, 0);
+  const count = Math.max(1, atLeast, Math.ceil(total / partBytes));
+  const files = Array.from({ length: count }, () => []);
+  let at = 0;
+  for (const l of lines) { files[Math.min(count - 1, Math.floor((at * count) / total))].push(l); at += Buffer.byteLength(l) + 1; }
+  return files.map((f) => (f.length ? f.join("\n") + "\n" : "[run] || the decisions are in the other files named with this one.\n"));
+}
+/** The files the last shortened pass of this run wrote, as its log line names them: what the stray-file sweep expects. IMPURE. */
+export function writerDecisionsFiles(runDir) {
+  let rows = [];
+  try { rows = readFileSync(paths(runDir).run, "utf8").split("\n"); } catch { return []; }
+  for (let i = rows.length - 1; i >= 0; i--) {
+    if (!rows[i].includes('"writer-decisions-shortened"')) continue;
+    try { const e = JSON.parse(rows[i]); if (e.event === "writer-decisions-shortened" && Array.isArray(e.files)) return e.files.filter((f) => DECISIONS_FILE_RE.test(f)); } catch { /* not a row */ }
+  }
+  return [];
+}
+const decisionsFileName = (i) => (i === 0 ? WRITER_DECISIONS_FILE : WRITER_DECISIONS_FILE.replace(/\.md$/, `-${i + 1}.md`));
+const DECISIONS_FILE_RE = /^concern-decisions(-\d+)?\.md$/;
+
+/**
+ * THE DECISIONS BLOCK FOR A WRITER SESSION, AND THE WHOLE RECORD BESIDE IT. Whole, and no file, while the block fits the
+ * budget and no earlier pass was shortened; past it, the shortened block, with the whole record written where the writer
+ * searches it, from the record as it is now, and the shortening logged. Once a pass was shortened, every later pass
+ * rewrites the record from the record as it is now, into at least as many files, so a session told of them earlier never
+ * reads a decision that has since changed or finds a file gone. Every writer message is built here: the first pass, a pass
+ * after a return, and a resumed run. A file that cannot be written throws, so a block never points at a record that is not
+ * there. IMPURE.
+ */
+export function writerDecisions(P, record, { budget = WRITER_DECISIONS_BUDGET_TOKENS, partBytes = SEARCHABLE_FILE_BYTES, maxChars = null } = {}) {
+  const runDir = P.runDir;
+  const earlier = writerDecisionsFiles(runDir);
+  const first = writerDecisionsPlan(record, { budget, maxChars });
+  if (first.tier === 0 && !earlier.length) return first.text;
+  // The references the run keeps, read, extended with any new decided concern, and kept again before any file names them.
+  const refsFile = driverDir(runDir, WRITER_REFERENCES_FILE);
+  let kept = null;
+  try { kept = JSON.parse(readFileSync(refsFile, "utf8")); } catch { kept = null; }
+  const { table, refs } = assignReferences(record, kept);
+  mkdirSync(dirname(refsFile), { recursive: true });
+  writeAtomic(refsFile, JSON.stringify(table) + "\n");
+  const parts = searchableDecisions(record, { partBytes, atLeast: earlier.length, refs });
+  const files = parts.map((_, i) => decisionsFileName(i));
+  const plan = first.tier === 0 ? first : writerDecisionsPlan(record, { budget, files, refs, maxChars });
+  parts.forEach((t, i) => writeAtomic(join(runDir, files[i]), t));
+  runLog(runDir, { event: "writer-decisions-shortened", tier: plan.tier, budgetTokens: budget, ...(maxChars == null ? {} : { maxChars, sentChars: plan.text.length }),
+    wholeTokens: estimateTokens(plan.whole), sentTokens: estimateTokens(plan.text),
+    wholeBytes: Buffer.byteLength(plan.whole), sentBytes: Buffer.byteLength(plan.text), files, ...plan.counts });
+  return plan.text;
 }
 
 /** What the review must see, rendered: each surfaced concern with both sides, and every contradiction found. PURE. */

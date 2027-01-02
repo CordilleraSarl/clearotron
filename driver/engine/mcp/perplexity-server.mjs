@@ -120,8 +120,8 @@ const citationCount = (data) => {
 };
 
 // ── — THE GRID IS A FACT OF THE RUN, NOT OF THE ATTEMPT ────────────────────────────────────────
-// A cold retry of common-law-half re-calls this tool, and until now that re-ran the whole paid grid: the
-// terminal production run of 2026-08-06 dispatched this stage ten times. The sweep's result cannot change
+// A cold retry of common-law-half re-calls this tool, and until now that re-ran the whole paid grid on every
+// dispatch of the stage. The sweep's result cannot change
 // between attempts of the same run — the spec is byte-identical, the ledger is on disk — so a retry that
 // pays for it again buys nothing and delays convergence by minutes per attempt.
 //

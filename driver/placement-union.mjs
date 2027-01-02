@@ -5,8 +5,8 @@
 //
 // THIS IS THE PART THAT CURES THE DEFECT. `placement-inquiry` is re-dispatched from the main path, the
 // stale-repair path and the frame-reopen path, and its hard-wall retry is a cold 1.5x re-derivation. On
-// R1 2026-08-09 the first attempt wrote a complete artifact, lay quiescent for 371 seconds, was killed at
-// its wall and was DISCARDED — 31 minutes of finished tiers re-derived from nothing. A ladder cannot fix
+// a test run the first attempt wrote a complete artifact, lay quiet for minutes, was killed at
+// its wall and was DISCARDED — all of its finished tiers re-derived from nothing. A ladder cannot fix
 // that. What fixes it is that the driver, which never forgets, holds the answers: a tier placed on
 // attempt 1 cannot be lost on attempt 2, so the outstanding count falls monotonically by construction
 // rather than by the next turn behaving well.

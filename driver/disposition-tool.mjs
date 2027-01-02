@@ -233,9 +233,9 @@ export function callsSoFar(dispositionsPath) {
  */
 // ── — THE PER-ROW REFUSAL BOUND ─────────────────────────────────────────────────────────────
 //
-// A production run died delivering nothing because ONE row was refused 217 times across 3 attempts. The
+// A run could die delivering nothing because ONE row was refused again and again across its attempts. The
 // engine cannot make a seat read its ledger, and it should not try to: the refusals were CORRECT, each
-// named one specific actionable reason, and 72 other rows were ruled soundly. What killed the run is that
+// named one specific actionable reason, and every other row was ruled soundly. What killed the run is that
 // nothing counted. 217 refusals of one row is a live-lock, not a retry — the stage can neither progress
 // nor stop, and 72 rows of good work are thrown away with it.
 //

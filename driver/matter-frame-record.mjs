@@ -482,12 +482,11 @@ export function acceptMatterFrame(params, { instructedScope = null, statedFacts 
 
   // ── THE CLIENT'S OWN HOUSE ELEMENT — A CANDIDATE, NEVER A DECISION ───────────────────────────────
   //
-  // THE DEFECT (production run, 2026-09-16). The mark was the client's own famous house mark followed by
-  // a tagline, and the plan treated the house element as a conflict axis: exact, variants, one-letter
-  // mutations, transliterations, incumbent checks. Over half the band came from that element. The
-  // reviewing lawyer's method for the same matter was three queries — the whole phrase, the shorter
-  // phrase, the last word alone — because an element the client already owns outright is not what the
-  // analysis is about. The engine planned thirty-six.
+  // THE DEFECT. Where the mark is the client's own house mark followed by further words, a plan can treat
+  // the house element as a conflict axis: exact, variants, one-letter mutations, transliterations,
+  // incumbent checks, with most of the band coming from that element. A lawyer searches the whole
+  // phrase, the shorter phrase and the remainder alone, because an element the client already owns
+  // outright is not what the analysis is about.
   //
   // WHY THE FIELD IS NAMED `candidate`, AND WHY THE NAME IS LOAD-BEARING. This frame CANNOT verify
   // ownership: `BAND_READING_STAGES` is placement-inquiry, register-digest and synthesis, and the band

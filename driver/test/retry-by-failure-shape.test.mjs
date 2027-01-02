@@ -2,14 +2,14 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // — A WARM PATCH CANNOT FIX A WHOLE-FILE FAILURE, AND THE LADDER PAID 17 MINUTES TO LEARN IT.
 //
-// Two m-seat failures in the same hour, engine 089399a, 2026-08-10, both runs in flight together:
+// Two m-seat failures in the same hour, both runs in flight together:
 //
 //   run  failure                        scope           first retry   wall   outcome
-//   R5   connotation_quote_unbound=3    3 rows of many  warm patch     83s   closed
-//   R6   connotation_no_ruling=75       EVERY row       warm patch   1007s   byte-identical, discarded
+//   A    connotation_quote_unbound     a few rows      warm patch     short  closed
+//   B    connotation_no_ruling         EVERY row       warm patch     long   byte-identical, discarded
 //
-// The warm patch is right on R5 and unwinnable on R6. A resumed session re-reads its own output and
-// cannot produce rulings it did not produce the first time when the defect is "you ruled none of the 75
+// The warm patch is right on A and unwinnable on B. A resumed session re-reads its own output and
+// cannot produce rulings it did not produce the first time when the defect is "you ruled none of the N
 // rows" — and the difference is legible in the failure string before the retry is dispatched. The engine
 // already reaches that conclusion in its own log ("a resumed session cannot disagree with itself") and
 // pays a full attempt to reach it. 1007s on R6 alone, plus ~9 min across two byte-identical warm-patch

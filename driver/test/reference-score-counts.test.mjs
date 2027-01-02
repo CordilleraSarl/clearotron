@@ -2,10 +2,10 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // reference-score-counts.test.mjs —. A knockout is graded on what a knockout promises.
 //
-// R3 and R4 are knockout scenarios whose gold sets are clearance-grade lawyer reviews listing SIMILAR
+// Knockout scenarios can have gold sets that are clearance-grade lawyer reviews listing SIMILAR
 // marks. A knockout counts the exact mark and its close variations; it never retrieves similar marks, so
-// every entry on those sheets is unreachable BY CONSTRUCTION. The 2026-08-12 round scored 0/8 and 0/9 on
-// both free-tier and clarivate — same day, same engine — and the scorer footnoted every miss
+// every entry on those sheets is unreachable by design. Such a round scores zero on every
+// provider — same day, same engine — and the scorer footnoted every miss
 // "register-only run: no gather/judgment seam to measure".
 //
 // Two costs, and the tests below are split along them:

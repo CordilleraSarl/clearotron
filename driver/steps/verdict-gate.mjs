@@ -663,8 +663,8 @@ export async function runVerdictGate({ P, agent, applyVerdictFrontMatter, correc
       // ── THE THIRD CLAMP SITE NAMES ITSELF, AND NAMES WHICH OF ITS SIX INPUTS FIRED ────────────────
       //
       // All three clamp sites emitted this event under one name with the same from/to, distinguishable
-      // only by which optional payload key happened to be present. Two of them fired three milliseconds
-      // apart on a production run — the first without `frameDeferred`, the second with it — which reads
+      // only by which optional payload key happened to be present. Two of them could fire milliseconds
+      // apart in one run — the first without `frameDeferred`, the second with it — which reads
       // as one decision logged twice. It was two different decisions wearing one name, and a tester
       // reasonably discounted one of them. `cause` makes the event self-describing.
       //

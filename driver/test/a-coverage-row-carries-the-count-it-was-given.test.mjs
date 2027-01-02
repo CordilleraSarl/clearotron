@@ -6,10 +6,9 @@
 // own doctrine says they "agree by construction and neither can be the thing that drifts". They did not
 // agree. A form row carries `total_hits`, the table prints it as "N hits", and the JSON dropped it.
 //
-// Measured on R18 of 2026-09-27: fifty rows of four fields, and not one of the forty-nine coverage-limited
-// rows carried a count — so a reader of the machine ledger could not tell a slice holding 200 records from
-// one holding 300,000. Ruling 551 puts the count on the row in as many words, and the count was already in
-// the room.
+// So no coverage-limited row carried a count, and a reader of the machine ledger could not tell a slice
+// holding a few hundred records from one holding many thousands. The ruling puts the count on the row in
+// as many words, and the count was already in the room.
 //
 // `qid` RIDES WITH IT because it is what joins a row to the plan's question. Without it the count can only
 // be re-attached by matching prose, which is the two-derived-sides-agreeing-about-nothing shape.

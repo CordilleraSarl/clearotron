@@ -2,7 +2,7 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // — A USABLE VALUE IN A RETIRED ENVELOPE IS NOT AN ABSENT VALUE.
 //
-// Two halves of one defect, both established from the terminal production run of 2026-08-18:
+// Two halves of one defect:
 //
 //   THE SCHEMA. `anchor` was retired and split into `segment_index` + `fragment`, and the validator has
 //   required both since  — but the SERVED tool schema still declared `anchor` as its only evidence

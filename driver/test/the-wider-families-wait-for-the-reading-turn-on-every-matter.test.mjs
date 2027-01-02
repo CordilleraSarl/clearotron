@@ -17,9 +17,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 //
 // Decision 12 used to release the wider families when the identical question came back as a list. So a
 // matter whose mark was NOT crowded opened scripts, neighbours, compounds and guessed owners in the
-// same breath as the identical question, before a single record had been read. The production run of
-// 21 September is the evidence: the identical question answered with a list of 100, every wider family
-// then ran, 1,921 records were read, and the reading stages took the hours.
+// same breath as the identical question, before a single record had been read, so a matter that was not
+// crowded read far more records than its answer needed, and the reading stages took hours.
 //
 // The rule now holds on every matter, crowded or not. The ungated set is exactly three kinds — the
 // identical-mark entries, the saturation probe, and the always-on goods-narrowed contains entry — and

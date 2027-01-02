@@ -10,9 +10,9 @@
 //
 // ── WHAT THIS DELIBERATELY DOES NOT DO, AND WHY THE ARMS BELOW PROVE IT ──────────────────────────
 //
-// The issue's own 2026-08-13 correction WITHDREW the rule its body proposed. R6 showed a flat
-// 74 → 74 on a stage that was about to succeed, and a ceiling read off that trend would have killed
-// the run at 2/9. So no budget, no lane, no ceiling and no class value moves here, and that is not
+// The issue's own later correction WITHDREW the rule its body proposed. A test run showed a flat
+// count on a stage that was about to succeed, and a ceiling read off that trend would have killed
+// the run. So no budget, no lane, no ceiling and no class value moves here, and that is not
 // caution — `decideRecovery` sends any class outside transient|stale|unknown to ZERO parks, so
 // minting a "structured" class would be the refuted rule arriving by the back door as a silent
 // terminal. The budget arms below are the ones that keep this honest.

@@ -155,7 +155,7 @@ silently narrows what was searched, and the deferred row is the honest outcome.
 | compound | Lumen Garde | tokenisation split |
 | translit-jp-katakana | ルーメンガルド | distinctive element in JP |
 | translit-zh-phonetic | 卢门加德 | sound-alike (Lú mén jiā dé) |
-| translit-zh-meaning | 光 · 光卫 · 守光 | meaning SET — everyday-first, then literal/adjacent (never one guess); derive the set per concept (not a fixed list), and keep the everyday member even when its count is saturated — cf. COLORA → 色彩 in *Meaning-translation rules* |
+| translit-zh-meaning | 梯子 · 折梯 · 阶梯 | meaning SET — everyday-first, then literal/adjacent (never one guess); derive the set per concept (not a fixed list), and keep the everyday member even when its count is saturated — cf. LADRIVO → 梯子 in *Meaning-translation rules* |
 | translit-kr | 루멘가르드 | hangul phonetic |
 | translit-ar | لومنغارد | phonetic abjad |
 | translit-cy | Люменгард | phonetic Cyrillic |
@@ -382,7 +382,7 @@ A mark with semantic content collides in a non-Latin market through the **word a
 - **Never collapse the set to one technical guess** — one "precise/specific" rendering is the old single-guess miss. Generate the set.
 - **Never drop the everyday member because its count looks saturated or "descriptive"** — that is the Step-4 generation boundary violation. Saturation is narrowed downstream by class-scoped enumeration in the register layer ([transliteration-scripts.md](transliteration-scripts.md) · [register-recipes.md](../clearance-register/register-recipes.md)), never by abandoning the word here.
 - Send category transliteration for script and meaning rows; say in the rationale whether phonetic or meaning. The eleven names: `core`, `phonetic`, `visual`, `transliteration`, `numeric`, `composite`, `other`, `exact-phrase`, `exact-element`, `plural-root`, `formative-family`.
-- *Illustration of the principle (NOT a fixed list — derive the set from the concept):* COLORA → CN **色彩 / 颜色** (everyday "colour") → **色域** (technical "gamut") → **彩度 / 色相** (adjacent). What generalises is the market-realistic question above — to any market (a German `FARBE`-type everyday form; a "descriptive" compound the model would otherwise drop), not these characters. The full script reference is [transliteration-scripts.md](transliteration-scripts.md), now read alongside this skill.
+- *Illustration of the principle (NOT a fixed list — derive the set from the concept):* LADRIVO → CN **梯子 / 梯** (everyday "ladder") → **折梯** (technical "stepladder") → **阶梯 / 台阶** (adjacent). What generalises is the market-realistic question above — to any market (a German `LEITER`-type everyday form; a "descriptive" compound the model would otherwise drop), not these characters. The full script reference is [transliteration-scripts.md](transliteration-scripts.md), now read alongside this skill.
 
 **Rules:**
 

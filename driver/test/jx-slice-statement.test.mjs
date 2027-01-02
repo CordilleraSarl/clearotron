@@ -2,10 +2,10 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // — the run states which jx slices it executed.
 //
-// R6's scenario asserts `_driver/jx-lanes.json:fold.executes` exists, and nothing wrote it: a
+// A scenario asserts `_driver/jx-lanes.json:fold.executes` exists, and nothing wrote it: a
 // non-truncated grep over driver/, scripts/ and providers/ found exactly ONE `executes` assignment in
 // the engine — jx-lanes.mjs's per-lane policy field, frozen at mint, which described the depth the lane
-// was SOLD at rather than what ran. So on the 2026-08-09 R6 the SERP grid was 49/49 cells gapped on an
+// was SOLD at rather than what ran. So on a run where the SERP grid had cells gapped on an
 // exhausted quota, loud in the units record and silent in the fold. One record spoke, the other could
 // not, and the assert was red on a delivered run.
 //

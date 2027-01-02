@@ -301,8 +301,8 @@ test("frame-omission: a firing frame-diff fires a supplemental sweep BEFORE plac
   // ── THE WHOLE POINT: ONE placement dispatch ─────────────────────────────────────────────────────────────────
   // Before this issue the reopen regenerated the register band AFTER placement had already run on the
   // pre-enumeration band, and had to dispatch placement a SECOND time or the delivery-freshness gate
-  // would refuse the report. That second dispatch was 204K output tokens / ~46 min of wall-clock across
-  // two passes on the 2026-08-02 R2 run. The frame now settles first, so placement dispatches once.
+  // would refuse the report. That second dispatch cost a large share of output tokens and wall-clock across
+  // two passes on a scenario run. The frame now settles first, so placement dispatches once.
   // No run dispatches placement now; the one decision, which reads the band in its place, runs once: a session per batch of
   // concerns, then one for the run's own decisions, and no concern is decided again.
   const decisionDispatches = events.filter((e) => e.event === "stage" && e.stage === "concern-decision" && e.ok !== false);

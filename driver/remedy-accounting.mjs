@@ -11,8 +11,8 @@
 // STRINGS and nothing else. Not the term, not the executed query, not what came back.
 //
 // So a directive reads "swept" while a term inside it never ran, or ran and returned nothing, and in
-// both cases the receipt says the same thing: a qid existed. On the preserved 2026-07-31 R2 reopen
-// (fixtures/remedy-accounting-2026-07-31) five register directives mint 17 slices across 11 terms;
+// both cases the receipt says the same thing: a qid existed. On a preserved reopen (the fixture
+// under fixtures/remedy-accounting-*), several register directives mint many slices across many terms;
 // the receipt carries every qid and not one query or result, and `domClosed` reads true. Where those
 // terms appear in the delivered findings at all, they appear because the DIGEST MODEL chose to write
 // the matrix — driver/publish reads no execution receipt (it never opens plan-execution.json), so

@@ -2,15 +2,14 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // a-han-mark-is-not-a-longer-mark.test.mjs —.
 //
-// THE LIVE PAIR. Gold 澜珀 (class 9) scored as RETRIEVED because the run held a longer mark containing it (class 41, a
-// different proprietor). matchesReference's script rule was containment in both directions with no
-// owner gate — rule 4's test without rule 4's guard, on the one path where the guard matters most: a
-// Han mark carries no aliases and no consonant skeleton, so nothing further down the ladder catches the
-// error. Every CJK found/withheld verdict in every R1/R6 score was decided that way, in both
-// directions, which made the recall numbers unquotable rather than merely wrong.
+// THE PAIR. A gold Han mark must not score as RETRIEVED because a run held a longer mark containing it, in
+// another class and under a different proprietor. matchesReference's script rule was containment in both
+// directions with no owner gate — rule 4's test without rule 4's guard, on the one path where the guard
+// matters most: a Han mark carries no aliases and no consonant skeleton, so nothing further down the
+// ladder catches the error, and every CJK found/withheld verdict could be decided that way.
 //
-// The engine's own classifier had already ruled it and said why (band-shape.mjs): equality only for a
-// Han mark, because "澜珀計 contains 澜珀 and is a different mark". The scorer was the looser of the two.
+// The engine's own classifier rules the same and says why (band-shape.mjs): equality only for a Han
+// mark, because a longer mark containing it "is a different mark". The inputs below are invented.
 //
 // Run:  cd driver && node ../scripts/test-run.mjs node --test test/a-han-mark-is-not-a-longer-mark.test.mjs
 
@@ -23,10 +22,10 @@ import { matchesReference, scoreRecall, scoreScriptTargets } from "../reference-
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-const GOLD = "澜珀";
-const OTHER = "澜珀竹灯";          // the run's mark, class 41, a DIFFERENT proprietor
-const GOLD_OWNER = "Ningbo Keltara Instruments Co., Ltd.";
-const OTHER_OWNER = "Suzhou Pellmire Interiors Co., Ltd.";
+const GOLD = "甲乙";
+const OTHER = "甲乙丁";          // the run's mark, another class, a DIFFERENT proprietor
+const GOLD_OWNER = "Sample Instruments Co., Ltd.";
+const OTHER_OWNER = "Sample Interiors Co., Ltd.";
 
 test("the fixture is the defect's own shape — void control", () => {
   assert.notEqual(GOLD, OTHER, "two different marks, or the arms below prove nothing");
@@ -49,8 +48,8 @@ test("the mark still matches itself", () => {
 test("NFKC folds a compatibility rendering, so one mark typed two ways is one mark", () => {
   // ＡＢＣ (full-width) and ABC are the same characters; a reference typed on a CJK IME must not read as
   // a different mark from the same string typed on a Latin one. Both sides fold before comparison.
-  assert.equal(matchesReference("澜珀／ＡＢＣ", "澜珀/ABC"), "script");
-  assert.equal("澜珀／ＡＢＣ".normalize("NFKC"), "澜珀/ABC", "…and this is why — the fold, stated");
+  assert.equal(matchesReference("甲乙／ＡＢＣ", "甲乙/ABC"), "script");
+  assert.equal("甲乙／ＡＢＣ".normalize("NFKC"), "甲乙/ABC", "…and this is why — the fold, stated");
 });
 
 test("one proprietor rendering one record long and short still joins — under the owner, as everywhere else", () => {

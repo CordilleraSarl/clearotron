@@ -301,8 +301,8 @@ export function addedClassBound(plan) {
 
 // THE FRAME'S ADDED CLASS COSTS ONE QUESTION, THE IDENTICAL MARK IN THAT CLASS (the bounded class widening, ruled
 // 2026-09-21), and the plan compiler already asks it. A remedy the frame diff dictates can still name the added class
-// beside the instructed ones, and the re-sweep then put it on every question it asked: on a test run of a crowded
-// matter (2026-10-21), 32 questions widened into the added class. So the added classes come off every remedy, and what
+// beside the instructed ones, and the re-sweep then put it on every question it asked: on a crowded matter,
+// dozens of questions widened into the added class. So the added classes come off every remedy, and what
 // is left is asked in the instructed classes as before. A remedy that named only added classes becomes the one question
 // an added class allows, the compiler's own (`identicalOnly`, with the question in `questions`), so the fold finds it
 // already in the plan. PURE.

@@ -3,7 +3,7 @@
 //
 // THE WRITER WRITES FROM THE WORK IT IS HANDED (ruled 2026-10-27).
 //
-// On a test run of a crowded matter the writer's second try made 1,095 record reads and 117 web research calls and
+// On a test run of a crowded matter the writer's second try made thousands of record reads and hundreds of web research calls and
 // recorded nothing before its time ran out: it read the band's shape first, part by part, then each position's records,
 // then the owners. Its message told it to: the band contract it shared with the steps before it begins "call
 // `band_shape` FIRST", and each tool reply ended by telling it to call again for the next page. Now the writer starts

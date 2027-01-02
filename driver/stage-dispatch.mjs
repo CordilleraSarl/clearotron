@@ -18,9 +18,12 @@ import { config, resolveModel } from "./driver.config.mjs";
 import { citedFindingNumbers } from "./finding-citations.mjs";
 import { blankForeignRecordLinks, parseFindingsJsonLenient, salvageRepairTargets } from "./findings-model.mjs";
 import { reconcileFloorDuty } from "./floor-duty.mjs";
-import { decisionFloorInputs, decisionsForWriter, readConcernContradictions, readConcernRecord, reviewBlock, withHeldChecks, writerFormsBlock } from "./concern-record-run.mjs";   // the one-decision route: placement retired, floors answered by the decision
+import { decisionFloorInputs, readConcernContradictions, readConcernRecord, reviewBlock, withHeldChecks, writerDecisions, writerFormsBlock } from "./concern-record-run.mjs";   // the one-decision route: placement retired, floors answered by the decision
 import { FOREIGN_HOST_TOKEN, recordBlanking } from "./foreign-record-links.mjs";
 import { draftCarryEligible, saidBackOnly, toolWrittenArtifact } from "./gateway.mjs";
+import { engineForRun } from "./engine/registry.mjs";
+import { absolutizeSkillRefs } from "./engine/common.mjs";
+import { inlineManuals } from "./manuals-inline.mjs";
 import { GOODS_EVIDENCE_AS_WRITTEN_FILE, GOODS_EVIDENCE_FILE, heldBodiesOf } from "./goods-evidence.mjs";
 import { note, runLog } from "./log.mjs";
 import { nextRefutationSeq, REVIEW_EXCLUSIONS_FILE } from "./narrative-refutation-record.mjs";
@@ -452,9 +455,9 @@ function recordStageContract(runDir, name, contract) {
  * A recovery park re-enters pipeline() from the top and re-dispatches the failed stage on its BASE session
  * key with `def.message(ctx)` — a cold re-commission. gateway.mjs mints `-rerunN` keys INSIDE one dispatch
  * and nothing carries them across a park; the key that would have to be resumed is not even recoverable
- * (recoverWinningAttempt only returns rows that SUCCEEDED, and a parked ladder has none). Measured on the
- * 2026-08-05 R2 run: both common-law halves converged to 1 and 2 violations, and the park restarted them
- * at 21 and 13, three times, until the defect budget ended the run.
+ * (recoverWinningAttempt only returns rows that SUCCEEDED, and a parked ladder has none). Measured on a
+ * scenario run: both common-law halves converged to a few violations, and the park restarted them from
+ * the top, three times, until the defect budget ended the run.
  *
  * This hands the dispatch back the best draft the run has produced for this stage, with the outstanding
  * violations as the correction. It is the SAME repair the in-run merge-gate remedy already performs —
@@ -696,6 +699,8 @@ function clearanceRunStageOptions({ def, name, ctx, opts, out, tier, label, mode
     ? planDraftCarry(ctx, label, out, def) : null;
   const patch = opts.followup ?? opts.freshMessage ?? carry?.message ?? null;
   if (patch == null) decisionsBeforeDispatch(name, ctx, P);
+  // The writer's fresh message, fitted to the length its engine takes (fitWriterMessage); every other message as composed.
+  const fitted = name === "synthesis" ? (compose) => fitWriterMessage(compose(), { ctx, P, engine: runEngineOr(P.runDir), compose }) : (compose) => compose();
   const message = patch != null
     ? composeFollowup(name, followupCtxFor(name, ctx), {
       followup: patch,
@@ -717,7 +722,7 @@ function clearanceRunStageOptions({ def, name, ctx, opts, out, tier, label, mode
       // Every correction of the writer is handed the forms its first session was, read from the record as it stands.
       forms: name === "synthesis" ? writerFormsNow(P) : null,
     })
-    : (def.message(messageCtxFor(name, ctx)) + (opts.extra ? `\n\n${opts.extra}` : ""));
+    : fitted(() => def.message(messageCtxFor(name, ctx)) + (opts.extra ? `\n\n${opts.extra}` : ""));
   // A section of a rating manual the overview is not handed, because the copy the engine resolves cannot be read, has no such
   // heading or is an installation's own outside it, is written to the run's log with the whole manual it reads instead.
   if (name === "report-overview") for (const m of overviewSectionsMissing((ref) => config.resolveSkillPath(ref))) runLog(P.runDir, { event: "overview-section-missing", stage: name, trigger, ...m });
@@ -792,7 +797,7 @@ function clearanceRunStageOptions({ def, name, ctx, opts, out, tier, label, mode
     // seat answering something it was no longer asked about is served from the ledger rather than refused
     // as out-of-list — and `still_open` keeps naming everything genuinely open.
     ...(patch == null && typeof def.refreshCtx === "function"
-      ? { refreshMessage: () => def.message(messageCtxFor(name, def.refreshCtx(ctx))) + (opts.extra ? `\n\n${opts.extra}` : "") }
+      ? { refreshMessage: () => fitted(() => def.message(messageCtxFor(name, def.refreshCtx(ctx))) + (opts.extra ? `\n\n${opts.extra}` : "")) }
       : {}),
     // The caller's word that this is a followup: a FRESH session (A-1), journalled on every attempt row. At its
     // hard wall it takes the same one extended retry as any dispatch (gateway.mjs warmHardWallStop).
@@ -1038,8 +1043,60 @@ function decisionsBeforeDispatch(name, ctx, P) {
     runLog(P.runDir, { event: "dispatch-without-decisions", stage: name, file: P.concernRecord });
     throw new StageFailure(name, "concern_record_unreadable", undefined, { failClass: "deterministic", detail: P.concernRecord });
   }
-  if (name === "synthesis") ctx.concernDecisions = decisionsForWriter(withHeldChecks(P, record));
+  if (name === "synthesis") ctx.concernDecisions = writerDecisions(P, withHeldChecks(P, record));
   else ctx.concernReview = reviewBlock(record, readConcernContradictions(P));
+}
+
+/** The engine this run's turns go to, or null where its record cannot say; a run in that state fails by name elsewhere. */
+function runEngineOr(runDir) {
+  try { return engineForRun(runDir); } catch { return null; }
+}
+
+/** What a corrective attempt adds to the writer's message after it is composed (ladder/repair-messages.mjs): kept free. */
+export const WRITER_RETRY_RESERVE_CHARS = 32_768;
+
+/**
+ * The length of the opening message an engine is handed for `message`: the stage's manuals inlined as the gateway inlines
+ * them (manuals-inline.mjs), then the skill references made absolute as the adapter makes them (engine/common.mjs), from
+ * the same skills folder and resolver the stage's tools are given (ladder/stage-tools.mjs). IMPURE (reads the manuals).
+ */
+export function openingMessageLength(message, engine) {
+  const skills = engine?.usesSkillsDir !== false;
+  const skillsDir = skills ? config.skillsDir : undefined;
+  const resolve = skills ? (rel) => config.resolveSkillPath(rel) : undefined;
+  return absolutizeSkillRefs(inlineManuals(message, { resolve, skillsDir }).text, skillsDir, resolve).length;
+}
+
+/**
+ * THE WRITER'S OPENING MESSAGE, FITTED TO THE LENGTH ITS ENGINE TAKES. An engine may declare the longest opening message it
+ * accepts (`inputCharLimit`, in characters); one that does not is handed the message exactly as composed. Where the
+ * message would reach the engine longer than that, less a reserve for a later attempt's corrective text, the decisions
+ * block, the one part of it the run's size sets, is shortened by the difference: the same tiers and the same searchable
+ * record the token budget uses (writerDecisions), and the message is composed again from it. The shortened block stays in
+ * the run's context, so a later fresh attempt is composed from it. Where even the shortest block leaves the message too
+ * long, the run log says so and the message goes as it stands. IMPURE (reads the record, writes the decisions files, logs).
+ */
+export function fitWriterMessage(message, { ctx, P, engine, compose }) {
+  const limit = engine?.inputCharLimit;
+  if (!Number.isInteger(limit) || limit <= 0) return message;
+  const room = limit - WRITER_RETRY_RESERVE_CHARS;
+  const before = openingMessageLength(message, engine);
+  if (before <= room) return message;
+  const held = String(ctx.concernDecisions ?? "");
+  const record = held ? readConcernRecord(P) : null;
+  let text = message, sent = before, blockChars = held.length;
+  if (record) {
+    // Twice at most: the second pass takes up any difference the first block's own lines made.
+    for (let pass = 0; pass < 2 && sent > room; pass++) {
+      ctx.concernDecisions = writerDecisions(P, withHeldChecks(P, record), { maxChars: Math.max(0, blockChars - (sent - room)) });
+      blockChars = ctx.concernDecisions.length;
+      text = compose();
+      sent = openingMessageLength(text, engine);
+    }
+  }
+  runLog(P.runDir, { event: "writer-message-fitted", engine: engine.name, limitChars: limit, reserveChars: WRITER_RETRY_RESERVE_CHARS,
+    composedChars: before, sentChars: sent, blockComposedChars: held.length, blockSentChars: blockChars, shortened: Boolean(record), fits: sent <= limit, reserveKept: sent <= room });
+  return text;
 }
 
 export function must(r, name) {

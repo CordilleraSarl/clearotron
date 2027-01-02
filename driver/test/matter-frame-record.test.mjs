@@ -417,9 +417,8 @@ test("the plan compile actually calls it — the wiring, not the helper", () => 
 
 // ── THE CLIENT'S OWN HOUSE ELEMENT — PROPOSED HERE, VERIFIED ELSEWHERE ───────────────────────────
 //
-// The 2026-09-16 production run: the mark was the client's own famous house mark plus a tagline, the
-// plan treated the house element as a conflict axis, and over half the band came from that element.
-// The reviewing lawyer's method was three queries on the remainder. What the frame may do about that is
+// A mark made of the client's own house element and further words: a plan that treats the house element
+// as a conflict axis fills the band from it, where a lawyer searches the remainder. What the frame may do about that is
 // PROPOSE; it cannot verify, because it runs before the plan and holds no band tool.
 const { frameHouseElementCandidate } = await import("../matter-frame-record.mjs");
 

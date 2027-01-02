@@ -2,20 +2,17 @@
 // Copyright 2026 Cordillera Sàrl. Additional terms under section 7 of the AGPL-3.0 apply — see ADDITIONAL-TERMS.md
 // — placements.json is the DRIVER'S, rendered from a form the seat only selects and judges into.
 //
-// THE DEFECT. `placement-inquiry` was the largest stage on all four of the 2026-08-09 round's delivered
-// clearances, and on R1 half of its 62 minutes was thrown away:
+// THE DEFECT. `placement-inquiry` can be the largest stage of a clearance, and half of its time can be
+// thrown away: an attempt that times out at its hard wall having written a complete, valid
+// `placement-recommendations.md` and lain quiet well past the bar is re-derived from nothing.
 //
-//     att1  wall 1860.664  budget 1800  timeout  hardWall  wrote:true  quiescentMs 371177  rescued:null
-//     att2  wall 1844.05   budget 2700  ok
-//
-// Attempt 1 had written a complete, valid `placement-recommendations.md` and lain quiescent for 371
-// seconds against a 60-second bar. The wall rescue looked and REFUSED, because `validators.placement`
+// The wall rescue looked and REFUSED, because `validators.placement`
 // failed `placementmodel_missing` while `placements.json` was absent — and the seat writes the prose
-// first. 31 minutes of finished tiers were discarded and re-derived from nothing.
+// first, so the finished tiers were discarded and re-derived from nothing.
 //
 // THE ROW SOURCE WAS SETTLED BY MEASUREMENT. The first cut pre-wrote one row per band-shape floor record;
-// joined against four archived runs that is the wrong population in BOTH directions (82 placed vs 251
-// floors; 79 vs 66). The settling measurement — placed entries joined to `register-positions.json` —
+// joined against four archived runs that is the wrong population in BOTH directions (placed and floor
+// counts disagree). The settling measurement — placed entries joined to `register-positions.json` —
 // came back: every register candidate ever placed is a fold POSITION, zero were floor-only, and the fold
 // is 5-55x larger than the placed set. So neither end works, and what the data dictates is
 // selection-by-reference: the seat names ids, the driver copies the fields, the seat judges the tier.

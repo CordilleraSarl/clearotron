@@ -21,8 +21,8 @@ import { killedWhile, refusalsInWindow, rel } from "./turn-signals.mjs";
 //
 // The torn-write window is [watchdog decision, child death]: one poll tick plus the SIGTERM→SIGKILL
 // escalation (engine/common.mjs killEscalateMs, default 5000ms). 60s is that window with an order of
-// magnitude to spare, and the incident clears it by another: on the 2026-08-04 R1 run the
-// placement artifact's last write was 13:58:46Z and the wall kill was 14:15:00Z — 974 seconds quiet.
+// magnitude to spare, and the incident class clears it by another: a placement artifact can lie quiet
+// for minutes between its last write and the wall kill.
 //
 // This is the ONE fact a shape validator cannot supply, and it is the entire reason this rescue may do
 // what the exit-1 rescue must not. Setting it to 0 is NOT tuning — it deletes the only completeness
@@ -77,11 +77,10 @@ export function rescueAttempt({ fail, files, killClass, killSeen, signals, valid
   // ── — THE WALL RESCUE ────────────────────────────────────────────────────────────────────
   //
   // A stage SIGKILLed at its hard wall AFTER it had already written a complete, valid artifact is a
-  // stage that SUCCEEDED. Measured on R1 2026-08-04: placement-inquiry walled twice (1861s/1800s and
-  // 2760s/2700s, both `wrote: true`, the second `noChange: true`), parked the run — and the resume two
-  // minutes later SKIPPED it, because pipeline.mjs's skip predicate found the artifact present and
-  // passing its own validator. 77 minutes of dispatch, 335,782 output tokens and one park out of a
-  // budget of three, all spent after the deliverable was finished.
+  // stage that SUCCEEDED. In testing, placement-inquiry walled twice after writing its artifact, parked
+  // the run — and the resume SKIPPED it, because pipeline.mjs's skip predicate found the artifact present
+  // and passing its own validator. The dispatch, the output tokens and one park out of a budget of
+  // three were all spent after the deliverable was finished.
   //
   // WHY THIS MAY DO WHAT THE EXIT-1 RESCUE ABOVE MUST NOT. That refusal is not wrong and is not being
   // reversed: post-merge audit 2 pinned a torn draft that CLEARS its own shape validator, and
@@ -132,11 +131,10 @@ export function rescueAttempt({ fail, files, killClass, killSeen, signals, valid
       //
       // — AND SAID ON THE ROW, not only in a note. The note goes to the operator's console; the
       // JOURNAL is what a later round reads, and `rescued: null` reads identically for all three
-      // refusal causes. Measured on the 2026-08-09 R1: placement-inquiry was killed at its
-      // hard wall having WRITTEN its artifact and lain quiescent for 371 s against a 60 s bar — so the
-      // rescue was refused on the third cause, its validator — and 31 minutes of finished work were
-      // discarded and re-run cold. `grep -c rescue run.jsonl` on that run returns 0. Nothing in the
-      // record said why, and reconstructing it took a file-mtime comparison against a preserved run dir.
+      // refusal causes. In testing, placement-inquiry was killed at its hard wall having WRITTEN its
+      // artifact and lain quiet well past the bar — so the rescue was refused on the third cause, its
+      // validator — and the finished work was discarded and re-run cold. Nothing in the record said why,
+      // and reconstructing it took a file-mtime comparison against a preserved run dir.
       rescueRefused = missing ? (missing.code === "ENOENT" ? "artifact-absent" : "artifact-unreadable")
         : quiescentMs < bar ? "under-quiescence"
         : "not-written-by-this-attempt-or-invalid";
